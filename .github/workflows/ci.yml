@@ -72,7 +72,7 @@ jobs:
           java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version-file: mobile/pubspec.yaml
+          flutter-version: '3.47.x'
           channel: stable
       - run: flutter pub get --enforce-lockfile
       # Real Firebase files are gitignored. Use the base64 repository secrets
@@ -96,7 +96,6 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - run: flutter test
-      - run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
       - run: flutter build apk --debug
       - uses: actions/upload-artifact@v6
         with:
