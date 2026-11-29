@@ -72,7 +72,7 @@ jobs:
           java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version-file: mobile/pubspec.yaml
+          flutter-version: '3.44.0'
           channel: stable
       - run: flutter pub get --enforce-lockfile
       - run: dart format --output=none --set-exit-if-changed lib test
