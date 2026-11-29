@@ -18,6 +18,9 @@ void main() {
     await pumpApp(tester);
 
     expect(find.byKey(const ValueKey('auth-screen')), findsOneWidget);
+    expect(find.byKey(const ValueKey('auth-entry-background')), findsOneWidget);
+    expect(find.byKey(const ValueKey('auth-entry-glow')), findsOneWidget);
+    expect(find.byKey(const ValueKey('auth-entry-grid')), findsOneWidget);
     expect(
       find.byKey(const ValueKey('auth-entry-brand-title')),
       findsOneWidget,
@@ -34,11 +37,17 @@ void main() {
       find.byKey(const ValueKey('auth-entry-create-account')),
       findsOneWidget,
     );
+    expect(
+      tester.getSize(find.byKey(const ValueKey('auth-entry-create-account'))),
+      const Size(286, 52),
+    );
   });
 
   testWidgets('validates the sign-in form', (tester) async {
     await pumpApp(tester);
     await openSignIn(tester);
+
+    expect(find.byKey(const ValueKey('auth-form-brand-logo')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('auth-submit')));
     await tester.pump();
@@ -54,6 +63,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Create your account'), findsOneWidget);
+    expect(find.byKey(const ValueKey('auth-form-brand-logo')), findsOneWidget);
     expect(find.byKey(const ValueKey('auth-display-name')), findsOneWidget);
   });
 

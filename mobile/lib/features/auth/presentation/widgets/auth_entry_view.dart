@@ -21,7 +21,9 @@ class AuthEntryView extends StatelessWidget {
     backgroundColor: authPage,
     body: Stack(
       children: [
-        const Positioned.fill(child: AuthBackground()),
+        const Positioned.fill(
+          child: AuthEntryBackground(key: ValueKey('auth-entry-background')),
+        ),
         SafeArea(
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -50,7 +52,7 @@ class AuthEntryView extends StatelessWidget {
                           ),
                           SizedBox(height: compact ? 14 : 20),
                           ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 315),
+                            constraints: const BoxConstraints(maxWidth: 282),
                             child: Text(
                               'Build your plan, track every rep, and turn consistent effort into visible progress.',
                               textAlign: TextAlign.center,
@@ -63,12 +65,17 @@ class AuthEntryView extends StatelessWidget {
                           ),
                           SizedBox(height: compact ? 20 : 28),
                           ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 310),
-                            child: AuthPrimaryButton(
-                              key: const ValueKey('auth-entry-create-account'),
-                              label: 'Create Account',
-                              isBusy: false,
-                              onPressed: onCreateAccount,
+                            constraints: const BoxConstraints(maxWidth: 286),
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: AuthPrimaryButton(
+                                key: const ValueKey(
+                                  'auth-entry-create-account',
+                                ),
+                                label: 'Create Account',
+                                isBusy: false,
+                                onPressed: onCreateAccount,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 5),
@@ -76,7 +83,7 @@ class AuthEntryView extends StatelessWidget {
                             key: const ValueKey('auth-entry-sign-in'),
                             onPressed: onSignIn,
                             style: TextButton.styleFrom(
-                              minimumSize: const Size(280, 48),
+                              minimumSize: const Size(250, 48),
                               foregroundColor: authText,
                             ),
                             child: Text(

@@ -26,10 +26,14 @@ class AuthBrandMark extends StatelessWidget {
           ),
         ],
       ),
-      child: Icon(
-        Icons.fitness_center_rounded,
-        color: authAccent,
-        size: compact ? 28 : 40,
+      child: Padding(
+        padding: EdgeInsets.all(compact ? 7 : 10),
+        child: Image.asset(
+          'assets/images/biceps_logo.webp',
+          key: const ValueKey('auth-form-brand-logo'),
+          fit: BoxFit.contain,
+          semanticLabel: 'GymTracker biceps logo',
+        ),
       ),
     ),
   );
