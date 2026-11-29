@@ -1234,80 +1234,71 @@ In standard UML, use cases represent interactions between an actor and the **sof
 
 ## 4. User Interface Model
 
-The ten representative screens cover the Android pilot's primary workflows. The navigation shell gives signed-in users access to planning, logging, progress, friends, and settings. Related dialogs, tabs, and form states appear under the screen from which the user opens them. The pilot uses English on portrait phones. The primary flows support 200% text scaling, accessible labels, the contrast in NFR-07, and touch targets of at least 48 × 48 dp. Save, synchronization, and error states use visible text. The layout must keep original input and corrective actions accessible at large text sizes.
+The five screens below illustrate account access, onboarding, profile, workout logging, and progress in the Android pilot. The pilot uses English on portrait phones. The primary flows support 200% text scaling, accessible labels, the contrast in NFR-07, and touch targets of at least 48 × 48 dp. Save, synchronization, and error states use visible text. The layout must keep original input and corrective actions accessible at large text sizes.
 
 | Screen ID | Screen name | User story IDs | Project Plan components | Related requirements and use cases |
 |---|---|---|---|---|
 | UI-01 | Account Access | US-02 | Authentication and onboarding UI (WBS-1.2, D-01) | FR-01–FR-03, UC-01 |
 | UI-02 | First-Time Onboarding | US-02, US-05 | Authentication and onboarding UI, goal and preference management (WBS-1.2, WBS-2.1, D-01) | FR-04, FR-05, FR-11, UC-02 |
 | UI-03 | Profile, Goals, and Settings | US-02, US-05, US-15, US-24, US-25 | Authentication and onboarding UI, goal and preference management, local drafts and queue, AI planning UI (WBS-1.2, WBS-2.1, WBS-6.1, WBS-8.5, D-01, D-04, D-05) | FR-06–FR-12, FR-37, FR-38, FR-42–FR-44, UC-03–UC-06, UC-15 |
-| UI-04 | Program Editor | US-07, US-09, US-24, US-25 | Catalogue and template APIs, program editor, AI planning UI (WBS-3.2, WBS-3.4, WBS-8.5, D-02, D-05) | FR-13–FR-17, FR-37–FR-40, FR-42–FR-44, UC-07, UC-08, UC-15 |
-| UI-05 | Training Calendar | US-10 | Calendar UI, reminder jobs and FCM delivery (WBS-4.1, WBS-4.3, D-03) | FR-17–FR-21, UC-09, UC-10 |
 | UI-06 | Workout Logger | US-13, US-15, US-17 | Workout logging UI, local drafts and queue, client synchronization (WBS-5.1, WBS-6.1, WBS-6.3, D-04) | FR-17, FR-22–FR-28, UC-11, UC-12 |
-| UI-07 | Workout History | US-13, US-20, US-27 | Workout logging UI, history and progress UI, friend and sharing UI (WBS-5.1, WBS-7.3, WBS-9.2, D-04, D-06, D-07) | FR-23, FR-29, FR-47, FR-48, UC-11, UC-13, UC-18 |
 | UI-08 | Progress Dashboard | US-01, US-20, US-24 | Navigation shell, history and progress UI, AI insights UI (WBS-1.1, WBS-7.3, WBS-8.5, D-01, D-05, D-06) | FR-30–FR-35, FR-41–FR-44, UC-13, UC-16 |
-| UI-09 | AI Workout Draft Review | US-22, US-23 | Workout logging service and AI draft review UI (WBS-8.2, WBS-8.3, D-05) | FR-36, FR-37, FR-42–FR-44, UC-14 |
-| UI-10 | Friends and Shared Summaries | US-27 | Friend and sharing UI (WBS-9.2, D-07) | FR-45–FR-49, UC-17–UC-19 |
 
 ### 4.1 UI-01 — Account Access
 
-<!-- Mock-up slot for UI-01 -->
+![Account entry with Create account and Sign in actions](ui_mock/entry_screen.png)
+
+![Account creation with Google and email options](ui_mock/create_account_screen.png)
+
+The mock-ups show entry and provider selection. The email/password form and authentication feedback still need illustrations.
 
 Prospective and returning users reach Account Access at launch when they have no active session. The email and password fields support both sign-in and registration. *Continue with Google* opens the provider's sign-in flow. Show a loading state while the provider responds and a corrective message for invalid input or failed authentication. Successful sign-in opens Onboarding for a first-time user and the dashboard for a returning user who has completed onboarding.
 
 ### 4.2 UI-02 — First-Time Onboarding
 
-<!-- Mock-up slot for UI-02 -->
+![Onboarding concept with an age selector and a minimum age of 16](ui_mock/age_screen_white.png)
+
+The mock-up shows the pilot's minimum age. The specification does not define age collection or age-based recovery targets. Display name, timezone, and disclaimer acknowledgement still need illustrations.
 
 New users enter a display name and timezone. They can also enter goals, experience level, and available equipment. The medical disclaimer and its acknowledgement appear before *Finish*. If a required field is missing or the disclaimer is unacknowledged, identify what remains and keep the entered values. After a successful save, open the dashboard. Users can later change their profile and preferences from Settings.
 
 ### 4.3 UI-03 — Profile, Goals, and Settings
 
-<!-- Mock-up slot for UI-03 -->
+![Profile overview with personal records, appearance controls, and training goals](ui_mock/profile_screen.png)
+
+The mock-up shows the profile overview. Settings, goal editing, logout, and account deletion still need illustrations. Appearance switching has no pilot requirement.
 
 Signed-in users open Settings from the navigation shell. The profile section edits display name, notes, and timezone. The goals and preferences sections manage personal goals, experience, equipment, notifications, and privacy. An AI goal proposal uses the same goal fields and requires explicit acceptance. Logout warns users of the pending-item count and offers *Sync first* when online, *Log out anyway*, and *Cancel*. Account deletion has a separate reconfirmation step. Confirmed logout or deletion returns to Account Access.
 
-### 4.4 UI-04 — Program Editor
+### 4.4 UI-06 — Workout Logger
 
-<!-- Mock-up slot for UI-04 -->
+![Live workout logger with exercise cards, repetitions, and loads in kilograms](ui_mock/workout_screen.png)
 
-Signed-in users open the editor from planning to create a program, copy a template, or edit a saved program. The catalogue picker filters exercises by primary muscle. Each program row shows its exercise, sets, repetitions, and target load. Display invalid fields beside the relevant row. Saving an edit creates a new version. Users can select a saved version from the Calendar or Workout Logger. An AI program proposal opens in an editable review state with the medical disclaimer above acceptance. Rejection or generation failure leaves manual editing available.
-
-### 4.5 UI-05 — Training Calendar
-
-<!-- Mock-up slot for UI-05 -->
-
-Signed-in users open Calendar from planning and switch between week and month views. They select a date to schedule a session and may attach a saved program. The session form shows local date and time and a reminder lead time that defaults to 30 minutes. Selecting a session opens controls to move or cancel it. Successful changes refresh both views. Validation or retrieval errors give a recovery action. The calendar remains the record of scheduled sessions if a push reminder fails.
-
-### 4.6 UI-06 — Workout Logger
-
-<!-- Mock-up slot for UI-06 -->
+The mock-up shows live set logging. The timer and preset durations have no pilot requirement. Post-workout entry and offline save and retry states still need illustrations.
 
 Users open the logger to record a live or completed session, optionally using a saved program. The same set-entry form supports both modes and opens from History for edits. It shows exercise, repetitions, and external load in kilograms where applicable. The form preserves input when validation fails. Confirmed saves open workout details. Offline saves display *Saved on device*. A failed replay keeps the change queued and offers *Retry now*. The screen distinguishes local saves from server acknowledgement.
 
-### 4.7 UI-07 — Workout History
+### 4.5 UI-08 — Progress Dashboard
 
-<!-- Mock-up slot for UI-07 -->
+![Progress screen with an eight-week period, muscle-group radar chart, and lift trends](ui_mock/progress_screen.png)
 
-Signed-in users browse their records by period. Selecting a workout opens its date, exercise and set details, and any linked program version. The owner can edit, confirm deletion, share the completed summary, or revoke an active share. The share dialog lists current connected friends. An empty history offers a path to the logger. The screen labels cached results when offline and offers *Retry* when retrieval fails and no cached result exists.
-
-### 4.8 UI-08 — Progress Dashboard
-
-<!-- Mock-up slot for UI-08 -->
+The muscle-group percentages have no defined metric in the specification. FR-33 counts completed sets by primary muscle. *Explain my progress* is absent from the mock-up.
 
 The dashboard is the signed-in landing screen after onboarding. For the selected period, show at least two charts of server-computed data. Training volume and primary-muscle set counts are representative chart choices. Users can inspect session frequency and exercise records or open History for the underlying workouts. Empty periods show an explicit empty state. *Explain my progress* opens a cancellable AI request. The existing charts stay available during the request and after a failure.
 
-### 4.9 UI-09 — AI Workout Draft Review
+### Supplementary Mock-ups
 
-<!-- Mock-up slot for UI-09 -->
+These concepts show design ideas beyond the current pilot screens.
 
-Users open AI Workout Logging from the logger and enter workout notes. *Generate draft* starts a cancellable request. Review shows the original note and the validated draft in the same view. Users can adjust mapped exercises, sets, repetitions, and load before selecting *Confirm workout*. Confirmation uses the normal workout save path and opens the result. Discard, cancellation, and failure preserve the note. Failure offers a direct route to manual logging.
+![Home concept with a muscle map, 3D avatar, wellness indicators, and bottom navigation](ui_mock/main_screen.png)
 
-### 4.10 UI-10 — Friends and Shared Summaries
+![Alternate Home concept with a second 3D avatar and the same navigation tabs](ui_mock/mainn_screen.png)
 
-<!-- Mock-up slot for UI-10 -->
+Both Home variants show workout entry points and navigation. The 3D avatar, calorie, heart-rate, nutrition, recovery, and sleep indicators have no pilot requirements. Neither image shows how to reach planning or friends.
 
-Signed-in users can search by handle or email, send a request, accept or reject incoming requests, and remove an active connection. Pending requests are distinct from accepted connections. *Shared with me* lists active summaries and opens a read-only view of their date, exercises, sets, and volume. An empty list says where new shares will appear. A revoked share or removed friendship makes the summary unavailable on the next access. The owner grants and revokes specific shares from Workout History.
+![Ask Your Coach concept with a conversation, suggested prompts, and a text field](ui_mock/ai_chat_screen.png)
+
+The chat concept shows general coaching. The AI workout logging requirements (FR-36 and FR-37) call for the original workout note, an editable structured draft, and explicit confirmation. These controls still need a mock-up.
 
 ---
 
