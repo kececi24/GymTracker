@@ -9,16 +9,26 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> openSignIn(WidgetTester tester) async {
+    await tester.tap(find.byKey(const ValueKey('auth-entry-sign-in')));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('starts on the authentication screen', (tester) async {
     await pumpApp(tester);
 
     expect(find.byKey(const ValueKey('auth-screen')), findsOneWidget);
-    expect(find.text('Welcome back'), findsOneWidget);
-    expect(find.text('Plan, log, and review your training.'), findsOneWidget);
+    expect(find.text('GYMTRACKER', findRichText: true), findsOneWidget);
+    expect(find.text('TRAIN · TRACK · TRANSFORM'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('auth-entry-create-account')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('validates the sign-in form', (tester) async {
     await pumpApp(tester);
+    await openSignIn(tester);
 
     await tester.tap(find.byKey(const ValueKey('auth-submit')));
     await tester.pump();
@@ -30,10 +40,7 @@ void main() {
   testWidgets('switches to registration mode', (tester) async {
     await pumpApp(tester);
 
-    final toggle = find.byKey(const ValueKey('auth-toggle-mode'));
-    await tester.ensureVisible(toggle);
-    await tester.pumpAndSettle();
-    await tester.tap(toggle);
+    await tester.tap(find.byKey(const ValueKey('auth-entry-create-account')));
     await tester.pumpAndSettle();
 
     expect(find.text('Create your account'), findsOneWidget);
@@ -42,6 +49,7 @@ void main() {
 
   testWidgets('signs in and opens the navigation shell', (tester) async {
     await pumpApp(tester);
+    await openSignIn(tester);
 
     await tester.enterText(
       find.byKey(const ValueKey('auth-email')),
@@ -61,6 +69,7 @@ void main() {
 
   testWidgets('signs in with Google', (tester) async {
     await pumpApp(tester);
+    await openSignIn(tester);
 
     final googleButton = find.byKey(const ValueKey('auth-google'));
     await tester.ensureVisible(googleButton);

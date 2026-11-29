@@ -1,30 +1,12 @@
-import 'package:flutter/foundation.dart';
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'auth_repository.dart';
-
-enum AuthStatus { unknown, signedOut, authenticating, signedIn }
-
-@immutable
-class AuthState {
-  const AuthState({
-    this.status = AuthStatus.signedOut,
-    this.uid,
-    this.email,
-    this.displayName,
-    this.errorMessage,
-  });
-
-  final AuthStatus status;
-  final String? uid;
-  final String? email;
-  final String? displayName;
-  final String? errorMessage;
-
-  bool get isSignedIn => status == AuthStatus.signedIn;
-  bool get isBusy => status == AuthStatus.authenticating;
-  bool get isInitializing => status == AuthStatus.unknown;
-}
+import '../../auth_dependencies.dart';
+import '../../domain/entities/auth_user.dart';
+import '../../domain/failures/auth_failure.dart';
+import '../state/auth_state.dart';
+import 'auth_error_message.dart';
 
 class AuthController extends Notifier<AuthState> {
   @override
@@ -72,6 +54,8 @@ class AuthController extends Notifier<AuthState> {
   }
 
   Future<bool> signOut() async {
+    if (state.isBusy) return false;
+
     final previous = state;
     try {
       await ref.read(authRepositoryProvider).signOut();
@@ -90,17 +74,20 @@ class AuthController extends Notifier<AuthState> {
   }
 
   Future<bool> _run(Future<AuthUser> Function() action) async {
+    if (state.isBusy) return false;
+
     state = const AuthState(status: AuthStatus.authenticating);
 
     try {
       final user = await action();
       state = _stateFor(user);
       return true;
-    } on AuthCancelled {
-      state = const AuthState();
-      return false;
     } on AuthFailure catch (error) {
-      state = AuthState(errorMessage: error.message);
+      if (error.type == AuthFailureType.cancelled) {
+        state = const AuthState();
+      } else {
+        state = AuthState(errorMessage: messageForAuthFailure(error.type));
+      }
       return false;
     } catch (_) {
       state = const AuthState(
@@ -111,9 +98,7 @@ class AuthController extends Notifier<AuthState> {
   }
 
   static AuthState _stateFor(AuthUser? user) {
-    if (user == null) {
-      return const AuthState();
-    }
+    if (user == null) return const AuthState();
 
     return AuthState(
       status: AuthStatus.signedIn,

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/widgets/coming_soon.dart';
-import '../auth/auth_controller.dart';
+import '../auth/presentation/controllers/auth_controller.dart';
 
 class ProfilePage extends ConsumerWidget {
   const ProfilePage({super.key});

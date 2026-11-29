@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gymtracker/app/app.dart';
-import 'package:gymtracker/features/auth/auth_repository.dart';
+import 'package:gymtracker/features/auth/auth_dependencies.dart';
+import 'package:gymtracker/features/auth/domain/entities/auth_user.dart';
+import 'package:gymtracker/features/auth/domain/repositories/auth_repository.dart';
 
 class FakeAuthRepository implements AuthRepository {
   AuthUser? _currentUser;
-
-  @override
-  AuthUser? get currentUser => _currentUser;
 
   @override
   Stream<AuthUser?> authStateChanges() => Stream<AuthUser?>.value(_currentUser);

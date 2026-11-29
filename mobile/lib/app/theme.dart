@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 const _seedColor = Color(0xFF00897B);
 
 ThemeData buildAppTheme() {
   final colorScheme = ColorScheme.fromSeed(seedColor: _seedColor);
+  final baseTextTheme = ThemeData.light().textTheme;
 
   return ThemeData(
     colorScheme: colorScheme,
+    textTheme: GoogleFonts.interTextTheme(baseTextTheme),
     scaffoldBackgroundColor: colorScheme.surface,
     appBarTheme: AppBarTheme(
       backgroundColor: colorScheme.surface,
