@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'animated_gym_tracker_brand.dart';
 import 'auth_styles.dart';
 import 'auth_widgets.dart';
 
@@ -42,7 +43,11 @@ class AuthEntryView extends StatelessWidget {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          _EntryBrand(compact: compact),
+                          AnimatedGymTrackerBrand(
+                            logoAsset: 'assets/images/biceps_logo.webp',
+                            onLogoTap: onCreateAccount,
+                            compact: compact,
+                          ),
                           SizedBox(height: compact ? 14 : 20),
                           ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 315),
@@ -96,80 +101,4 @@ class AuthEntryView extends StatelessWidget {
       ],
     ),
   );
-}
-
-class _EntryBrand extends StatelessWidget {
-  const _EntryBrand({required this.compact});
-
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final logoSize = compact ? 132.0 : 174.0;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: logoSize,
-          height: logoSize,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: authAccent.withValues(alpha: .055),
-            border: Border.all(color: authAccent, width: compact ? 4 : 5),
-            boxShadow: [
-              BoxShadow(
-                color: authAccent.withValues(alpha: .26),
-                blurRadius: 34,
-              ),
-            ],
-          ),
-          child: Icon(
-            Icons.fitness_center_rounded,
-            color: authAccent,
-            size: compact ? 62 : 82,
-          ),
-        ),
-        SizedBox(height: compact ? 17 : 26),
-        Text(
-          'TRAIN · TRACK · TRANSFORM',
-          style: GoogleFonts.oswald(
-            color: authAccent,
-            fontSize: compact ? 10 : 12,
-            fontWeight: FontWeight.w700,
-            letterSpacing: compact ? 2.6 : 3.3,
-          ),
-        ),
-        const SizedBox(height: 7),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text.rich(
-            TextSpan(
-              children: [
-                const TextSpan(text: 'GYM'),
-                TextSpan(
-                  text: 'TRACKER',
-                  style: TextStyle(
-                    color: authAccent,
-                    shadows: [
-                      Shadow(
-                        color: authAccent.withValues(alpha: .5),
-                        blurRadius: 20,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            style: GoogleFonts.oswald(
-              color: authText,
-              fontSize: compact ? 43 : 53,
-              fontWeight: FontWeight.w700,
-              height: 1,
-              letterSpacing: -1.3,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
 }

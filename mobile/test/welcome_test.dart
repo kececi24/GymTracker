@@ -18,8 +18,18 @@ void main() {
     await pumpApp(tester);
 
     expect(find.byKey(const ValueKey('auth-screen')), findsOneWidget);
-    expect(find.text('GYMTRACKER', findRichText: true), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('auth-entry-brand-title')),
+      findsOneWidget,
+    );
     expect(find.text('TRAIN · TRACK · TRANSFORM'), findsOneWidget);
+    final logo = tester.widget<Image>(
+      find.byKey(const ValueKey('auth-entry-logo-image')),
+    );
+    expect(
+      (logo.image as AssetImage).assetName,
+      'assets/images/biceps_logo.webp',
+    );
     expect(
       find.byKey(const ValueKey('auth-entry-create-account')),
       findsOneWidget,
@@ -45,6 +55,54 @@ void main() {
 
     expect(find.text('Create your account'), findsOneWidget);
     expect(find.byKey(const ValueKey('auth-display-name')), findsOneWidget);
+  });
+
+  testWidgets('opens registration when the animated logo is tapped', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+
+    await tester.tap(find.byKey(const ValueKey('auth-entry-logo')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Create your account'), findsOneWidget);
+    expect(find.byKey(const ValueKey('auth-display-name')), findsOneWidget);
+  });
+
+  testWidgets('runs the delayed brand shine without rendering errors', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildTestApp());
+    await tester.pump();
+
+    await tester.pump(const Duration(milliseconds: 1500));
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(
+      find.byKey(const ValueKey('auth-entry-brand-title')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('fits the entrance content on a compact viewport', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 650);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await pumpApp(tester);
+
+    expect(find.byKey(const ValueKey('auth-entry-logo-image')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('auth-entry-create-account')),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('signs in and opens the navigation shell', (tester) async {
