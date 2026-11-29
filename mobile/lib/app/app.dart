@@ -3,12 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/auth/auth_controller.dart';
 import '../features/auth/auth_screen.dart';
+import '../features/dashboard/presentation/home_tab.dart';
 import '../features/shell/app_shell.dart';
 import 'startup_screen.dart';
 import 'theme.dart';
 
 class GymTrackerApp extends ConsumerWidget {
-  const GymTrackerApp({super.key});
+  const GymTrackerApp({this.homeAnatomyBuilder, super.key});
+
+  final AnatomyBuilder? homeAnatomyBuilder;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -18,7 +21,7 @@ class GymTrackerApp extends ConsumerWidget {
 
     final screen = switch (status) {
       AuthStatus.unknown => const StartupScreen(),
-      AuthStatus.signedIn => const AppShell(),
+      AuthStatus.signedIn => AppShell(homeAnatomyBuilder: homeAnatomyBuilder),
       AuthStatus.signedOut || AuthStatus.authenticating => const AuthScreen(),
     };
 

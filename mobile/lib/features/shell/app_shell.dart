@@ -4,21 +4,19 @@ import '../history/history_page.dart';
 import '../home/home_page.dart';
 import '../profile/profile_page.dart';
 import '../workouts/workouts_page.dart';
+import '../dashboard/presentation/home_tab.dart';
 
 class AppShell extends StatefulWidget {
-  const AppShell({super.key});
+  const AppShell({this.homeAnatomyBuilder, super.key});
+
+  final AnatomyBuilder? homeAnatomyBuilder;
 
   @override
   State<AppShell> createState() => _AppShellState();
 }
 
 class _AppShellState extends State<AppShell> {
-  static const _pages = <Widget>[
-    HomePage(),
-    WorkoutsPage(),
-    HistoryPage(),
-    ProfilePage(),
-  ];
+  late final List<Widget> _pages;
 
   static const _destinations = <NavigationDestination>[
     NavigationDestination(
@@ -44,6 +42,17 @@ class _AppShellState extends State<AppShell> {
   ];
 
   int _selectedIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _pages = [
+      HomePage(anatomyBuilder: widget.homeAnatomyBuilder),
+      const WorkoutsPage(),
+      const HistoryPage(),
+      const ProfilePage(),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
