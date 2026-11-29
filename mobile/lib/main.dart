@@ -15,8 +15,8 @@ Future<void> main() async {
 
   await FirebaseAppCheck.instance.activate(
     providerAndroid: kDebugMode
-      ? const AndroidDebugProvider()
-      : const AndroidPlayIntegrityProvider(),
+        ? const AndroidDebugProvider()
+        : const AndroidPlayIntegrityProvider(),
   );
 
   runApp(const ProviderScope(child: GymTrackerApp()));
