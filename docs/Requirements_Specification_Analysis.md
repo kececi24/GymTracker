@@ -1,4 +1,4 @@
-# Software Engineering — Requirements Specification
+# Software Engineering — Requirements Specification & Analysis
 
 ## Cover Page
 
@@ -11,7 +11,7 @@
 | **Group members** | Ahmet Abalı — 150240052; Can Sei Keçeci — 150240007; Hamza Çevikbaş — 150240025; Selim Efe Aytemur — 150230070 |
 | **Instructor** | Prof. Dr. Tolga Ovatman; Assoc. Prof. Dr. Ayşe Tosun |
 | **Submission date** | 2026-11-08 |
-| **Document version** | 1.0 |
+| **Document version** | 1.1 |
 
 ---
 
@@ -25,6 +25,8 @@ The rest of the document is organised as follows:
 
 - **Section 2** gives the functional requirements (§2.1), the non-functional requirements (§2.2), and the platform constraints and project-delivery requirements (§2.3).
 - **Section 3** gives the user types (§3.1), the personas, scenarios, and user stories (§3.2), the use case diagrams (§3.3), and the detailed use cases with a coverage matrix (§3.4).
+- **Section 4** maps representative Android screens to the user stories, requirements, use cases, and Project Plan components they support.
+- **Section 5** gives the logical data model, data exchange rules, and data flow diagrams for the pilot.
 
 ### 1.1 Definitions and Abbreviations
 
@@ -205,7 +207,7 @@ The items below are **not system functionality**. The constraints (CON) record t
 |---|---|---|---|---|
 | CON-01 | T-01, T-10 | D-01, D-08 | Identity shall be provided by Firebase Authentication and Google Sign-In. The backend verifies Firebase ID tokens, and Firebase App Check supplements server-side authorization. | Email and Google sign-in work in the documented Android environments, and the backend rejects forged tokens. |
 | CON-02 | T-04 | D-03 | Push reminders shall be delivered through Firebase Cloud Messaging. | A reminder is received on the controlled test device. |
-| CON-03 | T-10 | D-08 | PostgreSQL shall be the only persistent database. Schema changes shall be applied through version-controlled migrations. | A clean PostgreSQL instance migrates to the current schema, and integration tests run against PostgreSQL. |
+| CON-03 | T-10 | D-08 | PostgreSQL shall be the only persistent server database. Schema changes shall be applied through version-controlled migrations. | A clean PostgreSQL instance migrates to the current schema, and integration tests run against PostgreSQL. |
 | CON-04 | T-10 | D-08 | The backend shall expose REST endpoints documented with OpenAPI, and the documented contracts shall match the implementation. | A contract check finds no difference between the OpenAPI document and the implemented endpoints. |
 | CON-05 | T-10 | D-01, D-08 | The client shall be built with Flutter/Dart and the backend with C#/ASP.NET Core, as stated in the Project Plan's technical baseline. | Inspection of the repository and the build configuration. |
 | CON-06 | T-08 | D-05 | A single AI provider shall be used through an adapter. The provider and exact model identifier are recorded in WBS-8.1. | The decision record exists, and swapping in the stub provider requires no domain-logic change. |
@@ -665,31 +667,19 @@ This diagram covers the operator's direct technical interactions with the deploy
 | **Related Project Plan task(s)** | T-01 |
 | **Related functional requirement(s)** | FR-01, FR-02, FR-03, CON-01 |
 
-**Pre-condition(s):**  
-The Android application is installed and has network connectivity to the identity provider and backend.
+**Precondition.** The Android app can reach the identity provider and backend.
 
-**Main success flow:**
+**Main flow**
 
-1. **Actor:** Opens the welcome screen and selects either email registration/sign-in or Google Sign-In.
-2. **System:** Prompts for email and password or invokes the Google Sign-In sheet.
-3. **Actor:** Submits valid credentials or selects a Google account.
-4. **System:** Authenticates the credentials with `UT-06` (Identity provider) and receives a signed identity token.
-5. **System:** Sends the identity token to the backend, which verifies its signature and expiration (`FR-03`).
-6. **System:** Loads the user's account state and opens either onboarding (`UC-02`, for a first-time user) or the dashboard (for an existing user).
+1. The user chooses email registration, email sign-in, or Google Sign-In.
+2. Firebase authenticates the user. The backend verifies the issued token's signature and expiry.
+3. The app opens onboarding for first-time users or the dashboard after completed onboarding.
 
-**Alternative flows:**
+**Alternatives.** On a new device, a returning user loads the saved profile and goes directly to the dashboard.
 
-- **A1 — Existing user signs in on a new device (branches from step 6):**
-  1. **System:** Detects that onboarding was already completed for this account.
-  2. **System:** Restores the user's server-saved profile and opens the dashboard directly.
+**Errors.** Show a specific message for incorrect credentials, malformed email, or duplicate email. For a rejected token, ask the user to sign in again.
 
-**Exception / error flows:**
-
-- **E1 — Invalid credentials or duplicate email (occurs at step 4):** **System** displays a specific error message (invalid password, malformed email, or email already registered) and remains on the sign-in screen without opening a session.
-- **E2 — Expired or unverifiable token (occurs at step 5):** **System** rejects the request with an authorization error and prompts the user to sign in again.
-
-**Post-condition(s):**  
-An authenticated session is active for the verified account, and all subsequent API calls carry a valid token.
+**Postcondition.** The verified account starts a session. Protected calls carry a valid token.
 
 ---
 
@@ -704,28 +694,19 @@ An authenticated session is active for the verified account, and all subsequent 
 | **Related Project Plan task(s)** | T-01 |
 | **Related functional requirement(s)** | FR-04, FR-05 |
 
-**Pre-condition(s):**  
-The user has completed `UC-01` for the first time and has not yet completed onboarding.
+**Precondition.** The account has signed in for the first time and needs onboarding.
 
-**Main success flow:**
+**Main flow**
 
-1. **System:** Displays the onboarding form requesting display name, display timezone (pre-filled from device timezone), optional initial goals, experience level, and available equipment, along with the medical-advice disclaimer (`FR-05`).
-2. **Actor:** Enters a display name, confirms or adjusts the display timezone and optional training details, and checks the medical-disclaimer acknowledgement box.
-3. **Actor:** Taps *Complete setup*.
-4. **System:** Validates the inputs, stores the profile values and disclaimer acknowledgement timestamp under the user's account, and opens the dashboard.
+1. The app shows the form and medical disclaimer. The timezone defaults to the device timezone.
+2. The user enters a display name, checks the timezone, and acknowledges the disclaimer. Goals, experience, and equipment are optional.
+3. The system saves the profile and acknowledgement time. The app opens the dashboard.
 
-**Alternative flows:**
+**Alternatives.** The user can save just the required fields and acknowledgement.
 
-- **A1 — User skips optional training details (branches from step 2):**
-  1. **Actor:** Enters only the required display name, timezone, and disclaimer acknowledgement, leaving goals and equipment blank.
-  2. **System:** Saves the mandatory fields and continues at step 4.
+**Errors.** Highlight missing required input or acknowledgement and keep onboarding open.
 
-**Exception / error flows:**
-
-- **E1 — Disclaimer not acknowledged or display name missing (occurs at step 3):** **System** highlights the missing required field or checkbox and prevents progression to the dashboard until completed.
-
-**Post-condition(s):**  
-The user's display name, timezone, and disclaimer acknowledgement timestamp are persisted; subsequent sign-ins bypass onboarding.
+**Postcondition.** Later sign-ins bypass onboarding.
 
 ---
 
@@ -740,28 +721,19 @@ The user's display name, timezone, and disclaimer acknowledgement timestamp are 
 | **Related Project Plan task(s)** | T-01 |
 | **Related functional requirement(s)** | FR-03, FR-06 |
 
-**Pre-condition(s):**  
-The user is signed in (`UC-01`) and has completed onboarding (`UC-02`).
+**Precondition.** The signed-in user has completed onboarding.
 
-**Main success flow:**
+**Main flow**
 
-1. **Actor:** Opens the Profile screen.
-2. **System:** Retrieves and displays the current user's profile fields (display name, bio/notes, display timezone).
-3. **Actor:** Modifies one or more fields and taps *Save*.
-4. **System:** Validates the inputs, verifies account ownership, updates the profile record, and confirms the save.
+1. Profile displays the user's name, bio or notes, and display timezone.
+2. The user changes one or more fields and selects *Save*.
+3. The system validates ownership and values, stores the changes, and confirms the save.
 
-**Alternative flows:**
+**Alternatives.** Leaving without saving discards the edits.
 
-- **A1 — User cancels edits (branches from step 3):**
-  1. **Actor:** Navigates back without saving.
-  2. **System:** Discards unsaved changes and retains the previously stored profile.
+**Errors.** On invalid input or connection failure, keep the edits available for correction or retry. Preserve the last saved profile.
 
-**Exception / error flows:**
-
-- **E1 — Invalid field value or network failure (occurs at step 4):** **System** displays an error message, preserves the edited values on screen for retry, and leaves the last saved server profile intact.
-
-**Post-condition(s):**  
-Updated profile values are persisted for the authenticated user and survive application restart.
+**Postcondition.** The new profile persists after restart.
 
 ---
 
@@ -776,34 +748,19 @@ Updated profile values are persisted for the authenticated user and survive appl
 | **Related Project Plan task(s)** | T-01, T-06 |
 | **Related functional requirement(s)** | FR-07, FR-08 |
 
-**Pre-condition(s):**  
-The user is signed in (`UC-01`).
+**Precondition.** The user is signed in.
 
-**Main success flow:**
+**Main flow**
 
-1. **Actor:** Selects *Log out* from the profile or settings menu.
-2. **System:** Checks the local database for unsynchronized workout drafts or queued operations belonging to the current user.
-3. **System:** Finds one or more pending items and displays a warning dialog stating the exact count of unsynchronized items that will be deleted, offering *Sync first* (if online), *Log out anyway*, and *Cancel* (`FR-07`).
-4. **Actor:** Selects *Log out anyway*.
-5. **System:** Deletes the current user's local drafts, queued operations, and cached records (`FR-08`), clears the session token, and returns to the welcome screen.
+1. The user selects *Log out*. The app checks for local drafts and queued writes.
+2. If any exist, the app shows the count. It offers *Sync first* when online, *Log out anyway*, and *Cancel*.
+3. The user confirms logout. The app clears the account's drafts, queue, and cache before it ends the session and opens Account Access.
 
-**Alternative flows:**
+**Alternatives.** With no pending items, logout proceeds without warning. *Sync first* runs UC-12 and logs out after acknowledgement. *Cancel* keeps the session and local data.
 
-- **A1 — No unsynchronized local items exist (branches from step 2):**
-  1. **System:** Skips the warning dialog and proceeds directly to step 5.
-- **A2 — User chooses *Sync first* while online (branches from step 3):**
-  1. **Actor:** Selects *Sync first*.
-  2. **System:** Executes queued synchronization (`UC-12`). Once all items are acknowledged by the server, **System** proceeds to step 5.
-- **A3 — User cancels logout (branches from step 3):**
-  1. **Actor:** Selects *Cancel*.
-  2. **System:** Closes the dialog and keeps the session and local data intact.
+**Errors.** Report sync or cleanup failure and keep the session and local data.
 
-**Exception / error flows:**
-
-- **E1 — *Sync first* fails or local cleanup fails (occurs at A2 or step 5):** **System** reports the failure, retains the local data and active session, and does not report logout as complete.
-
-**Post-condition(s):**  
-When logout completes, the session is closed and no local drafts, queued operations, or cached private data from that user remain on the device.
+**Postcondition.** The session is closed and the account's private data is cleared from the device.
 
 ---
 
@@ -818,28 +775,19 @@ When logout completes, the session is closed and no local drafts, queued operati
 | **Related Project Plan task(s)** | T-01 |
 | **Related functional requirement(s)** | FR-09, NFR-03 |
 
-**Pre-condition(s):**  
-The user is signed in (`UC-01`) and has network connectivity.
+**Precondition.** The signed-in user is online.
 
-**Main success flow:**
+**Main flow**
 
-1. **Actor:** Opens Account Settings and selects *Delete account*.
-2. **System:** Explains that account deletion permanently erases all profile data, goals, programs, schedules, workouts, friendships, and shared summaries, and asks for explicit re-confirmation.
-3. **Actor:** Re-confirms deletion.
-4. **System:** Deletes all records owned by the user (and any shares/friendships referencing the user) from the PostgreSQL database in a transaction, requests account removal from `UT-06` (Identity provider), clears all local data for the user, and returns to the welcome screen.
+1. The user selects *Delete account*. The app explains what will be erased and asks for reconfirmation.
+2. On confirmation, the backend removes live records and dependent connections and shares in a transaction. It requests deletion of the Firebase identity.
+3. The app clears local data, ends the session, and opens Account Access.
 
-**Alternative flows:**
+**Alternatives.** Cancelling leaves the account intact.
 
-- **A1 — User cancels deletion (branches from step 2):**
-  1. **Actor:** Declines the confirmation dialog.
-  2. **System:** Aborts the operation and leaves the account untouched.
+**Errors.** Roll back a failed database transaction. If the server is unreachable or the transaction fails, show a retryable error and keep the account active.
 
-**Exception / error flows:**
-
-- **E1 — Server unreachable or transaction failure (occurs at step 4):** **System** rolls back the database transaction, informs the user that deletion could not be completed right now, and keeps the account active so the user can retry.
-
-**Post-condition(s):**  
-All live database records, active shares, local caches, and identity credentials for the account are removed.
+**Postcondition.** The account, its private data, and all dependent share access are removed.
 
 ---
 
@@ -854,28 +802,18 @@ All live database records, active shares, local caches, and identity credentials
 | **Related Project Plan task(s)** | T-02 |
 | **Related functional requirement(s)** | FR-10, FR-11, FR-12 |
 
-**Pre-condition(s):**  
-The user is signed in (`UC-01`).
+**Precondition.** The user is signed in.
 
-**Main success flow:**
+**Main flow**
 
-1. **Actor:** Opens the Goals and Preferences screen.
-2. **System:** Displays the user's current fitness goals, experience level, available equipment list, and notification/privacy toggles.
-3. **Actor:** Creates, edits, or deletes a goal, updates experience level or equipment, or toggles notification/privacy preferences, then taps *Save*.
-4. **System:** Validates the changes, persists them under the user's account, and confirms the update.
+1. Settings shows the user's goals, experience, equipment, and notification and privacy preferences.
+2. The user edits the values and saves. The system validates and stores the changes under that account.
 
-**Alternative flows:**
+**Alternatives.** The user selects a goal and confirms deletion. The app refreshes the list.
 
-- **A1 — User deletes a goal (branches from step 3):**
-  1. **Actor:** Selects an existing goal and confirms deletion.
-  2. **System:** Removes the goal from the user's account and refreshes the list.
+**Errors.** Highlight invalid input, such as an empty goal title. Keep the previous saved values.
 
-**Exception / error flows:**
-
-- **E1 — Empty goal title or invalid input (occurs at step 4):** **System** highlights the invalid field and retains the previous saved values until corrected.
-
-**Post-condition(s):**  
-Updated goals, equipment, experience level, and preferences are stored and used by subsequent reminder (`UC-10`) and AI proposal (`UC-15`) workflows.
+**Postcondition.** Saved preferences apply to reminders and AI proposals in UC-10 and UC-15.
 
 ---
 
@@ -890,28 +828,18 @@ Updated goals, equipment, experience level, and preferences are stored and used 
 | **Related Project Plan task(s)** | T-03 |
 | **Related functional requirement(s)** | FR-13, FR-14 |
 
-**Pre-condition(s):**  
-The user is signed in (`UC-01`), and the database contains at least 20 reviewed exercises and three predefined templates.
+**Precondition.** The user is signed in. The seed contains at least 20 reviewed exercises and three templates.
 
-**Main success flow:**
+**Main flow**
 
-1. **Actor:** Opens the Exercise Catalogue or Templates tab.
-2. **System:** Displays the list of reviewed exercises and predefined templates.
-3. **Actor:** Selects a primary muscle group filter (e.g., *Chest*, *Back*, *Quadriceps*) or taps a template.
-4. **System:** Filters the catalogue to show only exercises with that primary muscle group (showing category and required equipment), or displays the selected template's exercises, sets, and target repetitions.
+1. The user opens the catalogue or templates.
+2. A primary-muscle filter shows matching exercises with category and required equipment. Opening a template shows its exercises, sets, and target repetitions.
 
-**Alternative flows:**
+**Alternatives.** Selecting *All* clears the muscle filter.
 
-- **A1 — User clears muscle-group filter (branches from step 3):**
-  1. **Actor:** Resets the filter to *All*.
-  2. **System:** Displays the full reviewed catalogue.
+**Errors.** Show *Retry* if retrieval fails and there is no cache.
 
-**Exception / error flows:**
-
-- **E1 — Catalogue retrieval fails while uncached (occurs at step 2):** **System** displays an error message with a *Retry* button.
-
-**Post-condition(s):**  
-The user has viewed the filtered exercises or template structure and may select them for program creation (`UC-08`).
+**Postcondition.** The user can select exercises or a template for UC-08.
 
 ---
 
@@ -926,29 +854,19 @@ The user has viewed the filtered exercises or template structure and may select 
 | **Related Project Plan task(s)** | T-03 |
 | **Related functional requirement(s)** | FR-15, FR-16, FR-17 |
 
-**Pre-condition(s):**  
-The user is signed in (`UC-01`).
+**Precondition.** The user is signed in.
 
-**Main success flow:**
+**Main flow**
 
-1. **Actor:** Chooses *Create program* (from scratch or from a template via `UC-07`) or opens an existing owned program to edit.
-2. **System:** Opens the program editor populated with the template/existing exercises or an empty exercise list.
-3. **Actor:** Adds, reorders, or removes catalogue exercises and specifies target sets, repetitions, and optional target load (kg) for each exercise, then taps *Save program*.
-4. **System:** Validates that set counts and repetitions are positive integers and loads are non-negative (`FR-15`).
-5. **System:** Saves the program as a new immutable version snapshot (`FR-16`) under the user's account and displays the updated program with its version number.
+1. The user starts from an empty editor, a template, or an owned program.
+2. The user adds, reorders, or removes exercises and enters target sets, repetitions, and optional load in kilograms.
+3. The system validates the values and saves a new immutable program version. The app shows its version number.
 
-**Alternative flows:**
+**Alternatives.** Scheduling or starting a workout passes the current version ID to UC-09 or UC-11.
 
-- **A1 — User reuses a saved program to schedule or start a workout (branches after step 5):**
-  1. **Actor:** Selects *Schedule session* or *Start workout* from the saved program screen (`FR-17`).
-  2. **System:** Passes the current program version ID into `UC-09` or `UC-11`.
+**Errors.** Highlight invalid rows and keep the editor open without creating a version.
 
-**Exception / error flows:**
-
-- **E1 — Invalid set, repetition, or load values (occurs at step 4):** **System** highlights the invalid row(s) and keeps the editor open without creating a new version.
-
-**Post-condition(s):**  
-A new immutable program version is stored for the owner; any previously logged workouts remain linked to the earlier version they used.
+**Postcondition.** Historical workouts keep their original version reference.
 
 ---
 
@@ -963,31 +881,19 @@ A new immutable program version is stored for the owner; any previously logged w
 | **Related Project Plan task(s)** | T-04 |
 | **Related functional requirement(s)** | FR-17, FR-18, FR-19, FR-20 |
 
-**Pre-condition(s):**  
-The user is signed in (`UC-01`).
+**Precondition.** The user is signed in.
 
-**Main success flow:**
+**Main flow**
 
-1. **Actor:** Opens the Calendar screen and selects either the weekly or monthly view.
-2. **System:** Displays planned sessions converted from stored UTC into the user's display timezone (`FR-18`).
-3. **Actor:** Taps a date/time slot to create a session, optionally links a saved program (`FR-17`), sets or accepts the default 30-minute reminder lead time (`FR-20`), and taps *Save*.
-4. **System:** Validates the date/time, stores the session in UTC alongside the display timezone, schedules the reminder job (`UC-10`), and renders the session on the calendar.
+1. Calendar displays planned sessions in the user's timezone in week or month view.
+2. The user selects a slot and may attach a saved program. The lead time defaults to 30 minutes and can be changed.
+3. The system validates the request, stores the UTC time and timezone, and schedules the reminder.
 
-**Alternative flows:**
+**Alternatives.** Moving a session updates the UTC start and reminder time. Cancelling marks the session cancelled and suppresses its reminder.
 
-- **A1 — User moves an existing session (branches from step 2):**
-  1. **Actor:** Selects a planned session and chooses a new date or time.
-  2. **System:** Updates the stored UTC timestamp, reschedules the pending reminder to the new time minus the lead time, and refreshes the calendar.
-- **A2 — User cancels an existing session (branches from step 2):**
-  1. **Actor:** Selects a planned session and chooses *Cancel session*.
-  2. **System:** Marks the session as cancelled and suppresses its scheduled reminder (`FR-21`).
+**Errors.** Reject invalid times or unauthorized changes and keep the saved calendar state.
 
-**Exception / error flows:**
-
-- **E1 — Invalid date/time or unauthorized modification attempt (occurs at step 4):** **System** rejects the request with an explanatory error and leaves the calendar unchanged.
-
-**Post-condition(s):**  
-The session is stored in UTC with an accurate reminder schedule, or marked cancelled with its reminder suppressed.
+**Postcondition.** Both calendar views reflect the saved session state.
 
 ---
 
@@ -1002,27 +908,18 @@ The session is stored in UTC with an accurate reminder schedule, or marked cance
 | **Related Project Plan task(s)** | T-04 |
 | **Related functional requirement(s)** | FR-12, FR-20, FR-21, CON-02 |
 
-**Pre-condition(s):**  
-A planned session exists with a scheduled reminder time (`session_start_utc − lead_time`).
+**Precondition.** A planned session has a reminder due at start time minus lead time.
 
-**Main success flow:**
+**Main flow**
 
-1. **System:** Reaches the scheduled reminder timestamp for a planned session.
-2. **System:** Re-checks the database to confirm that the session is still active (not cancelled and not moved to a different time) and that the user's notification preference (`FR-12`) allows reminders (`FR-21`).
-3. **System:** Dispatches the push notification payload to `UT-08` (FCM) for the user's registered device token and logs the dispatch outcome.
+1. The job checks the current session time, status, and user's reminder preference.
+2. The job sends one eligible reminder through FCM to the registered device and records the result.
 
-**Alternative flows:**
+**Alternatives.** Suppress and record the skipped dispatch if the session was cancelled or moved, or if reminders were disabled. A moved session uses its new reminder time.
 
-- **A1 — Session was cancelled, moved, or reminders were disabled (branches from step 2):**
-  1. **System:** Detects that the session is cancelled/rescheduled or reminders are disabled.
-  2. **System:** Suppresses the notification and records that no reminder was sent.
+**Errors.** Record FCM or permission errors. Retry transient transport failures within the job's bound. Keep the calendar entry intact.
 
-**Exception / error flows:**
-
-- **E1 — FCM delivery failure or revoked device permission (occurs at step 3):** **System** logs the delivery error, retries transient transport failures within its job bound, and leaves the planned session's calendar state intact.
-
-**Post-condition(s):**  
-An active session with enabled notifications triggers one push dispatch at its configured lead time; cancelled or moved slots trigger none.
+**Postcondition.** The dispatch record reflects the outcome.
 
 ---
 
@@ -1037,33 +934,19 @@ An active session with enabled notifications triggers one push dispatch at its c
 | **Related Project Plan task(s)** | T-05, T-07 |
 | **Related functional requirement(s)** | FR-22, FR-23, FR-35 |
 
-**Pre-condition(s):**  
-The user is signed in (`UC-01`).
+**Precondition.** The user is signed in.
 
-**Main success flow:**
+**Main flow**
 
-1. **Actor:** Selects *Log workout* (either live during training or post-workout, optionally pre-populated from a saved program version via `FR-17`).
-2. **System:** Displays the workout entry form.
-3. **Actor:** Adds catalogue exercises and enters sets, repetitions, and external load in kg (or repetitions only for bodyweight exercises), then taps *Save workout*.
-4. **System:** Validates units, non-negative loads, positive repetitions, and exercise/program-version references (`FR-22`).
-5. **System:** Persists the workout under the user's account, recalculates derived metrics (`FR-35`), and displays the saved workout summary.
+1. The user opens the live or post-workout form, optionally from a saved program version.
+2. The user enters catalogue exercises and sets with repetitions and external load in kilograms. Bodyweight exercises use repetitions only.
+3. The system checks units, ranges, and references. It saves the workout, updates derived metrics, and shows the summary.
 
-**Alternative flows:**
+**Alternatives.** From history, the owner can edit sets or delete the workout after confirmation. Both actions update derived metrics.
 
-- **A1 — User edits an existing workout (branches from step 1):**
-  1. **Actor:** Opens an owned workout from history, modifies set values, taps *Save*, and confirms the edit (`FR-23`).
-  2. **System:** Updates the workout record, recalculates volume, PRs, and muscle-group counts (`FR-35`), and refreshes the view.
-- **A2 — User deletes an existing workout (branches from step 1):**
-  1. **Actor:** Selects *Delete workout* on an owned record and confirms the deletion prompt (`FR-23`).
-  2. **System:** Removes the workout and recalculates derived metrics (`FR-35`).
+**Errors.** Highlight invalid input without clearing it. If the backend is unreachable, use UC-12.
 
-**Exception / error flows:**
-
-- **E1 — Invalid units or negative values (occurs at step 4):** **System** highlights the invalid set fields and keeps the form open for correction.
-- **E2 — Network/backend unreachable during save (occurs at step 5):** **System** invokes `UC-12` to save the workout as a local draft and queue the operation for synchronization.
-
-**Post-condition(s):**  
-The workout creation, edit, or deletion is persisted on the server (or queued locally via `UC-12`), and server-computed progress metrics reflect the change.
+**Postcondition.** The change is stored on the server or queued locally. Server metrics reflect accepted changes.
 
 ---
 
@@ -1078,32 +961,20 @@ The workout creation, edit, or deletion is persisted on the server (or queued lo
 | **Related Project Plan task(s)** | T-06 |
 | **Related functional requirement(s)** | FR-24, FR-25, FR-26, FR-27, FR-28, NFR-08, NFR-09 |
 
-**Pre-condition(s):**  
-The user is signed in (`UC-01`) and creates, edits, or deletes a workout while the backend is unreachable, or has pending items in the local queue.
+**Precondition.** A signed-in user changes a workout offline or has queued changes.
 
-**Main success flow:**
+**Main flow**
 
-1. **Actor:** Saves a workout or edit while offline.
-2. **System:** Writes the draft and a queued operation carrying a unique client-generated operation ID (`FR-27`) to the user-scoped local database and shows a *saved on device* indicator (`FR-24`).
-3. **System:** Detects that network connectivity has returned.
-4. **System:** Replays the user's queued operations to the backend in creation order (`FR-25`).
-5. **System:** Deduplicates each request by operation ID (`FR-27`), applies edits using last-write-wins (`FR-28`), recalculates metrics, and returns acknowledgement.
-6. **System:** Marks the local queue items complete and updates the UI status to *synchronized*.
+1. The app saves the draft and user-scoped operation with a unique ID. It shows *Saved on device*.
+2. On reconnection, the app sends operations in creation order.
+3. The server deduplicates requests. The latest accepted edit replaces the stored record and updates metrics.
+4. After acknowledgement, the app marks the operation synchronized.
 
-**Alternative flows:**
+**Alternatives.** Restart reloads the queue. A duplicate operation ID returns the original acknowledgement with no duplicate write.
 
-- **A1 — Application is force-stopped or device restarts while offline (branches between steps 2 and 3):**
-  1. **Actor:** Reopens the application.
-  2. **System:** Reloads the user's local drafts and queue from device storage (`FR-24`) and resumes at step 3 when online.
-- **A2 — Duplicate operation ID arrives at server (branches at step 5):**
-  1. **System:** Recognizes the already-processed operation ID, skips creating a duplicate record, and returns the original success response (`FR-27`).
+**Errors.** Retry transient failures up to five times with exponential backoff. Then keep the operation queued and show *Retry now*. Automatic retries resume at app start or connectivity change.
 
-**Exception / error flows:**
-
-- **E1 — Transient failure during replay (occurs at step 4):** **System** retries the operation up to five times with exponential backoff (`FR-26`). If all five attempts fail, **System** keeps the operation queued, displays a *sync failed* indicator with a *Retry now* button, and automatically resumes retries on the next connectivity change or app start.
-
-**Post-condition(s):**  
-Every queued operation is applied at most once on the server in creation order, or remains safely stored in the user-scoped local queue awaiting retry.
+**Postcondition.** Each accepted operation applies once. Pending operations remain on the device.
 
 ---
 
@@ -1118,30 +989,19 @@ Every queued operation is applied at most once on the server in creation order, 
 | **Related Project Plan task(s)** | T-07 |
 | **Related functional requirement(s)** | FR-29, FR-30, FR-31, FR-32, FR-33, FR-34, FR-35, NFR-10 |
 
-**Pre-condition(s):**  
-The user is signed in (`UC-01`).
+**Precondition.** The user is signed in.
 
-**Main success flow:**
+**Main flow**
 
-1. **Actor:** Opens the History or Progress Dashboard screen and selects a time period.
-2. **System:** Fetches the user's workout list and server-computed metrics for the selected period (`FR-29`–`FR-33`).
-3. **System:** Renders the workout history list, personal records (max load and max repetitions per exercise), and at least two dashboard charts (such as period training volume and completed sets per primary muscle group, `FR-34`).
-4. **Actor:** Selects a specific workout from the history list.
-5. **System:** Displays the full exercise and set breakdown, including the program version used when the workout was logged.
+1. The user selects a period in History or Progress Dashboard.
+2. The app loads the user's records, exercise-specific personal records, and at least two charts of server-computed metrics.
+3. Selecting a workout opens its sets and historical program version, when present.
 
-**Alternative flows:**
+**Alternatives.** An empty period shows zeroed metrics and offers to log or schedule a workout. If offline, label available cached history.
 
-- **A1 — User has no logged workouts yet (branches from step 2):**
-  1. **System:** Displays an empty-state screen with zeroed metrics and a prompt to log or schedule a first workout (`FR-29`).
-- **A2 — Backend is unreachable but cached history exists (branches from step 2):**
-  1. **System:** Displays the locally cached history with an *offline / cached* indicator (`NFR-09`).
+**Errors.** If retrieval fails and no cache is available, show *Retry* and omit unavailable metrics.
 
-**Exception / error flows:**
-
-- **E1 — Retrieval fails with no local cache available (occurs at step 2):** **System** displays an error state with a *Retry* button and does not display fabricated numbers (`FR-29`).
-
-**Post-condition(s):**  
-The user views accurate history details and deterministic metrics matching the rules in §1.1 and §2.1.
+**Postcondition.** The displayed details and metrics follow §§1.1 and 2.1.
 
 ---
 
@@ -1156,31 +1016,19 @@ The user views accurate history details and deterministic metrics matching the r
 | **Related Project Plan task(s)** | T-08 |
 | **Related functional requirement(s)** | FR-36, FR-37, FR-42, FR-43, FR-44, NFR-03, NFR-04, NFR-06, NFR-13, CON-06 |
 
-**Pre-condition(s):**  
-The user is signed in (`UC-01`).
+**Precondition.** The user is signed in.
 
-**Main success flow:**
+**Main flow**
 
-1. **Actor:** Opens the AI Workout Logging screen, enters a free-text workout description, and taps *Generate draft*.
-2. **System:** Displays a progress indicator with a *Cancel* button (`FR-42`) and sends the description (without user identifiers, `NFR-03`) through the provider adapter (`CON-06`) to `UT-07`.
-3. **System:** Receives the structured response within 30 seconds (`FR-43`) and validates it against the JSON schema, reviewed catalogue exercise IDs, units, and non-negative value rules (`NFR-04`).
-4. **System:** Displays the editable workout draft side-by-side with the user's original text (`FR-36`).
-5. **Actor:** Reviews the draft, edits any exercise, set, repetition, or load value as needed, and taps *Confirm workout* (`FR-37`).
-6. **System:** Saves the confirmed workout via `UC-11` and updates history and progress metrics.
+1. The user enters a workout note and requests a draft. The app shows progress and *Cancel*.
+2. The adapter sends the note without direct identifiers. The system validates the JSON, exercise IDs, units, and ranges.
+3. The app shows the editable draft with the original note. The user reviews the sets and confirms. UC-11 saves the workout.
 
-**Alternative flows:**
+**Alternatives.** Cancel generation or discard the draft to keep the note without saving a workout.
 
-- **A1 — User cancels the in-flight request or discards the draft (branches from step 2 or step 5):**
-  1. **Actor:** Taps *Cancel* during generation or *Discard* on the review screen.
-  2. **System:** Aborts the request or discards the draft, keeps the original text in the input box, and writes nothing to the database (`FR-37`, `FR-42`).
+**Errors.** Explain invalid output, quota failure, provider outage, or the 30-second timeout. Retain the note and offer manual logging.
 
-**Exception / error flows:**
-
-- **E1 — Schema validation failure, unknown exercise, or missing unit (occurs at step 3):** **System** rejects the unvalidated output, explains which part could not be mapped, preserves the user's original text, and offers the manual logging form (`FR-44`, `NFR-04`).
-- **E2 — 30-second timeout, provider outage, or budget exhaustion (occurs at step 2 or 3):** **System** stops waiting at 30 seconds (or immediately on quota/outage error), preserves the user's original text, explains the issue, and provides a one-tap switch to manual logging (`FR-43`, `FR-44`, `NFR-13`).
-
-**Post-condition(s):**  
-A workout record is persisted if and only if the user explicitly confirms the validated draft; on any cancellation or failure, workout history is unchanged and the user's text is preserved.
+**Postcondition.** Only a confirmed, validated draft can enter the workout save flow.
 
 ---
 
@@ -1195,30 +1043,20 @@ A workout record is persisted if and only if the user explicitly confirms the va
 | **Related Project Plan task(s)** | T-08 |
 | **Related functional requirement(s)** | FR-37, FR-38, FR-39, FR-40, FR-42, FR-43, FR-44, NFR-03, NFR-04, NFR-06, NFR-13 |
 
-**Pre-condition(s):**  
-The user is signed in (`UC-01`) and has saved goals, experience level, or available equipment (`UC-06`).
+**Precondition.** The signed-in user has saved goals, experience, or equipment.
 
-**Main success flow:**
+**Main flow**
 
-1. **Actor:** Opens the AI Planning screen and requests either a goal suggestion (`FR-38`) or a training program proposal (`FR-39`).
-2. **System:** Shows a progress indicator with a *Cancel* button (`FR-42`) and sends only the user's goals, experience level, and available equipment to `UT-07` via the adapter (`NFR-03`).
-3. **System:** Receives the response within 30 seconds and validates that it conforms to the schema and references only reviewed catalogue exercises and available equipment (`NFR-04`).
-4. **System:** Presents the proposal in an editable form and, for a program proposal, displays the medical-advice disclaimer directly above the confirmation controls (`FR-40`).
-5. **Actor:** Edits the proposed goal or program exercises/sets if desired and taps *Accept proposal* (`FR-37`).
-6. **System:** Saves the accepted goal (`UC-06`) or creates a new immutable program version (`UC-08`).
+1. The user requests a goal or program proposal. The app shows progress and *Cancel*.
+2. The adapter sends the required goals, experience, and equipment. The system validates the schema, exercise references, and equipment.
+3. The user reviews and edits the proposal. Program review shows the disclaimer above acceptance.
+4. On explicit acceptance, UC-06 saves the goal or UC-08 saves a program version.
 
-**Alternative flows:**
+**Alternatives.** Cancellation or rejection preserves existing goals and programs.
 
-- **A1 — User rejects the proposal (branches from step 5):**
-  1. **Actor:** Taps *Reject*.
-  2. **System:** Discards the proposal and leaves existing goals and programs unchanged (`FR-37`).
+**Errors.** Explain invalid output, provider failure, quota exhaustion, or timeout. Preserve input and open the corresponding manual editor.
 
-**Exception / error flows:**
-
-- **E1 — Invalid provider output, timeout, or quota reached (occurs at step 2 or 3):** **System** displays an explanatory message, leaves stored goals and programs untouched, and opens the manual goal (`UC-06`) or program editor (`UC-08`) (`FR-43`, `FR-44`, `NFR-13`).
-
-**Post-condition(s):**  
-An AI-suggested goal or program is saved only after explicit user confirmation alongside the medical disclaimer.
+**Postcondition.** Only the user's accepted proposal is saved.
 
 ---
 
@@ -1233,28 +1071,19 @@ An AI-suggested goal or program is saved only after explicit user confirmation a
 | **Related Project Plan task(s)** | T-08 |
 | **Related functional requirement(s)** | FR-41, FR-42, FR-43, FR-44, NFR-03, NFR-04, NFR-06, NFR-13 |
 
-**Pre-condition(s):**  
-The user is signed in (`UC-01`) and viewing the Progress Dashboard (`UC-13`).
+**Precondition.** The signed-in user has opened the Progress Dashboard.
 
-**Main success flow:**
+**Main flow**
 
-1. **Actor:** Taps *Explain my progress* on the Progress Dashboard.
-2. **System:** Displays a progress indicator with a *Cancel* button (`FR-42`), gathers only the current user's deterministic metrics (volume, frequency, PRs, and primary-muscle set counts, `FR-41`), and sends them to `UT-07` without personal identifiers (`NFR-03`).
-3. **System:** Validates the structured response within 30 seconds (`FR-43`, `NFR-04`) and displays the explanation card on the dashboard.
-4. **Actor:** Reads and dismisses the explanation.
+1. The user selects *Explain my progress*. The app shows progress and *Cancel*.
+2. The adapter sends only the user's computed volume, frequency, personal records, and primary-muscle set counts, without identifiers.
+3. The app validates the response and shows a dismissible explanation card.
 
-**Alternative flows:**
+**Alternatives.** Cancellation stops the request and leaves the dashboard visible.
 
-- **A1 — User cancels the request (branches from step 2):**
-  1. **Actor:** Taps *Cancel*.
-  2. **System:** Stops the request and keeps the standard dashboard charts visible.
+**Errors.** Explain provider failure, quota exhaustion, or timeout. Keep the charts and history available.
 
-**Exception / error flows:**
-
-- **E1 — Provider failure, timeout, or quota exhaustion (occurs at step 2 or 3):** **System** shows a recoverable notice that AI insights are currently unavailable while keeping all deterministic charts and history usable (`FR-44`).
-
-**Post-condition(s):**  
-The user has viewed the grounded explanation, and no workout record or metric value in the database has been created or modified (`FR-41`).
+**Postcondition.** The user can read the explanation. Workout records and metric values are unchanged.
 
 ---
 
@@ -1269,31 +1098,18 @@ The user has viewed the grounded explanation, and no workout record or metric va
 | **Related Project Plan task(s)** | T-09 |
 | **Related functional requirement(s)** | FR-45, FR-46, NFR-01 |
 
-**Pre-condition(s):**  
-Both users have registered accounts and are signed in (`UC-01`).
+**Precondition.** Both participants have accounts and sign in to act on the request.
 
-**Main success flow:**
+**Main flow**
 
-1. **Actor (UT-01):** Searches for another user's handle/email in the Friends screen and sends a friend request.
-2. **System:** Records a pending friend request between the two accounts.
-3. **Actor (UT-03):** Opens incoming friend requests and selects *Accept* (`FR-45`).
-4. **System:** Marks the friendship as active for both accounts.
+1. The sender looks up a handle or email and sends a request. The system records it as pending.
+2. The recipient accepts the request. The system activates the connection for both accounts.
 
-**Alternative flows:**
+**Alternatives.** Rejection removes the pending request. Either participant can confirm removal of an active connection. Removal immediately ends dependent access in both directions.
 
-- **A1 — Recipient rejects the friend request (branches from step 3):**
-  1. **Actor (UT-03):** Selects *Reject*.
-  2. **System:** Removes the pending request; no friendship is created (`FR-45`).
-- **A2 — Either user removes an active friend connection (branches after step 4):**
-  1. **Actor (UT-01 or UT-03):** Selects *Remove friend* and confirms (`FR-46`).
-  2. **System:** Deletes the active friendship and immediately invalidates all shared workout summaries between the two accounts (`FR-46`).
+**Errors.** Explain a duplicate request or missing target without changing state.
 
-**Exception / error flows:**
-
-- **E1 — Duplicate request or non-existent target user (occurs at step 1):** **System** informs the user that the request cannot be sent and makes no state change.
-
-**Post-condition(s):**  
-The friendship state is accurately recorded, and removing a friendship revokes all dependent share access between the two users.
+**Postcondition.** The saved connection state controls share eligibility.
 
 ---
 
@@ -1308,28 +1124,19 @@ The friendship state is accurately recorded, and removing a friendship revokes a
 | **Related Project Plan task(s)** | T-09 |
 | **Related functional requirement(s)** | FR-47, FR-48, FR-49, NFR-01 |
 
-**Pre-condition(s):**  
-The owner is signed in (`UC-01`), has at least one completed workout (`UC-11`), and has an active friendship (`UC-17`).
+**Precondition.** The signed-in workout owner has a completed workout and an active friend connection.
 
-**Main success flow:**
+**Main flow**
 
-1. **Actor:** Opens a completed workout from history and selects *Share summary*.
-2. **System:** Displays the owner's list of currently connected friends (`FR-47`).
-3. **Actor:** Selects a friend and confirms the share.
-4. **System:** Verifies that the owner owns the workout and that the friendship is active, stores the share permission, and shows the friend in the workout's active-shares list.
+1. The owner opens workout history, selects a workout, and chooses *Share summary*.
+2. The app shows connected friends. The owner selects one and confirms.
+3. The server checks ownership and friendship. The app lists the new active share.
 
-**Alternative flows:**
+**Alternatives.** The owner can revoke an active share. Subsequent reads by that recipient fail.
 
-- **A1 — Owner revokes an active share (branches after step 4):**
-  1. **Actor:** Opens the workout's active-shares list and selects *Revoke* next to the friend (`FR-48`).
-  2. **System:** Marks the share revoked so that any subsequent read attempt by that friend is rejected (`FR-48`, `FR-49`).
+**Errors.** If the friendship ended before confirmation, reject the share and refresh the friend list.
 
-**Exception / error flows:**
-
-- **E1 — Friendship was removed before share confirmation (occurs at step 4):** **System** rejects the share creation and refreshes the friend list.
-
-**Post-condition(s):**  
-An explicit share record is active for the selected friend, or marked revoked so that the friend can no longer read the summary.
+**Postcondition.** The selected account has explicit read permission only while the share and connection remain active.
 
 ---
 
@@ -1344,26 +1151,19 @@ An explicit share record is active for the selected friend, or marked revoked so
 | **Related Project Plan task(s)** | T-09 |
 | **Related functional requirement(s)** | FR-47, FR-48, FR-49, NFR-01 |
 
-**Pre-condition(s):**  
-The recipient is signed in (`UC-01`) and has an active friendship with the owner.
+**Precondition.** The recipient is signed in.
 
-**Main success flow:**
+**Main flow**
 
-1. **Actor:** Opens the *Shared with me* tab and selects a shared workout summary.
-2. **System:** Verifies the recipient's identity token, confirms that an active friendship still exists between the owner and the recipient, and confirms that the specific workout share has not been revoked (`FR-49`, `NFR-01`).
-3. **System:** Returns and displays only the shared workout summary (exercises, sets, volume, and date) without exposing the owner's other workouts, profile settings, or plans.
+1. The recipient opens *Shared with me* and selects a summary.
+2. The server verifies the token, recipient, active friendship, and share.
+3. The app shows the workout date, exercises, sets, and volume.
 
-**Alternative flows:**
+**Alternatives.** With no shares, explain where new summaries will appear.
 
-- **A1 — No summaries are currently shared with the user (branches from step 1):**
-  1. **System:** Displays an empty state explaining that summaries shared by friends will appear here.
+**Errors.** Deny revoked, removed-friend, and third-account access. Return no workout data.
 
-**Exception / error flows:**
-
-- **E1 — Share was revoked, friendship was removed, or request comes from an unauthorized third user (occurs at step 2):** **System** denies access with an authorization error and returns no workout data (`FR-48`, `FR-49`, `NFR-01`).
-
-**Post-condition(s):**  
-The recipient views the summary if and only if both the friendship and the share permission are currently active.
+**Postcondition.** The authorized recipient sees only the permitted summary.
 
 ---
 
@@ -1378,28 +1178,19 @@ The recipient views the summary if and only if both the friendship and the share
 | **Related Project Plan task(s)** | T-10, T-11 |
 | **Related functional requirement(s)** | CON-01, CON-03, CON-04, CON-05, CON-07, NFR-12, PR-01 |
 
-**Pre-condition(s):**  
-The operator has a clean checkout of the repository and the documented toolchain (Docker Compose, .NET SDK, Flutter SDK).
+**Precondition.** The operator has a clean checkout and the documented Docker, .NET, and Flutter toolchain.
 
-**Main success flow:**
+**Main flow**
 
-1. **Actor:** Copies the environment template, supplies configuration values, and starts the pilot stack with Docker Compose (`CON-07`).
-2. **System:** Starts the PostgreSQL container and the ASP.NET Core backend container.
-3. **System:** Applies version-controlled database migrations to the clean PostgreSQL instance (`CON-03`) and exposes the health and OpenAPI endpoints (`CON-04`).
-4. **Actor:** Queries the health endpoint, runs the OpenAPI contract check, and triggers the Android APK build from the accepted git tag (`CON-07`).
-5. **System:** Completes the contract verification and outputs the reproducible Android APK and source archive.
+1. The operator supplies environment settings and starts the PostgreSQL and API containers.
+2. The backend applies migrations. The operator checks health and OpenAPI compatibility.
+3. The operator builds the Android APK and source archive from the accepted tag.
 
-**Alternative flows:**
+**Alternatives.** CI uses a PostgreSQL service and runs lint, migrations, tests, scans, and builds.
 
-- **A1 — Automated execution in CI pipeline (branches from step 1):**
-  1. **System (CI):** Checks out the commit in GitHub Actions, runs lint/format checks, migrates a test PostgreSQL service container, executes unit/integration tests and vulnerability scans, and builds the client and server (`CON-07`, `NFR-12`).
+**Errors.** Halt on migration, contract, or CI failure. Log the failed step and withhold release approval.
 
-**Exception / error flows:**
-
-- **E1 — Migration error, contract mismatch, or failing CI check (occurs at step 3 or 4):** **System** halts the build with a non-zero exit code and logs the failing step; the build is not marked ready for release.
-
-**Post-condition(s):**  
-The PostgreSQL database is migrated, the backend API is running and matches its OpenAPI specification, and the tagged Android APK is built.
+**Postcondition.** The database, API contract, and tagged Android build pass verification.
 
 ---
 
@@ -1414,29 +1205,19 @@ The PostgreSQL database is migrated, the backend API is running and matches its 
 | **Related Project Plan task(s)** | T-10 |
 | **Related functional requirement(s)** | CON-08, NFR-11, FR-09 |
 
-**Pre-condition(s):**  
-The pilot PostgreSQL database is running with the seeded or operational dataset (`UC-20`).
+**Precondition.** The pilot database is running with seed or operational data.
 
-**Main success flow:**
+**Main flow**
 
-1. **Actor:** Executes the documented PostgreSQL backup script against the pilot database (`CON-08`).
-2. **System:** Produces a timestamped backup archive and records its checksum.
-3. **Actor:** Starts an isolated PostgreSQL container and runs the documented restore script using the backup archive.
-4. **System:** Restores the schema and data into the isolated instance, re-applies any post-backup account deletion records (`FR-09`), and reports the elapsed time.
-5. **Actor:** Runs the verification query comparing table row counts and sample records between the source and restored databases.
-6. **System:** Confirms that row counts and sample records match and that total elapsed time is at most 60 minutes (`NFR-11`).
+1. The operator runs the backup script. It produces a timestamped archive and checksum.
+2. The operator restores into isolated PostgreSQL, reapplies later account deletions, and records the elapsed time.
+3. The operator compares row counts and sample records and checks the 60-minute target.
 
-**Alternative flows:**
+**Alternatives.** After host failure, restore the latest verified archive on the replacement database and reconnect the backend.
 
-- **A1 — Restore is executed for actual recovery after a host failure (branches from step 3):**
-  1. **Actor:** Restores the latest verified backup archive onto the replacement pilot database instance and reconnects the backend container.
+**Errors.** Flag checksum, restore, or time-limit failure. Keep the archive and log a defect before relying on the procedure.
 
-**Exception / error flows:**
-
-- **E1 — Checksum mismatch, restore error, or elapsed time exceeds 60 minutes (occurs at step 4 or 6):** **System** flags the restore verification as failed; **Actor** preserves the backup file, logs the defect, and investigates before relying on the procedure (`PR-03`).
-
-**Post-condition(s):**  
-The isolated database matches the source dataset (with any subsequent account deletions enforced) and the measured restore duration is recorded for the Software Test Report.
+**Postcondition.** The restored data matches the expected records after deletions. The test report records the duration.
 
 ---
 
@@ -1448,3 +1229,466 @@ In standard UML, use cases represent interactions between an actor and the **sof
 |---|---|---|---|
 | **T-11: Verification and release readiness** (`WBS-11.1`–`WBS-11.10`) | PR-01, PR-02, PR-03 | UT-04 Project operator / maintainer | The team deploys the candidate via `UC-20`, rehearses recovery via `UC-21`, and executes automated and manual test suites across `UC-01`–`UC-19` (including negative authorization checks for `NFR-01`, offline sync/restart tests for `UC-12`/`NFR-08`, adversarial AI stub tests for `UC-14`–`UC-16`/`NFR-04`, the 10-user load test for `NFR-05`, and the WCAG 2.1 AA accessibility audit for `NFR-07`). Release acceptance (`PR-03`) requires zero open severity-1 or severity-2 defects and zero unreviewed critical/high scan findings. |
 | **T-12: Documentation, demonstration, and presentation** (`WBS-12.1`–`WBS-12.9`) | PR-04, PR-05, PR-06 | UT-04 Project operator / maintainer; UT-05 Project stakeholder / reviewer | The team authors the four course reports, user/administrator guides, and AI-use record (`PR-04`), verified by having a second team member reproduce `UC-20` and `UC-21` solely from the guide. For the live demonstration (`PR-05`), the team loads the deterministic seed dataset (`UC-20`) and walks `UT-05` through the planning–logging–progress cycle (`UC-06`–`UC-13`), a confirmed natural-language workout draft (`UC-14`), and two-user sharing and revocation (`UC-17`–`UC-19`), backed by a screen recording of the same tagged build in case of external network or AI provider outages. |
+
+---
+
+## 4. User Interface Model
+
+The ten representative screens cover the Android pilot's primary workflows. The navigation shell gives signed-in users access to planning, logging, progress, friends, and settings. Related dialogs, tabs, and form states appear under the screen from which the user opens them. The pilot uses English on portrait phones. The primary flows support 200% text scaling, accessible labels, the contrast in NFR-07, and touch targets of at least 48 × 48 dp. Save, synchronization, and error states use visible text. The layout must keep original input and corrective actions accessible at large text sizes.
+
+| Screen ID | Screen name | User story IDs | Project Plan components | Related requirements and use cases |
+|---|---|---|---|---|
+| UI-01 | Account Access | US-02 | Authentication and onboarding UI (WBS-1.2, D-01) | FR-01–FR-03, UC-01 |
+| UI-02 | First-Time Onboarding | US-02, US-05 | Authentication and onboarding UI, goal and preference management (WBS-1.2, WBS-2.1, D-01) | FR-04, FR-05, FR-11, UC-02 |
+| UI-03 | Profile, Goals, and Settings | US-02, US-05, US-15, US-24, US-25 | Authentication and onboarding UI, goal and preference management, local drafts and queue, AI planning UI (WBS-1.2, WBS-2.1, WBS-6.1, WBS-8.5, D-01, D-04, D-05) | FR-06–FR-12, FR-37, FR-38, FR-42–FR-44, UC-03–UC-06, UC-15 |
+| UI-04 | Program Editor | US-07, US-09, US-24, US-25 | Catalogue and template APIs, program editor, AI planning UI (WBS-3.2, WBS-3.4, WBS-8.5, D-02, D-05) | FR-13–FR-17, FR-37–FR-40, FR-42–FR-44, UC-07, UC-08, UC-15 |
+| UI-05 | Training Calendar | US-10 | Calendar UI, reminder jobs and FCM delivery (WBS-4.1, WBS-4.3, D-03) | FR-17–FR-21, UC-09, UC-10 |
+| UI-06 | Workout Logger | US-13, US-15, US-17 | Workout logging UI, local drafts and queue, client synchronization (WBS-5.1, WBS-6.1, WBS-6.3, D-04) | FR-17, FR-22–FR-28, UC-11, UC-12 |
+| UI-07 | Workout History | US-13, US-20, US-27 | Workout logging UI, history and progress UI, friend and sharing UI (WBS-5.1, WBS-7.3, WBS-9.2, D-04, D-06, D-07) | FR-23, FR-29, FR-47, FR-48, UC-11, UC-13, UC-18 |
+| UI-08 | Progress Dashboard | US-01, US-20, US-24 | Navigation shell, history and progress UI, AI insights UI (WBS-1.1, WBS-7.3, WBS-8.5, D-01, D-05, D-06) | FR-30–FR-35, FR-41–FR-44, UC-13, UC-16 |
+| UI-09 | AI Workout Draft Review | US-22, US-23 | Workout logging service and AI draft review UI (WBS-8.2, WBS-8.3, D-05) | FR-36, FR-37, FR-42–FR-44, UC-14 |
+| UI-10 | Friends and Shared Summaries | US-27 | Friend and sharing UI (WBS-9.2, D-07) | FR-45–FR-49, UC-17–UC-19 |
+
+### 4.1 UI-01 — Account Access
+
+<!-- Mock-up slot for UI-01 -->
+
+Prospective and returning users reach Account Access at launch when they have no active session. The email and password fields support both sign-in and registration. *Continue with Google* opens the provider's sign-in flow. Show a loading state while the provider responds and a corrective message for invalid input or failed authentication. Successful sign-in opens Onboarding for a first-time user and the dashboard for a returning user who has completed onboarding.
+
+### 4.2 UI-02 — First-Time Onboarding
+
+<!-- Mock-up slot for UI-02 -->
+
+New users enter a display name and timezone. They can also enter goals, experience level, and available equipment. The medical disclaimer and its acknowledgement appear before *Finish*. If a required field is missing or the disclaimer is unacknowledged, identify what remains and keep the entered values. After a successful save, open the dashboard. Users can later change their profile and preferences from Settings.
+
+### 4.3 UI-03 — Profile, Goals, and Settings
+
+<!-- Mock-up slot for UI-03 -->
+
+Signed-in users open Settings from the navigation shell. The profile section edits display name, notes, and timezone. The goals and preferences sections manage personal goals, experience, equipment, notifications, and privacy. An AI goal proposal uses the same goal fields and requires explicit acceptance. Logout warns users of the pending-item count and offers *Sync first* when online, *Log out anyway*, and *Cancel*. Account deletion has a separate reconfirmation step. Confirmed logout or deletion returns to Account Access.
+
+### 4.4 UI-04 — Program Editor
+
+<!-- Mock-up slot for UI-04 -->
+
+Signed-in users open the editor from planning to create a program, copy a template, or edit a saved program. The catalogue picker filters exercises by primary muscle. Each program row shows its exercise, sets, repetitions, and target load. Display invalid fields beside the relevant row. Saving an edit creates a new version. Users can select a saved version from the Calendar or Workout Logger. An AI program proposal opens in an editable review state with the medical disclaimer above acceptance. Rejection or generation failure leaves manual editing available.
+
+### 4.5 UI-05 — Training Calendar
+
+<!-- Mock-up slot for UI-05 -->
+
+Signed-in users open Calendar from planning and switch between week and month views. They select a date to schedule a session and may attach a saved program. The session form shows local date and time and a reminder lead time that defaults to 30 minutes. Selecting a session opens controls to move or cancel it. Successful changes refresh both views. Validation or retrieval errors give a recovery action. The calendar remains the record of scheduled sessions if a push reminder fails.
+
+### 4.6 UI-06 — Workout Logger
+
+<!-- Mock-up slot for UI-06 -->
+
+Users open the logger to record a live or completed session, optionally using a saved program. The same set-entry form supports both modes and opens from History for edits. It shows exercise, repetitions, and external load in kilograms where applicable. The form preserves input when validation fails. Confirmed saves open workout details. Offline saves display *Saved on device*. A failed replay keeps the change queued and offers *Retry now*. The screen distinguishes local saves from server acknowledgement.
+
+### 4.7 UI-07 — Workout History
+
+<!-- Mock-up slot for UI-07 -->
+
+Signed-in users browse their records by period. Selecting a workout opens its date, exercise and set details, and any linked program version. The owner can edit, confirm deletion, share the completed summary, or revoke an active share. The share dialog lists current connected friends. An empty history offers a path to the logger. The screen labels cached results when offline and offers *Retry* when retrieval fails and no cached result exists.
+
+### 4.8 UI-08 — Progress Dashboard
+
+<!-- Mock-up slot for UI-08 -->
+
+The dashboard is the signed-in landing screen after onboarding. For the selected period, show at least two charts of server-computed data. Training volume and primary-muscle set counts are representative chart choices. Users can inspect session frequency and exercise records or open History for the underlying workouts. Empty periods show an explicit empty state. *Explain my progress* opens a cancellable AI request. The existing charts stay available during the request and after a failure.
+
+### 4.9 UI-09 — AI Workout Draft Review
+
+<!-- Mock-up slot for UI-09 -->
+
+Users open AI Workout Logging from the logger and enter workout notes. *Generate draft* starts a cancellable request. Review shows the original note and the validated draft in the same view. Users can adjust mapped exercises, sets, repetitions, and load before selecting *Confirm workout*. Confirmation uses the normal workout save path and opens the result. Discard, cancellation, and failure preserve the note. Failure offers a direct route to manual logging.
+
+### 4.10 UI-10 — Friends and Shared Summaries
+
+<!-- Mock-up slot for UI-10 -->
+
+Signed-in users can search by handle or email, send a request, accept or reject incoming requests, and remove an active connection. Pending requests are distinct from accepted connections. *Shared with me* lists active summaries and opens a read-only view of their date, exercises, sets, and volume. An empty list says where new shares will appear. A revoked share or removed friendship makes the summary unavailable on the next access. The owner grants and revokes specific shares from Workout History.
+
+---
+
+## 5. Flow Diagrams
+
+### 5.1 General Data Model
+
+The entity–relationship diagram models PostgreSQL records in the pilot. It names logical keys and attributes. Migrations define the physical tables, types, and indexes. `PK` identifies a primary key, `FK` identifies a foreign key, and `UK` identifies a unique key. A circle marks an optional relationship, a bar marks one record, and a crow's foot marks many records.
+
+```mermaid
+erDiagram
+    ACCOUNT ||--o| PROFILE : configures
+    ACCOUNT ||--o{ GOAL : owns
+    ACCOUNT ||--o{ DEVICE_TOKEN : registers
+    ACCOUNT ||--o{ PROGRAM : owns
+    PROGRAM ||--|{ PROGRAM_VERSION : keeps
+    PROGRAM_VERSION ||--|{ PROGRAM_ENTRY : contains
+    EXERCISE ||--o{ PROGRAM_ENTRY : identifies
+    PROGRAM_TEMPLATE ||--|{ TEMPLATE_ENTRY : contains
+    EXERCISE ||--o{ TEMPLATE_ENTRY : identifies
+    ACCOUNT ||--o{ PLANNED_SESSION : schedules
+    PROGRAM_VERSION o|--o{ PLANNED_SESSION : supplies
+    PLANNED_SESSION ||--o{ REMINDER_ATTEMPT : triggers
+    ACCOUNT ||--o{ WORKOUT : records
+    PROGRAM_VERSION o|--o{ WORKOUT : supplies
+    WORKOUT ||--|{ WORKOUT_SET : contains
+    EXERCISE ||--o{ WORKOUT_SET : identifies
+    ACCOUNT ||--o{ SYNC_RECEIPT : owns
+    ACCOUNT ||--o{ FRIEND_CONNECTION : requests
+    ACCOUNT ||--o{ FRIEND_CONNECTION : receives
+    ACCOUNT ||--o{ WORKOUT_SHARE : receives
+    FRIEND_CONNECTION ||--o{ WORKOUT_SHARE : permits
+    WORKOUT ||--o{ WORKOUT_SHARE : scopes
+
+    ACCOUNT {
+        id account_id PK
+        string firebase_uid UK
+    }
+    PROFILE {
+        id account_id PK, FK
+        string display_name
+        string handle "optional lookup value"
+        string bio_notes "optional"
+        string display_timezone
+        string experience_level
+        list available_equipment
+        boolean reminders_enabled
+        data privacy_preferences
+        instant disclaimer_acknowledged_at
+    }
+    GOAL {
+        id goal_id PK
+        id account_id FK
+        string title
+        string description
+    }
+    DEVICE_TOKEN {
+        id device_token_id PK
+        id account_id FK
+        string fcm_token
+    }
+    EXERCISE {
+        id exercise_id PK
+        string name
+        string primary_muscle
+        string category
+        string required_equipment
+    }
+    PROGRAM_TEMPLATE {
+        id template_id PK
+        string name
+    }
+    TEMPLATE_ENTRY {
+        id entry_id PK
+        id template_id FK
+        id exercise_id FK
+        int set_count
+        int repetitions
+        decimal target_load_kg
+    }
+    PROGRAM {
+        id program_id PK
+        id owner_id FK
+    }
+    PROGRAM_VERSION {
+        id version_id PK
+        id program_id FK
+        int version_number
+        string name
+    }
+    PROGRAM_ENTRY {
+        id entry_id PK
+        id version_id FK
+        id exercise_id FK
+        int set_count
+        int repetitions
+        decimal target_load_kg
+    }
+    PLANNED_SESSION {
+        id session_id PK
+        id owner_id FK
+        id version_id FK "optional"
+        instant start_utc
+        string scheduled_timezone
+        int reminder_lead_minutes
+        string status
+    }
+    REMINDER_ATTEMPT {
+        id attempt_id PK
+        id session_id FK
+        instant attempted_at_utc
+        string outcome
+    }
+    WORKOUT {
+        id workout_id PK
+        id owner_id FK
+        id version_id FK "optional"
+        instant workout_time_utc
+    }
+    WORKOUT_SET {
+        id set_id PK
+        id workout_id FK
+        id exercise_id FK
+        int repetitions
+        decimal external_load_kg
+    }
+    SYNC_RECEIPT {
+        id operation_id PK
+        id account_id FK
+        data acknowledgement
+    }
+    FRIEND_CONNECTION {
+        id connection_id PK
+        id requester_id FK
+        id recipient_id FK
+        string status
+    }
+    WORKOUT_SHARE {
+        id share_id PK
+        id connection_id FK
+        id workout_id FK
+        id recipient_id FK
+        string status
+    }
+```
+
+| Entity or group | Purpose and relationship rules |
+|---|---|
+| Account, Profile, Goal, Device Token | Each profile uses its account key and is optional until onboarding. An account can have zero or more goals and registered FCM tokens. Firebase holds credentials. The account's unique Firebase UID associates verified identity with application records. |
+| Exercise, Program Template, Template Entry | Exercises provide a reviewed catalogue key, primary muscle, category, and equipment for selection, validation, and metrics. Each seeded template has one or more entries. Every entry references exactly one exercise. A catalogue exercise can appear in any number of entries or sets. |
+| Program, Program Version, Program Entry | Each saved program belongs to one owner and has at least one version. Each version has one or more entries with set count, repetitions, and target load. Editing creates a new version with its own entries. Copying a template creates a user-owned program. |
+| Planned Session, Reminder Attempt | Each planned session belongs to one account and may reference one saved version owned by that account. It records UTC start, scheduling timezone, lead time, and status. It can have zero or more reminder attempts with outcomes. |
+| Workout, Workout Set | Each completed workout belongs to one account and contains one or more sets. Each set references one catalogue exercise. A workout may reference a single version of an owned program. Older versions remain available to explain old workout entries. |
+| Sync Receipt | The account and unique operation ID identify an accepted queued write. The recorded acknowledgement lets the server respond to replay without applying the change again. The receipt can identify a delete even after the workout record is gone. |
+| Friend Connection, Workout Share | Each connection has a requester and recipient from different accounts. A pending request must be accepted to enable sharing. Each share references one completed workout, one connection, and one recipient who is the other participant in the connection. A connection or workout can have zero or more shares. A shared read requires both an active share and an active connection. |
+
+Workout sets are the source for progress calculations. Editing or deleting a workout changes the affected metrics. Account deletion removes dependent live records and clears the account's device storage. Restoring an older backup requires reapplying subsequent account deletions before reopening the service. On Android, user-scoped Drift/SQLite records hold workout drafts, pending writes, and cached history. A confirmed AI workout can follow the same offline path as a manual workout. AI proposals and progress explanations have no domain entity in this model.
+
+### 5.2 Important Data Considerations
+
+| Interface or data exchange | Format or mechanism | Reason for choice | Validation or compatibility constraints |
+|---|---|---|---|
+| Android ↔ backend | Asynchronous REST requests with JSON over HTTPS. OpenAPI documents the endpoints. | Flutter can keep the current screen responsive during saves, reads, and retries. The API contract is testable. | Validate JSON fields, references, ownership, and ranges. Return actionable errors. Use TLS outside the developer machine. |
+| Android and backend ↔ Firebase Authentication | Google or email/password authentication, Firebase ID tokens, and App Check attestation. | Firebase handles identity. The server derives account identity from the verified token. | Check token validity and expiry on protected operations. Check record ownership separately. Keep credentials out of application records and logs. |
+| Calendar and API | UTC timestamps and an IANA timezone identifier. | UTC preserves the instant across devices. The display timezone determines the local date and time. | Apply TZ-1–TZ-4 when converting a schedule. A display timezone change does not rewrite its UTC value. Recheck cancellation, time, and preference before reminder dispatch. |
+| Workout and program forms ↔ API | Structured exercise and set fields, catalogue and version IDs, and normalized kilograms for external load. | Shared units and references let validated forms, stored records, and metrics agree. | Require positive repetitions and program set counts, non-negative external loads, and valid references. Bodyweight exercises contribute repetitions and no training volume. |
+| Android ↔ Drift/SQLite ↔ backend | Account-scoped local drafts and an ordered queue of create, update, or delete operations with client-generated IDs. | Keeps workout entry usable offline and makes replay safe after restart or a lost response. | Send operations in creation order. Acknowledge only applied or previously accepted operations. Retry transient errors up to five times with exponential backoff. Accepted edits replace the stored record in server acceptance order. |
+| Backend ↔ AI provider | Adapter calls with task-specific inputs and structured JSON responses. | A common validation boundary supports the provider and test stub. | Send only necessary current-user data without direct identifiers. Validate response schema, catalogue IDs, units, and values. Cancel or time out requests as specified in FR-42–FR-44. Persist only explicitly confirmed changes. |
+| Backend ↔ FCM ↔ Android | Registered device token, push payload, and dispatch result. | The Android device can receive a reminder when the app is in the background. | Use the owning user's device token. Base dispatch on the current UTC start and lead time. A failed delivery leaves the calendar entry intact. |
+| PostgreSQL backup ↔ isolated restore | Documented archive, checksum, and restore verification. | The operator can rehearse recovery and verify restored data. | Verify checksum, sample records, row counts, and the 60-minute objective. Reapply post-backup deletions before reopening service. |
+
+The Android client distinguishes a successful server write from a durable local save. A retry uses the same operation ID if an acknowledgement is lost. This distinction also applies to history. The client can display labelled cached history, while the backend calculates the authoritative metrics from its current workout records. Provider credentials remain on the backend, and routine logs exclude private workout data.
+
+### 5.3 Data Flow Diagrams
+
+The runtime boundary includes the Android app and backend. The diagrams use rectangles for external entities, rounded boxes for processes, and cylinders for stores. Arrows name the data exchanged. D1–D6 and D8 are logical groups in PostgreSQL. D7 is device storage. The operator's backup and restore exchange is described in §5.2 and UC-21.
+
+#### 5.3.1 Level 0
+
+```mermaid
+flowchart LR
+    U["E1 GymTracker user"]
+    F["E2 Friend account"]
+    I["E3 Identity provider"]
+    N["E4 Push service"]
+    A["E5 AI provider"]
+    S("0 GymTracker")
+
+    U -->|Access and account requests| S
+    U -->|Goals, preferences and program requests| S
+    U -->|Schedule requests and device registration| S
+    U -->|Workout changes and sync requests| S
+    U -->|History and progress queries| S
+    U -->|AI requests or cancellation| S
+    U -->|Friend and sharing actions| S
+    S -->|Sign-in and account results| U
+    S -->|Goals, preferences and program results| U
+    S -->|Calendar results and reminder notices| U
+    S -->|Workout results and sync status| U
+    S -->|History and computed metrics| U
+    S -->|Review content or AI error| U
+    S -->|Connection and share results| U
+    F -->|Connection actions and shared-read requests| S
+    S -->|Connection status and permitted summaries| F
+    S -->|Authentication and identity deletion requests| I
+    I -->|Identity tokens and provider results| S
+    S -->|Reminder dispatch payload| N
+    N -->|Dispatch status and incoming push| S
+    S -->|Minimized request data| A
+    A -->|Structured response or provider error| S
+```
+
+E1 covers prospective and signed-in users. E2 is a separate account in a friendship interaction. It can take the E1 role when acting on its own records. E3 issues identity tokens and responds to identity deletion requests. E4 carries registered-device reminders and provides dispatch status. E5 receives a task-specific request and returns a proposal, explanation, or error. The seven E1 request and response pairs appear under the same names at Level 1.
+
+#### 5.3.2 Level 1
+
+```mermaid
+flowchart LR
+    U["E1 GymTracker user"]
+    F["E2 Friend account"]
+    I["E3 Identity provider"]
+    N["E4 Push service"]
+    A["E5 AI provider"]
+
+    subgraph System["GymTracker runtime"]
+        P1("1.0 Manage access and account")
+        P2("2.0 Manage goals and programs")
+        P3("3.0 Schedule sessions and reminders")
+        P4("4.0 Record workouts and synchronize")
+        P5("5.0 Serve history and progress")
+        P6("6.0 Generate AI assistance")
+        P7("7.0 Manage connections and shares")
+        D1[("D1 Accounts, goals and preferences")]
+        D2[("D2 Catalogue and templates")]
+        D3[("D3 Programs and versions")]
+        D4[("D4 Sessions and reminder attempts")]
+        D5[("D5 Workouts and sets")]
+        D6[("D6 Connections and shares")]
+        D7[("D7 Device drafts, queue and history cache")]
+        D8[("D8 Sync receipts")]
+    end
+
+    U -->|Access and account requests| P1
+    P1 -->|Sign-in and account results| U
+    P1 -->|Authentication and identity deletion requests| I
+    I -->|Identity tokens and provider results| P1
+    D1 -->|Account and profile details| P1
+    P1 -->|Account and profile changes| D1
+    D7 -->|Pending item count| P1
+    P1 -->|Local account purge| D7
+
+    U -->|Goals, preferences and program requests| P2
+    P2 -->|Goals, preferences and program results| U
+    D1 -->|Saved goals and preferences| P2
+    P2 -->|Goal and preference changes| D1
+    D2 -->|Exercises and templates| P2
+    D3 -->|Saved programs and versions| P2
+    P2 -->|Program and version changes| D3
+
+    U -->|Schedule requests and device registration| P3
+    P3 -->|Calendar results and reminder notices| U
+    P3 -->|Reminder dispatch payload| N
+    N -->|Dispatch status and incoming push| P3
+    D1 -->|Timezone, notification settings and tokens| P3
+    P3 -->|Device token changes| D1
+    D3 -->|Eligible program version| P3
+    D4 -->|Session state and due reminders| P3
+    P3 -->|Session changes and reminder outcomes| D4
+
+    U -->|Workout changes and sync requests| P4
+    P4 -->|Workout results and sync status| U
+    D2 -->|Catalogue rules| P4
+    D3 -->|Owned program version| P4
+    D5 -->|Existing workout data| P4
+    P4 -->|Accepted workout changes| D5
+    D7 -->|Saved drafts and pending operations| P4
+    P4 -->|Draft, queue and status updates| D7
+    D8 -->|Prior acknowledgements| P4
+    P4 -->|Accepted operation receipts| D8
+
+    U -->|History and progress queries| P5
+    P5 -->|History and computed metrics| U
+    D5 -->|Owned workout and set data| P5
+    D2 -->|Exercise categories and muscles| P5
+    D3 -->|Historical version details| P5
+    D7 -->|Cached history| P5
+    P5 -->|Refreshed history cache| D7
+    P6 -->|Current user metric query| P5
+    P5 -->|Computed metrics for explanation| P6
+
+    U -->|AI requests or cancellation| P6
+    P6 -->|Review content or AI error| U
+    D1 -->|Current goals, experience, equipment and relevant preferences| P6
+    D2 -->|Reviewed exercises and validation rules| P6
+    P6 -->|Minimized request data| A
+    A -->|Structured response or provider error| P6
+
+    U -->|Friend and sharing actions| P7
+    P7 -->|Connection and share results| U
+    F -->|Connection actions and shared-read requests| P7
+    P7 -->|Connection status and permitted summaries| F
+    D1 -->|Account lookup data| P7
+    D5 -->|Completed workout summary data| P7
+    D6 -->|Connection and share state| P7
+    P7 -->|Connection and share changes| D6
+```
+
+| Process | Data and responsibility |
+|---|---|
+| 1.0 Manage access and account | Exchanges identity data with E3, updates D1, and checks or clears D7 during logout or deletion. Account deletion removes dependent PostgreSQL records through the relationships in §5.1. |
+| 2.0 Manage goals and programs | Reads and writes goals and preferences in D1. Uses reviewed options from D2 and stores a new version in D3 when a program changes. Explicitly accepted AI goals and programs arrive as ordinary save requests from E1. |
+| 3.0 Schedule sessions and reminders | Reads preferences, timezone, and device tokens from D1 and program version data from D3. Updates D4 with planning changes and reminder outcomes. Sends eligible reminders to E4 and presents incoming notices in the app. |
+| 4.0 Record workouts and synchronize | Checks D2, D3, and ownership before writing D5. Uses D7 to preserve offline edits and D8 to acknowledge repeated operations. Confirmation of an AI workout enters this process as a workout change from E1. |
+| 5.0 Serve history and progress | Combines D5 records with D2 exercise categories and D3 historical versions. It uses D7 for cached history and supplies 6.0 with the current user's computed metrics on request. |
+| 6.0 Generate AI assistance | Reads only the planning context, catalogue rules, or computed metrics required for the selected task from D1, D2, and 5.0. It sends minimized data to E5 and returns review content or an error to E1. |
+| 7.0 Manage connections and shares | Finds the target account in D1 and checks D6 before returning a summary from D5. Updates D6 on request, acceptance, rejection, removal, sharing, and revocation. |
+
+#### 5.3.3 Level 2
+
+##### 5.3.3.1 Workout recording and synchronization (4.0)
+
+```mermaid
+flowchart LR
+    U["E1 GymTracker user"]
+    D2[("D2 Catalogue and templates")]
+    D3[("D3 Programs and versions")]
+    D5[("D5 Workouts and sets")]
+    D7[("D7 Device drafts, queue and history cache")]
+    D8[("D8 Sync receipts")]
+    P41("4.1 Receive workout change")
+    P42("4.2 Manage local draft and replay")
+    P43("4.3 Verify and apply workout change")
+    P44("4.4 Report workout and sync outcome")
+
+    U -->|Workout changes and sync requests| P41
+    P41 -->|Online workout change| P43
+    P41 -->|Offline change or replay request| P42
+    D7 -->|Saved drafts and pending operations| P42
+    P42 -->|Draft, queue and status updates| D7
+    P42 -->|Next queued change with operation ID| P43
+    D2 -->|Catalogue rules| P43
+    D3 -->|Owned program version| P43
+    D5 -->|Existing workout data| P43
+    D8 -->|Prior acknowledgements| P43
+    P43 -->|Accepted workout changes| D5
+    P43 -->|Accepted operation receipts| D8
+    P43 -->|Replay acknowledgement or failure| P42
+    P43 -->|Online result or validation error| P44
+    P42 -->|Local save or replay outcome| P44
+    P44 -->|Workout results and sync status| U
+```
+
+Process 4.1 receives a manual or confirmed AI workout change or a replay request. Process 4.2 persists local changes and sends the next queued operation when the server is reachable. Process 4.3 validates ownership, units, and references. It commits accepted changes with the operation receipt when applicable. A duplicate returns the prior acknowledgement. Process 4.2 marks successful operations complete and keeps transient failures queued for retry. Process 4.4 reports validation errors or the save and sync state. E1 and stores D2, D3, D5, D7, and D8 retain the named flows of 4.0.
+
+##### 5.3.3.2 AI assistance (6.0)
+
+```mermaid
+flowchart LR
+    U["E1 GymTracker user"]
+    A["E5 AI provider"]
+    D1[("D1 Accounts, goals and preferences")]
+    D2[("D2 Catalogue and templates")]
+    P5("5.0 Serve history and progress")
+    P61("6.1 Prepare task context")
+    P62("6.2 Request provider response")
+    P63("6.3 Validate structured output")
+    P64("6.4 Present review or fallback")
+
+    U -->|AI requests or cancellation| P61
+    D1 -->|Current goals, experience, equipment and relevant preferences| P61
+    P61 -->|Current user metric query| P5
+    P5 -->|Computed metrics for explanation| P61
+    P61 -->|Task context or cancellation signal| P62
+    P62 -->|Minimized request data| A
+    A -->|Structured response or provider error| P62
+    P62 -->|Structured candidate response| P63
+    P62 -->|Progress, cancellation or provider failure status| P64
+    D2 -->|Reviewed exercises and validation rules| P63
+    P63 -->|Validated content or validation error| P64
+    P61 -->|Original input for review or fallback| P64
+    P64 -->|Review content or AI error| U
+```
+
+Process 6.1 prepares workout text, planning context, or computed metrics for the selected task. Process 6.2 calls the provider adapter, tracks progress, and handles cancellation, the 30-second timeout, and quota or provider failure. Process 6.3 checks the response schema and the task's catalogue, unit, equipment, and value rules. Process 6.4 shows the validated result or an explanation with a manual path. It retains original input during review or recovery. Only a separate save from E1 can persist an accepted proposal in 2.0 or 4.0. E1, E5, D1, D2, and process 5.0 retain the named flows of 6.0.
