@@ -278,6 +278,8 @@ The preview never saves a workout. Let the user review and edit it first. To sav
 
 The three planning endpoints require authentication and accept an empty body. Save a primary goal in the profile before requesting a goal suggestion. Program proposals also require an experience level. Progress insights compare sessions, resistance volume, and bodyweight repetitions across the latest 30 days and the preceding 30 days. They require at least one workout in those 60 days.
 
+Program proposals use bodyweight exercises and catalogue equipment listed in `availableEquipment` (for example, `Barbell, dumbbells`). Equipment names are matched case-insensitively. `Full Gym` enables all catalogue equipment. If the profile lists no recognized equipment, only bodyweight exercises are used. A provider proposal that requires unavailable equipment returns `422` with `SchemaValidationFailed`.
+
 Each response has `proposal`, `requiresUserConfirmation`, `persisted` (always `false`), `provider`, `modelId`, and `latencyMs`. The proposal shape depends on the endpoint.
 
 | Endpoint | Proposal fields | Review and save |
