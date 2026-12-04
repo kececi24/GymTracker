@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080810">
+  <meta name="description" content="Explore the real GymTracker app screens for workouts, body measurements, and progress tracking.">
+  <title>GymTracker — Today's lifts. Tomorrow's progress.</title>
+  <script>try { document.documentElement.dataset.theme = localStorage.getItem('gymtracker-theme') === 'light' ? 'light' : 'dark'; } catch { document.documentElement.dataset.theme = 'dark'; }</script>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="showcase.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content" data-i18n="skip">Skip to main content</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./index.html" aria-label="Reload GymTracker home" data-i18n-aria="reloadHome" data-reload-home>
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M5 11v10m4-14v18m14-18v18m4-14v10M9 16h14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></span>
+        <span>Gym<span>Tracker</span></span>
+      </a>
+      <nav class="navigation" id="main-navigation" aria-label="Main navigation" data-i18n-aria="mainNavigation" data-navigation>
+        <a href="#personalization" data-i18n="navFeatures">Personalization</a>
+        <a href="#progress" data-i18n="navHow">Progress</a>
+        <a href="#workout" data-i18n="navPreview">Workout</a>
+        <a class="button button-small" href="#get-started" data-i18n="navStart">About the app</a>
+      </nav>
+      <button class="menu-toggle" type="button" aria-label="Open navigation menu" aria-controls="main-navigation" aria-expanded="false" data-menu-toggle><span></span><span></span><span></span></button>
+      <div class="header-actions">
+        <button class="theme-toggle" type="button" role="switch" aria-checked="false" aria-label="Light mode" data-theme-toggle>
+          <svg class="sun-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+          <svg class="moon-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.5A8.5 8.5 0 0 1 8.5 3.8 8.5 8.5 0 1 0 20.2 15.5Z"/></svg>
+          <span data-theme-label>Light mode</span>
+        </button>
+        <button class="language-toggle" type="button" aria-label="Switch to Turkish" data-language-toggle><span data-language-label>TR</span></button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <section class="hero showcase-hero" id="top" aria-labelledby="hero-title">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <h1 id="hero-title"><span data-i18n="heroLead">Today's lifts.</span> <span data-i18n="heroAccent">Tomorrow's progress.</span></h1>
+          <p class="hero-description" data-i18n="heroDescription">Your workout, weekly muscle focus, and progress sit together in one place. See the actual GymTracker screens below.</p>
+          <div class="hero-actions">
+            <a class="button button-primary" href="#screens" data-i18n="heroPrimary">Explore the screens</a>
+            <a class="button button-secondary" href="#progress" data-i18n="heroSecondary">See progress</a>
+          </div>
+          <p class="hero-note"><span class="check" aria-hidden="true">✓</span> <span data-i18n="heroNote">Captured from the Flutter app · demo data</span></p>
+        </div>
+        <figure class="screen-stage" id="screens">
+          <div class="phone-frame hero-phone"><img src="assets/app-home.png" data-dark-src="assets/app-home.png" data-light-src="assets/app-home-light.png" width="390" height="844" alt="GymTracker home screen with today's lifts and muscle focus" data-i18n-alt="homeAlt"></div>
+          <figcaption><strong data-i18n="homeCaptionTitle">HOME</strong><span data-i18n="homeCaptionText">Today's lifts, weekly activity, muscle focus.</span></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="screen-section personalization-section" id="personalization" aria-labelledby="personalization-title">
+      <div class="container personalization-inner">
+        <div class="screen-copy">
+          <p class="section-kicker" data-i18n="featuresKicker">PERSONALIZATION</p>
+          <h2 id="personalization-title" data-i18n="featuresTitle">Adjust your body measurements.</h2>
+          <p data-i18n="featuresDescription">Adjust measurements such as arms, chest, and height. You can upload progress photos to compare changes over time; creating a personalized 3D avatar from photos is planned.</p>
+          <ul class="detail-list">
+            <li data-i18n="personalPointOne">Adjust body measurements</li>
+            <li data-i18n="personalPointTwo">Upload photos for progress comparisons</li>
+            <li data-i18n="personalPointThree">Create a personal 3D avatar from photos — planned</li>
+          </ul>
+          <span class="status-note" data-i18n="personalStatus">PHOTO-BASED 3D AVATAR · PLANNED</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen-section workout-section" id="workout" aria-labelledby="workout-title">
+      <div class="container screen-grid">
+        <div class="screen-copy">
+          <p class="section-kicker" data-i18n="workoutKicker">WORKOUT LOGGING</p>
+          <h2 id="workout-title" data-i18n="workoutTitle">Every set has its place.</h2>
+          <p data-i18n="workoutText">Follow your session timer and planned duration while each exercise keeps its weight, reps, and completed sets in view.</p>
+          <ul class="detail-list">
+            <li data-i18n="workoutPointOne">Track the session timer</li>
+            <li data-i18n="workoutPointTwo">Review weight and reps for each set</li>
+            <li data-i18n="workoutPointThree">Mark sets as you complete them</li>
+          </ul>
+        </div>
+        <figure class="screen-figure"><div class="phone-frame"><img src="assets/app-workout.png" data-dark-src="assets/app-workout.png" data-light-src="assets/app-workout-light.png" width="390" height="844" loading="lazy" alt="GymTracker workout screen with a timer and exercise sets" data-i18n-alt="workoutAlt"></div><figcaption data-i18n="workoutCaption">Workout screen in the current app build · demo data</figcaption></figure>
+      </div>
+    </section>
+
+    <section class="screen-section progress-section" id="progress" aria-labelledby="progress-title">
+      <div class="container screen-grid reverse">
+        <figure class="screen-figure"><div class="phone-frame"><img src="assets/app-progress.png" data-dark-src="assets/app-progress.png" data-light-src="assets/app-progress-light.png" width="390" height="844" loading="lazy" alt="GymTracker progress screen with muscle volume radar and exercise charts" data-i18n-alt="progressAlt"></div><figcaption data-i18n="progressCaption">Progress screen in the current app build · demo data</figcaption></figure>
+        <div class="screen-copy">
+          <p class="section-kicker" data-i18n="flowKicker">PROGRESS TRACKING</p>
+          <h2 id="progress-title" data-i18n="flowTitle">See the work behind the numbers.</h2>
+          <p data-i18n="flowText">Review muscle group volume and individual lift trends in the same view. The sample screen follows eight weeks of Bench Press and Deadlift progress.</p>
+          <ul class="detail-list">
+            <li data-i18n="progressPointOne">Muscle group volume at a glance</li>
+            <li data-i18n="progressPointTwo">Exercise-specific trend charts</li>
+            <li data-i18n="progressPointThree">An eight-week view of improvement</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="closing showcase-closing" id="get-started" aria-labelledby="closing-title">
+      <div class="container closing-inner">
+        <div><p class="section-kicker" data-i18n="closingKicker">GYMTRACKER</p><h2 id="closing-title" data-i18n="closingTitle">Plan the session. Log the work. Understand the progress.</h2><p data-i18n="closingText">These screens come from the current Flutter project. Photo-based 3D avatar creation remains a planned feature.</p></div>
+        <a class="button button-primary" href="#screens" data-i18n="closingButton">Back to the app screens</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer"><div class="container footer-inner"><a class="brand" href="#top" aria-label="GymTracker home" data-i18n-aria="brandHome"><span class="brand-mark small" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M5 11v10m4-14v18m14-18v18m4-14v10M9 16h14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></span><span>Gym<span>Tracker</span></span></a><p data-i18n="footerTagline">Plan your training. Track your effort.</p><small data-i18n="footerNote">Fitness planning and workout tracking</small></div></footer>
+</body>
+</html>
