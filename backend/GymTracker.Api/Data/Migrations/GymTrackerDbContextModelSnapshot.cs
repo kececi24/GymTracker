@@ -248,6 +248,50 @@ namespace GymTracker.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("GymTracker.Api.Data.JointWorkoutInvitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("InviteeUid")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("invitee_uid");
+
+                    b.Property<DateTimeOffset?>("RespondedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("responded_at_utc");
+
+                    b.Property<Guid>("ScheduledSessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scheduled_session_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InviteeUid", "CreatedAtUtc");
+
+                    b.HasIndex("ScheduledSessionId", "InviteeUid")
+                        .IsUnique();
+
+                    b.ToTable("joint_workout_invitations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_joint_workout_invitations_status", "status IN ('pending', 'accepted', 'declined')");
+                        });
+                });
+
             modelBuilder.Entity("GymTracker.Api.Data.ProgramTemplate", b =>
                 {
                     b.Property<string>("Id")
@@ -829,6 +873,21 @@ namespace GymTracker.Api.Data.Migrations
 
                             t.HasCheckConstraint("ck_workout_sets_repetitions", "repetitions BETWEEN 1 AND 500");
                         });
+                });
+
+            modelBuilder.Entity("GymTracker.Api.Data.JointWorkoutInvitation", b =>
+                {
+                    b.HasOne("GymTracker.Api.Data.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("InviteeUid")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GymTracker.Api.Data.ScheduledSession", null)
+                        .WithMany()
+                        .HasForeignKey("ScheduledSessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("GymTracker.Api.Data.ProgramTemplateExercise", b =>

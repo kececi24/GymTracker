@@ -63,6 +63,7 @@ app.MapIdentityAndProfileEndpoints();
 app.MapProgramEndpoints();
 app.MapWorkoutEndpoints();
 app.MapSchedulingEndpoints();
+app.MapJointWorkoutEndpoints();
 app.MapAiAdapterEndpoints();
 
 await app.RunAsync();
