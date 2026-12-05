@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/widgets/coming_soon.dart';
-import '../auth/auth_controller.dart';
+import '../auth/presentation/controllers/auth_controller.dart';
 
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});

@@ -7,6 +7,8 @@ void main() {
   Future<void> signIn(WidgetTester tester) async {
     await tester.pumpWidget(buildTestApp());
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('auth-entry-sign-in')));
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('auth-email')),
       'ahmet@example.com',
@@ -57,6 +59,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('auth-screen')), findsOneWidget);
-    expect(find.text('Welcome back'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('auth-entry-create-account')),
+      findsOneWidget,
+    );
   });
 }
