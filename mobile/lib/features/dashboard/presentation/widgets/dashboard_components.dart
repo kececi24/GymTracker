@@ -325,7 +325,7 @@ class _RadarPainter extends CustomPainter {
     }
     final center = TextPainter(
       text: TextSpan(
-        text: 'VOLUME',
+        text: 'SETS',
         style: GymTypography.display(
           fontSize: 7,
           color: colors.radarLabel,

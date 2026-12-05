@@ -19,6 +19,9 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
     public DbSet<TransformationPhotoRecord> TransformationPhotos => Set<TransformationPhotoRecord>();
     public DbSet<ScheduledSession> ScheduledSessions => Set<ScheduledSession>();
     public DbSet<JointWorkoutInvitation> JointWorkoutInvitations => Set<JointWorkoutInvitation>();
+    public DbSet<CoachConversation> CoachConversations => Set<CoachConversation>();
+    public DbSet<CoachMessage> CoachMessages => Set<CoachMessage>();
+    public DbSet<DeviceToken> DeviceTokens => Set<DeviceToken>();
 
     // Acquire this lock within the write transaction shared by program editing and publication operations.
     internal Task<TrainingProgram?> LockTrainingProgramAsync(Guid programId, CancellationToken cancellationToken) =>
@@ -34,6 +37,9 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
         modelBuilder.ApplyConfiguration(new TransformationPhotoRecordConfiguration());
         modelBuilder.ApplyConfiguration(new ScheduledSessionConfiguration());
         modelBuilder.ApplyConfiguration(new JointWorkoutInvitationConfiguration());
+        modelBuilder.ApplyConfiguration(new CoachConversationConfiguration());
+        modelBuilder.ApplyConfiguration(new CoachMessageConfiguration());
+        modelBuilder.ApplyConfiguration(new DeviceTokenConfiguration());
         modelBuilder.Entity<UserAccount>(account =>
         {
             account.ToTable("user_accounts");

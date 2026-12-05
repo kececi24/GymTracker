@@ -95,6 +95,11 @@ public static class WorkoutEndpoints
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await UserAccountPersistence.EnsureExistsAsync(db, principal, now, cancellationToken);
         db.WorkoutRecords.Add(record);
+        if (request.ScheduledSessionId is Guid sessionId)
+        {
+            var scheduled = await db.ScheduledSessions.SingleAsync(s => s.Id == sessionId && s.OwnerUid == uid, cancellationToken);
+            scheduled.CompletedWorkoutId = record.Id;
+        }
         var response = ToResponse(record);
         db.WorkoutSyncOperations.Add(NewOperation(uid, request.OperationId, requestHash,
             record.Id, StatusCodes.Status201Created, response, now));
@@ -209,8 +214,12 @@ public static class WorkoutEndpoints
         {
             return ForbiddenResult();
         }
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.ScheduledSessions.Where(s => s.OwnerUid == record.OwnerUid && s.CompletedWorkoutId == workoutId)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.CompletedWorkoutId, (Guid?)null), cancellationToken);
         db.WorkoutRecords.Remove(record);
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return TypedResults.NoContent();
     }
 
@@ -250,6 +259,17 @@ public static class WorkoutEndpoints
                 return new("You do not have permission to access another user's resource.", StatusCodes.Status403Forbidden);
             }
         }
+        if (request.ScheduledSessionId is Guid sessionId)
+        {
+            var session = await db.ScheduledSessions.AsNoTracking()
+                .SingleOrDefaultAsync(s => s.Id == sessionId, cancellationToken);
+            if (session is null || session.CancelledAtUtc is not null || session.CompletedWorkoutId is not null)
+                return new("Scheduled session is not active.");
+            if (session.OwnerUid != uid)
+                return new("You do not have permission to access another user's resource.", StatusCodes.Status403Forbidden);
+            if (session.ProgramVersionId != request.ProgramVersionId)
+                return new("Workout program must match the scheduled session.");
+        }
         return null;
     }
 
@@ -276,6 +296,7 @@ public static class WorkoutEndpoints
             WorkoutId = workoutId,
             request.PerformedAtUtc,
             request.ProgramVersionId,
+            request.ScheduledSessionId,
             Sets = request.Sets?.Select(s => s is null
                 ? null
                 : new { ExerciseId = s.ExerciseId?.Trim(), s.Repetitions, s.LoadKg })
@@ -339,6 +360,6 @@ public static class WorkoutEndpoints
 public sealed record WorkoutSetInput(string ExerciseId, int Repetitions, decimal? LoadKg);
 public sealed record UpsertWorkoutRequest(
     DateTimeOffset PerformedAtUtc, Guid? ProgramVersionId, IReadOnlyList<WorkoutSetInput>? Sets,
-    Guid OperationId);
+    Guid OperationId, Guid? ScheduledSessionId = null);
 public sealed record WorkoutResponse(
     Guid Id, DateTimeOffset PerformedAtUtc, Guid? ProgramVersionId, IReadOnlyList<WorkoutSetInput> Sets);

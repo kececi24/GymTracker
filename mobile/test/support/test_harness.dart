@@ -49,7 +49,7 @@ class FakeWorkoutRepository extends WorkoutRepository {
   @override
   Future<List<LocalWorkoutDraft>> drafts() async => [];
   @override
-  Future<void> sync() async {}
+  Future<void> sync({bool manual = false}) async {}
 }
 
 class FakeProgressRepository extends ProgressRepository {

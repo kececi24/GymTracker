@@ -19,7 +19,6 @@ dependencies:
   firebase_messaging: ^17.0.1
   flutter_riverpod: ^3.5.0
   flutter_scene: ^0.24.6
-  google_fonts: ^9.0.0
   google_sign_in: ^7.2.0
   image_picker: ^1.2.4
   path_provider: ^2.1.5
@@ -36,3 +35,12 @@ flutter:
   uses-material-design: true
   assets:
     - assets/models/
+    - assets/fonts/OFL-Oswald.txt
+    - assets/fonts/OFL-Inter.txt
+  fonts:
+    - family: Oswald
+      fonts:
+        - asset: assets/fonts/Oswald.ttf
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter.ttf

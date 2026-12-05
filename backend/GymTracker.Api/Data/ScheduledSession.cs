@@ -10,6 +10,10 @@ public sealed class ScheduledSession
     public DateTimeOffset StartAtUtc { get; set; }
     public required string DisplayTimezone { get; set; }
     public DateTimeOffset? CancelledAtUtc { get; set; }
+    public Guid? ProgramVersionId { get; set; }
+    public int ReminderLeadMinutes { get; set; } = 30;
+    public Guid? CompletedWorkoutId { get; set; }
+    public DateTimeOffset? ReminderSentAtUtc { get; set; }
 }
 
 internal sealed class ScheduledSessionConfiguration : IEntityTypeConfiguration<ScheduledSession>
@@ -23,6 +27,12 @@ internal sealed class ScheduledSessionConfiguration : IEntityTypeConfiguration<S
         session.Property(s => s.StartAtUtc).HasColumnName("start_at_utc");
         session.Property(s => s.DisplayTimezone).HasColumnName("display_timezone").HasMaxLength(64);
         session.Property(s => s.CancelledAtUtc).HasColumnName("cancelled_at_utc");
+        session.Property(s => s.ProgramVersionId).HasColumnName("program_version_id");
+        session.Property(s => s.ReminderLeadMinutes).HasColumnName("reminder_lead_minutes").HasDefaultValue(30);
+        session.Property(s => s.CompletedWorkoutId).HasColumnName("completed_workout_id");
+        session.Property(s => s.ReminderSentAtUtc).HasColumnName("reminder_sent_at_utc");
+        session.HasOne<ProgramVersion>().WithMany().HasForeignKey(s => s.ProgramVersionId).OnDelete(DeleteBehavior.Restrict);
+        session.HasOne<WorkoutRecord>().WithMany().HasForeignKey(s => s.CompletedWorkoutId).OnDelete(DeleteBehavior.Restrict);
         session.HasOne<UserAccount>().WithMany().HasForeignKey(s => s.OwnerUid)
             .OnDelete(DeleteBehavior.Cascade);
         session.HasIndex(s => new { s.OwnerUid, s.StartAtUtc });

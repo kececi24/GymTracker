@@ -24,7 +24,7 @@ void main() {
   ) async {
     await signIn(tester);
 
-    await tester.tap(find.text('Workouts'));
+    await tester.tap(find.text('Workout'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('workout-screen')), findsOneWidget);
 

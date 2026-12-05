@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 @immutable
 class GymColors extends ThemeExtension<GymColors> {
@@ -175,7 +174,6 @@ ThemeData buildGymTheme(Brightness brightness) {
     onSurface: colors.text,
   );
   final base = ThemeData(brightness: brightness, useMaterial3: true);
-  final interFamily = GoogleFonts.inter().fontFamily;
   return base.copyWith(
     colorScheme: scheme,
     scaffoldBackgroundColor: colors.page,
@@ -183,7 +181,7 @@ ThemeData buildGymTheme(Brightness brightness) {
     dividerColor: colors.hairline,
     extensions: [colors],
     textTheme: base.textTheme.apply(
-      fontFamily: interFamily,
+      fontFamily: 'Inter',
       bodyColor: colors.text,
       displayColor: colors.text,
     ),

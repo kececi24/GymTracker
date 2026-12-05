@@ -19,6 +19,7 @@ class HomeTab extends StatelessWidget {
     required this.onMeasurementsChanged,
     required this.onMorphControlsChanged,
     required this.onOpenMuscleMap,
+    this.muscleFocus = const [],
     this.anatomyBuilder,
     super.key,
   });
@@ -30,6 +31,7 @@ class HomeTab extends StatelessWidget {
   final ValueChanged<BodyMeasurements> onMeasurementsChanged;
   final ValueChanged<bool> onMorphControlsChanged;
   final VoidCallback onOpenMuscleMap;
+  final List<MuscleFocusValue> muscleFocus;
   final AnatomyBuilder? anatomyBuilder;
 
   @override
@@ -43,6 +45,7 @@ class HomeTab extends StatelessWidget {
             showMorphControls: showMorphControls,
             onMorphControlsChanged: onMorphControlsChanged,
             onOpenMuscleMap: onOpenMuscleMap,
+            muscleFocus: muscleFocus,
             anatomyBuilder: anatomyBuilder,
           ),
         ),
@@ -65,7 +68,7 @@ class HomeTab extends StatelessWidget {
               ),
               _ProgressOverview(),
               const SizedBox(height: 12),
-              _MuscleFocusCard(onTap: onOpenMuscleMap),
+              _MuscleFocusCard(onTap: onOpenMuscleMap, values: muscleFocus),
               const SizedBox(height: 16),
               DashboardSectionLabel(
                 label: "Today's Lifts",
@@ -118,6 +121,7 @@ class _HomeHero extends StatelessWidget {
     required this.showMorphControls,
     required this.onMorphControlsChanged,
     required this.onOpenMuscleMap,
+    required this.muscleFocus,
     required this.anatomyBuilder,
   });
 
@@ -125,6 +129,7 @@ class _HomeHero extends StatelessWidget {
   final bool showMorphControls;
   final ValueChanged<bool> onMorphControlsChanged;
   final VoidCallback onOpenMuscleMap;
+  final List<MuscleFocusValue> muscleFocus;
   final AnatomyBuilder? anatomyBuilder;
 
   @override
@@ -301,8 +306,11 @@ class _HomeHero extends StatelessWidget {
                               padding: const EdgeInsets.all(2),
                               child: Column(
                                 children: [
-                                  RadarChart(
-                                    data: homeMuscleFocus,
+                                  if (muscleFocus.isEmpty)
+                                    SizedBox(width: compact ? 112 : 136, height: compact ? 112 : 136,
+                                      child: Center(child: Text('Unavailable', style: TextStyle(color: colors.muted, fontSize: 11))))
+                                  else RadarChart(
+                                    data: muscleFocus,
                                     size: compact ? 112 : 136,
                                   ),
                                   Text(
@@ -451,9 +459,10 @@ class _ProgressOverview extends StatelessWidget {
 }
 
 class _MuscleFocusCard extends StatelessWidget {
-  const _MuscleFocusCard({required this.onTap});
+  const _MuscleFocusCard({required this.onTap, required this.values});
 
   final VoidCallback onTap;
+  final List<MuscleFocusValue> values;
 
   @override
   Widget build(BuildContext context) {
@@ -467,13 +476,15 @@ class _MuscleFocusCard extends StatelessWidget {
         children: [
           const DashboardSectionLabel(label: 'Muscle Focus This Week'),
           const SizedBox(height: 10),
-          LayoutBuilder(
+          if (values.isEmpty)
+            Text('Could not load muscle focus.', style: TextStyle(color: colors.muted))
+          else LayoutBuilder(
             builder: (context, constraints) {
               final itemWidth = (constraints.maxWidth - 16) / 3;
               return Wrap(
                 spacing: 8,
                 runSpacing: 10,
-                children: homeMuscleFocus.map((item) {
+                children: values.map((item) {
                   final color = item.colorRole.resolve(colors);
                   return SizedBox(
                     width: itemWidth,
@@ -505,7 +516,7 @@ class _MuscleFocusCard extends StatelessWidget {
                                     ),
                                   ),
                                   Text(
-                                    '${item.value.round()}%',
+                                    '${item.sets} sets',
                                     style: GymTypography.display(
                                       fontSize: 8,
                                       color: color,

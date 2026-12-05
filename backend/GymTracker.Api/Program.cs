@@ -2,12 +2,15 @@ using GymTracker.Api.Ai;
 using GymTracker.Api.Auth;
 using GymTracker.Api.Data;
 using GymTracker.Api.Endpoints;
+using GymTracker.Api.Notifications;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHttpClient();
+builder.Services.AddHostedService<FcmReminderService>();
 builder.Services.AddOpenApi();
 builder.Services.AddCors(options =>
 {
@@ -67,6 +70,8 @@ app.MapProgressEndpoints();
 app.MapSchedulingEndpoints();
 app.MapJointWorkoutEndpoints();
 app.MapAiAdapterEndpoints();
+app.MapCoachEndpoints();
+app.MapDeviceTokenEndpoints();
 
 await app.RunAsync();
 

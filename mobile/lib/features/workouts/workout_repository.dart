@@ -27,6 +27,8 @@ class WorkoutRepository {
     return Options(headers: {'Authorization': 'Bearer $token'});
   }
 
+  Future<Options> authOptions() => _auth();
+
   Future<List<Map<String, dynamic>>> _list(String path) async {
     final response = await client.get<List<dynamic>>(
       path,

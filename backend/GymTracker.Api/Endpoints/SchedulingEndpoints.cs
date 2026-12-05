@@ -17,6 +17,8 @@ public static class SchedulingEndpoints
     {
         var group = app.MapGroup(SessionsPath).RequireAuthorization();
 
+        group.MapGet("", ListAsync).WithName("ListScheduledSessions");
+
         group.MapPost("", CreateAsync)
             .WithName("CreateScheduledSession")
             .WithSummary("Schedule a session using the caller's profile timezone")
@@ -33,6 +35,18 @@ public static class SchedulingEndpoints
             .Produces<ApiErrorResponse>(StatusCodes.Status403Forbidden);
 
         return app;
+    }
+
+    private static async Task<IResult> ListAsync(DateTimeOffset from, DateTimeOffset to,
+        ClaimsPrincipal principal, GymTrackerDbContext db, CancellationToken cancellationToken)
+    {
+        if (to <= from || to - from > TimeSpan.FromDays(366))
+            return Results.BadRequest(new ApiErrorResponse("Choose a date range of at most 366 days."));
+        var uid = principal.GetFirebaseUid()!;
+        var sessions = await db.ScheduledSessions.AsNoTracking()
+            .Where(s => s.OwnerUid == uid && s.StartAtUtc >= from && s.StartAtUtc < to)
+            .OrderBy(s => s.StartAtUtc).ToListAsync(cancellationToken);
+        return Results.Ok(sessions.Select(ToResponse).ToList());
     }
 
     private static async Task<Results<Created<ScheduledSessionResponse>, BadRequest<ApiErrorResponse>>> CreateAsync(
@@ -56,12 +70,20 @@ public static class SchedulingEndpoints
             return TypedResults.BadRequest(error);
         }
 
+        if (request.ReminderLeadMinutes is < 0 or > 1440)
+            return TypedResults.BadRequest(new ApiErrorResponse("Reminder lead must be between 0 and 1440 minutes."));
+        if (request.ProgramVersionId is Guid versionId && !await db.ProgramVersions
+                .AnyAsync(v => v.Id == versionId && v.Program!.OwnerUid == uid, cancellationToken))
+            return TypedResults.BadRequest(new ApiErrorResponse("Program version is not owned by the caller."));
+
         var session = new ScheduledSession
         {
             Id = Guid.NewGuid(),
             OwnerUid = uid,
             StartAtUtc = startAtUtc,
-            DisplayTimezone = displayTimezone
+            DisplayTimezone = displayTimezone,
+            ProgramVersionId = request.ProgramVersionId,
+            ReminderLeadMinutes = request.ReminderLeadMinutes ?? 30
         };
         db.ScheduledSessions.Add(session);
         await db.SaveChangesAsync(cancellationToken);
@@ -87,6 +109,8 @@ public static class SchedulingEndpoints
         {
             return CancelledSessionConflict();
         }
+        if (session.CompletedWorkoutId is not null)
+            return TypedResults.Conflict(new ApiErrorResponse("A completed session cannot be moved."));
 
         var displayTimezone = await FindProfileTimezoneAsync(db, session.OwnerUid, cancellationToken);
         if (displayTimezone is null)
@@ -98,11 +122,18 @@ public static class SchedulingEndpoints
         {
             return TypedResults.BadRequest(error);
         }
+        if (request.ReminderLeadMinutes is < 0 or > 1440)
+            return TypedResults.BadRequest(new ApiErrorResponse("Reminder lead must be between 0 and 1440 minutes."));
+        if (request.ProgramVersionId is Guid versionId && !await db.ProgramVersions
+                .AnyAsync(v => v.Id == versionId && v.Program!.OwnerUid == session.OwnerUid, cancellationToken))
+            return TypedResults.BadRequest(new ApiErrorResponse("Program version is not owned by the caller."));
 
         var moved = await ActiveSession(db, session.Id, session.OwnerUid)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(x => x.StartAtUtc, startAtUtc)
-                .SetProperty(x => x.DisplayTimezone, displayTimezone), cancellationToken);
+                .SetProperty(x => x.DisplayTimezone, displayTimezone)
+                .SetProperty(x => x.ProgramVersionId, request.ProgramVersionId ?? session.ProgramVersionId)
+                .SetProperty(x => x.ReminderLeadMinutes, request.ReminderLeadMinutes ?? session.ReminderLeadMinutes), cancellationToken);
         if (moved == 0)
         {
             // The conditional update prevents a move from overwriting a concurrent cancellation.
@@ -113,6 +144,8 @@ public static class SchedulingEndpoints
 
         session.StartAtUtc = startAtUtc;
         session.DisplayTimezone = displayTimezone;
+        session.ProgramVersionId = request.ProgramVersionId ?? session.ProgramVersionId;
+        session.ReminderLeadMinutes = request.ReminderLeadMinutes ?? session.ReminderLeadMinutes;
         return TypedResults.Ok(ToResponse(session));
     }
 
@@ -146,7 +179,7 @@ public static class SchedulingEndpoints
         db.ScheduledSessions.AsNoTracking().SingleOrDefaultAsync(s => s.Id == id, cancellationToken);
 
     private static IQueryable<ScheduledSession> ActiveSession(GymTrackerDbContext db, Guid id, string ownerUid) =>
-        db.ScheduledSessions.Where(s => s.Id == id && s.OwnerUid == ownerUid && s.CancelledAtUtc == null);
+        db.ScheduledSessions.Where(s => s.Id == id && s.OwnerUid == ownerUid && s.CancelledAtUtc == null && s.CompletedWorkoutId == null);
 
     private static (DateTimeOffset StartAtUtc, ApiErrorResponse? Error) ResolveStart(string? input, string timezone)
     {
@@ -179,7 +212,8 @@ public static class SchedulingEndpoints
     {
         var timezone = TimeZoneInfo.FindSystemTimeZoneById(session.DisplayTimezone);
         var local = TimeZoneInfo.ConvertTime(session.StartAtUtc, timezone).DateTime;
-        return new ScheduledSessionResponse(session.Id, local, session.StartAtUtc, session.DisplayTimezone, session.CancelledAtUtc);
+        return new ScheduledSessionResponse(session.Id, local, session.StartAtUtc, session.DisplayTimezone,
+            session.CancelledAtUtc, session.ProgramVersionId, session.ReminderLeadMinutes, session.CompletedWorkoutId);
     }
 
     private static NotFound<ApiErrorResponse> SessionNotFound() =>
@@ -189,6 +223,7 @@ public static class SchedulingEndpoints
         TypedResults.Conflict(new ApiErrorResponse("A cancelled session cannot be moved."));
 }
 
-public sealed record ScheduleSessionRequest(string? LocalStart);
+public sealed record ScheduleSessionRequest(string? LocalStart, Guid? ProgramVersionId = null, int? ReminderLeadMinutes = null);
 public sealed record ScheduledSessionResponse(
-    Guid Id, DateTime LocalStart, DateTimeOffset StartAtUtc, string DisplayTimezone, DateTimeOffset? CancelledAtUtc);
+    Guid Id, DateTime LocalStart, DateTimeOffset StartAtUtc, string DisplayTimezone, DateTimeOffset? CancelledAtUtc,
+    Guid? ProgramVersionId, int ReminderLeadMinutes, Guid? CompletedWorkoutId);

@@ -22,6 +22,7 @@ services:
       ASPNETCORE_HTTP_PORTS: 8080
       ConnectionStrings__GymTracker: "Host=db;Database=gymtracker;Username=gymtracker;Password=${POSTGRES_PASSWORD}"
       Database__MigrateOnStartup: "true"
+      Fcm__ServiceAccountJson: "${FCM_SERVICE_ACCOUNT_JSON:-}"
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:

@@ -1,14 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/gym_theme.dart';
 import '../../core/theme/gym_typography.dart';
 import 'training_programs.dart';
 import 'workout_library_screen.dart';
+import 'workout_move_card.dart';
 import 'workout_repository.dart';
+import 'coach_chat_screen.dart';
 
 class _LiveSet {
   _LiveSet(this.weight, this.reps, {this.completed = false});
@@ -54,6 +55,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
   List<Map<String, dynamic>> _history = [];
   List<Map<String, dynamic>> _catalogue = [];
   String? _versionId;
+  String? _scheduledSessionId;
   String? _editId;
   String _draftId = DateTime.now().microsecondsSinceEpoch.toString();
   String? _notice;
@@ -94,19 +96,30 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
       final programs = await _repo.programs();
       final history = await _repo.workouts();
       final owned = <TrainingProgram>[];
+      const accents = <Color>[
+        Color(0xFFFF3D00),
+        Color(0xFF00B8D4),
+        Color(0xFFA855F7),
+        Color(0xFF22C55E),
+      ];
       for (final summary in programs) {
         final detail = await _repo.program(summary['id'] as String);
         owned.add(
           TrainingProgram.fromApi(
             Map<String, dynamic>.from(detail['currentVersion'] as Map),
             versionId: detail['currentVersionId'] as String,
+            accent: accents[(templates.length + owned.length) % accents.length],
           ),
         );
       }
       if (!mounted) return;
       setState(() {
         _programs = [
-          ...templates.map((e) => TrainingProgram.fromApi(e)),
+          for (final (index, template) in templates.indexed)
+            TrainingProgram.fromApi(
+              template,
+              accent: accents[index % accents.length],
+            ),
           ...owned,
         ];
         _history = history;
@@ -129,6 +142,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
       _editId = workoutId;
       _nameController.text = data['name'] as String? ?? 'Workout';
       _versionId = data['versionId'] as String?;
+      _scheduledSessionId = data['scheduledSessionId'] as String?;
       _plannedMinutes = data['plannedMinutes'] as int? ?? 60;
       _elapsedBase = data['elapsedSeconds'] as int? ?? 0;
       final lastRun = DateTime.tryParse(data['runStartedAt'] as String? ?? '');
@@ -171,6 +185,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
       await _repo.saveDraft(_draftId, {
         'name': _nameController.text,
         'versionId': _versionId,
+        'scheduledSessionId': _scheduledSessionId,
         'plannedMinutes': _plannedMinutes,
         'elapsedSeconds': _running
             ? _runStartElapsed
@@ -248,7 +263,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     unawaited(_persist());
   }
 
-  Future<void> _editProgram(TrainingProgram? existing) async {
+  Future<void> _editProgram(TrainingProgram? existing, {bool asNew = false}) async {
     final name = TextEditingController(text: existing?.name ?? '');
     final description = TextEditingController(
       text: existing?.description ?? '',
@@ -282,7 +297,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    existing == null ? 'CREATE PROGRAM' : 'EDIT PROGRAM',
+                    existing == null || asNew ? 'CREATE PROGRAM' : 'EDIT PROGRAM',
                     style: GymTypography.display(
                       fontSize: 22,
                       color: sheetContext.gym.text,
@@ -298,100 +313,73 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                   ),
                   const SizedBox(height: 10),
                   for (final item in exercises)
-                    ListTile(
-                      title: Text(
-                        _catalogue
-                                .where((e) => e['id'] == item['exerciseId'])
-                                .map((e) => e['name'] as String)
-                                .firstOrNull ??
-                            '${item['exerciseId']}',
-                      ),
-                      subtitle: Text(
-                        '${item['targetSets']} sets · ${item['targetReps']} reps',
-                      ),
-                      onTap: () async {
-                        final sets = TextEditingController(
-                          text: '${item['targetSets']}',
-                        );
-                        final reps = TextEditingController(
-                          text: '${item['targetReps']}',
-                        );
-                        final load = TextEditingController(
-                          text: '${item['targetLoadKg'] ?? ''}',
-                        );
-                        final apply = await showDialog<bool>(
-                          context: sheetContext,
-                          builder: (ctx) => AlertDialog(
-                            title: const Text('Exercise targets'),
-                            content: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                TextField(
-                                  controller: sets,
-                                  keyboardType: TextInputType.number,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Sets',
-                                  ),
-                                ),
-                                TextField(
-                                  controller: reps,
-                                  keyboardType: TextInputType.number,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Reps',
-                                  ),
-                                ),
-                                TextField(
-                                  controller: load,
-                                  keyboardType:
-                                      const TextInputType.numberWithOptions(
-                                        decimal: true,
-                                      ),
-                                  decoration: const InputDecoration(
-                                    labelText: 'Load kg (optional)',
-                                  ),
-                                ),
-                              ],
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(ctx, false),
-                                child: const Text('Cancel'),
-                              ),
-                              FilledButton(
-                                onPressed: () => Navigator.pop(ctx, true),
-                                child: const Text('Apply'),
-                              ),
-                            ],
+                    WorkoutMoveCard(
+                      name:
+                          _catalogue
+                              .where(
+                                (exercise) =>
+                                    exercise['id'] == item['exerciseId'],
+                              )
+                              .map((exercise) => exercise['name'] as String)
+                              .firstOrNull ??
+                          item['exerciseId'].toString(),
+                      subtitle: 'PROGRAM EXERCISE',
+                      status: 'Plan',
+                      sets: [
+                        for (
+                          var setIndex = 0;
+                          setIndex < (item['targetSets'] as int);
+                          setIndex++
+                        )
+                          WorkoutSetView(
+                            reps: item['targetReps'] as int,
+                            loadKg: (item['targetLoadKg'] as num?)?.toDouble(),
                           ),
+                      ],
+                      setKeyPrefix: 'program-' + item['exerciseId'].toString(),
+                      onSetTap: (setIndex) async {
+                        final result = await showWorkoutSetEditor(
+                          sheetContext,
+                          exerciseName:
+                              _catalogue
+                                  .where(
+                                    (exercise) =>
+                                        exercise['id'] == item['exerciseId'],
+                                  )
+                                  .map((exercise) => exercise['name'] as String)
+                                  .firstOrNull ??
+                              item['exerciseId'].toString(),
+                          setNumber: setIndex + 1,
+                          initial: WorkoutSetView(
+                            reps: item['targetReps'] as int,
+                            loadKg: (item['targetLoadKg'] as num?)?.toDouble(),
+                          ),
+                          allowCompletion: false,
                         );
-                        final s = int.tryParse(sets.text);
-                        final r = int.tryParse(reps.text);
-                        final l = load.text.isEmpty
-                            ? null
-                            : double.tryParse(load.text);
-                        if (apply == true &&
-                            s != null &&
-                            s >= 1 &&
-                            s <= 50 &&
-                            r != null &&
-                            r >= 1 &&
-                            r <= 500 &&
-                            (load.text.isEmpty ||
-                                l != null && l >= 0 && l <= 1000)) {
+                        if (result != null) {
                           update(() {
-                            item['targetSets'] = s;
-                            item['targetReps'] = r;
-                            item['targetLoadKg'] = l;
+                            item['targetReps'] = result.reps;
+                            item['targetLoadKg'] = result.loadKg;
                           });
                         }
-                        sets.dispose();
-                        reps.dispose();
-                        load.dispose();
                       },
-                      trailing: IconButton(
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () => update(() => exercises.remove(item)),
-                      ),
+                      onAddSet: () {
+                        if ((item['targetSets'] as int) < 50) {
+                          update(
+                            () => item['targetSets'] =
+                                (item['targetSets'] as int) + 1,
+                          );
+                        }
+                      },
+                      onRemoveSet: () {
+                        if ((item['targetSets'] as int) > 1) {
+                          update(
+                            () => item['targetSets'] =
+                                (item['targetSets'] as int) - 1,
+                          );
+                        }
+                      },
+                      onRemove: () => update(() => exercises.remove(item)),
                     ),
                   OutlinedButton.icon(
                     onPressed: () async {
@@ -443,7 +431,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                           'name': name.text.trim(),
                           'description': description.text.trim(),
                           'exercises': exercises,
-                        }, id: existing?.id);
+                        }, id: asNew ? null : existing?.id);
                         if (!sheetContext.mounted) return;
                         Navigator.pop(sheetContext);
                         await _load();
@@ -505,7 +493,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
             (set.weight * 100).roundToDouble() != set.weight * 100) {
           setState(
             () => _notice =
-                'Use 1–500 reps and 0–1000 kg with at most two decimals.',
+                'Use 1â€“500 reps and 0â€“1000 kg with at most two decimals.',
           );
           return;
         }
@@ -530,6 +518,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
         body: {
           'performedAtUtc': DateTime.now().toUtc().toIso8601String(),
           'programVersionId': _versionId,
+          'scheduledSessionId': _scheduledSessionId,
           'sets': sets,
         },
       );
@@ -560,12 +549,13 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
       _exercises = _initialExercises();
       _finished = false;
       _versionId = null;
+      _scheduledSessionId = null;
       _editId = null;
       _draftId = DateTime.now().microsecondsSinceEpoch.toString();
     });
   }
 
-  Future<void> _loadProgram(TrainingProgram program) async {
+  Future<void> _loadProgram(TrainingProgram program, {String? scheduledSessionId}) async {
     if (_exercises.isNotEmpty && !_finished) {
       final replace = await showDialog<bool>(
         context: context,
@@ -595,6 +585,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     setState(() {
       _plannedMinutes = program.minutes;
       _versionId = program.versionId;
+      _scheduledSessionId = scheduledSessionId;
       _draftId = DateTime.now().microsecondsSinceEpoch.toString();
       _exercises = [
         for (var i = 0; i < program.moves.length; i++)
@@ -616,6 +607,24 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
   }
 
   void loadProgram(TrainingProgram program) => _loadProgram(program);
+  void loadScheduledProgram(TrainingProgram program, String sessionId) =>
+      _loadProgram(program, scheduledSessionId: sessionId);
+
+  void _reviewProgramProposal(Map<String, dynamic> proposal) {
+    final exercises = (proposal['exercises'] as List).cast<Map<String, dynamic>>();
+    final program = TrainingProgram(
+      id: '', name: proposal['name'] as String, category: 'AI proposal',
+      description: proposal['description'] as String? ?? '',
+      moves: exercises.map((e) => _catalogue.where((x) => x['id'] == e['exerciseId'])
+        .map((x) => x['name'] as String).firstOrNull ?? e['exerciseId'] as String).toList(),
+      exerciseIds: exercises.map((e) => e['exerciseId'] as String).toList(),
+      targetSets: exercises.map((e) => e['targetSets'] as int).toList(),
+      targetReps: exercises.map((e) => e['targetReps'] as int).toList(),
+      targetLoads: exercises.map((e) => (e['targetLoadKg'] as num?)?.toDouble()).toList(),
+      accent: const Color(0xFFFF3D00),
+    );
+    _editProgram(program, asNew: true);
+  }
 
   (int, int)? get _activeSet {
     for (var i = 0; i < _exercises.length; i++) {
@@ -640,231 +649,27 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     return '${two(seconds ~/ 3600)}:${two(seconds ~/ 60 % 60)}:${two(seconds % 60)}';
   }
 
-  void _editSet(int exerciseIndex, int setIndex) {
+  Future<void> _editSet(int exerciseIndex, int setIndex) async {
     final exercise = _exercises[exerciseIndex];
     final set = exercise.sets[setIndex];
-    final weight = TextEditingController(text: _weightText(set.weight));
-    final reps = TextEditingController(text: '${set.reps}');
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) {
-        final colors = sheetContext.gym;
-        return StatefulBuilder(
-          builder: (sheetContext, updateSheet) {
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                22,
-                0,
-                22,
-                MediaQuery.viewInsetsOf(sheetContext).bottom + 22,
-              ),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(18, 10, 18, 18),
-                decoration: BoxDecoration(
-                  color: colors.background,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: colors.text.withValues(alpha: .12)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: colors.accent.withValues(alpha: .12),
-                      blurRadius: 28,
-                    ),
-                  ],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 38,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: colors.text.withValues(alpha: .15),
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 15),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'SET ${setIndex + 1}',
-                                style: GymTypography.display(
-                                  fontSize: 9,
-                                  color: colors.accent,
-                                  letterSpacing: 1.2,
-                                ),
-                              ),
-                              Text(
-                                exercise.name,
-                                style: GymTypography.display(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w700,
-                                  color: colors.text,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () => Navigator.pop(sheetContext),
-                          icon: const Icon(Icons.close),
-                          tooltip: 'Close set editor',
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _editorField(
-                            sheetContext,
-                            'WEIGHT',
-                            'KG',
-                            weight,
-                            true,
-                            (value) {
-                              setState(() {
-                                set.weight = (double.tryParse(value) ?? 0)
-                                    .clamp(0, double.infinity);
-                                set.completed = false;
-                              });
-                              updateSheet(() {});
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _editorField(
-                            sheetContext,
-                            'REPETITIONS',
-                            'REPS',
-                            reps,
-                            false,
-                            (value) {
-                              setState(() {
-                                set.reps = (int.tryParse(value) ?? 0).clamp(
-                                  0,
-                                  9999,
-                                );
-                                set.completed = false;
-                              });
-                              updateSheet(() {});
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    _actionButton(
-                      sheetContext,
-                      set.completed ? '✓ SET COMPLETED' : 'MARK SET COMPLETE',
-                      onTap: () {
-                        setState(() => set.completed = !set.completed);
-                        updateSheet(() {});
-                      },
-                      filled: false,
-                      key: const Key('toggle-set-complete'),
-                    ),
-                    const SizedBox(height: 8),
-                    _actionButton(
-                      sheetContext,
-                      'DONE',
-                      onTap: () => Navigator.pop(sheetContext),
-                      filled: true,
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    ).whenComplete(() {
-      weight.dispose();
-      reps.dispose();
-      unawaited(_persist());
-    });
-  }
-
-  Widget _editorField(
-    BuildContext context,
-    String label,
-    String unit,
-    TextEditingController controller,
-    bool decimal,
-    ValueChanged<String> onChanged,
-  ) {
-    final colors = context.gym;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: GymTypography.display(
-            fontSize: 9,
-            color: colors.muted,
-            letterSpacing: 1,
-          ),
-        ),
-        const SizedBox(height: 7),
-        Container(
-          height: 70,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: colors.card,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: colors.text.withValues(alpha: .12)),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: controller,
-                  onChanged: onChanged,
-                  keyboardType: TextInputType.numberWithOptions(
-                    decimal: decimal,
-                  ),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(
-                      decimal ? RegExp(r'[0-9.]') : RegExp(r'[0-9]'),
-                    ),
-                  ],
-                  style: GymTypography.display(
-                    fontSize: 34,
-                    fontWeight: FontWeight.w700,
-                    color: colors.text,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: '0',
-                    hintStyle: TextStyle(color: colors.muted),
-                  ),
-                ),
-              ),
-              Text(
-                unit,
-                style: GymTypography.display(
-                  fontSize: 10,
-                  color: colors.accent,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+    final result = await showWorkoutSetEditor(
+      context,
+      exerciseName: exercise.name,
+      setNumber: setIndex + 1,
+      initial: WorkoutSetView(
+        reps: set.reps,
+        loadKg: set.weight,
+        completed: set.completed,
+      ),
     );
+    if (result == null || !mounted) return;
+    setState(() {
+      set.weight = result.loadKg ?? 0;
+      set.reps = result.reps;
+      set.completed = result.completed;
+    });
+    unawaited(_persist());
   }
-
-  static String _weightText(double value) => value == value.roundToDouble()
-      ? value.toInt().toString()
-      : value.toString();
 
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -905,6 +710,9 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
               accent: true,
               size: 34,
             ),
+            _squareButton(context, Icons.auto_awesome, () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => CoachChatScreen(onReviewProgram: _reviewProgramProposal))),
+              key: const Key('workout-coach-launcher'), tooltip: 'Open workout coach', size: 34),
             const SizedBox(width: 8),
             Text(
               'WORKOUT',
@@ -999,7 +807,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          '$completed/$total sets · $_plannedMinutes min plan',
+                          '$completed/$total sets Â· $_plannedMinutes min plan',
                           style: GymTypography.body(
                             fontSize: 12,
                             color: colors.muted,
@@ -1118,226 +926,38 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
   }
 
   Widget _exerciseCard(BuildContext context, int index, (int, int)? active) {
-    final colors = context.gym;
     final exercise = _exercises[index];
-    final done = exercise.sets.every((set) => set.completed);
-    final isActive = active?.$1 == index;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: colors.card,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: colors.hairline),
-      ),
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(15, 13, 15, 13),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      TextFormField(
-                        key: ValueKey('exercise-name-$index-${exercise.name}'),
-                        initialValue: exercise.name,
-                        maxLength: 30,
-                        readOnly: true,
-                        style: GymTypography.display(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                          color: colors.text,
-                          letterSpacing: .36,
-                        ),
-                        decoration: const InputDecoration(
-                          counterText: '',
-                          isDense: true,
-                          contentPadding: EdgeInsets.zero,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        exercise.muscles,
-                        style: GymTypography.body(
-                          fontSize: 12,
-                          color: colors.muted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isActive || done
-                        ? colors.accent.withValues(alpha: .14)
-                        : colors.fill,
-                    borderRadius: BorderRadius.circular(9),
-                    border: Border.all(
-                      color: isActive || done
-                          ? colors.accent.withValues(alpha: .3)
-                          : colors.hairline,
-                    ),
-                  ),
-                  child: Text(
-                    done
-                        ? 'Done'
-                        : isActive
-                        ? 'Active'
-                        : 'Next',
-                    style: GymTypography.display(
-                      fontSize: 10,
-                      color: isActive || done ? colors.accent : colors.muted,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+    final done =
+        exercise.sets.isNotEmpty && exercise.sets.every((set) => set.completed);
+    return WorkoutMoveCard(
+      name: exercise.name,
+      subtitle: exercise.muscles,
+      status: done
+          ? 'Done'
+          : active?.$1 == index
+          ? 'Active'
+          : 'Next',
+      sets: [
+        for (final set in exercise.sets)
+          WorkoutSetView(
+            reps: set.reps,
+            loadKg: set.weight,
+            completed: set.completed,
           ),
-          Divider(height: 1, color: colors.track),
-          SizedBox(
-            height: 105,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(13, 13, 13, 14),
-              children: [
-                for (var j = 0; j < exercise.sets.length; j++)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: _setChip(
-                      context,
-                      index,
-                      j,
-                      active?.$1 == index && active?.$2 == j,
-                    ),
-                  ),
-                InkWell(
-                  onTap: () => setState(() {
-                    exercise.sets.add(
-                      exercise.sets.isEmpty
-                            ? _LiveSet(0, 10)
-                            : exercise.sets.last.copy()
-                        ..completed = false,
-                    );
-                    unawaited(_persist());
-                  }),
-                  child: Container(
-                    width: 62,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: colors.text.withValues(alpha: .12),
-                        style: BorderStyle.solid,
-                      ),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          '+',
-                          style: GymTypography.body(
-                            fontSize: 22,
-                            color: colors.accent,
-                            height: 1,
-                          ),
-                        ),
-                        Text(
-                          'SET',
-                          style: GymTypography.display(
-                            fontSize: 10,
-                            color: colors.muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
+      ],
+      activeSetIndex: active?.$1 == index ? active?.$2 : null,
+      setKeyPrefix: 'set-$index',
+      onSetTap: (setIndex) => _editSet(index, setIndex),
+      onAddSet: () {
+        setState(
+          () => exercise.sets.add(
+            exercise.sets.isEmpty
+                ? _LiveSet(0, 10)
+                : (exercise.sets.last.copy()..completed = false),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _setChip(
-    BuildContext context,
-    int exerciseIndex,
-    int setIndex,
-    bool active,
-  ) {
-    final colors = context.gym;
-    final set = _exercises[exerciseIndex].sets[setIndex];
-    final completed = set.completed;
-    final foreground = completed
-        ? Colors.white
-        : active
-        ? colors.accent
-        : colors.text;
-    return InkWell(
-      key: Key('set-$exerciseIndex-$setIndex'),
-      onTap: () => _editSet(exerciseIndex, setIndex),
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        width: 76,
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          color: completed
-              ? colors.accent
-              : active
-              ? colors.accent.withValues(alpha: .13)
-              : colors.fill,
-          border: Border.all(
-            color: completed
-                ? colors.accent
-                : active
-                ? colors.accent.withValues(alpha: .42)
-                : colors.track,
-          ),
-          boxShadow: completed
-              ? [
-                  BoxShadow(
-                    color: colors.accent.withValues(alpha: .34),
-                    blurRadius: 14,
-                  ),
-                ]
-              : null,
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              completed ? '✓' : 'SET ${setIndex + 1}',
-              style: GymTypography.display(
-                fontSize: 9,
-                color: completed || active ? foreground : colors.muted,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              '${_weightText(set.weight)}kg',
-              style: GymTypography.display(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: foreground,
-              ),
-            ),
-            Text(
-              '×${set.reps}',
-              style: GymTypography.display(
-                fontSize: 10,
-                color: completed ? Colors.white : colors.muted,
-              ),
-            ),
-          ],
-        ),
-      ),
+        );
+        unawaited(_persist());
+      },
     );
   }
 

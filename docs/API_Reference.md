@@ -220,6 +220,7 @@ All routes below require the caller's Firebase bearer token and return only that
 | Method and path | Purpose |
 | --- | --- |
 | `GET /api/progress` | Eight Monday-based UTC weeks of session count, resistance volume in kg-reps, bodyweight repetitions, primary-muscle set counts, featured exercise weekly maximum loads/repetitions, current profile weight, and complete workout history. Missing weekly records are `null`. |
+| `GET /api/progress/muscles/current-week` | Six primary-muscle set counts for the caller's current Monday–Sunday week in their profile display timezone. |
 | `GET /api/progress/photos` | List the caller's transformation photo pairs, including base64 image data. |
 | `PUT /api/progress/photos/{pose}/{slot}` | Upsert one photo and its metadata; `slot` is `0` or `1`. |
 | `DELETE /api/progress/photos/{pose}/{slot}` | Remove one photo. |
@@ -302,8 +303,26 @@ Workout responses expose `id`, `performedAtUtc`, `programVersionId`, and `sets`.
 | Method and path | Purpose | Success response |
 | --- | --- | --- |
 | `POST /api/scheduled-sessions` | Schedule a session in the caller's display timezone. | `201` with the session and its resource path in `Location`. |
+| `GET /api/scheduled-sessions?from={utc}&to={utc}` | List the caller's sessions in a UTC half-open range of at most 366 days, including cancelled and completed sessions. | `200` with an ordered array. |
 | `PUT /api/scheduled-sessions/{sessionId}` | Move an owned active session using the caller's current display timezone. | `200` with the updated session. |
 | `DELETE /api/scheduled-sessions/{sessionId}` | Mark an owned session cancelled. | `200` with the saved session and its original cancellation timestamp on repeated requests. |
+
+Schedule requests accept `localStart` and optional `programVersionId` and `reminderLeadMinutes` (0–1440, default 30). The program version must belong to the caller. Responses include those fields and `completedWorkoutId`. A workout create request can include `scheduledSessionId` to link a completed workout to an active session with the same program version. Reminders require FCM service-account JSON in `Fcm__ServiceAccountJson`; the dispatcher checks cancellation and completion immediately before sending. A lead time of zero disables reminders.
+
+`POST /api/devices/tokens` registers `{ "token": "..." }` for the caller; `DELETE /api/devices/tokens` removes it. The mobile Plan screen requests notification permission when a reminder is selected. Keep Firebase service-account credentials out of source control.
+`GET /api/devices/reminders/available` reports whether FCM credentials are configured.
+
+## Workout coach
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/coach/conversations` | List the caller's conversations. |
+| `POST /api/coach/conversations` | Create a conversation. |
+| `GET /api/coach/conversations/{id}` | Read the caller's messages in order. |
+| `POST /api/coach/conversations/{id}/messages` | Submit `{ "text": "..." }` and receive an AI adapter reply. The request does not modify workouts or programs. |
+
+Coach messages are limited to 1000 characters. The server uses a 30-second cancellation window and stores the user's message together with the successful reply. A failed or cancelled generation does not add either message.
+The mobile coach can also request `/api/ai/program-proposal`; its result opens the existing editable program form and is saved only if the user confirms it there.
 
 Create and move requests take a local date and time such as `{"localStart":"2028-03-27T18:30:00"}`. Supply hours and minutes, with optional seconds and up to six fractional digits. The API obtains the timezone from the caller's profile and stores it with the converted UTC instant. A caller creating their first session without a local account starts with the default `UTC` timezone.
 

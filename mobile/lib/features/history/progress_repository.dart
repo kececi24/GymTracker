@@ -26,6 +26,12 @@ class ProgressRepository {
     return ProgressData.fromJson(response.data!);
   }
 
+  Future<List<MuscleCount>> currentWeekMuscles() async {
+    final response = await client.get<List<dynamic>>(
+      '/api/progress/muscles/current-week', options: await _auth());
+    return response.data!.map(MuscleCount.fromJson).toList();
+  }
+
   Future<List<Map<String, dynamic>>> loadPhotos() async {
     final response = await client.get<List<dynamic>>(
       '/api/progress/photos',

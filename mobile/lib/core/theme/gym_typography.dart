@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 abstract final class GymTypography {
   static TextStyle display({
@@ -8,7 +7,8 @@ abstract final class GymTypography {
     Color? color,
     double? height,
     double? letterSpacing,
-  }) => GoogleFonts.oswald(
+  }) => TextStyle(
+    fontFamily: 'Oswald',
     fontSize: fontSize,
     fontWeight: fontWeight,
     color: color,
@@ -22,7 +22,8 @@ abstract final class GymTypography {
     Color? color,
     double? height,
     double? letterSpacing,
-  }) => GoogleFonts.inter(
+  }) => TextStyle(
+    fontFamily: 'Inter',
     fontSize: fontSize,
     fontWeight: fontWeight,
     color: color,

@@ -20,10 +20,34 @@ public static class ProgressEndpoints
     {
         var group = app.MapGroup("/api/progress").RequireAuthorization();
         group.MapGet("", GetProgressAsync);
+        group.MapGet("/muscles/current-week", GetCurrentWeekMusclesAsync);
         group.MapGet("/photos", ListPhotosAsync);
         group.MapPut("/photos/{pose}/{slot:int}", PutPhotoAsync);
         group.MapDelete("/photos/{pose}/{slot:int}", DeletePhotoAsync);
         return app;
+    }
+
+    private static async Task<IResult> GetCurrentWeekMusclesAsync(ClaimsPrincipal principal,
+        GymTrackerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        var uid = principal.GetFirebaseUid()!;
+        var timezoneId = await db.UserAccounts.AsNoTracking().Where(x => x.FirebaseUid == uid)
+            .Select(x => x.DisplayTimezone).SingleOrDefaultAsync(cancellationToken) ?? "UTC";
+        var timezone = TimeZoneInfo.TryFindSystemTimeZoneById(timezoneId, out var configured)
+            ? configured : TimeZoneInfo.Utc;
+        var localNow = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), timezone).Date;
+        var monday = localNow.AddDays(-((int)localNow.DayOfWeek + 6) % 7);
+        var start = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(monday, timezone));
+        var end = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(monday.AddDays(7), timezone));
+        var counts = await (from workout in db.WorkoutRecords.AsNoTracking()
+                where workout.OwnerUid == uid && workout.PerformedAtUtc >= start && workout.PerformedAtUtc < end
+                from set in workout.Sets
+                join exercise in db.Exercises on set.ExerciseId equals exercise.Id
+                group set by exercise.PrimaryMuscleGroup into muscle
+                select new { Label = muscle.Key, Sets = muscle.Count() })
+            .ToListAsync(cancellationToken);
+        return Results.Ok(MuscleGroups.Select(label => new MuscleCount(label,
+            counts.FirstOrDefault(x => x.Label.ToLower() == label.ToLower())?.Sets ?? 0)).ToList());
     }
 
     private static async Task<IResult> GetProgressAsync(ClaimsPrincipal principal, GymTrackerDbContext db,

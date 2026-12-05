@@ -22,6 +22,39 @@ namespace GymTracker.Api.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("GymTracker.Api.Data.CoachConversation", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid").HasColumnName("id");
+                    b.Property<string>("OwnerUid").IsRequired().HasMaxLength(128).HasColumnType("character varying(128)").HasColumnName("owner_uid");
+                    b.Property<DateTimeOffset>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
+                    b.Property<DateTimeOffset>("UpdatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("updated_at_utc");
+                    b.HasKey("Id");
+                    b.HasIndex("OwnerUid", "UpdatedAtUtc");
+                    b.ToTable("coach_conversations", (string)null);
+                });
+
+            modelBuilder.Entity("GymTracker.Api.Data.CoachMessage", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid").HasColumnName("id");
+                    b.Property<Guid>("ConversationId").HasColumnType("uuid").HasColumnName("conversation_id");
+                    b.Property<string>("Role").IsRequired().HasMaxLength(16).HasColumnType("character varying(16)").HasColumnName("role");
+                    b.Property<string>("Text").IsRequired().HasMaxLength(4000).HasColumnType("character varying(4000)").HasColumnName("text");
+                    b.Property<DateTimeOffset>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
+                    b.HasKey("Id");
+                    b.HasIndex("ConversationId", "CreatedAtUtc");
+                    b.ToTable("coach_messages", (string)null);
+                });
+
+            modelBuilder.Entity("GymTracker.Api.Data.DeviceToken", b =>
+                {
+                    b.Property<string>("Token").HasMaxLength(512).HasColumnType("character varying(512)").HasColumnName("token");
+                    b.Property<string>("OwnerUid").IsRequired().HasMaxLength(128).HasColumnType("character varying(128)").HasColumnName("owner_uid");
+                    b.Property<DateTimeOffset>("UpdatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("updated_at_utc");
+                    b.HasKey("Token");
+                    b.HasIndex("OwnerUid");
+                    b.ToTable("device_tokens", (string)null);
+                });
+
             modelBuilder.Entity("GymTracker.Api.Data.Exercise", b =>
                 {
                     b.Property<string>("Id")
@@ -659,6 +692,10 @@ namespace GymTracker.Api.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("cancelled_at_utc");
 
+                    b.Property<Guid?>("CompletedWorkoutId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("completed_workout_id");
+
                     b.Property<string>("DisplayTimezone")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -671,6 +708,20 @@ namespace GymTracker.Api.Data.Migrations
                         .HasColumnType("character varying(128)")
                         .HasColumnName("owner_uid");
 
+                    b.Property<Guid?>("ProgramVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("program_version_id");
+
+                    b.Property<int>("ReminderLeadMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(30)
+                        .HasColumnName("reminder_lead_minutes");
+
+                    b.Property<DateTimeOffset?>("ReminderSentAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reminder_sent_at_utc");
+
                     b.Property<DateTimeOffset>("StartAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("start_at_utc");
@@ -678,6 +729,10 @@ namespace GymTracker.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("OwnerUid", "StartAtUtc");
+
+                    b.HasIndex("ProgramVersionId");
+
+                    b.HasIndex("CompletedWorkoutId");
 
                     b.ToTable("scheduled_sessions", (string)null);
                 });
@@ -997,6 +1052,25 @@ namespace GymTracker.Api.Data.Migrations
                     b.ToTable("workout_sync_operations", (string)null);
                 });
 
+            modelBuilder.Entity("GymTracker.Api.Data.CoachConversation", b =>
+                {
+                    b.HasOne("GymTracker.Api.Data.UserAccount", null)
+                        .WithMany().HasForeignKey("OwnerUid").OnDelete(DeleteBehavior.Cascade).IsRequired();
+                    b.Navigation("Messages");
+                });
+
+            modelBuilder.Entity("GymTracker.Api.Data.CoachMessage", b =>
+                {
+                    b.HasOne("GymTracker.Api.Data.CoachConversation", null)
+                        .WithMany("Messages").HasForeignKey("ConversationId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+                });
+
+            modelBuilder.Entity("GymTracker.Api.Data.DeviceToken", b =>
+                {
+                    b.HasOne("GymTracker.Api.Data.UserAccount", null)
+                        .WithMany().HasForeignKey("OwnerUid").OnDelete(DeleteBehavior.Cascade).IsRequired();
+                });
+
             modelBuilder.Entity("GymTracker.Api.Data.JointWorkoutInvitation", b =>
                 {
                     b.HasOne("GymTracker.Api.Data.UserAccount", null)
@@ -1078,6 +1152,10 @@ namespace GymTracker.Api.Data.Migrations
 
             modelBuilder.Entity("GymTracker.Api.Data.ScheduledSession", b =>
                 {
+                    b.HasOne("GymTracker.Api.Data.ProgramVersion", null)
+                        .WithMany().HasForeignKey("ProgramVersionId").OnDelete(DeleteBehavior.Restrict);
+                    b.HasOne("GymTracker.Api.Data.WorkoutRecord", null)
+                        .WithMany().HasForeignKey("CompletedWorkoutId").OnDelete(DeleteBehavior.Restrict);
                     b.HasOne("GymTracker.Api.Data.UserAccount", null)
                         .WithMany()
                         .HasForeignKey("OwnerUid")
