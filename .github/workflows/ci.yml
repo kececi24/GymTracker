@@ -103,6 +103,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-java@v5
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           distribution: temurin
           java-version: '17'
@@ -132,8 +133,12 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - run: flutter test
-      - run: flutter build apk --debug
-      - uses: actions/upload-artifact@v6
+      - name: Build debug APK
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: flutter build apk --debug
+      - name: Upload debug APK
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v6
         with:
           name: gymtracker-debug-apk
           path: mobile/build/app/outputs/flutter-apk/app-debug.apk

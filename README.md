@@ -79,6 +79,8 @@ flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8080
 
 `10.0.2.2` reaches the host from the standard Android emulator. Local HTTP is enabled in debug builds. The auth and navigation widget tests use a fake auth repository, so they need neither Firebase nor an API URL. Run `flutter build apk --debug` to build the same APK variant as CI.
 
+Mobile CI checks Dart formatting, runs Flutter analysis, and runs widget tests on pull requests and pushes to `main` or `dev`. It builds and uploads the debug APK on pushes to `main`.
+
 ### CI Firebase configuration
 
 The CI build has no generated Firebase files. It uses inert placeholders from `mobile/tool/firebase/` by default so formatting, analysis, tests, and the debug build still run. To produce a CI APK that connects to the real Firebase project, add these repository secrets under **Settings → Secrets and variables → Actions**:
