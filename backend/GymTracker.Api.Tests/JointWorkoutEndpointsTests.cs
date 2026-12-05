@@ -361,6 +361,7 @@ public sealed class JointWorkoutEndpointsTests(PostgresApiFactory factory)
         {
             performedAtUtc = new DateTimeOffset(2028, 3, 27, 18, 30, 0, TimeSpan.Zero),
             programVersionId = (Guid?)null,
+            operationId = Guid.NewGuid(),
             sets = new[] { new { exerciseId = "barbell-back-squat", repetitions = 10, loadKg = 40m } }
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);

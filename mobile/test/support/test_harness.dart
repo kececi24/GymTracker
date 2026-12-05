@@ -74,6 +74,8 @@ Widget buildTestApp({AuthRepository? repository}) {
         return database;
       }),
     ],
-    child: const GymTrackerApp(),
+    child: GymTrackerApp(
+      homeAnatomyBuilder: (context, measurements) => const SizedBox.shrink(),
+    ),
   );
 }
