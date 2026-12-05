@@ -61,8 +61,10 @@ app.MapGet("/health", () => TypedResults.Ok(new HealthResponse("ok")))
 
 app.MapIdentityAndProfileEndpoints();
 app.MapProgramEndpoints();
+app.MapProgramSharingEndpoints();
 app.MapWorkoutEndpoints();
 app.MapSchedulingEndpoints();
+app.MapJointWorkoutEndpoints();
 app.MapAiAdapterEndpoints();
 
 await app.RunAsync();

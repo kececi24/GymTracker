@@ -147,8 +147,6 @@ public static class ProgramEndpoints
         var uid = principal.GetFirebaseUid()!;
         var now = timeProvider.GetUtcNow();
 
-        await EnsureOwnerAccountExistsAsync(uid, principal, db, now, cancellationToken);
-
         string? resolvedName = request.Name?.Trim();
         string? resolvedDescription = request.Description?.Trim();
         List<ProgramExerciseInput>? resolvedExercises = request.Exercises?.ToList();
@@ -217,14 +215,18 @@ public static class ProgramEndpoints
             SourceTemplateId = request.TemplateId?.Trim(),
             CurrentVersionNumber = 1,
             CurrentVersionId = versionId,
+            PublishedVersionId = null,
             IsArchived = false,
             CreatedAtUtc = now,
             UpdatedAtUtc = now,
             Versions = [version]
         };
 
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await UserAccountPersistence.EnsureExistsAsync(db, principal, now, cancellationToken);
         db.TrainingPrograms.Add(program);
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         var detail = BuildProgramDetailResponse(program, version, exerciseMap);
         return TypedResults.Created($"/api/programs/{program.Id}", detail);
@@ -329,11 +331,10 @@ public static class ProgramEndpoints
         TimeProvider timeProvider,
         CancellationToken cancellationToken)
     {
-        var program = await db.TrainingPrograms
-            .Include(p => p.Versions)
-            .SingleOrDefaultAsync(p => p.Id == programId && !p.IsArchived, cancellationToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var program = await db.LockTrainingProgramAsync(programId, cancellationToken);
 
-        if (program is null)
+        if (program is null || program.IsArchived)
         {
             return TypedResults.NotFound(new ApiErrorResponse("Program not found."));
         }
@@ -342,6 +343,8 @@ public static class ProgramEndpoints
         {
             return ForbiddenResult();
         }
+
+        await db.Entry(program).Collection(p => p.Versions).LoadAsync(cancellationToken);
 
         var resolvedName = request.Name?.Trim();
         var resolvedDescription = request.Description?.Trim();
@@ -374,6 +377,7 @@ public static class ProgramEndpoints
 
         db.ProgramVersions.Add(newVersion);
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         var detail = BuildProgramDetailResponse(program, newVersion, exerciseMap);
         return TypedResults.Ok(detail);
@@ -386,10 +390,10 @@ public static class ProgramEndpoints
         TimeProvider timeProvider,
         CancellationToken cancellationToken)
     {
-        var program = await db.TrainingPrograms
-            .SingleOrDefaultAsync(p => p.Id == programId && !p.IsArchived, cancellationToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var program = await db.LockTrainingProgramAsync(programId, cancellationToken);
 
-        if (program is null)
+        if (program is null || program.IsArchived)
         {
             return TypedResults.NotFound(new ApiErrorResponse("Program not found."));
         }
@@ -400,34 +404,12 @@ public static class ProgramEndpoints
         }
 
         program.IsArchived = true;
+        program.PublishedVersionId = null;
         program.UpdatedAtUtc = timeProvider.GetUtcNow();
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return TypedResults.NoContent();
-    }
-
-    private static async Task EnsureOwnerAccountExistsAsync(
-        string uid,
-        ClaimsPrincipal principal,
-        GymTrackerDbContext db,
-        DateTimeOffset now,
-        CancellationToken cancellationToken)
-    {
-        var exists = await db.UserAccounts.AnyAsync(u => u.FirebaseUid == uid, cancellationToken);
-        if (!exists)
-        {
-            db.UserAccounts.Add(new UserAccount
-            {
-                FirebaseUid = uid,
-                Email = principal.GetEmail(),
-                AuthProvider = principal.GetSignInProvider(),
-                DisplayName = string.Empty,
-                DisplayTimezone = "UTC",
-                OnboardingCompleted = false,
-                CreatedAtUtc = now,
-                UpdatedAtUtc = now
-            });
-        }
     }
 
     private static async Task<(string? Error, Dictionary<string, Exercise> ExercisesById)> ValidateProgramInputAsync(

@@ -1,4 +1,7 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using GymTracker.Api.Auth;
 using GymTracker.Api.Data;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -8,6 +11,8 @@ namespace GymTracker.Api.Endpoints;
 
 public static class WorkoutEndpoints
 {
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
     public static IEndpointRouteBuilder MapWorkoutEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/workouts").RequireAuthorization();
@@ -56,6 +61,17 @@ public static class WorkoutEndpoints
         TimeProvider timeProvider, CancellationToken cancellationToken)
     {
         var uid = principal.GetFirebaseUid()!;
+        if (request.OperationId == Guid.Empty)
+        {
+            return TypedResults.BadRequest(new ApiErrorResponse("A non-empty operationId is required."));
+        }
+        var requestHash = ComputeRequestHash("POST", null, request);
+        var priorOperation = await FindOperationAsync(uid, request.OperationId, db, cancellationToken);
+        if (priorOperation is not null)
+        {
+            return ReplayCreate(priorOperation, requestHash);
+        }
+
         var error = await ValidateAsync(request, uid, db, cancellationToken);
         if (error is not null)
         {
@@ -65,17 +81,6 @@ public static class WorkoutEndpoints
         }
 
         var now = timeProvider.GetUtcNow();
-        if (!await db.UserAccounts.AnyAsync(u => u.FirebaseUid == uid, cancellationToken))
-        {
-            db.UserAccounts.Add(new UserAccount
-            {
-                FirebaseUid = uid,
-                Email = principal.GetEmail(),
-                AuthProvider = principal.GetSignInProvider(),
-                CreatedAtUtc = now,
-                UpdatedAtUtc = now
-            });
-        }
         var record = new WorkoutRecord
         {
             Id = Guid.NewGuid(),
@@ -86,16 +91,49 @@ public static class WorkoutEndpoints
             UpdatedAtUtc = now
         };
         record.Sets = request.Sets!.Select((set, index) => NewSet(record.Id, index + 1, set)).ToList();
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await UserAccountPersistence.EnsureExistsAsync(db, principal, now, cancellationToken);
         db.WorkoutRecords.Add(record);
-        // EF wraps the account, workout and set writes in a single transaction.
-        await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.Created($"/api/workouts/{record.Id}", ToResponse(record));
+        var response = ToResponse(record);
+        db.WorkoutSyncOperations.Add(NewOperation(uid, request.OperationId, requestHash,
+            record.Id, StatusCodes.Status201Created, response, now));
+        try
+        {
+            // The workout, sets and replay receipt commit atomically.
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            db.ChangeTracker.Clear();
+            var racedOperation = await FindOperationAsync(uid, request.OperationId, db, cancellationToken);
+            if (racedOperation is null)
+            {
+                throw;
+            }
+            return ReplayCreate(racedOperation, requestHash);
+        }
+        await transaction.CommitAsync(cancellationToken);
+        return TypedResults.Created($"/api/workouts/{record.Id}", response);
     }
 
     private static async Task<Results<Ok<WorkoutResponse>, BadRequest<ApiErrorResponse>, NotFound<ApiErrorResponse>, JsonHttpResult<ApiErrorResponse>>> UpdateAsync(
         Guid workoutId, UpsertWorkoutRequest request, ClaimsPrincipal principal, GymTrackerDbContext db,
         TimeProvider timeProvider, CancellationToken cancellationToken)
     {
+        var uid = principal.GetFirebaseUid()!;
+        if (request.OperationId == Guid.Empty)
+        {
+            return TypedResults.BadRequest(new ApiErrorResponse("A non-empty operationId is required."));
+        }
+        var requestHash = ComputeRequestHash("PUT", workoutId, request);
+        var priorOperation = await FindOperationAsync(uid, request.OperationId, db, cancellationToken);
+        if (priorOperation is not null)
+        {
+            return ReplayUpdate(priorOperation, requestHash);
+        }
+
         var record = await db.WorkoutRecords.Include(w => w.Sets)
             .SingleOrDefaultAsync(w => w.Id == workoutId, cancellationToken);
         if (record is null)
@@ -106,7 +144,7 @@ public static class WorkoutEndpoints
         {
             return ForbiddenResult();
         }
-        var error = await ValidateAsync(request, record.OwnerUid, db, cancellationToken);
+        var error = await ValidateAsync(request, uid, db, cancellationToken);
         if (error is not null)
         {
             return error.Status == StatusCodes.Status403Forbidden
@@ -139,9 +177,24 @@ public static class WorkoutEndpoints
             record.Sets.Remove(removed);
             db.WorkoutSets.Remove(removed);
         }
-        // Validate before mutating, then commit the record and all set changes together.
-        await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.Ok(ToResponse(record));
+        var response = ToResponse(record);
+        db.WorkoutSyncOperations.Add(NewOperation(uid, request.OperationId, requestHash,
+            record.Id, StatusCodes.Status200OK, response, record.UpdatedAtUtc));
+        try
+        {
+            // The edited record, replacement set list and replay receipt commit atomically.
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            var racedOperation = await FindOperationAsync(uid, request.OperationId, db, cancellationToken);
+            if (racedOperation is null)
+            {
+                throw;
+            }
+            return ReplayUpdate(racedOperation, requestHash);
+        }
+        return TypedResults.Ok(response);
     }
 
     private static async Task<Results<NoContent, NotFound<ApiErrorResponse>, JsonHttpResult<ApiErrorResponse>>> DeleteAsync(
@@ -215,6 +268,67 @@ public static class WorkoutEndpoints
         record.Sets.OrderBy(s => s.DisplayOrder)
             .Select(s => new WorkoutSetInput(s.ExerciseId, s.Repetitions, s.LoadKg)).ToList());
 
+    private static string ComputeRequestHash(string method, Guid? workoutId, UpsertWorkoutRequest request)
+    {
+        var canonical = JsonSerializer.Serialize(new
+        {
+            Method = method,
+            WorkoutId = workoutId,
+            request.PerformedAtUtc,
+            request.ProgramVersionId,
+            Sets = request.Sets?.Select(s => s is null
+                ? null
+                : new { ExerciseId = s.ExerciseId?.Trim(), s.Repetitions, s.LoadKg })
+        }, JsonOptions);
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)));
+    }
+
+    private static WorkoutSyncOperation NewOperation(
+        string uid, Guid operationId, string requestHash, Guid workoutId, int statusCode,
+        WorkoutResponse response, DateTimeOffset createdAtUtc) => new()
+        {
+            OwnerUid = uid,
+            OperationId = operationId,
+            RequestHash = requestHash,
+            WorkoutId = workoutId,
+            ResponseStatusCode = statusCode,
+            ResponseJson = JsonSerializer.Serialize(response, JsonOptions),
+            CreatedAtUtc = createdAtUtc
+        };
+
+    private static Task<WorkoutSyncOperation?> FindOperationAsync(
+        string uid, Guid operationId, GymTrackerDbContext db, CancellationToken cancellationToken) =>
+        db.WorkoutSyncOperations.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.OwnerUid == uid && x.OperationId == operationId, cancellationToken);
+
+    private static Results<Created<WorkoutResponse>, BadRequest<ApiErrorResponse>, JsonHttpResult<ApiErrorResponse>> ReplayCreate(
+        WorkoutSyncOperation operation, string requestHash)
+    {
+        if (!StringComparer.Ordinal.Equals(operation.RequestHash, requestHash)
+            || operation.ResponseStatusCode != StatusCodes.Status201Created)
+        {
+            return OperationConflict();
+        }
+        var response = JsonSerializer.Deserialize<WorkoutResponse>(operation.ResponseJson, JsonOptions)!;
+        return TypedResults.Created($"/api/workouts/{operation.WorkoutId}", response);
+    }
+
+    private static Results<Ok<WorkoutResponse>, BadRequest<ApiErrorResponse>, NotFound<ApiErrorResponse>, JsonHttpResult<ApiErrorResponse>> ReplayUpdate(
+        WorkoutSyncOperation operation, string requestHash)
+    {
+        if (!StringComparer.Ordinal.Equals(operation.RequestHash, requestHash)
+            || operation.ResponseStatusCode != StatusCodes.Status200OK)
+        {
+            return OperationConflict();
+        }
+        var response = JsonSerializer.Deserialize<WorkoutResponse>(operation.ResponseJson, JsonOptions)!;
+        return TypedResults.Ok(response);
+    }
+
+    private static JsonHttpResult<ApiErrorResponse> OperationConflict() => TypedResults.Json(
+        new ApiErrorResponse("This operationId was already used for a different workout write."),
+        statusCode: StatusCodes.Status409Conflict);
+
     private static JsonHttpResult<ApiErrorResponse> ForbiddenResult() => TypedResults.Json(
         new ApiErrorResponse("You do not have permission to access another user's resource."),
         statusCode: StatusCodes.Status403Forbidden);
@@ -224,6 +338,7 @@ public static class WorkoutEndpoints
 
 public sealed record WorkoutSetInput(string ExerciseId, int Repetitions, decimal? LoadKg);
 public sealed record UpsertWorkoutRequest(
-    DateTimeOffset PerformedAtUtc, Guid? ProgramVersionId, IReadOnlyList<WorkoutSetInput>? Sets);
+    DateTimeOffset PerformedAtUtc, Guid? ProgramVersionId, IReadOnlyList<WorkoutSetInput>? Sets,
+    Guid OperationId);
 public sealed record WorkoutResponse(
     Guid Id, DateTimeOffset PerformedAtUtc, Guid? ProgramVersionId, IReadOnlyList<WorkoutSetInput> Sets);

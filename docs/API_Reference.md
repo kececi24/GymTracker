@@ -1,6 +1,6 @@
 # GymTracker API Reference
 
-This reference describes the backend endpoints for health and schema discovery, identity and profiles, catalogue and templates, programs and versions, workout records, and AI previews and planning. Paths are relative to the API host, for example `http://localhost:8080` with Docker Compose. The final section lists planned APIs.
+This reference describes the backend endpoints for health and schema discovery, identity and profiles, catalogue and templates, programs and versions, published-program sharing, workout records, and AI previews and planning. Paths are relative to the API host, for example `http://localhost:8080` with Docker Compose. The final section lists planned APIs.
 
 ## Health and API discovery
 
@@ -84,6 +84,7 @@ An exercise contains `id`, `name`, `primaryMuscleGroup`, `category`, `defaultEqu
 | `GET /api/programs/{programId}/versions/{versionNumber}` | Read an owned snapshot by version number. | `200`: version snapshot. |
 | `GET /api/program-versions/{versionId}` | Read an owned snapshot directly by UUID. | `200`: version snapshot. |
 | `DELETE /api/programs/{programId}` | Archive the program while retaining its snapshots. | `204`: no body. |
+| `PUT /api/programs/{programId}/publication` | Publish or unpublish an owned active program version. | `200`: `{ "programId": "…", "published": true }`. |
 
 ### Create and update requests
 
@@ -155,6 +156,63 @@ A version snapshot contains `versionId`, `programId`, `versionNumber`, `name`, `
 
 After archival, the program disappears from the active list. Its regular detail, update, and delete endpoints return `404`, but both version lookup endpoints remain available to its owner. Existing workout references continue to resolve to their original snapshots.
 
+### Published programs and imports
+
+All sharing routes require a Firebase ID token. Any authenticated trainee can browse a published program. Publication is owner-controlled and pins one immutable version:
+
+```http
+PUT /api/programs/616aef50-680d-468b-8052-715ed3f4954a/publication
+Authorization: Bearer <firebase-id-token>
+Content-Type: application/json
+
+{ "published": true }
+```
+
+The first `published: true` request pins the program's current version. Repeating it is safe and keeps the same pinned version. If the owner edits the program while it is published, the new version stays private; the published snapshot changes only after the owner unpublishes it and publishes again. `published: false` clears the pin and removes the plan from public browsing and future imports. Archiving also clears publication. An archived or missing plan returns `404`; a different owner receives `403`.
+
+Browse public titles in stable UUID order using keyset pagination:
+
+```http
+GET /api/shared-programs?pageSize=20
+GET /api/shared-programs?pageSize=20&afterId=<nextCursor>
+```
+
+`pageSize` defaults to 20 and must be from 1 to 50. The response contains `items` with only `id` and `title`, plus `nextCursor` (the last item ID when another page exists, otherwise `null`). Use that cursor as `afterId`; UUIDs are opaque identifiers and are not sequential counters.
+
+Read the published structured plan with `GET /api/shared-programs/{programId}`:
+
+```json
+{
+  "id": "616aef50-680d-468b-8052-715ed3f4954a",
+  "title": "Strength routine",
+  "exercises": [
+    {
+      "exerciseId": "barbell-back-squat",
+      "exerciseName": "Barbell Back Squat",
+      "displayOrder": 1,
+      "targetSets": 3,
+      "targetReps": 10,
+      "targetLoadKg": 40,
+      "restSeconds": 90
+    }
+  ]
+}
+```
+
+Public responses contain the title and structured catalogue exercise targets only. They omit descriptions, notes, owner and profile data, template metadata, version history, and timestamps. `exerciseName` comes from the reviewed catalogue. Unpublished, archived, and missing plans all return `404` from public detail and import routes.
+
+Import a published plan using a caller-scoped UUID idempotency key:
+
+```http
+POST /api/shared-programs/616aef50-680d-468b-8052-715ed3f4954a/imports
+Authorization: Bearer <firebase-id-token>
+Idempotency-Key: 071bc18e-876a-46b4-8820-bfa727023a3a
+```
+
+The first successful request returns `201`, `Location: /api/programs/{newProgramId}`, and `{ "programId": "…", "replayed": false }`. Retrying the same source with the same key for that caller returns `200` with the same program ID and `replayed: true`, even if the source was later unpublished or archived. The key is scoped to the authenticated caller, so another caller may use the same UUID independently. Reusing a caller's key for a different source returns `409`; use a new UUID for a separate import. A different key creates a new independent copy only while the source is published.
+
+Each import creates a new program owned by the importer with its own program, version, and exercise IDs, version 1, and the pinned title and target data. The copy has no description or source-template ID and stores no source-program relationship. Later source edits, publication changes, or archival do not change or remove the imported program; it can be edited or archived through the normal owner program routes.
+
 ## Workout records
 
 | Method and path | Purpose | Success response |
@@ -173,6 +231,7 @@ Both `POST` and `PUT` accept:
 
 ```json
 {
+  "operationId": "6b7c6b5d-986f-4dc0-a085-0e935f19579c",
   "performedAtUtc": "2026-11-09T18:00:00Z",
   "programVersionId": null,
   "sets": [
@@ -182,6 +241,8 @@ Both `POST` and `PUT` accept:
   ]
 }
 ```
+
+`operationId` is a required, non-empty UUID generated by the client for each queued create or edit. Retrying the same operation ID with the same request returns the original status and response without applying the write twice. Reusing an operation ID for a different method, workout, or payload returns `409 Conflict`. Operation IDs are scoped to the authenticated user.
 
 Each array entry represents one performed set. Repeated exercise IDs are valid. The response preserves array order. `loadKg: null` represents a bodyweight set; zero is also a valid numeric load.
 
@@ -202,7 +263,7 @@ To associate a workout with a program, replace `programVersionId: null` with the
 
 Loads are already in kilograms; there is no unit-conversion parameter. A string such as `"40 lb"` is rejected with `400`.
 
-The backend validates the full request before changing the workout. Workout and set writes commit in one database transaction; failed writes roll back together. A failed update preserves the previous performed time, program reference, and sets. Creating a workout also creates a local account record if one does not exist for the authenticated UID. These endpoints do not implement operation-ID replay or offline synchronization.
+The backend validates the full request before changing the workout. Workout, set, and operation-receipt writes commit in one database transaction; failed writes roll back together. A failed update preserves the previous performed time, program reference, and sets. Creating a workout also creates a local account record if one does not exist for the authenticated UID. The server applies edits in the order it receives them; clients must send queued writes in order for last-synchronized-write-wins behavior.
 
 ### Workout response example
 
@@ -234,6 +295,24 @@ Workout responses expose `id`, `performedAtUtc`, `programVersionId`, and `sets`.
 Create and move requests take a local date and time such as `{"localStart":"2028-03-27T18:30:00"}`. Supply hours and minutes, with optional seconds and up to six fractional digits. The API obtains the timezone from the caller's profile and stores it with the converted UTC instant. A caller creating their first session without a local account starts with the default `UTC` timezone.
 
 The response contains `id`, `localStart` as a datetime without an offset, `startAtUtc`, `displayTimezone`, and `cancelledAtUtc` (initially `null`). Cancellation preserves the scheduled time and timezone. Invalid time formats, offsets in the input, unrecognized profile timezones, and local times skipped or repeated during a clock change return `400`. Moving a cancelled session returns `409`. For move and cancel, a session owned by someone else returns `403` and a missing session returns `404`.
+
+## Joint workouts
+
+Joint workouts reuse an existing scheduled session. Each invitee gets a separate invitation and keeps their own workout records in `GET /api/workouts`; workout history is not shared through the joint-workout APIs.
+
+| Method and path | Purpose | Success response |
+| --- | --- | --- |
+| `POST /api/scheduled-sessions/{sessionId}/invitations` | Invite a user to an owned active scheduled session. | `201` with the invitation and its resource path in `Location`; `200` when the same invitation already exists. |
+| `GET /api/joint-workout-invitations` | List invitations for sessions owned by the caller or addressed to the caller. | `200` with the caller-visible invitations. |
+| `GET /api/joint-workout-invitations/{invitationId}` | Read an invitation as its owner or invitee. | `200` with the invitation. |
+| `PUT /api/joint-workout-invitations/{invitationId}/response` | Accept or decline an invitation addressed to the caller. | `200` with the saved invitation state. |
+| `DELETE /api/joint-workouts/{sessionId}` | Cancel a shared session as its owner or an accepted invitee. | `200` with the saved session cancellation state. |
+
+An invite request contains `{"inviteeUid":"firebase-user-uid"}`. The invitee must already have a local account, and the owner cannot invite themselves. The invitation response contains `id`, `sessionId`, `participantUid` (the other participant), `role` (`owner` or `invitee`), `status` (`pending`, `accepted`, or `declined`), `startAtUtc`, `displayTimezone`, `cancelledAtUtc`, `createdAtUtc`, and `respondedAtUtc`. Owners see their invitees; invitees see the session owner. Other users cannot read an invitation.
+
+Respond with `{"decision":"accepted"}` or `{"decision":"declined"}`. Only the addressed invitee can respond. An invitation can move from `pending` to either response once. Repeating the same response returns the original response timestamp. Trying to change an accepted or declined response returns `409`. A cancelled session rejects new invitations and responses. For an active session, repeating an invite for the same UID returns the existing invitation, including any prior response.
+
+The joint cancellation endpoint is available only for sessions with at least one invitation. The session owner and accepted invitees can cancel it; a pending or declined invitee and unrelated users cannot. Cancellation writes the existing `scheduled_sessions.cancelled_at_utc` field, so the shared cancellation state is available to scheduled-session reminder processing. Repeated cancellation preserves the original timestamp. Use `DELETE /api/scheduled-sessions/{sessionId}` for an ordinary session without invitations.
 
 ## AI provider and workout draft previews
 
@@ -278,6 +357,8 @@ The preview never saves a workout. Let the user review and edit it first. To sav
 
 The three planning endpoints require authentication and accept an empty body. Save a primary goal in the profile before requesting a goal suggestion. Program proposals also require an experience level. Progress insights compare sessions, resistance volume, and bodyweight repetitions across the latest 30 days and the preceding 30 days. They require at least one workout in those 60 days.
 
+Program proposals use bodyweight exercises and catalogue equipment listed in `availableEquipment` (for example, `Barbell, dumbbells`). Equipment names are matched case-insensitively. `Full Gym` enables all catalogue equipment. If the profile lists no recognized equipment, only bodyweight exercises are used. A provider proposal that requires unavailable equipment returns `422` with `SchemaValidationFailed`.
+
 Each response has `proposal`, `requiresUserConfirmation`, `persisted` (always `false`), `provider`, `modelId`, and `latencyMs`. The proposal shape depends on the endpoint.
 
 | Endpoint | Proposal fields | Review and save |
@@ -313,11 +394,11 @@ Authentication and JSON-binding errors can occur before the adapter and use the 
 
 | Status | Meaning |
 | --- | --- |
-| `400 Bad Request` | Invalid input, unknown exercise/template, or an unknown program-version reference in a workout write. |
+| `400 Bad Request` | Invalid input, unknown exercise/template, unknown program-version reference in a workout write, or an invalid joint-workout invitation/decision. |
 | `401 Unauthorized` | Missing, expired, or invalid authentication token. |
 | `403 Forbidden` | Access to another user's resource or reference to their program version. |
-| `404 Not Found` | Requested resource/version is missing, or an active-program operation targets an archived program. |
-| `409 Conflict` | A move targets a cancelled scheduled session. |
+| `404 Not Found` | Requested resource/version is missing, an active-program operation targets an archived program, or an invited local account is missing. |
+| `409 Conflict` | An import idempotency key is reused for a different source; a move targets a cancelled scheduled session; or a joint-workout action conflicts with the invitation or shared-session lifecycle. |
 | `422 Unprocessable Entity` | AI input/output schema validation failed; see preview failures above. |
 | `429 Too Many Requests` | AI disabled or local quota/spending limit reached. |
 | `503 Service Unavailable` | AI adapter/provider failure. |
@@ -340,6 +421,8 @@ Malformed JSON and type-binding errors are handled by ASP.NET Core, so clients s
 4. Record a workout referencing that version UUID, or use `null` for an independent workout. Optionally start with an AI preview and confirm the edited proposal before saving.
 5. Retrieve history through `GET /api/workouts` and use the workout ID for edits or deletion.
 6. When the program changes, use its new version for future workouts. Retrieve an older workout's snapshot through `GET /api/program-versions/{versionId}`.
+7. To share a plan, publish its current version, browse with `GET /api/shared-programs`, and import it with a unique `Idempotency-Key`. Unpublish before publishing a later edit; imported programs remain independent copies.
+8. To train together, schedule a session, invite another local account, and have the invitee accept or decline. Either the owner or an accepted invitee can cancel the shared session; each participant continues to use their own workout history.
 
 ## Planned APIs
 
@@ -350,7 +433,7 @@ The following project-plan areas do not currently have registered endpoints. Rou
 - Progress dashboard and personal-record APIs.
 - Dedicated goal management.
 - Friend connections and private workout-summary sharing/revocation.
-- Optional badges/quotes, group chat, joint workouts, and public program sharing.
+- Optional badges/quotes and group chat.
 
 This list describes planned scope, not working API capabilities. See the [project plan](Project_Plan.md) and [requirements specification](Requirements_Specification.md) for ownership and acceptance criteria.
 
@@ -359,15 +442,20 @@ This list describes planned scope, not working API capabilities. See the [projec
 - [Application route registration and health endpoint](../backend/GymTracker.Api/Program.cs)
 - [Identity and profile endpoint implementation](../backend/GymTracker.Api/Endpoints/IdentityAndProfileEndpoints.cs)
 - [Program endpoint implementation](../backend/GymTracker.Api/Endpoints/ProgramEndpoints.cs)
+- [Program sharing endpoint implementation](../backend/GymTracker.Api/Endpoints/ProgramSharingEndpoints.cs)
 - [Workout endpoint implementation](../backend/GymTracker.Api/Endpoints/WorkoutEndpoints.cs)
 - [Scheduling endpoint implementation](../backend/GymTracker.Api/Endpoints/SchedulingEndpoints.cs)
+- [Joint-workout endpoint implementation](../backend/GymTracker.Api/Endpoints/JointWorkoutEndpoints.cs)
 - [Workout schema and constraints](../backend/GymTracker.Api/Data/WorkoutRecord.cs)
+- [Joint-workout invitation schema](../backend/GymTracker.Api/Data/JointWorkoutInvitation.cs)
 - [AI endpoint implementation](../backend/GymTracker.Api/Endpoints/AiAdapterEndpoints.cs)
 - [AI adapter configuration and contracts](../backend/GymTracker.Api/Ai/AiProviderAdapter.cs)
 - [Identity and profile integration tests](../backend/GymTracker.Api.Tests/IdentityAndProfileTests.cs)
 - [Program integration tests](../backend/GymTracker.Api.Tests/ProgramEndpointsTests.cs)
+- [Program sharing integration tests](../backend/GymTracker.Api.Tests/ProgramSharingEndpointsTests.cs)
 - [Workout integration tests](../backend/GymTracker.Api.Tests/WorkoutEndpointsTests.cs)
 - [Scheduling integration tests](../backend/GymTracker.Api.Tests/SchedulingEndpointsTests.cs)
+- [Joint-workout integration tests](../backend/GymTracker.Api.Tests/JointWorkoutEndpointsTests.cs)
 - [Health and OpenAPI tests](../backend/GymTracker.Api.Tests/FoundationTests.cs)
 - [AI adapter tests](../backend/GymTracker.Api.Tests/AiProviderAdapterTests.cs)
 

@@ -167,6 +167,49 @@ public sealed class AiFeatureEndpointsTests(PostgresApiFactory factory)
     }
 
     [Theory]
+    [InlineData("barbell-back-squat", null, false)]
+    [InlineData("barbell-back-squat", "Dumbbells and a mat", false)]
+    [InlineData("barbell-back-squat", "No barbell", false)]
+    [InlineData("barbell-back-squat", "dumbbells and BARBELLS", true)]
+    [InlineData("barbell-back-squat", "Full Gym", true)]
+    [InlineData("push-up", null, true)]
+    public async Task ProgramProposal_UsesOnlyExercisesCompatibleWithProfileEquipment(
+        string exerciseId, string? equipment, bool isEligible)
+    {
+        AiStructuredRequest? capturedRequest = null;
+        using var app = StubProvider((request, _) =>
+        {
+            capturedRequest = request;
+            return Task.FromResult(JsonSerializer.Serialize(new
+            {
+                name = "Personalized program",
+                exercises = new[] { new { exerciseId, targetSets = 3, targetReps = 8 } }
+            }));
+        });
+        var uid = NewUid();
+        using var client = NewClient(app, uid);
+        await SetUpProfileAsync(client, uid, equipment);
+
+        using var response = await client.PostAsJsonAsync(ProgramProposal, new { });
+
+        Assert.NotNull(capturedRequest);
+        var catalogueEntry = $"{exerciseId}:";
+        if (isEligible)
+        {
+            Assert.Contains(catalogueEntry, capturedRequest.SystemInstruction);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+        else
+        {
+            Assert.DoesNotContain(catalogueEntry, capturedRequest.SystemInstruction);
+            var error = await AssertAiErrorAsync(response, HttpStatusCode.UnprocessableEntity, "SchemaValidationFailed");
+            Assert.Contains("available equipment", error.GetProperty("error").GetString());
+        }
+
+        Assert.Empty(await ReadArrayAsync(client, "/api/programs"));
+    }
+
+    [Theory]
     [InlineData(GoalSuggestion, "{invalid json}", "MalformedOutput")]
     [InlineData(ProgramProposal, """{"name":"Invalid plan","exercises":[{"exerciseId":"unknown-exercise","targetSets":3,"targetReps":8,"targetLoadKg":null}]}""", "SchemaValidationFailed")]
     [InlineData(ProgressInsight, """{"explanation":""}""", "SchemaValidationFailed")]
@@ -263,14 +306,14 @@ public sealed class AiFeatureEndpointsTests(PostgresApiFactory factory)
         return error;
     }
 
-    private static async Task SetUpProfileAsync(HttpClient client, string uid)
+    private static async Task SetUpProfileAsync(HttpClient client, string uid, string? equipment = Equipment)
     {
         using var response = await client.PutAsJsonAsync($"/api/users/{uid}/onboarding", new
         {
             displayName = "AI test trainee",
             experienceLevel = "Beginner",
             primaryGoal = Goal,
-            availableEquipment = Equipment
+            availableEquipment = equipment
         });
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
@@ -279,6 +322,7 @@ public sealed class AiFeatureEndpointsTests(PostgresApiFactory factory)
     {
         using var response = await client.PostAsJsonAsync("/api/workouts", new
         {
+            operationId = Guid.NewGuid(),
             performedAtUtc = DateTimeOffset.UtcNow.AddHours(-1),
             sets
         });

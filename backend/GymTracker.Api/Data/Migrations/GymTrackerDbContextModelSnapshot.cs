@@ -248,6 +248,82 @@ namespace GymTracker.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("GymTracker.Api.Data.JointWorkoutInvitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("InviteeUid")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("invitee_uid");
+
+                    b.Property<DateTimeOffset?>("RespondedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("responded_at_utc");
+
+                    b.Property<Guid>("ScheduledSessionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scheduled_session_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InviteeUid", "CreatedAtUtc");
+
+                    b.HasIndex("ScheduledSessionId", "InviteeUid")
+                        .IsUnique();
+
+                    b.ToTable("joint_workout_invitations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_joint_workout_invitations_status", "status IN ('pending', 'accepted', 'declined')");
+                        });
+                });
+
+            modelBuilder.Entity("GymTracker.Api.Data.ProgramImportOperation", b =>
+                {
+                    b.Property<string>("OwnerUid")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("owner_uid");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid>("ImportedProgramId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("imported_program_id");
+
+                    b.Property<Guid>("SourceProgramId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_program_id");
+
+                    b.HasKey("OwnerUid", "IdempotencyKey");
+
+                    b.HasIndex("ImportedProgramId")
+                        .IsUnique();
+
+                    b.ToTable("program_import_operations", (string)null);
+                });
+
             modelBuilder.Entity("GymTracker.Api.Data.ProgramTemplate", b =>
                 {
                     b.Property<string>("Id")
@@ -648,6 +724,10 @@ namespace GymTracker.Api.Data.Migrations
                         .HasColumnType("character varying(128)")
                         .HasColumnName("owner_uid");
 
+                    b.Property<Guid?>("PublishedVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_version_id");
+
                     b.Property<string>("SourceTemplateId")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
@@ -658,6 +738,10 @@ namespace GymTracker.Api.Data.Migrations
                         .HasColumnName("updated_at_utc");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Id")
+                        .HasDatabaseName("IX_training_programs_publication_page")
+                        .HasFilter("published_version_id IS NOT NULL AND is_archived = FALSE");
 
                     b.HasIndex("OwnerUid");
 
@@ -831,6 +915,75 @@ namespace GymTracker.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("GymTracker.Api.Data.WorkoutSyncOperation", b =>
+                {
+                    b.Property<string>("OwnerUid")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("owner_uid");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("operation_id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("RequestHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("request_hash");
+
+                    b.Property<string>("ResponseJson")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("response_json");
+
+                    b.Property<int>("ResponseStatusCode")
+                        .HasColumnType("integer")
+                        .HasColumnName("response_status_code");
+
+                    b.Property<Guid>("WorkoutId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workout_id");
+
+                    b.HasKey("OwnerUid", "OperationId");
+
+                    b.ToTable("workout_sync_operations", (string)null);
+                });
+
+            modelBuilder.Entity("GymTracker.Api.Data.JointWorkoutInvitation", b =>
+                {
+                    b.HasOne("GymTracker.Api.Data.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("InviteeUid")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GymTracker.Api.Data.ScheduledSession", null)
+                        .WithMany()
+                        .HasForeignKey("ScheduledSessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GymTracker.Api.Data.ProgramImportOperation", b =>
+                {
+                    b.HasOne("GymTracker.Api.Data.TrainingProgram", null)
+                        .WithMany()
+                        .HasForeignKey("ImportedProgramId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GymTracker.Api.Data.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUid")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GymTracker.Api.Data.ProgramTemplateExercise", b =>
                 {
                     b.HasOne("GymTracker.Api.Data.Exercise", "Exercise")
@@ -923,6 +1076,15 @@ namespace GymTracker.Api.Data.Migrations
                     b.HasOne("GymTracker.Api.Data.WorkoutRecord", null)
                         .WithMany("Sets")
                         .HasForeignKey("WorkoutId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GymTracker.Api.Data.WorkoutSyncOperation", b =>
+                {
+                    b.HasOne("GymTracker.Api.Data.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUid")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
