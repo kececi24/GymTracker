@@ -17,7 +17,10 @@ dependencies:
   firebase_core: ^5.1.0
   firebase_messaging: ^17.0.1
   flutter_riverpod: ^3.5.0
+  flutter_scene: ^0.24.6
+  google_fonts: ^9.0.0
   google_sign_in: ^7.2.0
+  vector_math: ^2.2.0
 
 dev_dependencies:
   flutter_test:
@@ -26,3 +29,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/models/

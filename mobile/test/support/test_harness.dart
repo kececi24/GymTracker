@@ -66,6 +66,8 @@ Widget buildTestApp({AuthRepository? repository}) {
         repository ?? FakeAuthRepository(),
       ),
     ],
-    child: const GymTrackerApp(),
+    child: GymTrackerApp(
+      homeAnatomyBuilder: (context, measurements) => const SizedBox.shrink(),
+    ),
   );
 }

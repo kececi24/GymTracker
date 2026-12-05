@@ -38,7 +38,7 @@ void main() {
 
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
-    expect(find.text('Hi, Ahmet'), findsOneWidget);
+    expect(find.text('GYMTRACKER'), findsOneWidget);
   });
 
   testWidgets('profile sign out returns to the authentication screen', (

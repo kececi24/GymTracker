@@ -55,7 +55,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('app-shell')), findsOneWidget);
-    expect(find.text('Hi, Ahmet'), findsOneWidget);
+    expect(find.text('GYMTRACKER'), findsOneWidget);
     expect(find.text('Sign in'), findsNothing);
   });
 
@@ -69,6 +69,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('app-shell')), findsOneWidget);
-    expect(find.text('Hi, Google'), findsOneWidget);
+    expect(find.text('GYMTRACKER'), findsOneWidget);
   });
 }
