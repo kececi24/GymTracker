@@ -15,7 +15,8 @@ public sealed class ProgressEndpointsTests(PostgresApiFactory factory)
         using var other = factory.CreateAuthenticatedClient($"progress-{Guid.NewGuid():N}");
         using var created = await owner.PostAsJsonAsync("/api/workouts", new
         {
-            operationId = Guid.NewGuid(), performedAtUtc = DateTimeOffset.UtcNow,
+            operationId = Guid.NewGuid(),
+            performedAtUtc = DateTimeOffset.UtcNow,
             sets = new[] { new { exerciseId = "barbell-bench-press", repetitions = 5, loadKg = 80 } }
         });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);

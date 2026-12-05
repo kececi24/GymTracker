@@ -117,7 +117,14 @@ class ExerciseMetric {
 }
 
 class WorkoutHistory {
-  const WorkoutHistory(this.performedAtUtc, this.sets);
+  const WorkoutHistory(
+    this.performedAtUtc,
+    this.sets, {
+    this.id,
+    this.programVersionId,
+  });
+  final String? id;
+  final String? programVersionId;
   final DateTime performedAtUtc;
   final List<WorkoutHistorySet> sets;
   factory WorkoutHistory.fromJson(dynamic value) {
@@ -125,6 +132,8 @@ class WorkoutHistory {
     return WorkoutHistory(
       DateTime.parse(json['performedAtUtc'] as String),
       (json['sets'] as List).map((x) => WorkoutHistorySet.fromJson(x)).toList(),
+      id: json['id'] as String?,
+      programVersionId: json['programVersionId'] as String?,
     );
   }
 }

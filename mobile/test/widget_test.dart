@@ -26,7 +26,7 @@ void main() {
 
     await tester.tap(find.text('Workouts'));
     await tester.pumpAndSettle();
-    expect(find.text('Workouts are on the way'), findsOneWidget);
+    expect(find.byKey(const Key('workout-screen')), findsOneWidget);
 
     await tester.tap(find.text('Progress'));
     await tester.pumpAndSettle();

@@ -9,6 +9,8 @@ import '../dashboard/domain/home_models.dart';
 import '../dashboard/presentation/widgets/dashboard_components.dart';
 import 'progress_repository.dart';
 import 'transformation_view.dart';
+import '../workouts/workout_repository.dart';
+import '../../core/storage/local_workout_repository.dart';
 
 class ProgressScreen extends ConsumerStatefulWidget {
   const ProgressScreen({super.key});
@@ -24,6 +26,8 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
   ProgressData? _data;
   bool _loading = true;
   String? _error;
+  String? _historyNotice;
+  List<QueuedWorkoutOperation> _pendingWorkouts = [];
 
   @override
   void initState() {
@@ -36,6 +40,14 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
       _loading = true;
       _error = null;
     });
+    try {
+      final repository = ref.read(workoutRepositoryProvider);
+      await repository.sync();
+      final pending = await repository.pending();
+      if (mounted) setState(() => _pendingWorkouts = pending);
+    } catch (_) {
+      /* Progress still offers its own retry state. */
+    }
     try {
       final data = await ref.read(progressRepositoryProvider).load();
       if (mounted) {
@@ -107,7 +119,12 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
       return _ProgressDetailView(metric: metric, onBack: closeDetail);
     }
     if (_selectedWorkout case final workout?) {
-      return _WorkoutDetail(workout: workout, onBack: closeDetail);
+      return _WorkoutDetail(
+        workout: workout,
+        onBack: closeDetail,
+        onDelete: () => _deleteWorkout(workout),
+        onEdit: () => _editWorkout(workout),
+      );
     }
     return ColoredBox(
       color: colors.background,
@@ -360,6 +377,25 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
         'WORKOUT HISTORY',
         style: GymTypography.display(fontSize: 20, color: colors.text),
       ),
+      for (final pending in _pendingWorkouts)
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.cloud_upload_outlined),
+            title: Text(
+              pending.method == 'POST'
+                  ? 'Workout saved locally'
+                  : 'Workout edit pending',
+            ),
+            subtitle: Text(
+              pending.lastError == null
+                  ? 'Waiting to sync'
+                  : 'Sync failed · Tap to retry',
+            ),
+            onTap: _retryPending,
+          ),
+        ),
+      if (_historyNotice != null)
+        Text(_historyNotice!, style: GymTypography.body(color: colors.accent)),
       const SizedBox(height: 10),
       if (_data?.history.isEmpty ?? true)
         Text(
@@ -383,6 +419,191 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
   }
 
   void _openMetric(_Metric metric) => setState(() => _selectedMetric = metric);
+
+  Future<void> _retryPending() async {
+    try {
+      await ref.read(workoutRepositoryProvider).sync(manual: true);
+    } catch (_) {
+      /* refresh shows pending status */
+    }
+    await refresh();
+  }
+
+  Future<void> _deleteWorkout(WorkoutHistory workout) async {
+    if (workout.id == null) return;
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete workout?'),
+        content: const Text(
+          'This removes the workout and recalculates progress.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (approved != true) return;
+    try {
+      await ref.read(workoutRepositoryProvider).deleteWorkout(workout.id!);
+      closeDetail();
+      await refresh();
+    } catch (_) {
+      if (mounted)
+        setState(
+          () => _historyNotice =
+              'Could not delete workout. Retry when connected.',
+        );
+    }
+  }
+
+  Future<void> _editWorkout(WorkoutHistory workout) async {
+    if (workout.id == null) return;
+    try {
+      final repository = ref.read(workoutRepositoryProvider);
+      final full = await repository.workout(workout.id!);
+      if (!mounted) return;
+      final sets = (full['sets'] as List)
+          .map((raw) => Map<String, dynamic>.from(raw as Map))
+          .toList();
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (sheetContext) => StatefulBuilder(
+          builder: (sheetContext, update) => SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                MediaQuery.viewInsetsOf(sheetContext).bottom + 16,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'EDIT WORKOUT',
+                      style: GymTypography.display(fontSize: 22),
+                    ),
+                    for (var i = 0; i < sets.length; i++)
+                      ListTile(
+                        title: Text(sets[i]['exerciseId'] as String),
+                        subtitle: Text(
+                          '${sets[i]['repetitions']} reps · ${sets[i]['loadKg'] ?? 'BW'} kg',
+                        ),
+                        onTap: () async {
+                          final reps = TextEditingController(
+                            text: '${sets[i]['repetitions']}',
+                          );
+                          final load = TextEditingController(
+                            text: '${sets[i]['loadKg'] ?? ''}',
+                          );
+                          final changed = await showDialog<bool>(
+                            context: sheetContext,
+                            builder: (ctx) => AlertDialog(
+                              title: const Text('Edit set'),
+                              content: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  TextField(
+                                    controller: reps,
+                                    keyboardType: TextInputType.number,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Repetitions',
+                                    ),
+                                  ),
+                                  TextField(
+                                    controller: load,
+                                    keyboardType:
+                                        const TextInputType.numberWithOptions(
+                                          decimal: true,
+                                        ),
+                                    decoration: const InputDecoration(
+                                      labelText:
+                                          'Load kg (blank for bodyweight)',
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx, false),
+                                  child: const Text('Cancel'),
+                                ),
+                                FilledButton(
+                                  onPressed: () => Navigator.pop(ctx, true),
+                                  child: const Text('Apply'),
+                                ),
+                              ],
+                            ),
+                          );
+                          final r = int.tryParse(reps.text);
+                          final l = load.text.isEmpty
+                              ? null
+                              : double.tryParse(load.text);
+                          if (changed == true &&
+                              r != null &&
+                              r >= 1 &&
+                              r <= 500 &&
+                              (load.text.isEmpty ||
+                                  l != null && l >= 0 && l <= 1000)) {
+                            update(() {
+                              sets[i]['repetitions'] = r;
+                              sets[i]['loadKg'] = l;
+                            });
+                          }
+                          reps.dispose();
+                          load.dispose();
+                        },
+                        trailing: IconButton(
+                          tooltip: 'Remove set',
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () => update(() => sets.removeAt(i)),
+                        ),
+                      ),
+                    FilledButton(
+                      onPressed: sets.isEmpty
+                          ? null
+                          : () async {
+                              await repository.finish(
+                                draftId: 'history-edit',
+                                workoutId: workout.id,
+                                body: {
+                                  'performedAtUtc': full['performedAtUtc'],
+                                  'programVersionId': full['programVersionId'],
+                                  'sets': sets,
+                                },
+                              );
+                              if (sheetContext.mounted)
+                                Navigator.pop(sheetContext);
+                              closeDetail();
+                              await refresh();
+                            },
+                      child: const Text('SAVE CHANGES'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    } catch (_) {
+      if (mounted)
+        setState(
+          () =>
+              _historyNotice = 'Could not edit workout. Retry when connected.',
+        );
+    }
+  }
 }
 
 class _ProgressDetailView extends StatelessWidget {
@@ -690,9 +911,16 @@ class _ProgressDetailView extends StatelessWidget {
 }
 
 class _WorkoutDetail extends StatelessWidget {
-  const _WorkoutDetail({required this.workout, required this.onBack});
+  const _WorkoutDetail({
+    required this.workout,
+    required this.onBack,
+    required this.onDelete,
+    required this.onEdit,
+  });
   final WorkoutHistory workout;
   final VoidCallback onBack;
+  final VoidCallback onDelete;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -720,6 +948,21 @@ class _WorkoutDetail extends StatelessWidget {
               style: GymTypography.body(color: colors.muted),
             ),
             const SizedBox(height: 16),
+            if (workout.id != null)
+              Row(
+                children: [
+                  TextButton.icon(
+                    onPressed: onEdit,
+                    icon: const Icon(Icons.edit),
+                    label: const Text('Edit'),
+                  ),
+                  TextButton.icon(
+                    onPressed: onDelete,
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('Delete'),
+                  ),
+                ],
+              ),
             for (final (index, set) in workout.sets.indexed)
               Card(
                 child: ListTile(

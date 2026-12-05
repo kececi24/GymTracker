@@ -7,6 +7,50 @@ import 'package:gymtracker/core/storage/workout_database.dart';
 import 'package:gymtracker/features/auth/auth_repository.dart';
 import 'package:gymtracker/features/history/progress_repository.dart';
 import 'package:dio/dio.dart';
+import 'package:gymtracker/features/workouts/workout_repository.dart';
+
+class FakeWorkoutRepository extends WorkoutRepository {
+  FakeWorkoutRepository()
+    : super(
+        Dio(),
+        LocalWorkoutRepository(WorkoutDatabase(NativeDatabase.memory())),
+      );
+
+  @override
+  Future<List<Map<String, dynamic>>> exercises() async => [
+    {
+      'id': 'barbell-bench-press',
+      'name': 'Bench Press',
+      'primaryMuscleGroup': 'Chest',
+    },
+  ];
+  @override
+  Future<List<Map<String, dynamic>>> templates() async => [
+    {
+      'id': 'strength',
+      'name': 'Total Strength',
+      'description': 'Strength session',
+      'recommendedExperienceLevel': 'Beginner',
+      'exercises': [
+        {
+          'exerciseId': 'barbell-bench-press',
+          'exerciseName': 'Bench Press',
+          'targetSets': 3,
+          'targetReps': 10,
+          'targetLoadKg': 40,
+        },
+      ],
+    },
+  ];
+  @override
+  Future<List<Map<String, dynamic>>> programs() async => [];
+  @override
+  Future<List<Map<String, dynamic>>> workouts() async => [];
+  @override
+  Future<List<LocalWorkoutDraft>> drafts() async => [];
+  @override
+  Future<void> sync() async {}
+}
 
 class FakeProgressRepository extends ProgressRepository {
   FakeProgressRepository() : super(Dio());
@@ -90,6 +134,7 @@ Widget buildTestApp({AuthRepository? repository}) {
         repository ?? FakeAuthRepository(),
       ),
       progressRepositoryProvider.overrideWithValue(FakeProgressRepository()),
+      workoutRepositoryProvider.overrideWithValue(FakeWorkoutRepository()),
       workoutDatabaseProvider.overrideWith((ref) {
         final database = WorkoutDatabase(NativeDatabase.memory());
         ref.onDispose(database.close);
