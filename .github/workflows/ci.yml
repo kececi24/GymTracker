@@ -37,9 +37,12 @@ jobs:
           dotnet-version: '10.0.x'
       - run: dotnet restore GymTracker.slnx
       - run: dotnet format whitespace GymTracker.slnx --verify-no-changes --no-restore
-      - run: dotnet test GymTracker.slnx --configuration Release --no-restore
+      - name: Run backend regression suite
+        id: backend-regressions
+        run: dotnet test GymTracker.slnx --configuration Release --no-restore --logger "trx;LogFileName=backend-regressions.trx" --results-directory artifacts/backend-regressions
       - run: dotnet tool restore
       - name: Verify PostgreSQL migration and rollback
+        id: postgres-migration-check
         shell: bash
         run: |
           ef() {
@@ -56,6 +59,39 @@ jobs:
           test "$(table_exists)" = f
           ef database update
           test "$(table_exists)" = t
+
+      - name: Record backend regression evidence
+        if: always()
+        shell: bash
+        env:
+          TEST_OUTCOME: ${{ steps.backend-regressions.outcome }}
+          MIGRATION_OUTCOME: ${{ steps.postgres-migration-check.outcome }}
+          TESTED_COMMIT: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          AI_TEST_PROVIDER: 'Deterministic stub (`Ai:UseStub=true`, `Ai:Enabled=true`) configured by `PostgresApiFactory`'
+        run: |
+          mkdir -p artifacts/backend-regressions
+          dotnet_version="$(dotnet --version 2>/dev/null || echo unavailable)"
+          {
+            printf '%s\n' '# Backend regression evidence' ''
+            printf '%s%s%s\n' '- Tested commit: `' "$TESTED_COMMIT" '`'
+            printf '%s%s%s\n' '- Environment: GitHub Actions `ubuntu-24.04`, .NET SDK `' "$dotnet_version" '`, PostgreSQL 17 service'
+            printf '%s\n' '- Regression command: `dotnet test GymTracker.slnx --configuration Release --no-restore`'
+            printf '%s%s\n' '- AI test provider: ' "$AI_TEST_PROVIDER"
+            printf '%s%s%s\n' '- Test step (`Run backend regression suite`, id `backend-regressions`): **' "$TEST_OUTCOME" '**'
+            printf '%s%s%s\n' '- Migration/rollback step (`Verify PostgreSQL migration and rollback`, id `postgres-migration-check`): **' "$MIGRATION_OUTCOME" '**'
+            printf '%s%s%s\n' '- Workflow run: [View this test run](' "$RUN_URL" ')'
+          } | tee artifacts/backend-regressions/run-metadata.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload backend regression evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-regression-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            artifacts/backend-regressions/backend-regressions.trx
+            artifacts/backend-regressions/run-metadata.md
+          if-no-files-found: warn
 
   android:
     runs-on: ubuntu-24.04
