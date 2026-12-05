@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/storage/local_workout_repository.dart';
 import 'auth_repository.dart';
 
 enum AuthStatus { unknown, signedOut, authenticating, signedIn }
@@ -74,6 +75,11 @@ class AuthController extends Notifier<AuthState> {
   Future<bool> signOut() async {
     final previous = state;
     try {
+      final uid =
+          previous.uid ?? ref.read(authRepositoryProvider).currentUser?.uid;
+      if (uid != null) {
+        await ref.read(localWorkoutRepositoryProvider).clearAccountData(uid);
+      }
       await ref.read(authRepositoryProvider).signOut();
       state = const AuthState();
       return true;

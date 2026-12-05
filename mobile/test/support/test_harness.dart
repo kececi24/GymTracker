@@ -1,6 +1,9 @@
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gymtracker/app/app.dart';
+import 'package:gymtracker/core/storage/local_workout_repository.dart';
+import 'package:gymtracker/core/storage/workout_database.dart';
 import 'package:gymtracker/features/auth/auth_repository.dart';
 
 class FakeAuthRepository implements AuthRepository {
@@ -65,6 +68,11 @@ Widget buildTestApp({AuthRepository? repository}) {
       authRepositoryProvider.overrideWithValue(
         repository ?? FakeAuthRepository(),
       ),
+      workoutDatabaseProvider.overrideWith((ref) {
+        final database = WorkoutDatabase(NativeDatabase.memory());
+        ref.onDispose(database.close);
+        return database;
+      }),
     ],
     child: const GymTrackerApp(),
   );

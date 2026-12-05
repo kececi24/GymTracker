@@ -125,7 +125,17 @@ class ProfilePage extends ConsumerWidget {
     );
 
     if (shouldSignOut ?? false) {
-      await ref.read(authControllerProvider.notifier).signOut();
+      final didSignOut = await ref
+          .read(authControllerProvider.notifier)
+          .signOut();
+      if (!didSignOut && context.mounted) {
+        final message = ref.read(authControllerProvider).errorMessage;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(message ?? 'Sign-out failed. Please try again.'),
+          ),
+        );
+      }
     }
   }
 

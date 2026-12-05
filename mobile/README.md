@@ -1,17 +1,20 @@
-# gymtracker
+# GymTracker Mobile
 
-A new Flutter project.
+Flutter client for GymTracker.
 
-## Getting Started
+## Offline workout storage
 
-This project is a starting point for a Flutter application.
+Workout drafts and pending create/edit requests are stored in a local Drift
+SQLite database. Both tables include the authenticated user's UID, and reads
+and deletes are scoped to that UID. Queued requests carry the operation ID used
+by the API's idempotent write endpoints. On sign-out, the app asks for
+confirmation and then clears only that account's drafts and queued writes.
 
-A few resources to get you started if this is your first Flutter project:
+After changing Drift table definitions, regenerate the checked-in database
+code from `mobile/`:
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+```sh
+dart run build_runner build
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+See the repository [README](../README.md) for Flutter setup and run commands.
