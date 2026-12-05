@@ -283,7 +283,8 @@ public sealed class WorkoutEndpointsTests(PostgresApiFactory factory)
             "negative-load" => initial with { Sets = [first, new("barbell-back-squat", 10, -1m)] },
             "unknown-version" => initial with { ProgramVersionId = Guid.NewGuid(), Sets = [first] },
             _ => throw new ArgumentOutOfRangeException(nameof(invalidField))
-        }) with { OperationId = Guid.NewGuid() };
+        }) with
+        { OperationId = Guid.NewGuid() };
         using var create = await client.PostAsJsonAsync("/api/workouts", invalid);
         using var update = await client.PutAsJsonAsync($"/api/workouts/{existing.Id}",
             invalid with { OperationId = Guid.NewGuid() });

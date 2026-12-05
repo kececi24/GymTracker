@@ -286,15 +286,15 @@ public static class WorkoutEndpoints
     private static WorkoutSyncOperation NewOperation(
         string uid, Guid operationId, string requestHash, Guid workoutId, int statusCode,
         WorkoutResponse response, DateTimeOffset createdAtUtc) => new()
-    {
-        OwnerUid = uid,
-        OperationId = operationId,
-        RequestHash = requestHash,
-        WorkoutId = workoutId,
-        ResponseStatusCode = statusCode,
-        ResponseJson = JsonSerializer.Serialize(response, JsonOptions),
-        CreatedAtUtc = createdAtUtc
-    };
+        {
+            OwnerUid = uid,
+            OperationId = operationId,
+            RequestHash = requestHash,
+            WorkoutId = workoutId,
+            ResponseStatusCode = statusCode,
+            ResponseJson = JsonSerializer.Serialize(response, JsonOptions),
+            CreatedAtUtc = createdAtUtc
+        };
 
     private static Task<WorkoutSyncOperation?> FindOperationAsync(
         string uid, Guid operationId, GymTrackerDbContext db, CancellationToken cancellationToken) =>
