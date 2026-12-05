@@ -5,6 +5,27 @@ import 'package:gymtracker/app/app.dart';
 import 'package:gymtracker/core/storage/local_workout_repository.dart';
 import 'package:gymtracker/core/storage/workout_database.dart';
 import 'package:gymtracker/features/auth/auth_repository.dart';
+import 'package:gymtracker/features/history/progress_repository.dart';
+import 'package:dio/dio.dart';
+
+class FakeProgressRepository extends ProgressRepository {
+  FakeProgressRepository() : super(Dio());
+
+  @override
+  Future<ProgressData> load() async => const ProgressData(
+    weeks: [],
+    muscles: [
+      MuscleCount('Back', 0),
+      MuscleCount('Chest', 0),
+      MuscleCount('Shoulders', 0),
+      MuscleCount('Arms', 0),
+      MuscleCount('Core', 0),
+      MuscleCount('Legs', 0),
+    ],
+    metrics: [],
+    history: [],
+  );
+}
 
 class FakeAuthRepository implements AuthRepository {
   AuthUser? _currentUser;
@@ -68,6 +89,7 @@ Widget buildTestApp({AuthRepository? repository}) {
       authRepositoryProvider.overrideWithValue(
         repository ?? FakeAuthRepository(),
       ),
+      progressRepositoryProvider.overrideWithValue(FakeProgressRepository()),
       workoutDatabaseProvider.overrideWith((ref) {
         final database = WorkoutDatabase(NativeDatabase.memory());
         ref.onDispose(database.close);

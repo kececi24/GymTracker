@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/gym_typography.dart';
+import '../../core/theme/gym_theme.dart';
 import '../dashboard/presentation/home_tab.dart';
-import '../history/history_page.dart';
+import '../history/progress_screen.dart';
 import '../home/home_page.dart';
 import '../profile/profile_page.dart';
 import '../workouts/workouts_page.dart';
@@ -18,6 +19,7 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   late final List<Widget> _pages;
+  final _progressKey = GlobalKey<ProgressScreenState>();
 
   static const _destinations = <NavigationDestination>[
     NavigationDestination(
@@ -26,9 +28,9 @@ class _AppShellState extends State<AppShell> {
       label: 'Home',
     ),
     NavigationDestination(
-      icon: Icon(Icons.history_outlined),
-      selectedIcon: Icon(Icons.history),
-      label: 'History',
+      icon: Icon(Icons.show_chart),
+      selectedIcon: Icon(Icons.show_chart),
+      label: 'Progress',
     ),
     NavigationDestination(
       icon: Icon(Icons.fitness_center_outlined),
@@ -49,7 +51,10 @@ class _AppShellState extends State<AppShell> {
     super.initState();
     _pages = [
       HomePage(anatomyBuilder: widget.homeAnatomyBuilder),
-      const HistoryPage(),
+      Theme(
+        data: buildGymTheme(Brightness.dark),
+        child: ProgressScreen(key: _progressKey),
+      ),
       const WorkoutsPage(),
       const ProfilePage(),
     ];
@@ -91,6 +96,10 @@ class _AppShellState extends State<AppShell> {
         child: NavigationBar(
           selectedIndex: _selectedIndex,
           onDestinationSelected: (index) {
+            if (index == 1) {
+              _progressKey.currentState?.closeDetail();
+              _progressKey.currentState?.refresh();
+            }
             setState(() => _selectedIndex = index);
           },
           destinations: _destinations,

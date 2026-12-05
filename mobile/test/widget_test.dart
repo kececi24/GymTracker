@@ -28,9 +28,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Workouts are on the way'), findsOneWidget);
 
-    await tester.tap(find.text('History'));
+    await tester.tap(find.text('Progress'));
     await tester.pumpAndSettle();
-    expect(find.text('History will appear here'), findsOneWidget);
+    expect(find.text('PROGRESS'), findsWidgets);
 
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();

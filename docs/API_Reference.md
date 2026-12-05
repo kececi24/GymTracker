@@ -213,6 +213,19 @@ The first successful request returns `201`, `Location: /api/programs/{newProgram
 
 Each import creates a new program owned by the importer with its own program, version, and exercise IDs, version 1, and the pinned title and target data. The copy has no description or source-template ID and stores no source-program relationship. Later source edits, publication changes, or archival do not change or remove the imported program; it can be edited or archived through the normal owner program routes.
 
+## Progress and transformation
+
+All routes below require the caller's Firebase bearer token and return only that caller's records.
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/progress` | Eight Monday-based UTC weeks of session count, resistance volume in kg-reps, bodyweight repetitions, primary-muscle set counts, featured exercise weekly maximum loads/repetitions, current profile weight, and complete workout history. Missing weekly records are `null`. |
+| `GET /api/progress/photos` | List the caller's transformation photo pairs, including base64 image data. |
+| `PUT /api/progress/photos/{pose}/{slot}` | Upsert one photo and its metadata; `slot` is `0` or `1`. |
+| `DELETE /api/progress/photos/{pose}/{slot}` | Remove one photo. |
+
+Valid poses are `Front`, `Back`, `Left Side`, and `Front Flexed`. Photo input has `takenAtUtc`, optional `weightKg`, `fatPercent`, `score`, and optional base64 `imageData`. Images must be JPEG or PNG and at most 1,000,000 decoded bytes. The backend stores images privately in PostgreSQL.
+
 ## Workout records
 
 | Method and path | Purpose | Success response |

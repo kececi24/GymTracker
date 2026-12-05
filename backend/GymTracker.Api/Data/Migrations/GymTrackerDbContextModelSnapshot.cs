@@ -748,6 +748,49 @@ namespace GymTracker.Api.Data.Migrations
                     b.ToTable("training_programs", (string)null);
                 });
 
+            modelBuilder.Entity("GymTracker.Api.Data.TransformationPhotoRecord", b =>
+                {
+                    b.Property<string>("OwnerUid")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("owner_uid");
+
+                    b.Property<string>("Pose")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("pose");
+
+                    b.Property<int>("Slot")
+                        .HasColumnType("integer")
+                        .HasColumnName("slot");
+
+                    b.Property<decimal?>("FatPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("fat_percent");
+
+                    b.Property<byte[]>("ImageBytes")
+                        .HasColumnType("bytea")
+                        .HasColumnName("image_bytes");
+
+                    b.Property<int?>("Score")
+                        .HasColumnType("integer")
+                        .HasColumnName("score");
+
+                    b.Property<DateTimeOffset>("TakenAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("taken_at_utc");
+
+                    b.Property<decimal?>("WeightKg")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("weight_kg");
+
+                    b.HasKey("OwnerUid", "Pose", "Slot");
+
+                    b.ToTable("transformation_photos", (string)null);
+                });
+
             modelBuilder.Entity("GymTracker.Api.Data.UserAccount", b =>
                 {
                     b.Property<string>("FirebaseUid")
@@ -1043,6 +1086,15 @@ namespace GymTracker.Api.Data.Migrations
                 });
 
             modelBuilder.Entity("GymTracker.Api.Data.TrainingProgram", b =>
+                {
+                    b.HasOne("GymTracker.Api.Data.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUid")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GymTracker.Api.Data.TransformationPhotoRecord", b =>
                 {
                     b.HasOne("GymTracker.Api.Data.UserAccount", null)
                         .WithMany()

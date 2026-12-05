@@ -16,6 +16,7 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
     public DbSet<WorkoutRecord> WorkoutRecords => Set<WorkoutRecord>();
     public DbSet<WorkoutSet> WorkoutSets => Set<WorkoutSet>();
     public DbSet<WorkoutSyncOperation> WorkoutSyncOperations => Set<WorkoutSyncOperation>();
+    public DbSet<TransformationPhotoRecord> TransformationPhotos => Set<TransformationPhotoRecord>();
     public DbSet<ScheduledSession> ScheduledSessions => Set<ScheduledSession>();
     public DbSet<JointWorkoutInvitation> JointWorkoutInvitations => Set<JointWorkoutInvitation>();
 
@@ -30,6 +31,7 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
         modelBuilder.ApplyConfiguration(new WorkoutRecordConfiguration());
         modelBuilder.ApplyConfiguration(new WorkoutSetConfiguration());
         modelBuilder.ApplyConfiguration(new WorkoutSyncOperationConfiguration());
+        modelBuilder.ApplyConfiguration(new TransformationPhotoRecordConfiguration());
         modelBuilder.ApplyConfiguration(new ScheduledSessionConfiguration());
         modelBuilder.ApplyConfiguration(new JointWorkoutInvitationConfiguration());
         modelBuilder.Entity<UserAccount>(account =>

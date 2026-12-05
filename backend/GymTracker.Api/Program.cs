@@ -63,6 +63,7 @@ app.MapIdentityAndProfileEndpoints();
 app.MapProgramEndpoints();
 app.MapProgramSharingEndpoints();
 app.MapWorkoutEndpoints();
+app.MapProgressEndpoints();
 app.MapSchedulingEndpoints();
 app.MapJointWorkoutEndpoints();
 app.MapAiAdapterEndpoints();
