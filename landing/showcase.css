@@ -1,0 +1,108 @@
+@font-face {
+  font-family: "Gym Inter";
+  src: url("assets/Inter.ttf") format("truetype");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Gym Oswald";
+  src: url("assets/Oswald.ttf") format("truetype");
+  font-display: swap;
+}
+
+body { font-family: "Gym Inter", sans-serif; }
+.brand, h1, h2, h3, .section-kicker, .eyebrow, .status-note { font-family: "Gym Oswald", sans-serif; }
+.brand { font-size: 1.48rem; font-weight: 700; letter-spacing: .01em; }
+
+.showcase-hero { padding-block: 6rem 5rem; }
+.showcase-hero .hero-grid { gap: clamp(3rem, 6vw, 6rem); }
+.showcase-hero h1 {
+  max-width: 11ch;
+  font-size: clamp(3.7rem, 6.2vw, 6.8rem);
+  font-weight: 700;
+  letter-spacing: -.028em;
+  line-height: 1.02;
+  text-transform: uppercase;
+}
+.showcase-hero h1 span { display: block; }
+.showcase-hero .hero-description { max-width: 34rem; font-size: 1.08rem; line-height: 1.75; }
+.showcase-hero .eyebrow { font-size: .9rem; letter-spacing: .13em; }
+.showcase-hero .hero-note { font-size: .83rem; }
+
+.screen-stage, .screen-figure { margin: 0; text-align: center; }
+.screen-stage { display: grid; justify-items: center; }
+.phone-frame {
+  width: min(100%, 340px);
+  padding: 8px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 34px;
+  background: var(--card);
+  box-shadow: 0 32px 80px #0006;
+}
+.phone-frame img { display: block; width: 100%; height: auto; border-radius: 26px; }
+.screen-stage figcaption, .screen-figure figcaption {
+  margin-top: 1.2rem;
+  color: var(--muted);
+  font-size: .85rem;
+  line-height: 1.5;
+}
+.screen-stage figcaption { display: flex; align-items: baseline; gap: .8rem; }
+.screen-stage figcaption strong { color: var(--orange); font-family: "Gym Oswald", sans-serif; font-size: .92rem; letter-spacing: .12em; }
+
+.screen-section { padding: 6.5rem 0; border-top: 1px solid var(--line); }
+.personalization-section { background: var(--hero-end); }
+.personalization-inner { max-width: 980px; }
+.personalization-inner .screen-copy { max-width: 780px; padding-left: 2rem; border-left: 2px solid var(--orange); }
+.personalization-inner .screen-copy > p:not(.section-kicker) { max-width: 44rem; }
+.personalization-inner .detail-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; margin-top: 2.5rem; }
+.workout-section { background: var(--bg); }
+.progress-section { background: var(--hero-end); }
+.screen-grid { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: clamp(3rem, 7vw, 8rem); }
+.screen-grid .screen-figure { display: grid; justify-items: center; }
+.screen-grid.reverse .screen-figure { order: 0; }
+.screen-grid.reverse .screen-copy { order: 1; }
+.screen-copy { max-width: 34rem; }
+.screen-copy .section-kicker { font-size: .9rem; letter-spacing: .14em; }
+.screen-copy h2 {
+  margin: .7rem 0 1.15rem;
+  font-size: clamp(2.5rem, 4.2vw, 4.4rem);
+  font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 1.09;
+  text-transform: uppercase;
+}
+.screen-copy > p:not(.section-kicker) { color: var(--copy); font-size: 1.05rem; line-height: 1.8; }
+.detail-list { display: grid; gap: .9rem; margin: 1.8rem 0 0; padding: 0; list-style: none; }
+.detail-list li { display: flex; align-items: flex-start; gap: .85rem; color: var(--ink); font-size: .96rem; }
+.detail-list li::before { content: ""; flex: none; width: 7px; height: 7px; margin-top: .55rem; border-radius: 50%; background: var(--cyan); }
+.detail-list li:nth-child(2)::before { background: var(--purple); }
+.detail-list li:nth-child(3)::before { background: var(--orange); }
+.status-note { display: inline-block; margin-top: 2rem; padding: .45rem .7rem; border: 1px solid var(--accent-line); border-radius: 5px; background: var(--accent-fill); color: var(--orange-light); font-size: .78rem; font-weight: 600; letter-spacing: .12em; }
+
+.showcase-closing h2 { max-width: 19ch; font-family: "Gym Oswald", sans-serif; text-transform: uppercase; letter-spacing: -.015em; }
+.showcase-closing .closing-inner { gap: 2rem; }
+
+html[data-theme="light"] .phone-frame { box-shadow: 0 32px 75px #14142424; }
+@media (max-width: 900px) {
+  .showcase-hero { padding-block: 4.5rem; }
+  .showcase-hero .hero-grid { grid-template-columns: 1fr; }
+  .showcase-hero h1 { max-width: 14ch; }
+  .screen-grid { grid-template-columns: 1fr; gap: 3rem; }
+  .screen-grid .screen-copy { max-width: 42rem; }
+  .personalization-inner .detail-list { grid-template-columns: 1fr; gap: .9rem; }
+  .screen-grid.reverse .screen-copy { order: 0; }
+  .screen-grid.reverse .screen-figure { order: 1; }
+  .screen-section { padding-block: 4.5rem; }
+}
+@media (max-width: 480px) {
+  .header-inner .brand { font-size: 1.15rem; }
+  .showcase-hero { padding-block: 3.5rem; }
+  .showcase-hero h1 { font-size: clamp(3.05rem, 15vw, 4.15rem); }
+  .phone-frame { width: min(100%, 300px); padding: 6px; border-radius: 28px; }
+  .phone-frame img { border-radius: 22px; }
+  .screen-stage figcaption { flex-direction: column; align-items: center; gap: .15rem; }
+  .screen-section { padding-block: 3.7rem; }
+  .screen-copy h2 { font-size: 2.65rem; }
+  .personalization-inner .screen-copy { padding-left: 1rem; }
+}
