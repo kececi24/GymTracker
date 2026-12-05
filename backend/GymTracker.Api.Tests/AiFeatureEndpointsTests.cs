@@ -322,6 +322,7 @@ public sealed class AiFeatureEndpointsTests(PostgresApiFactory factory)
     {
         using var response = await client.PostAsJsonAsync("/api/workouts", new
         {
+            operationId = Guid.NewGuid(),
             performedAtUtc = DateTimeOffset.UtcNow.AddHours(-1),
             sets
         });

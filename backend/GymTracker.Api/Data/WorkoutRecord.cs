@@ -68,3 +68,32 @@ internal sealed class WorkoutSetConfiguration : IEntityTypeConfiguration<Workout
         set.HasIndex(s => new { s.WorkoutId, s.DisplayOrder }).IsUnique();
     }
 }
+
+public sealed class WorkoutSyncOperation
+{
+    public required string OwnerUid { get; init; }
+    public Guid OperationId { get; init; }
+    public required string RequestHash { get; init; }
+    public Guid WorkoutId { get; init; }
+    public int ResponseStatusCode { get; init; }
+    public required string ResponseJson { get; init; }
+    public DateTimeOffset CreatedAtUtc { get; init; }
+}
+
+internal sealed class WorkoutSyncOperationConfiguration : IEntityTypeConfiguration<WorkoutSyncOperation>
+{
+    public void Configure(EntityTypeBuilder<WorkoutSyncOperation> operation)
+    {
+        operation.ToTable("workout_sync_operations");
+        operation.HasKey(x => new { x.OwnerUid, x.OperationId });
+        operation.Property(x => x.OwnerUid).HasColumnName("owner_uid").HasMaxLength(128).IsRequired();
+        operation.Property(x => x.OperationId).HasColumnName("operation_id");
+        operation.Property(x => x.RequestHash).HasColumnName("request_hash").HasMaxLength(64).IsRequired();
+        operation.Property(x => x.WorkoutId).HasColumnName("workout_id");
+        operation.Property(x => x.ResponseStatusCode).HasColumnName("response_status_code");
+        operation.Property(x => x.ResponseJson).HasColumnName("response_json").IsRequired();
+        operation.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc");
+        operation.HasOne<UserAccount>().WithMany().HasForeignKey(x => x.OwnerUid)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}
