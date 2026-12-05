@@ -12,10 +12,17 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
     public DbSet<TrainingProgram> TrainingPrograms => Set<TrainingProgram>();
     public DbSet<ProgramVersion> ProgramVersions => Set<ProgramVersion>();
     public DbSet<ProgramVersionExercise> ProgramVersionExercises => Set<ProgramVersionExercise>();
+    public DbSet<ProgramImportOperation> ProgramImportOperations => Set<ProgramImportOperation>();
     public DbSet<WorkoutRecord> WorkoutRecords => Set<WorkoutRecord>();
     public DbSet<WorkoutSet> WorkoutSets => Set<WorkoutSet>();
     public DbSet<ScheduledSession> ScheduledSessions => Set<ScheduledSession>();
     public DbSet<JointWorkoutInvitation> JointWorkoutInvitations => Set<JointWorkoutInvitation>();
+
+    // Acquire this lock within the write transaction shared by program editing and publication operations.
+    internal Task<TrainingProgram?> LockTrainingProgramAsync(Guid programId, CancellationToken cancellationToken) =>
+        TrainingPrograms
+            .FromSqlInterpolated($"SELECT * FROM training_programs WHERE id = {programId} FOR UPDATE")
+            .SingleOrDefaultAsync(cancellationToken);
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -106,6 +113,7 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
             program.Property(p => p.SourceTemplateId).HasColumnName("source_template_id").HasMaxLength(64);
             program.Property(p => p.CurrentVersionNumber).HasColumnName("current_version_number");
             program.Property(p => p.CurrentVersionId).HasColumnName("current_version_id");
+            program.Property(p => p.PublishedVersionId).HasColumnName("published_version_id");
             program.Property(p => p.IsArchived).HasColumnName("is_archived").HasDefaultValue(false);
             program.Property(p => p.CreatedAtUtc).HasColumnName("created_at_utc");
             program.Property(p => p.UpdatedAtUtc).HasColumnName("updated_at_utc");
@@ -116,6 +124,9 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
                 .OnDelete(DeleteBehavior.Cascade);
 
             program.HasIndex(p => p.OwnerUid);
+            program.HasIndex(p => p.Id)
+                .HasDatabaseName("IX_training_programs_publication_page")
+                .HasFilter("published_version_id IS NOT NULL AND is_archived = FALSE");
         });
 
         modelBuilder.Entity<ProgramVersion>(version =>
@@ -161,6 +172,29 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
                 .OnDelete(DeleteBehavior.Restrict);
 
             item.HasIndex(x => new { x.ProgramVersionId, x.DisplayOrder }).IsUnique();
+        });
+
+        modelBuilder.Entity<ProgramImportOperation>(operation =>
+        {
+            operation.ToTable("program_import_operations");
+            operation.HasKey(x => new { x.OwnerUid, x.IdempotencyKey });
+            operation.Property(x => x.OwnerUid).HasColumnName("owner_uid").HasMaxLength(128);
+            operation.Property(x => x.IdempotencyKey).HasColumnName("idempotency_key").HasMaxLength(64);
+            operation.Property(x => x.SourceProgramId).HasColumnName("source_program_id");
+            operation.Property(x => x.ImportedProgramId).HasColumnName("imported_program_id");
+            operation.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc");
+
+            operation.HasOne<UserAccount>()
+                .WithMany()
+                .HasForeignKey(x => x.OwnerUid)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            operation.HasOne<TrainingProgram>()
+                .WithMany()
+                .HasForeignKey(x => x.ImportedProgramId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            operation.HasIndex(x => x.ImportedProgramId).IsUnique();
         });
     }
 }
@@ -226,6 +260,7 @@ public sealed class TrainingProgram
     public string? SourceTemplateId { get; set; }
     public int CurrentVersionNumber { get; set; }
     public Guid CurrentVersionId { get; set; }
+    public Guid? PublishedVersionId { get; set; }
     public bool IsArchived { get; set; }
     public DateTimeOffset CreatedAtUtc { get; init; }
     public DateTimeOffset UpdatedAtUtc { get; set; }
@@ -257,4 +292,13 @@ public sealed class ProgramVersionExercise
 
     public ProgramVersion? ProgramVersion { get; set; }
     public Exercise? Exercise { get; set; }
+}
+
+public sealed class ProgramImportOperation
+{
+    public required string OwnerUid { get; init; }
+    public required string IdempotencyKey { get; init; }
+    public Guid SourceProgramId { get; init; }
+    public Guid ImportedProgramId { get; init; }
+    public DateTimeOffset CreatedAtUtc { get; init; }
 }

@@ -40,26 +40,20 @@ public static class SchedulingEndpoints
         TimeProvider timeProvider, CancellationToken cancellationToken)
     {
         var uid = principal.GetFirebaseUid()!;
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var profileTimezone = await FindProfileTimezoneAsync(db, uid, cancellationToken);
+        if (profileTimezone is null)
+        {
+            var now = timeProvider.GetUtcNow();
+            await UserAccountPersistence.EnsureExistsAsync(db, principal, now, cancellationToken);
+            profileTimezone = await FindProfileTimezoneAsync(db, uid, cancellationToken);
+        }
+
         var displayTimezone = profileTimezone ?? "UTC";
         var (startAtUtc, error) = ResolveStart(request.LocalStart, displayTimezone);
         if (error is not null)
         {
             return TypedResults.BadRequest(error);
-        }
-
-        if (profileTimezone is null)
-        {
-            var now = timeProvider.GetUtcNow();
-            db.UserAccounts.Add(new UserAccount
-            {
-                FirebaseUid = uid,
-                Email = principal.GetEmail(),
-                AuthProvider = principal.GetSignInProvider(),
-                DisplayTimezone = displayTimezone,
-                CreatedAtUtc = now,
-                UpdatedAtUtc = now
-            });
         }
 
         var session = new ScheduledSession
@@ -71,6 +65,7 @@ public static class SchedulingEndpoints
         };
         db.ScheduledSessions.Add(session);
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return TypedResults.Created($"{SessionsPath}/{session.Id}", ToResponse(session));
     }
 
