@@ -235,6 +235,24 @@ Create and move requests take a local date and time such as `{"localStart":"2028
 
 The response contains `id`, `localStart` as a datetime without an offset, `startAtUtc`, `displayTimezone`, and `cancelledAtUtc` (initially `null`). Cancellation preserves the scheduled time and timezone. Invalid time formats, offsets in the input, unrecognized profile timezones, and local times skipped or repeated during a clock change return `400`. Moving a cancelled session returns `409`. For move and cancel, a session owned by someone else returns `403` and a missing session returns `404`.
 
+## Joint workouts
+
+Joint workouts reuse an existing scheduled session. Each invitee gets a separate invitation and keeps their own workout records in `GET /api/workouts`; workout history is not shared through the joint-workout APIs.
+
+| Method and path | Purpose | Success response |
+| --- | --- | --- |
+| `POST /api/scheduled-sessions/{sessionId}/invitations` | Invite a user to an owned active scheduled session. | `201` with the invitation and its resource path in `Location`; `200` when the same invitation already exists. |
+| `GET /api/joint-workout-invitations` | List invitations for sessions owned by the caller or addressed to the caller. | `200` with the caller-visible invitations. |
+| `GET /api/joint-workout-invitations/{invitationId}` | Read an invitation as its owner or invitee. | `200` with the invitation. |
+| `PUT /api/joint-workout-invitations/{invitationId}/response` | Accept or decline an invitation addressed to the caller. | `200` with the saved invitation state. |
+| `DELETE /api/joint-workouts/{sessionId}` | Cancel a shared session as its owner or an accepted invitee. | `200` with the saved session cancellation state. |
+
+An invite request contains `{"inviteeUid":"firebase-user-uid"}`. The invitee must already have a local account, and the owner cannot invite themselves. The invitation response contains `id`, `sessionId`, `participantUid` (the other participant), `role` (`owner` or `invitee`), `status` (`pending`, `accepted`, or `declined`), `startAtUtc`, `displayTimezone`, `cancelledAtUtc`, `createdAtUtc`, and `respondedAtUtc`. Owners see their invitees; invitees see the session owner. Other users cannot read an invitation.
+
+Respond with `{"decision":"accepted"}` or `{"decision":"declined"}`. Only the addressed invitee can respond. An invitation can move from `pending` to either response once. Repeating the same response returns the original response timestamp. Trying to change an accepted or declined response returns `409`. A cancelled session rejects new invitations and responses. For an active session, repeating an invite for the same UID returns the existing invitation, including any prior response.
+
+The joint cancellation endpoint is available only for sessions with at least one invitation. The session owner and accepted invitees can cancel it; a pending or declined invitee and unrelated users cannot. Cancellation writes the existing `scheduled_sessions.cancelled_at_utc` field, so the shared cancellation state is available to scheduled-session reminder processing. Repeated cancellation preserves the original timestamp. Use `DELETE /api/scheduled-sessions/{sessionId}` for an ordinary session without invitations.
+
 ## AI provider and workout draft previews
 
 | Method and path | Purpose | Success response |
@@ -315,11 +333,11 @@ Authentication and JSON-binding errors can occur before the adapter and use the 
 
 | Status | Meaning |
 | --- | --- |
-| `400 Bad Request` | Invalid input, unknown exercise/template, or an unknown program-version reference in a workout write. |
+| `400 Bad Request` | Invalid input, unknown exercise/template, unknown program-version reference in a workout write, or an invalid joint-workout invitation/decision. |
 | `401 Unauthorized` | Missing, expired, or invalid authentication token. |
 | `403 Forbidden` | Access to another user's resource or reference to their program version. |
-| `404 Not Found` | Requested resource/version is missing, or an active-program operation targets an archived program. |
-| `409 Conflict` | A move targets a cancelled scheduled session. |
+| `404 Not Found` | Requested resource/version is missing, an active-program operation targets an archived program, or an invited local account is missing. |
+| `409 Conflict` | A move targets a cancelled scheduled session, or a joint-workout action conflicts with the invitation or shared-session lifecycle. |
 | `422 Unprocessable Entity` | AI input/output schema validation failed; see preview failures above. |
 | `429 Too Many Requests` | AI disabled or local quota/spending limit reached. |
 | `503 Service Unavailable` | AI adapter/provider failure. |
@@ -342,6 +360,7 @@ Malformed JSON and type-binding errors are handled by ASP.NET Core, so clients s
 4. Record a workout referencing that version UUID, or use `null` for an independent workout. Optionally start with an AI preview and confirm the edited proposal before saving.
 5. Retrieve history through `GET /api/workouts` and use the workout ID for edits or deletion.
 6. When the program changes, use its new version for future workouts. Retrieve an older workout's snapshot through `GET /api/program-versions/{versionId}`.
+7. To train together, schedule a session, invite another local account, and have the invitee accept or decline. Either the owner or an accepted invitee can cancel the shared session; each participant continues to use their own workout history.
 
 ## Planned APIs
 
@@ -352,7 +371,7 @@ The following project-plan areas do not currently have registered endpoints. Rou
 - Progress dashboard and personal-record APIs.
 - Dedicated goal management.
 - Friend connections and private workout-summary sharing/revocation.
-- Optional badges/quotes, group chat, joint workouts, and public program sharing.
+- Optional badges/quotes, group chat, and public program sharing.
 
 This list describes planned scope, not working API capabilities. See the [project plan](Project_Plan.md) and [requirements specification](Requirements_Specification.md) for ownership and acceptance criteria.
 
@@ -363,13 +382,16 @@ This list describes planned scope, not working API capabilities. See the [projec
 - [Program endpoint implementation](../backend/GymTracker.Api/Endpoints/ProgramEndpoints.cs)
 - [Workout endpoint implementation](../backend/GymTracker.Api/Endpoints/WorkoutEndpoints.cs)
 - [Scheduling endpoint implementation](../backend/GymTracker.Api/Endpoints/SchedulingEndpoints.cs)
+- [Joint-workout endpoint implementation](../backend/GymTracker.Api/Endpoints/JointWorkoutEndpoints.cs)
 - [Workout schema and constraints](../backend/GymTracker.Api/Data/WorkoutRecord.cs)
+- [Joint-workout invitation schema](../backend/GymTracker.Api/Data/JointWorkoutInvitation.cs)
 - [AI endpoint implementation](../backend/GymTracker.Api/Endpoints/AiAdapterEndpoints.cs)
 - [AI adapter configuration and contracts](../backend/GymTracker.Api/Ai/AiProviderAdapter.cs)
 - [Identity and profile integration tests](../backend/GymTracker.Api.Tests/IdentityAndProfileTests.cs)
 - [Program integration tests](../backend/GymTracker.Api.Tests/ProgramEndpointsTests.cs)
 - [Workout integration tests](../backend/GymTracker.Api.Tests/WorkoutEndpointsTests.cs)
 - [Scheduling integration tests](../backend/GymTracker.Api.Tests/SchedulingEndpointsTests.cs)
+- [Joint-workout integration tests](../backend/GymTracker.Api.Tests/JointWorkoutEndpointsTests.cs)
 - [Health and OpenAPI tests](../backend/GymTracker.Api.Tests/FoundationTests.cs)
 - [AI adapter tests](../backend/GymTracker.Api.Tests/AiProviderAdapterTests.cs)
 
