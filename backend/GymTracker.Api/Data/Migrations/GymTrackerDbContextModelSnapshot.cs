@@ -292,6 +292,38 @@ namespace GymTracker.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("GymTracker.Api.Data.ProgramImportOperation", b =>
+                {
+                    b.Property<string>("OwnerUid")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("owner_uid");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<Guid>("ImportedProgramId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("imported_program_id");
+
+                    b.Property<Guid>("SourceProgramId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_program_id");
+
+                    b.HasKey("OwnerUid", "IdempotencyKey");
+
+                    b.HasIndex("ImportedProgramId")
+                        .IsUnique();
+
+                    b.ToTable("program_import_operations", (string)null);
+                });
+
             modelBuilder.Entity("GymTracker.Api.Data.ProgramTemplate", b =>
                 {
                     b.Property<string>("Id")
@@ -692,6 +724,10 @@ namespace GymTracker.Api.Data.Migrations
                         .HasColumnType("character varying(128)")
                         .HasColumnName("owner_uid");
 
+                    b.Property<Guid?>("PublishedVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_version_id");
+
                     b.Property<string>("SourceTemplateId")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
@@ -702,6 +738,10 @@ namespace GymTracker.Api.Data.Migrations
                         .HasColumnName("updated_at_utc");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Id")
+                        .HasDatabaseName("IX_training_programs_publication_page")
+                        .HasFilter("published_version_id IS NOT NULL AND is_archived = FALSE");
 
                     b.HasIndex("OwnerUid");
 
@@ -886,6 +926,21 @@ namespace GymTracker.Api.Data.Migrations
                     b.HasOne("GymTracker.Api.Data.ScheduledSession", null)
                         .WithMany()
                         .HasForeignKey("ScheduledSessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GymTracker.Api.Data.ProgramImportOperation", b =>
+                {
+                    b.HasOne("GymTracker.Api.Data.TrainingProgram", null)
+                        .WithMany()
+                        .HasForeignKey("ImportedProgramId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GymTracker.Api.Data.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUid")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

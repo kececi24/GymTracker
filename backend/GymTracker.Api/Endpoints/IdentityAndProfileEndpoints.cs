@@ -50,32 +50,19 @@ public static class IdentityAndProfileEndpoints
         var provider = principal.GetSignInProvider();
         var now = timeProvider.GetUtcNow();
 
+        await UserAccountPersistence.EnsureExistsAsync(db, principal, now, cancellationToken);
         var account = await db.UserAccounts.SingleOrDefaultAsync(u => u.FirebaseUid == uid, cancellationToken);
         if (account is null)
         {
-            account = new UserAccount
-            {
-                FirebaseUid = uid,
-                Email = email,
-                AuthProvider = provider,
-                DisplayName = string.Empty,
-                DisplayTimezone = "UTC",
-                OnboardingCompleted = false,
-                CreatedAtUtc = now,
-                UpdatedAtUtc = now
-            };
-            db.UserAccounts.Add(account);
+            throw new InvalidOperationException("The authenticated account could not be initialized.");
         }
-        else
+        if (!string.IsNullOrWhiteSpace(email))
         {
-            if (!string.IsNullOrWhiteSpace(email))
-            {
-                account.Email = email;
-            }
-
-            account.AuthProvider = provider;
-            account.UpdatedAtUtc = now;
+            account.Email = email;
         }
+
+        account.AuthProvider = provider;
+        account.UpdatedAtUtc = now;
 
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Ok(ToResponse(account));
@@ -201,26 +188,10 @@ public static class IdentityAndProfileEndpoints
         TimeProvider timeProvider,
         CancellationToken cancellationToken)
     {
-        var account = await db.UserAccounts.SingleOrDefaultAsync(u => u.FirebaseUid == uid, cancellationToken);
-        if (account is not null)
-        {
-            return account;
-        }
-
         var now = timeProvider.GetUtcNow();
-        account = new UserAccount
-        {
-            FirebaseUid = uid,
-            Email = principal.GetEmail(),
-            AuthProvider = principal.GetSignInProvider(),
-            DisplayName = string.Empty,
-            DisplayTimezone = "UTC",
-            OnboardingCompleted = false,
-            CreatedAtUtc = now,
-            UpdatedAtUtc = now
-        };
-        db.UserAccounts.Add(account);
-        await db.SaveChangesAsync(cancellationToken);
+        await UserAccountPersistence.EnsureExistsAsync(db, principal, now, cancellationToken);
+        var account = await db.UserAccounts.SingleOrDefaultAsync(u => u.FirebaseUid == uid, cancellationToken)
+            ?? throw new InvalidOperationException("The authenticated account could not be initialized.");
         return account;
     }
 

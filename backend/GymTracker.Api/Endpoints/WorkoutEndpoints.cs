@@ -65,17 +65,6 @@ public static class WorkoutEndpoints
         }
 
         var now = timeProvider.GetUtcNow();
-        if (!await db.UserAccounts.AnyAsync(u => u.FirebaseUid == uid, cancellationToken))
-        {
-            db.UserAccounts.Add(new UserAccount
-            {
-                FirebaseUid = uid,
-                Email = principal.GetEmail(),
-                AuthProvider = principal.GetSignInProvider(),
-                CreatedAtUtc = now,
-                UpdatedAtUtc = now
-            });
-        }
         var record = new WorkoutRecord
         {
             Id = Guid.NewGuid(),
@@ -86,9 +75,12 @@ public static class WorkoutEndpoints
             UpdatedAtUtc = now
         };
         record.Sets = request.Sets!.Select((set, index) => NewSet(record.Id, index + 1, set)).ToList();
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await UserAccountPersistence.EnsureExistsAsync(db, principal, now, cancellationToken);
         db.WorkoutRecords.Add(record);
-        // EF wraps the account, workout and set writes in a single transaction.
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return TypedResults.Created($"/api/workouts/{record.Id}", ToResponse(record));
     }
 
