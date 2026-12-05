@@ -48,6 +48,7 @@ public sealed class WorkoutEndpointsTests(PostgresApiFactory factory)
         // Edit a set, remove another, and add a bodyweight set in one replacement.
         var edited = initial with
         {
+            OperationId = Guid.NewGuid(),
             PerformedAtUtc = initial.PerformedAtUtc.AddHours(1),
             Sets = [new("barbell-back-squat", 6, 50m), new("push-up", 15, null)]
         };
@@ -69,6 +70,97 @@ public sealed class WorkoutEndpointsTests(PostgresApiFactory factory)
     }
 
     [Fact]
+    public async Task WorkoutCreate_ReplayingSameOperationReturnsOriginalWorkoutWithoutCreatingAnother()
+    {
+        using var client = NewClient();
+        var request = ValidWorkout();
+
+        using var firstResponse = await client.PostAsJsonAsync("/api/workouts", request);
+        using var replayResponse = await client.PostAsJsonAsync("/api/workouts", request);
+        Assert.Equal(HttpStatusCode.Created, firstResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, replayResponse.StatusCode);
+        var first = await firstResponse.Content.ReadFromJsonAsync<WorkoutResponse>();
+        var replay = await replayResponse.Content.ReadFromJsonAsync<WorkoutResponse>();
+        Assert.NotNull(first);
+        Assert.NotNull(replay);
+        Assert.Equal(first.Id, replay.Id);
+        Assert.Equal(first.Sets.ToArray(), replay.Sets.ToArray());
+
+        var history = await client.GetFromJsonAsync<List<WorkoutResponse>>("/api/workouts");
+        Assert.NotNull(history);
+        Assert.Equal(first.Id, Assert.Single(history).Id);
+    }
+
+    [Fact]
+    public async Task WorkoutCreate_ConcurrentReplayCreatesOnlyOneWorkout()
+    {
+        using var client = NewClient();
+        var request = ValidWorkout();
+
+        var responses = await Task.WhenAll(
+            client.PostAsJsonAsync("/api/workouts", request),
+            client.PostAsJsonAsync("/api/workouts", request));
+        using var firstResponse = responses[0];
+        using var secondResponse = responses[1];
+        Assert.Equal(HttpStatusCode.Created, firstResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, secondResponse.StatusCode);
+        var first = await firstResponse.Content.ReadFromJsonAsync<WorkoutResponse>();
+        var second = await secondResponse.Content.ReadFromJsonAsync<WorkoutResponse>();
+        Assert.NotNull(first);
+        Assert.NotNull(second);
+        Assert.Equal(first.Id, second.Id);
+
+        var history = await client.GetFromJsonAsync<List<WorkoutResponse>>("/api/workouts");
+        Assert.NotNull(history);
+        Assert.Single(history);
+    }
+
+    [Fact]
+    public async Task WorkoutUpdate_ReplayingSameOperationReturnsOriginalResult_AndKeyReuseWithDifferentPayloadConflicts()
+    {
+        using var client = NewClient();
+        var original = ValidWorkout();
+        var workout = await CreateWorkoutAsync(client, original);
+        var update = original with
+        {
+            OperationId = Guid.NewGuid(),
+            PerformedAtUtc = original.PerformedAtUtc.AddHours(1),
+            Sets = [new("push-up", 20, null)]
+        };
+
+        using var firstResponse = await client.PutAsJsonAsync($"/api/workouts/{workout.Id}", update);
+        using var replayResponse = await client.PutAsJsonAsync($"/api/workouts/{workout.Id}", update);
+        Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, replayResponse.StatusCode);
+        var first = await firstResponse.Content.ReadFromJsonAsync<WorkoutResponse>();
+        var replay = await replayResponse.Content.ReadFromJsonAsync<WorkoutResponse>();
+        Assert.NotNull(first);
+        Assert.NotNull(replay);
+        Assert.Equal(first.Id, replay.Id);
+        Assert.Equal(first.PerformedAtUtc, replay.PerformedAtUtc);
+        Assert.Equal(first.ProgramVersionId, replay.ProgramVersionId);
+        Assert.Equal(first.Sets.ToArray(), replay.Sets.ToArray());
+
+        using var keyReuse = await client.PutAsJsonAsync($"/api/workouts/{workout.Id}",
+            update with { Sets = [new("push-up", 21, null)] });
+        Assert.Equal(HttpStatusCode.Conflict, keyReuse.StatusCode);
+        await AssertPersistedAsync(client, workout.Id, update);
+    }
+
+    [Fact]
+    public async Task WorkoutWrites_RequireNonEmptyOperationId()
+    {
+        using var client = NewClient();
+        var request = ValidWorkout() with { OperationId = Guid.Empty };
+
+        using var create = await client.PostAsJsonAsync("/api/workouts", request);
+        Assert.Equal(HttpStatusCode.BadRequest, create.StatusCode);
+        var history = await client.GetFromJsonAsync<List<WorkoutResponse>>("/api/workouts");
+        Assert.NotNull(history);
+        Assert.Empty(history);
+    }
+
+    [Fact]
     public async Task WorkoutUpdate_GrowsAndShrinksSetList_AndNormalizesTimeToUtc()
     {
         using var client = NewClient();
@@ -76,6 +168,7 @@ public sealed class WorkoutEndpointsTests(PostgresApiFactory factory)
         var workout = await CreateWorkoutAsync(client, initial);
         var expanded = initial with
         {
+            OperationId = Guid.NewGuid(),
             PerformedAtUtc = initial.PerformedAtUtc.ToOffset(TimeSpan.FromHours(3)),
             Sets = [.. initial.Sets, new("push-up", 15, null)]
         };
@@ -86,7 +179,7 @@ public sealed class WorkoutEndpointsTests(PostgresApiFactory factory)
         Assert.NotNull(persisted);
         Assert.Equal(TimeSpan.Zero, persisted.PerformedAtUtc.Offset);
 
-        var reduced = initial with { Sets = [new("push-up", 20, null)] };
+        var reduced = initial with { OperationId = Guid.NewGuid(), Sets = [new("push-up", 20, null)] };
         using var shrink = await client.PutAsJsonAsync($"/api/workouts/{workout.Id}", reduced);
         Assert.Equal(HttpStatusCode.OK, shrink.StatusCode);
         await AssertPersistedAsync(client, workout.Id, reduced);
@@ -105,6 +198,7 @@ public sealed class WorkoutEndpointsTests(PostgresApiFactory factory)
         failingClient.DefaultRequestHeaders.Authorization = client.DefaultRequestHeaders.Authorization;
         var changed = initial with
         {
+            OperationId = Guid.NewGuid(),
             PerformedAtUtc = initial.PerformedAtUtc.AddDays(1),
             Sets = [new("push-up", 25, null)]
         };
@@ -131,7 +225,7 @@ public sealed class WorkoutEndpointsTests(PostgresApiFactory factory)
         Assert.Equal(strangersWorkout.Id, Assert.Single(history).Id);
         using var read = await stranger.GetAsync($"/api/workouts/{created.Id}");
         using var update = await stranger.PutAsJsonAsync($"/api/workouts/{created.Id}",
-            initial with { Sets = [new("push-up", 99, null)] });
+            initial with { OperationId = Guid.NewGuid(), Sets = [new("push-up", 99, null)] });
         using var delete = await stranger.DeleteAsync($"/api/workouts/{created.Id}");
         Assert.Equal(HttpStatusCode.Forbidden, read.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, update.StatusCode);
@@ -180,7 +274,7 @@ public sealed class WorkoutEndpointsTests(PostgresApiFactory factory)
         var existing = await CreateWorkoutAsync(client, initial);
         // The first set is valid, so rejection of the second must not leave it saved.
         var first = new WorkoutSetInput("push-up", 12, null);
-        var invalid = invalidField switch
+        var invalid = (invalidField switch
         {
             "empty-sets" => initial with { Sets = [] },
             "unknown-exercise" => initial with { Sets = [first, new("missing-exercise", 10, 40m)] },
@@ -189,9 +283,10 @@ public sealed class WorkoutEndpointsTests(PostgresApiFactory factory)
             "negative-load" => initial with { Sets = [first, new("barbell-back-squat", 10, -1m)] },
             "unknown-version" => initial with { ProgramVersionId = Guid.NewGuid(), Sets = [first] },
             _ => throw new ArgumentOutOfRangeException(nameof(invalidField))
-        };
+        }) with { OperationId = Guid.NewGuid() };
         using var create = await client.PostAsJsonAsync("/api/workouts", invalid);
-        using var update = await client.PutAsJsonAsync($"/api/workouts/{existing.Id}", invalid);
+        using var update = await client.PutAsJsonAsync($"/api/workouts/{existing.Id}",
+            invalid with { OperationId = Guid.NewGuid() });
         Assert.Equal(HttpStatusCode.BadRequest, create.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, update.StatusCode);
         await AssertPersistedAsync(client, existing.Id, initial);
@@ -208,7 +303,7 @@ public sealed class WorkoutEndpointsTests(PostgresApiFactory factory)
         var program = await CreateProgramAsync(owner);
         var initial = ValidWorkout();
         var existing = await CreateWorkoutAsync(stranger, initial);
-        var forbidden = initial with { ProgramVersionId = program.CurrentVersionId };
+        var forbidden = initial with { OperationId = Guid.NewGuid(), ProgramVersionId = program.CurrentVersionId };
         using var create = await stranger.PostAsJsonAsync("/api/workouts", forbidden);
         using var update = await stranger.PutAsJsonAsync($"/api/workouts/{existing.Id}", forbidden);
         Assert.Equal(HttpStatusCode.Forbidden, create.StatusCode);
@@ -227,6 +322,7 @@ public sealed class WorkoutEndpointsTests(PostgresApiFactory factory)
         using var response = await client.PostAsJsonAsync("/api/workouts", new
         {
             performedAtUtc = ValidWorkout().PerformedAtUtc,
+            operationId = Guid.NewGuid(),
             sets = new[] { new { exerciseId = "barbell-back-squat", repetitions = 10, loadKg = "40 lb" } }
         });
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -252,7 +348,7 @@ public sealed class WorkoutEndpointsTests(PostgresApiFactory factory)
 
     private static WorkoutInput ValidWorkout() => new(
         new DateTimeOffset(2026, 11, 9, 18, 0, 0, TimeSpan.Zero), null,
-        [new("barbell-back-squat", 10, 40m), new("barbell-back-squat", 8, 45m)]);
+        [new("barbell-back-squat", 10, 40m), new("barbell-back-squat", 8, 45m)], Guid.NewGuid());
 
     private static async Task<ProgramDetailResponse> CreateProgramAsync(HttpClient client)
     {
@@ -286,7 +382,8 @@ public sealed class WorkoutEndpointsTests(PostgresApiFactory factory)
 
     public sealed record WorkoutSetInput(string ExerciseId, int Repetitions, decimal? LoadKg);
     public sealed record WorkoutInput(
-        DateTimeOffset PerformedAtUtc, Guid? ProgramVersionId, IReadOnlyList<WorkoutSetInput> Sets);
+        DateTimeOffset PerformedAtUtc, Guid? ProgramVersionId, IReadOnlyList<WorkoutSetInput> Sets,
+        Guid OperationId);
     public sealed record WorkoutResponse(
         Guid Id, DateTimeOffset PerformedAtUtc, Guid? ProgramVersionId, IReadOnlyList<WorkoutSetInput> Sets);
 

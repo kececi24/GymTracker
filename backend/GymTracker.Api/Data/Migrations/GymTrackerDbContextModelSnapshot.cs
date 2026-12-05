@@ -915,6 +915,45 @@ namespace GymTracker.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("GymTracker.Api.Data.WorkoutSyncOperation", b =>
+                {
+                    b.Property<string>("OwnerUid")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("owner_uid");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("operation_id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("RequestHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("request_hash");
+
+                    b.Property<string>("ResponseJson")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("response_json");
+
+                    b.Property<int>("ResponseStatusCode")
+                        .HasColumnType("integer")
+                        .HasColumnName("response_status_code");
+
+                    b.Property<Guid>("WorkoutId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workout_id");
+
+                    b.HasKey("OwnerUid", "OperationId");
+
+                    b.ToTable("workout_sync_operations", (string)null);
+                });
+
             modelBuilder.Entity("GymTracker.Api.Data.JointWorkoutInvitation", b =>
                 {
                     b.HasOne("GymTracker.Api.Data.UserAccount", null)
@@ -1037,6 +1076,15 @@ namespace GymTracker.Api.Data.Migrations
                     b.HasOne("GymTracker.Api.Data.WorkoutRecord", null)
                         .WithMany("Sets")
                         .HasForeignKey("WorkoutId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GymTracker.Api.Data.WorkoutSyncOperation", b =>
+                {
+                    b.HasOne("GymTracker.Api.Data.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUid")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
