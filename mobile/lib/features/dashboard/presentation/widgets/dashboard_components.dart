@@ -460,9 +460,14 @@ class WorkoutTile extends StatelessWidget {
 }
 
 class WeekActivityChart extends StatelessWidget {
-  const WeekActivityChart({required this.activity, super.key});
+  const WeekActivityChart({
+    required this.activity,
+    this.highlightIndex = 4,
+    super.key,
+  });
 
   final List<WeekActivity> activity;
+  final int highlightIndex;
 
   @override
   Widget build(BuildContext context) {
@@ -505,7 +510,9 @@ class WeekActivityChart extends StatelessWidget {
                   item.label,
                   style: GymTypography.body(
                     fontSize: 10,
-                    color: index == 4 ? colors.accent : colors.muted,
+                    color: index == highlightIndex
+                        ? colors.accent
+                        : colors.muted,
                   ),
                 ),
               ],

@@ -22,6 +22,7 @@ public static class ProgressEndpoints
         group.MapGet("", GetProgressAsync);
         group.MapGet("/muscles/current-week", GetCurrentWeekMusclesAsync);
         group.MapGet("/body-map/current-week", GetCurrentWeekBodyMapAsync);
+        group.MapGet("/home-summary", GetHomeSummaryAsync);
         group.MapGet("/photos", ListPhotosAsync);
         group.MapPut("/photos/{pose}/{slot:int}", PutPhotoAsync);
         group.MapDelete("/photos/{pose}/{slot:int}", DeletePhotoAsync);
@@ -80,6 +81,286 @@ public static class ProgressEndpoints
             return new BodyMapMuscle(label, sets, status);
         }).ToList();
         return Results.Ok(new BodyMapResponse(hasWorkoutHistory, groups));
+    }
+
+    private static DateTimeOffset ToUtcStart(DateTime localDate, TimeZoneInfo timezone)
+    {
+        var unspecified = DateTime.SpecifyKind(localDate.Date, DateTimeKind.Unspecified);
+        if (timezone.IsInvalidTime(unspecified))
+            unspecified = unspecified.AddHours(1);
+        return new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(unspecified, timezone));
+    }
+
+    private static async Task<IResult> GetHomeSummaryAsync(ClaimsPrincipal principal,
+        GymTrackerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        var uid = principal.GetFirebaseUid()!;
+        var timezoneId = await db.UserAccounts.AsNoTracking().Where(x => x.FirebaseUid == uid)
+            .Select(x => x.DisplayTimezone).SingleOrDefaultAsync(cancellationToken) ?? "UTC";
+        var timezone = TimeZoneInfo.TryFindSystemTimeZoneById(timezoneId, out var configured)
+            ? configured : TimeZoneInfo.Utc;
+
+        var localNow = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), timezone).Date;
+        var todayDate = DateOnly.FromDateTime(localNow);
+        var thisMondayDate = todayDate.AddDays(-((int)todayDate.DayOfWeek + 6) % 7);
+        var prevMondayDate = thisMondayDate.AddDays(-7);
+        var firstTrendMonday = thisMondayDate.AddDays(-49);
+
+        var workouts = await db.WorkoutRecords.AsNoTracking().Include(x => x.Sets)
+            .Where(x => x.OwnerUid == uid)
+            .OrderByDescending(x => x.PerformedAtUtc)
+            .ThenBy(x => x.Id)
+            .ToListAsync(cancellationToken);
+        var exercises = await db.Exercises.AsNoTracking().ToDictionaryAsync(x => x.Id, cancellationToken);
+
+        var hasWorkoutHistory = workouts.Count > 0;
+        var localWorkouts = workouts.Select(w => (
+            Workout: w,
+            LocalDay: DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(w.PerformedAtUtc, timezone).Date)
+        )).ToList();
+
+        // 1. Body map (current Monday-Sunday week in profile display timezone)
+        var currentWeekWorkouts = localWorkouts
+            .Where(x => x.LocalDay >= thisMondayDate && x.LocalDay < thisMondayDate.AddDays(7))
+            .ToList();
+        var previousWeekWorkouts = localWorkouts
+            .Where(x => x.LocalDay >= prevMondayDate && x.LocalDay < thisMondayDate)
+            .ToList();
+
+        var bodyMapGroups = MuscleGroups.Select(label =>
+        {
+            var sets = currentWeekWorkouts
+                .SelectMany(x => x.Workout.Sets)
+                .Count(s => exercises.TryGetValue(s.ExerciseId, out var ex)
+                    && ex.PrimaryMuscleGroup.Equals(label, StringComparison.OrdinalIgnoreCase));
+            var status = !hasWorkoutHistory ? "starting" : sets == 0 ? "rest" :
+                sets <= 5 ? "low" : sets <= 11 ? "building" : "strong";
+            return new BodyMapMuscle(label, sets, status);
+        }).ToList();
+        var bodyMap = new BodyMapResponse(hasWorkoutHistory, bodyMapGroups);
+
+        // 2. Weekly summary + daily Mon-Sun activity + 8-week volume trend
+        decimal VolumeOf(IEnumerable<WorkoutRecord> list) => list
+            .SelectMany(w => w.Sets)
+            .Where(s => s.LoadKg.HasValue && exercises.TryGetValue(s.ExerciseId, out var ex) && ex.Category == "Resistance")
+            .Sum(s => s.Repetitions * s.LoadKg!.Value);
+
+        int BodyweightRepsOf(IEnumerable<WorkoutRecord> list) => list
+            .SelectMany(w => w.Sets)
+            .Where(s => exercises.TryGetValue(s.ExerciseId, out var ex) && ex.Category == "Bodyweight")
+            .Sum(s => s.Repetitions);
+
+        var currentRecords = currentWeekWorkouts.Select(x => x.Workout).ToList();
+        var previousRecords = previousWeekWorkouts.Select(x => x.Workout).ToList();
+
+        string[] dayLabels = ["M", "T", "W", "T", "F", "S", "S"];
+        var dailyActivity = Enumerable.Range(0, 7).Select(offset =>
+        {
+            var day = thisMondayDate.AddDays(offset);
+            var entries = currentWeekWorkouts.Where(x => x.LocalDay == day).Select(x => x.Workout).ToList();
+            var sets = entries.Sum(w => w.Sets.Count);
+            var reps = entries.SelectMany(w => w.Sets).Sum(s => s.Repetitions);
+            return new HomeDailyActivity(dayLabels[offset], sets, reps, entries.Count, day == todayDate);
+        }).ToList();
+
+        var weeklyVolumeTrend = Enumerable.Range(0, 8).Select(index =>
+        {
+            var start = firstTrendMonday.AddDays(index * 7);
+            var end = start.AddDays(7);
+            var entries = localWorkouts
+                .Where(x => x.LocalDay >= start && x.LocalDay < end)
+                .Select(x => x.Workout);
+            return VolumeOf(entries);
+        }).ToList();
+
+        var weeklySummary = new HomeWeeklySummary(
+            Sessions: currentRecords.Count,
+            PreviousSessions: previousRecords.Count,
+            TotalSets: currentRecords.Sum(w => w.Sets.Count),
+            PreviousTotalSets: previousRecords.Sum(w => w.Sets.Count),
+            TotalReps: currentRecords.SelectMany(w => w.Sets).Sum(s => s.Repetitions),
+            PreviousTotalReps: previousRecords.SelectMany(w => w.Sets).Sum(s => s.Repetitions),
+            VolumeKg: VolumeOf(currentRecords),
+            PreviousVolumeKg: VolumeOf(previousRecords),
+            BodyweightReps: BodyweightRepsOf(currentRecords),
+            PreviousBodyweightReps: BodyweightRepsOf(previousRecords),
+            DailyActivity: dailyActivity,
+            WeeklyVolumeTrend: weeklyVolumeTrend);
+
+        // 3. Real consistency (current streak, best streak, last 30 days)
+        var workoutDaySet = localWorkouts.Select(x => x.LocalDay).ToHashSet();
+        var streakCursor = workoutDaySet.Contains(todayDate) ? todayDate : todayDate.AddDays(-1);
+        var currentStreak = 0;
+        while (workoutDaySet.Contains(streakCursor))
+        {
+            currentStreak++;
+            streakCursor = streakCursor.AddDays(-1);
+        }
+
+        var orderedDays = workoutDaySet.OrderBy(d => d).ToList();
+        var bestStreak = 0;
+        var runningStreak = 0;
+        DateOnly? previousDay = null;
+        foreach (var day in orderedDays)
+        {
+            runningStreak = previousDay.HasValue && day == previousDay.Value.AddDays(1)
+                ? runningStreak + 1
+                : 1;
+            if (runningStreak > bestStreak) bestStreak = runningStreak;
+            previousDay = day;
+        }
+
+        var last30Start = todayDate.AddDays(-29);
+        var last30Days = Enumerable.Range(0, 30)
+            .Select(offset => workoutDaySet.Contains(last30Start.AddDays(offset)))
+            .ToList();
+        var sessionsLast30Days = localWorkouts.Count(x => x.LocalDay >= last30Start && x.LocalDay <= todayDate);
+
+        var consistency = new HomeConsistency(
+            CurrentStreakDays: currentStreak,
+            BestStreakDays: bestStreak,
+            SessionsLast30Days: sessionsLast30Days,
+            SessionsThisWeek: currentRecords.Count,
+            SessionsLastWeek: previousRecords.Count,
+            Last30Days: last30Days);
+
+        // 4. Today's workout or recent active program fallback
+        var todayStartUtc = ToUtcStart(localNow, timezone);
+        var todayEndUtc = ToUtcStart(localNow.AddDays(1), timezone);
+        var todayScheduled = await db.ScheduledSessions.AsNoTracking()
+            .Where(s => s.OwnerUid == uid && s.CancelledAtUtc == null
+                && s.StartAtUtc >= todayStartUtc && s.StartAtUtc < todayEndUtc)
+            .OrderBy(s => s.StartAtUtc)
+            .ToListAsync(cancellationToken);
+
+        HomeTodaySession? todaySession = null;
+        var chosenSession = todayScheduled.FirstOrDefault(s => s.CompletedWorkoutId is null)
+            ?? todayScheduled.LastOrDefault();
+
+        if (chosenSession is not null)
+        {
+            ProgramVersion? version = chosenSession.ProgramVersionId is Guid versionId
+                ? await db.ProgramVersions.AsNoTracking().Include(v => v.Exercises)
+                    .SingleOrDefaultAsync(v => v.Id == versionId, cancellationToken)
+                : null;
+            var sessionExercises = version?.Exercises
+                .OrderBy(e => e.DisplayOrder)
+                .Select(e => new HomePlannedExercise(
+                    e.ExerciseId,
+                    exercises.TryGetValue(e.ExerciseId, out var ex) ? ex.Name : e.ExerciseId,
+                    e.TargetSets,
+                    e.TargetReps,
+                    e.TargetLoadKg))
+                .ToList() ?? [];
+
+            var completedWorkout = chosenSession.CompletedWorkoutId is Guid workoutId
+                ? workouts.FirstOrDefault(w => w.Id == workoutId)
+                : null;
+            var localStart = TimeZoneInfo.ConvertTime(chosenSession.StartAtUtc, timezone)
+                .DateTime.ToString("yyyy-MM-ddTHH:mm:ss");
+
+            todaySession = new HomeTodaySession(
+                Source: chosenSession.CompletedWorkoutId is null ? "scheduled" : "completed",
+                SessionId: chosenSession.Id,
+                ProgramId: version?.ProgramId,
+                ProgramVersionId: chosenSession.ProgramVersionId,
+                ProgramName: version?.Name ?? "Planned Workout",
+                LocalStart: localStart,
+                CompletedWorkoutId: chosenSession.CompletedWorkoutId,
+                CompletedSets: completedWorkout?.Sets.Count ?? 0,
+                CompletedVolumeKg: completedWorkout is null ? 0 : VolumeOf([completedWorkout]),
+                Exercises: sessionExercises);
+        }
+        else
+        {
+            var latestProgram = await db.TrainingPrograms.AsNoTracking()
+                .Where(p => p.OwnerUid == uid && !p.IsArchived)
+                .OrderByDescending(p => p.UpdatedAtUtc)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (latestProgram is not null)
+            {
+                var version = await db.ProgramVersions.AsNoTracking().Include(v => v.Exercises)
+                    .SingleOrDefaultAsync(v => v.Id == latestProgram.CurrentVersionId, cancellationToken);
+                var programExercises = version?.Exercises
+                    .OrderBy(e => e.DisplayOrder)
+                    .Select(e => new HomePlannedExercise(
+                        e.ExerciseId,
+                        exercises.TryGetValue(e.ExerciseId, out var ex) ? ex.Name : e.ExerciseId,
+                        e.TargetSets,
+                        e.TargetReps,
+                        e.TargetLoadKg))
+                    .ToList() ?? [];
+                todaySession = new HomeTodaySession(
+                    Source: "recent_program",
+                    SessionId: null,
+                    ProgramId: latestProgram.Id,
+                    ProgramVersionId: latestProgram.CurrentVersionId,
+                    ProgramName: version?.Name ?? latestProgram.Name,
+                    LocalStart: null,
+                    CompletedWorkoutId: null,
+                    CompletedSets: 0,
+                    CompletedVolumeKg: 0,
+                    Exercises: programExercises);
+            }
+        }
+
+        // 5. Pending joint workout invitations addressed to the caller
+        var pendingRows = await (
+            from invitation in db.JointWorkoutInvitations.AsNoTracking()
+            join session in db.ScheduledSessions.AsNoTracking()
+                on invitation.ScheduledSessionId equals session.Id
+            join ownerAccount in db.UserAccounts.AsNoTracking()
+                on session.OwnerUid equals ownerAccount.FirebaseUid into owners
+            from ownerAccount in owners.DefaultIfEmpty()
+            where invitation.InviteeUid == uid
+                && invitation.Status == JointWorkoutInvitationStatus.Pending
+                && session.CancelledAtUtc == null
+                && session.CompletedWorkoutId == null
+            orderby session.StartAtUtc, invitation.CreatedAtUtc
+            select new
+            {
+                InvitationId = invitation.Id,
+                SessionId = session.Id,
+                session.OwnerUid,
+                OwnerDisplayName = ownerAccount != null ? ownerAccount.DisplayName : null,
+                session.ProgramVersionId,
+                session.StartAtUtc,
+                session.DisplayTimezone
+            })
+            .Take(3)
+            .ToListAsync(cancellationToken);
+
+        var inviteVersionIds = pendingRows
+            .Where(x => x.ProgramVersionId.HasValue)
+            .Select(x => x.ProgramVersionId!.Value)
+            .Distinct()
+            .ToList();
+        var inviteProgramNames = inviteVersionIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : await db.ProgramVersions.AsNoTracking()
+                .Where(v => inviteVersionIds.Contains(v.Id))
+                .ToDictionaryAsync(v => v.Id, v => v.Name, cancellationToken);
+
+        var pendingInvitations = pendingRows.Select(row => new HomePendingInvitation(
+            InvitationId: row.InvitationId,
+            SessionId: row.SessionId,
+            OwnerUid: row.OwnerUid,
+            OwnerDisplayName: string.IsNullOrWhiteSpace(row.OwnerDisplayName)
+                ? "Training partner"
+                : row.OwnerDisplayName.Trim(),
+            ProgramName: row.ProgramVersionId.HasValue &&
+                inviteProgramNames.TryGetValue(row.ProgramVersionId.Value, out var name)
+                ? name
+                : null,
+            StartAtUtc: row.StartAtUtc,
+            DisplayTimezone: row.DisplayTimezone)).ToList();
+
+        return Results.Ok(new HomeSummaryResponse(
+            bodyMap,
+            todaySession,
+            weeklySummary,
+            consistency,
+            pendingInvitations));
     }
 
     private static async Task<IResult> GetProgressAsync(ClaimsPrincipal principal, GymTrackerDbContext db,
@@ -204,6 +485,22 @@ public sealed record ProgressWeek(string StartDate, int Sessions, decimal Volume
 public sealed record MuscleCount(string Label, int Sets);
 public sealed record BodyMapMuscle(string Label, int Sets, string Status);
 public sealed record BodyMapResponse(bool HasWorkoutHistory, IReadOnlyList<BodyMapMuscle> Groups);
+public sealed record HomePlannedExercise(string ExerciseId, string ExerciseName, int TargetSets, int TargetReps, decimal? TargetLoadKg);
+public sealed record HomeTodaySession(string Source, Guid? SessionId, Guid? ProgramId, Guid? ProgramVersionId,
+    string ProgramName, string? LocalStart, Guid? CompletedWorkoutId, int CompletedSets, decimal CompletedVolumeKg,
+    IReadOnlyList<HomePlannedExercise> Exercises);
+public sealed record HomeDailyActivity(string Label, int Sets, int Reps, int Sessions, bool IsToday);
+public sealed record HomeWeeklySummary(int Sessions, int PreviousSessions, int TotalSets, int PreviousTotalSets,
+    int TotalReps, int PreviousTotalReps, decimal VolumeKg, decimal PreviousVolumeKg,
+    int BodyweightReps, int PreviousBodyweightReps, IReadOnlyList<HomeDailyActivity> DailyActivity,
+    IReadOnlyList<decimal> WeeklyVolumeTrend);
+public sealed record HomeConsistency(int CurrentStreakDays, int BestStreakDays, int SessionsLast30Days,
+    int SessionsThisWeek, int SessionsLastWeek, IReadOnlyList<bool> Last30Days);
+public sealed record HomePendingInvitation(Guid InvitationId, Guid SessionId, string OwnerUid,
+    string OwnerDisplayName, string? ProgramName, DateTimeOffset StartAtUtc, string DisplayTimezone);
+public sealed record HomeSummaryResponse(BodyMapResponse BodyMap, HomeTodaySession? TodaySession,
+    HomeWeeklySummary WeeklySummary, HomeConsistency Consistency,
+    IReadOnlyList<HomePendingInvitation> PendingInvitations);
 public sealed record ExerciseMetric(string Label, string ExerciseId, IReadOnlyList<decimal?> WeeklyBestKg,
     IReadOnlyList<int?> WeeklyBestRepetitions);
 public sealed record HistorySet(string ExerciseId, int Repetitions, decimal? LoadKg);

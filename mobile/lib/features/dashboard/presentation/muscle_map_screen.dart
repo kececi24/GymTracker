@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -170,8 +172,10 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
                   const SizedBox(height: 20),
                   LayoutBuilder(
                     builder: (context, constraints) {
-                      final width = constraints.maxWidth
-                          .clamp(0.0, 220.0)
+                      final screenHeight = MediaQuery.sizeOf(context).height;
+                      final targetWidth = (screenHeight * 0.30).clamp(130.0, 240.0);
+                      final width = math
+                          .min(constraints.maxWidth, targetWidth)
                           .toDouble();
                       final map = MuscleMap(
                         side: _side,

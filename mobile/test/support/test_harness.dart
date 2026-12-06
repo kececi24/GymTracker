@@ -51,15 +51,21 @@ class FakeWorkoutRepository extends WorkoutRepository {
   @override
   Future<List<LocalWorkoutDraft>> drafts() async => [];
   @override
+  Future<List<QueuedWorkoutOperation>> pending() async => pendingOperations;
+  @override
   Future<void> sync({bool manual = false}) async {}
+
+  List<QueuedWorkoutOperation> pendingOperations = [];
 }
 
 class FakeProgressRepository extends ProgressRepository {
   FakeProgressRepository({
     BodyMapData? bodyMap,
     ProgressData? progress,
+    HomeSummaryData? summary,
     this.failBodyMap = false,
     this.failProgress = false,
+    this.failSummary = false,
   }) : bodyMap =
            bodyMap ??
            const BodyMapData(
@@ -88,17 +94,69 @@ class FakeProgressRepository extends ProgressRepository {
              metrics: [],
              history: [],
            ),
+       _customSummary = summary,
        super(Dio());
 
   BodyMapData bodyMap;
   ProgressData progress;
+  HomeSummaryData? _customSummary;
   bool failBodyMap;
   bool failProgress;
+  bool failSummary;
+  final List<(String, String)> invitationResponses = [];
+
+  set summary(HomeSummaryData? value) => _customSummary = value;
 
   @override
   Future<BodyMapData> currentWeekBodyMap() async {
     if (failBodyMap) throw StateError('Body map unavailable');
     return bodyMap;
+  }
+
+  @override
+  Future<HomeSummaryData> homeSummary() async {
+    if (failSummary || failBodyMap) throw StateError('Home summary unavailable');
+    if (_customSummary != null) return _customSummary!;
+    return HomeSummaryData(
+      bodyMap: bodyMap,
+      todaySession: null,
+      weeklySummary: HomeWeeklySummary(
+        sessions: 0,
+        previousSessions: 0,
+        totalSets: bodyMap.groups.fold(0, (n, g) => n + g.sets),
+        previousTotalSets: 0,
+        totalReps: 0,
+        previousTotalReps: 0,
+        volumeKg: 0,
+        previousVolumeKg: 0,
+        bodyweightReps: 0,
+        previousBodyweightReps: 0,
+        dailyActivity: const [
+          HomeDailyActivity(label: 'M', sets: 0, reps: 0, sessions: 0, isToday: false),
+          HomeDailyActivity(label: 'T', sets: 0, reps: 0, sessions: 0, isToday: false),
+          HomeDailyActivity(label: 'W', sets: 0, reps: 0, sessions: 0, isToday: false),
+          HomeDailyActivity(label: 'T', sets: 0, reps: 0, sessions: 0, isToday: false),
+          HomeDailyActivity(label: 'F', sets: 0, reps: 0, sessions: 0, isToday: false),
+          HomeDailyActivity(label: 'S', sets: 0, reps: 0, sessions: 0, isToday: false),
+          HomeDailyActivity(label: 'S', sets: 0, reps: 0, sessions: 0, isToday: true),
+        ],
+        weeklyVolumeTrend: const [0, 0, 0, 0, 0, 0, 0, 0],
+      ),
+      consistency: HomeConsistency(
+        currentStreakDays: 0,
+        bestStreakDays: 0,
+        sessionsLast30Days: 0,
+        sessionsThisWeek: 0,
+        sessionsLastWeek: 0,
+        last30Days: List<bool>.filled(30, false),
+      ),
+      pendingInvitations: const [],
+    );
+  }
+
+  @override
+  Future<void> respondToInvitation(String invitationId, String decision) async {
+    invitationResponses.add((invitationId, decision));
   }
 
   @override

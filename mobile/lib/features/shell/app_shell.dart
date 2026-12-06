@@ -35,7 +35,34 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      HomePage(key: _homeKey),
+      HomePage(
+        key: _homeKey,
+        onStartScheduled: (TrainingProgram program, String sessionId) {
+          setState(() => _selectedIndex = 2);
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => _workoutKey.currentState?.loadScheduledProgram(
+              program,
+              sessionId,
+            ),
+          );
+        },
+        onStartProgram: (TrainingProgram program) {
+          setState(() => _selectedIndex = 2);
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => _workoutKey.currentState?.loadProgram(program),
+          );
+        },
+        onOpenWorkouts: () => setState(() => _selectedIndex = 2),
+        onOpenPlan: () {
+          _planKey.currentState?.refresh();
+          setState(() => _selectedIndex = 3);
+        },
+        onOpenProgress: () {
+          _progressKey.currentState?.closeDetail();
+          _progressKey.currentState?.refresh();
+          setState(() => _selectedIndex = 1);
+        },
+      ),
       ProgressScreen(
         key: _progressKey,
         onOpenWorkouts: () => setState(() => _selectedIndex = 2),

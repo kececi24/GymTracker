@@ -178,4 +178,103 @@ public sealed class ProgressEndpointsTests(PostgresApiFactory factory)
         var group = response.Groups.Single(x => x.Label == label);
         return (group.Sets, group.Status);
     }
+
+    [Fact]
+    public async Task HomeSummaryRequiresAuthentication()
+    {
+        using var anonymous = factory.CreateClient();
+        using var response = await anonymous.GetAsync("/api/progress/home-summary");
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task HomeSummaryComputesRealWeeklyStatsConsistencyTodaySessionAndInvites()
+    {
+        var ownerUid = $"home-owner-{Guid.NewGuid():N}";
+        var inviteeUid = $"home-invitee-{Guid.NewGuid():N}";
+        using var owner = factory.CreateAuthenticatedClient(ownerUid);
+        using var invitee = factory.CreateAuthenticatedClient(inviteeUid);
+
+        // Initialize both local accounts so invitations can target invitee.
+        using var ownerSession = await owner.PostAsync("/api/auth/session", null);
+        using var inviteeSession = await invitee.PostAsync("/api/auth/session", null);
+        Assert.Equal(HttpStatusCode.OK, ownerSession.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, inviteeSession.StatusCode);
+
+        // Create a program and schedule a session today for owner, then invite invitee.
+        using var programCreate = await owner.PostAsJsonAsync("/api/programs", new
+        {
+            name = "Upper Power",
+            description = "Bench and row",
+            exercises = new[]
+            {
+                new { exerciseId = "barbell-bench-press", targetSets = 3, targetReps = 8, targetLoadKg = (decimal?)80, restSeconds = (int?)90 }
+            }
+        });
+        Assert.Equal(HttpStatusCode.Created, programCreate.StatusCode);
+        var program = await programCreate.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        var versionId = program.GetProperty("currentVersionId").GetGuid();
+
+        var localToday = DateTime.UtcNow.Date.AddHours(18).ToString("yyyy-MM-ddTHH:mm:ss");
+        using var scheduleCreate = await owner.PostAsJsonAsync("/api/scheduled-sessions", new
+        {
+            localStart = localToday,
+            programVersionId = versionId,
+            reminderLeadMinutes = 0
+        });
+        Assert.Equal(HttpStatusCode.Created, scheduleCreate.StatusCode);
+        var scheduled = await scheduleCreate.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        var sessionId = scheduled.GetProperty("id").GetGuid();
+
+        using var inviteCreate = await owner.PostAsJsonAsync($"/api/scheduled-sessions/{sessionId}/invitations", new
+        {
+            inviteeUid
+        });
+        Assert.Equal(HttpStatusCode.Created, inviteCreate.StatusCode);
+
+        // Log two consecutive workout days for owner (yesterday and today).
+        using var w1 = await owner.PostAsJsonAsync("/api/workouts", new
+        {
+            operationId = Guid.NewGuid(),
+            performedAtUtc = DateTimeOffset.UtcNow.AddDays(-1),
+            sets = new[] { new { exerciseId = "barbell-bench-press", repetitions = 10, loadKg = 60 } }
+        });
+        using var w2 = await owner.PostAsJsonAsync("/api/workouts", new
+        {
+            operationId = Guid.NewGuid(),
+            performedAtUtc = DateTimeOffset.UtcNow,
+            sets = new[]
+            {
+                new { exerciseId = "barbell-bench-press", repetitions = 8, loadKg = 80 },
+                new { exerciseId = "barbell-bench-press", repetitions = 8, loadKg = 80 }
+            }
+        });
+        Assert.Equal(HttpStatusCode.Created, w1.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, w2.StatusCode);
+
+        var ownerSummary = await owner.GetFromJsonAsync<HomeSummaryResponse>("/api/progress/home-summary");
+        Assert.NotNull(ownerSummary);
+        Assert.True(ownerSummary.BodyMap.HasWorkoutHistory);
+        Assert.NotNull(ownerSummary.TodaySession);
+        Assert.Equal("scheduled", ownerSummary.TodaySession!.Source);
+        Assert.Equal("Upper Power", ownerSummary.TodaySession.ProgramName);
+        Assert.Single(ownerSummary.TodaySession.Exercises);
+        Assert.Equal(7, ownerSummary.WeeklySummary.DailyActivity.Count);
+        Assert.Equal(8, ownerSummary.WeeklySummary.WeeklyVolumeTrend.Count);
+        Assert.True(ownerSummary.WeeklySummary.TotalSets >= 2);
+        Assert.Equal(2, ownerSummary.Consistency.CurrentStreakDays);
+        Assert.Equal(2, ownerSummary.Consistency.BestStreakDays);
+        Assert.Equal(30, ownerSummary.Consistency.Last30Days.Count);
+        Assert.True(ownerSummary.Consistency.Last30Days[^1]);
+        Assert.True(ownerSummary.Consistency.Last30Days[^2]);
+        Assert.Empty(ownerSummary.PendingInvitations);
+
+        // Invitee sees the pending invitation but none of owner's workouts or streaks.
+        var inviteeSummary = await invitee.GetFromJsonAsync<HomeSummaryResponse>("/api/progress/home-summary");
+        Assert.NotNull(inviteeSummary);
+        Assert.False(inviteeSummary.BodyMap.HasWorkoutHistory);
+        Assert.Equal(0, inviteeSummary.Consistency.CurrentStreakDays);
+        Assert.Single(inviteeSummary.PendingInvitations);
+        Assert.Equal("Upper Power", inviteeSummary.PendingInvitations[0].ProgramName);
+    }
 }

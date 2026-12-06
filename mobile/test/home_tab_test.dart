@@ -10,9 +10,10 @@ import 'package:gymtracker/features/auth/auth_repository.dart';
 import 'package:gymtracker/features/dashboard/presentation/home_tab.dart';
 import 'package:gymtracker/features/dashboard/presentation/muscle_map_screen.dart';
 import 'package:gymtracker/features/dashboard/presentation/widgets/body_map_visual.dart';
+import 'package:gymtracker/features/dashboard/presentation/widgets/dashboard_components.dart';
+import 'package:gymtracker/features/dashboard/presentation/widgets/home_bento_cards.dart';
 import 'package:gymtracker/features/history/progress_repository.dart';
 import 'package:gymtracker/features/home/home_page.dart';
-import 'package:gymtracker/features/plan/plan_repository.dart';
 import 'package:gymtracker/features/profile/profile_repository.dart';
 import 'package:gymtracker/features/workouts/workout_repository.dart';
 
@@ -51,6 +52,74 @@ const _sampleRestingMap = BodyMapData(
     BodyMapGroup('Arms', 0, 'rest'),
     BodyMapGroup('Core', 0, 'rest'),
     BodyMapGroup('Legs', 0, 'rest'),
+  ],
+);
+
+final _sampleHomeSummary = HomeSummaryData(
+  bodyMap: _sampleActiveMap,
+  todaySession: const HomeTodaySession(
+    source: 'scheduled',
+    sessionId: 'session-1',
+    programId: 'prog-1',
+    programVersionId: 'ver-1',
+    programName: 'Upper Power',
+    localStart: '2026-12-06T18:30:00',
+    exercises: [
+      HomePlannedExercise(
+        exerciseId: 'barbell-bench-press',
+        exerciseName: 'Barbell Bench Press',
+        targetSets: 4,
+        targetReps: 8,
+        targetLoadKg: 80,
+      ),
+      HomePlannedExercise(
+        exerciseId: 'pull-up',
+        exerciseName: 'Pull-Up',
+        targetSets: 3,
+        targetReps: 10,
+      ),
+    ],
+  ),
+  weeklySummary: const HomeWeeklySummary(
+    sessions: 3,
+    previousSessions: 2,
+    totalSets: 30,
+    previousTotalSets: 24,
+    totalReps: 260,
+    previousTotalReps: 220,
+    volumeKg: 12400,
+    previousVolumeKg: 11000,
+    bodyweightReps: 40,
+    previousBodyweightReps: 30,
+    dailyActivity: [
+      HomeDailyActivity(label: 'M', sets: 12, reps: 96, sessions: 1, isToday: false),
+      HomeDailyActivity(label: 'T', sets: 0, reps: 0, sessions: 0, isToday: false),
+      HomeDailyActivity(label: 'W', sets: 10, reps: 88, sessions: 1, isToday: false),
+      HomeDailyActivity(label: 'T', sets: 0, reps: 0, sessions: 0, isToday: false),
+      HomeDailyActivity(label: 'F', sets: 8, reps: 76, sessions: 1, isToday: false),
+      HomeDailyActivity(label: 'S', sets: 0, reps: 0, sessions: 0, isToday: false),
+      HomeDailyActivity(label: 'S', sets: 0, reps: 0, sessions: 0, isToday: true),
+    ],
+    weeklyVolumeTrend: [6000, 7200, 8100, 9000, 9500, 10200, 11000, 12400],
+  ),
+  consistency: HomeConsistency(
+    currentStreakDays: 3,
+    bestStreakDays: 9,
+    sessionsLast30Days: 14,
+    sessionsThisWeek: 3,
+    sessionsLastWeek: 2,
+    last30Days: List<bool>.generate(30, (i) => i.isEven),
+  ),
+  pendingInvitations: [
+    HomePendingInvitation(
+      invitationId: 'inv-1',
+      sessionId: 'sess-9',
+      ownerUid: 'friend-1',
+      ownerDisplayName: 'Can',
+      programName: 'Leg Day',
+      startAtUtc: DateTime.utc(2026, 12, 7, 15, 0),
+      displayTimezone: 'UTC',
+    ),
   ],
 );
 
@@ -130,6 +199,17 @@ void main() {
     }
   });
 
+  test('muscleFocusNudge reports untouched groups and balanced training', () {
+    expect(
+      muscleFocusNudge(_sampleStartingMap),
+      'Log your first workout to light up your weekly muscle map.',
+    );
+    expect(
+      muscleFocusNudge(_sampleActiveMap),
+      'Back and Core are still at 0 sets this week.',
+    );
+  });
+
   test('calculateWorkoutStreak counts consecutive local workout days', () {
     final now = DateTime(2026, 12, 6, 18, 0);
     expect(calculateWorkoutStreak(const [], now: now), 0);
@@ -154,28 +234,68 @@ void main() {
     expect(calculateWorkoutStreak(staleHistory, now: now), 0);
   });
 
-  testWidgets('home uses account context, local date, and labels sample cards', (tester) async {
+  testWidgets('home displays real Bento cards, smart banners, and real WeekActivityChart', (tester) async {
     await _pumpHome(
       tester,
       now: DateTime(2026, 12, 6, 12, 0),
+      summary: _sampleHomeSummary,
+      pendingSyncCount: 2,
     );
 
     expect(find.text('GYMTRACKER'), findsOneWidget);
     expect(find.text('AHMET'), findsOneWidget);
-    // expect(find.text("Ready for today's planned workout?"), findsOneWidget);
     expect(find.text('DAY 3 · Sun Dec 6'), findsOneWidget);
     expect(find.byType(MuscleMap), findsOneWidget);
     expect(find.byKey(const Key('morph-toggle')), findsNothing);
-    expect(find.text('kcal'), findsNothing);
-    expect(find.text('active'), findsNothing);
-    expect(find.text('avg bpm'), findsNothing);
-    expect(find.text('SAMPLE PREVIEW'), findsOneWidget);
+    expect(find.text('SAMPLE PREVIEW'), findsNothing);
+
     await tester.scrollUntilVisible(
-      find.text('Sample preview · day streak'),
-      300,
+      find.byKey(const Key('home-offline-sync-banner')),
+      200,
       scrollable: find.byType(Scrollable),
     );
-    expect(find.text('Sample preview · day streak'), findsOneWidget);
+    expect(find.text('2 workouts waiting to sync'), findsOneWidget);
+    expect(find.byKey(const Key('home-joint-invite-inv-1')), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('today-workout-card')),
+      200,
+      scrollable: find.byType(Scrollable),
+    );
+    expect(find.text('Upper Power'), findsOneWidget);
+    expect(find.text('Barbell Bench Press'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('muscle-focus-nudge')),
+      200,
+      scrollable: find.byType(Scrollable),
+    );
+    expect(find.text('Back and Core are still at 0 sets this week.'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('home-volume-card')),
+      200,
+      scrollable: find.byType(Scrollable),
+    );
+    expect(find.byKey(const Key('home-kpi-card')), findsOneWidget);
+    expect(find.text('12.4k'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('home-week-activity-card')),
+      200,
+      scrollable: find.byType(Scrollable),
+    );
+    final chart = tester.widget<WeekActivityChart>(find.byType(WeekActivityChart));
+    expect(chart.highlightIndex, 6);
+    expect(chart.activity.first.percent, 100);
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('home-consistency-card')),
+      250,
+      scrollable: find.byType(Scrollable),
+    );
+    expect(find.text('3 day streak'), findsOneWidget);
+    expect(find.text('BEST: 9'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -184,13 +304,14 @@ void main() {
       tester,
       bodyMap: null,
       bodyMapUnavailable: true,
+      summary: null,
+      summaryUnavailable: true,
       streak: null,
       now: DateTime(2026, 12, 6, 12, 0),
     );
 
     expect(find.text('TODAY · Sun Dec 6'), findsOneWidget);
     expect(find.text('Muscle map unavailable'), findsOneWidget);
-    expect(find.text('Could not load muscle focus.'), findsOneWidget);
     final map = tester.widget<MuscleMap>(find.byType(MuscleMap));
     expect(map.colorsBySlug, isEmpty);
     expect(map.setsBySlug, isEmpty);
@@ -205,7 +326,7 @@ void main() {
     expect(opens, 1);
 
     final card = find.byKey(const Key('muscle-focus-card'));
-    await tester.scrollUntilVisible(card, 180, scrollable: find.byType(Scrollable));
+    await tester.scrollUntilVisible(card, 200, scrollable: find.byType(Scrollable));
     await tester.tap(card);
     await tester.pump();
     expect(opens, 2);
@@ -218,9 +339,11 @@ void main() {
         brightness: brightness,
         size: const Size(320, 568),
         topInset: 48,
+        summary: _sampleHomeSummary,
+        pendingSyncCount: 1,
       );
       expect(tester.takeException(), isNull);
-      await tester.drag(find.byKey(const Key('home-screen')), const Offset(0, -500));
+      await tester.drag(find.byKey(const Key('home-screen')), const Offset(0, -600));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
@@ -280,23 +403,16 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('HomePage navigates to expanded map, refreshes updates, and clears on account switch', (tester) async {
-    final today = DateTime.now();
-    final localTodayIso =
-        '${today.year.toString().padLeft(4, '0')}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}T18:00:00';
+  testWidgets('HomePage navigates to expanded map, refreshes updates, responds to invites, and clears on account switch', (tester) async {
     final authRepo = _SwitchableAuthRepository(
       const AuthUser(uid: 'user-a', email: 'a@example.com', displayName: 'Efe'),
     );
     addTearDown(authRepo.dispose);
 
-    final progressRepo = FakeProgressRepository(bodyMap: _sampleStartingMap);
+    final progressRepo = FakeProgressRepository(summary: _sampleHomeSummary);
     final profileRepo = FakeProfileRepository(profile: {'displayName': 'Efe Aytemur'});
-    final planRepo = FakePlanRepository(
-      scheduledSessions: [
-        {'localStart': localTodayIso, 'cancelledAtUtc': null, 'completedWorkoutId': null},
-      ],
-    );
     final homeKey = GlobalKey<HomePageState>();
+    String? startedSessionId;
 
     await tester.pumpWidget(
       ProviderScope(
@@ -304,23 +420,24 @@ void main() {
           authRepositoryProvider.overrideWithValue(authRepo),
           progressRepositoryProvider.overrideWithValue(progressRepo),
           profileRepositoryProvider.overrideWithValue(profileRepo),
-          planRepositoryProvider.overrideWithValue(planRepo),
           workoutRepositoryProvider.overrideWithValue(FakeWorkoutRepository()),
         ],
         child: MaterialApp(
           theme: buildGymTheme(Brightness.light),
           darkTheme: buildGymTheme(Brightness.dark),
           themeMode: ThemeMode.dark,
-          home: HomePage(key: homeKey),
+          home: HomePage(
+            key: homeKey,
+            onStartScheduled: (_, sessionId) => startedSessionId = sessionId,
+          ),
         ),
       ),
     );
     await tester.pumpAndSettle();
 
     expect(find.text('EFE'), findsOneWidget);
-    // expect(find.text("Ready for today's planned workout?"), findsOneWidget);
 
-    // Open expanded muscle map route from HomePage and verify no Material/Scaffold crash.
+    // Open expanded muscle map route from HomePage.
     await tester.tap(find.byKey(const Key('muscle-map-preview')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('muscle-map-screen')), findsOneWidget);
@@ -330,25 +447,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('home-screen')), findsOneWidget);
 
-    // Simulate completed planned session & edited workout set counts after refresh.
-    planRepo.scheduledSessions = [
-      {'localStart': localTodayIso, 'cancelledAtUtc': null, 'completedWorkoutId': 'w-1'},
-    ];
-    progressRepo.bodyMap = _sampleActiveMap;
-    await homeKey.currentState!.refresh();
-    await tester.pumpAndSettle();
-
-    // expect(find.text("Today's planned workout is complete. Great work."), findsOneWidget);
+    // Accept pending joint workout invite and start today's scheduled workout.
     await tester.scrollUntilVisible(
-      find.text('12 sets'),
-      250,
+      find.byKey(const Key('home-invite-accept-inv-1')),
+      200,
       scrollable: find.byType(Scrollable),
     );
-    expect(find.text('12 sets'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('home-invite-accept-inv-1')));
+    await tester.pumpAndSettle();
+    expect(progressRepo.invitationResponses, contains(('inv-1', 'accepted')));
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('home-start-workout')),
+      200,
+      scrollable: find.byType(Scrollable),
+    );
+    await tester.tap(find.byKey(const Key('home-start-workout')));
+    await tester.pumpAndSettle();
+    expect(startedSessionId, 'session-1');
 
     // Switching signed-in account clears prior user's profile and loads the new account.
     profileRepo.profile = {'displayName': 'Deniz'};
-    planRepo.scheduledSessions = const [];
+    progressRepo.summary = null;
     progressRepo.bodyMap = _sampleRestingMap;
     authRepo.emitUser(
       const AuthUser(uid: 'user-b', email: 'b@example.com', displayName: 'Deniz'),
@@ -357,7 +477,6 @@ void main() {
 
     expect(find.text('DENIZ'), findsOneWidget);
     expect(find.text('EFE'), findsNothing);
-    expect(find.text('12 sets'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }
@@ -370,6 +489,9 @@ Future<void> _pumpHome(
   double topInset = 0,
   BodyMapData? bodyMap = _sampleActiveMap,
   bool bodyMapUnavailable = false,
+  HomeSummaryData? summary,
+  bool summaryUnavailable = false,
+  int pendingSyncCount = 0,
   int? streak = 3,
   DateTime? now,
 }) async {
@@ -388,14 +510,15 @@ Future<void> _pumpHome(
         ),
         child: Scaffold(
           body: HomeTab(
-            completedWorkoutIndexes: const {0, 1},
-            onToggleWorkout: (_) {},
             onOpenMuscleMap: onOpenMuscleMap ?? () {},
             displayName: 'Ahmet',
             motivation: "Ready for today's planned workout?",
             streak: streak,
             bodyMapUnavailable: bodyMapUnavailable,
             bodyMap: bodyMap,
+            summary: summary,
+            summaryUnavailable: summaryUnavailable,
+            pendingSyncCount: pendingSyncCount,
             now: now,
           ),
         ),

@@ -222,6 +222,7 @@ All routes below require the caller's Firebase bearer token and return only that
 | `GET /api/progress` | Eight Monday-based UTC weeks of session count, resistance volume in kg-reps, bodyweight repetitions, primary-muscle set counts, featured exercise weekly maximum loads/repetitions, current profile weight, and complete workout history. Missing weekly records are `null`. |
 | `GET /api/progress/muscles/current-week` | Six primary-muscle set counts for the caller's current Monday–Sunday week in their profile display timezone. |
 | `GET /api/progress/body-map/current-week` | Owner-scoped body-map statuses derived from saved workouts and primary-muscle set counts for the current Monday–Sunday week in the profile display timezone. |
+| `GET /api/progress/home-summary` | Combined owner-scoped Home dashboard payload: current-week body map, today's scheduled/completed session (or latest active program), weekly KPIs + Mon–Sun daily activity + 8-week volume trend, 30-day consistency + streaks, and pending joint workout invitations. |
 | `GET /api/progress/photos` | List the caller's transformation photo pairs, including base64 image data. |
 | `PUT /api/progress/photos/{pose}/{slot}` | Upsert one photo and its metadata; `slot` is `0` or `1`. |
 | `DELETE /api/progress/photos/{pose}/{slot}` | Remove one photo. |
@@ -255,6 +256,16 @@ Valid poses are `Front`, `Back`, `Left Side`, and `Front Flexed`. Photo input ha
 | `hasWorkoutHistory: true` and `12+` sets this week | `strong` | Green (Strong) |
 
 The client maps these six group statuses onto detailed anatomical regions and keeps decorative paths neutral; the API does not infer sub-group detail beyond `primaryMuscleGroup`. Workout edits and deletions take effect on the next request. A failed request is treated as an unavailable state rather than a `starting` or `rest` workout status.
+
+### Home summary response
+
+`GET /api/progress/home-summary` returns five owner-scoped sections calculated in the caller's profile `displayTimezone` (default `UTC`):
+
+- `bodyMap`: same shape and status rules as `GET /api/progress/body-map/current-week`.
+- `todaySession`: today's next non-cancelled scheduled session (`source: "scheduled"`), today's completed session (`source: "completed"` with `completedSets` and `completedVolumeKg`), or the caller's most recently updated active program (`source: "recent_program"`), including its ordered `exercises`; `null` when none exist.
+- `weeklySummary`: current vs. previous Monday–Sunday `sessions`, `totalSets`, `totalReps`, resistance `volumeKg`, `bodyweightReps`, seven `dailyActivity` entries (`M`–`S`, with `sets`, `reps`, `sessions`, `isToday`), and `weeklyVolumeTrend` (eight Monday-based resistance volumes, oldest to current).
+- `consistency`: `currentStreakDays`, `bestStreakDays`, `sessionsLast30Days`, `sessionsThisWeek`, `sessionsLastWeek`, and `last30Days` (30 booleans ending on today).
+- `pendingInvitations`: up to three pending, non-cancelled, uncompleted joint workout invitations addressed to the caller (`invitationId`, `sessionId`, `ownerUid`, `ownerDisplayName`, `programName`, `startAtUtc`, `displayTimezone`). Clients accept or decline via `PUT /api/joint-workout-invitations/{invitationId}/response`.
 
 ## Workout records
 

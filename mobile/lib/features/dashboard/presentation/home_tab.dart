@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/gym_theme.dart';
@@ -5,102 +7,125 @@ import '../../../core/theme/gym_typography.dart';
 import '../../../core/widgets/gym_hero_backdrop.dart';
 import '../../../core/widgets/muscle_map.dart';
 import '../../history/progress_repository.dart';
-import '../data/home_demo_data.dart';
 import 'widgets/body_map_visual.dart';
 import 'widgets/dashboard_components.dart';
+import 'widgets/home_bento_cards.dart';
 
 class HomeTab extends StatelessWidget {
   const HomeTab({
-    required this.completedWorkoutIndexes,
-    required this.onToggleWorkout,
     required this.onOpenMuscleMap,
     required this.displayName,
     required this.motivation,
     required this.bodyMap,
     required this.bodyMapUnavailable,
     required this.streak,
+    this.summary,
+    this.summaryUnavailable = false,
+    this.pendingSyncCount = 0,
+    this.syncing = false,
+    this.respondingInvitationId,
+    this.onSyncNow,
+    this.onRespondInvitation,
+    this.onStartScheduled,
+    this.onStartProgram,
+    this.onOpenWorkouts,
+    this.onOpenPlan,
+    this.onOpenProgress,
     this.now,
     super.key,
   });
 
-  final Set<int> completedWorkoutIndexes;
-  final ValueChanged<int> onToggleWorkout;
   final VoidCallback onOpenMuscleMap;
   final String displayName;
   final String motivation;
   final BodyMapData? bodyMap;
   final bool bodyMapUnavailable;
   final int? streak;
+  final HomeSummaryData? summary;
+  final bool summaryUnavailable;
+  final int pendingSyncCount;
+  final bool syncing;
+  final String? respondingInvitationId;
+  final VoidCallback? onSyncNow;
+  final void Function(String invitationId, String decision)? onRespondInvitation;
+  final ValueChanged<HomeTodaySession>? onStartScheduled;
+  final ValueChanged<HomeTodaySession>? onStartProgram;
+  final VoidCallback? onOpenWorkouts;
+  final VoidCallback? onOpenPlan;
+  final VoidCallback? onOpenProgress;
   final DateTime? now;
 
   @override
-  Widget build(BuildContext context) => CustomScrollView(
-    key: const Key('home-screen'),
-    slivers: [
-      SliverToBoxAdapter(
-        child: _HomeHero(
-          displayName: displayName,
-          motivation: motivation,
-          bodyMap: bodyMap,
-          bodyMapUnavailable: bodyMapUnavailable,
-          streak: streak,
-          now: now,
-          onOpenMuscleMap: onOpenMuscleMap,
+  Widget build(BuildContext context) {
+    final effectiveNow = now ?? DateTime.now();
+    final pendingInvitations = summary?.pendingInvitations ?? const <HomePendingInvitation>[];
+    return CustomScrollView(
+      key: const Key('home-screen'),
+      slivers: [
+        SliverToBoxAdapter(
+          child: _HomeHero(
+            displayName: displayName,
+            motivation: motivation,
+            bodyMap: bodyMap,
+            bodyMapUnavailable: bodyMapUnavailable,
+            streak: streak,
+            now: effectiveNow,
+            onOpenMuscleMap: onOpenMuscleMap,
+          ),
         ),
-      ),
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 112),
-        sliver: SliverList.list(
-          children: [
-            _ProgressOverview(),
-            const SizedBox(height: 12),
-            _MuscleFocusCard(
-              onTap: onOpenMuscleMap,
-              data: bodyMap,
-              unavailable: bodyMapUnavailable,
-            ),
-            const SizedBox(height: 16),
-            DashboardSectionLabel(
-              label: 'Sample lifts',
-              trailing: Text(
-                'SAMPLE PREVIEW · ${completedWorkoutIndexes.length}/${homeWorkouts.length}',
-                key: const Key('workout-completion-count'),
-                style: GymTypography.body(fontSize: 9, color: context.gym.accent),
-              ),
-            ),
-            const SizedBox(height: 10),
-            ...List.generate(
-              homeWorkouts.length,
-              (index) => Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: WorkoutTile(
-                  key: Key('home-workout-$index'),
-                  workout: homeWorkouts[index],
-                  completed: completedWorkoutIndexes.contains(index),
-                  onTap: () => onToggleWorkout(index),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 112),
+          sliver: SliverList.list(
+            children: [
+              if (pendingInvitations.isNotEmpty || pendingSyncCount > 0)
+                HomeSmartBanners(
+                  pendingInvitations: pendingInvitations,
+                  pendingSyncCount: pendingSyncCount,
+                  syncing: syncing,
+                  respondingInvitationId: respondingInvitationId,
+                  onSyncNow: onSyncNow ?? () {},
+                  onRespondInvitation: onRespondInvitation ?? (_, _) {},
                 ),
+              TodayWorkoutCard(
+                session: summary?.todaySession,
+                hasWorkoutHistory: bodyMap?.hasWorkoutHistory ?? false,
+                unavailable: summaryUnavailable,
+                onStartScheduled: onStartScheduled ?? (_) {},
+                onStartProgram: onStartProgram ?? (_) {},
+                onOpenWorkouts: onOpenWorkouts ?? () {},
+                onOpenPlan: onOpenPlan ?? () {},
+                onOpenProgress: onOpenProgress ?? () {},
               ),
-            ),
-            const SizedBox(height: 4),
-            DashboardCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const DashboardSectionLabel(
-                    label: 'This Week · Sample preview',
-                  ),
-                  const SizedBox(height: 12),
-                  WeekActivityChart(activity: homeWeekActivity),
-                ],
+              const SizedBox(height: 12),
+              _MuscleFocusCard(
+                onTap: onOpenMuscleMap,
+                data: bodyMap,
+                unavailable: bodyMapUnavailable,
               ),
-            ),
-            const SizedBox(height: 12),
-            const _StreakCard(),
-          ],
+              const SizedBox(height: 12),
+              WeeklyBentoRow(
+                summary: summary?.weeklySummary,
+                unavailable: summaryUnavailable,
+                onOpenProgress: onOpenProgress ?? () {},
+              ),
+              const SizedBox(height: 12),
+              ThisWeekActivityCard(
+                summary: summary?.weeklySummary,
+                unavailable: summaryUnavailable,
+                now: effectiveNow,
+              ),
+              const SizedBox(height: 12),
+              ConsistencyCard(
+                consistency: summary?.consistency,
+                unavailable: summaryUnavailable,
+                onOpenProgress: onOpenProgress ?? () {},
+              ),
+            ],
+          ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 class _HomeHero extends StatelessWidget {
@@ -136,12 +161,16 @@ class _HomeHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.gym;
     final neutralColor = BodyMapVisual.neutralFor(Theme.of(context).brightness);
-    final compact = MediaQuery.sizeOf(context).width <= 340;
+    final screenSize = MediaQuery.sizeOf(context);
+    final compact = screenSize.width <= 340;
     final trimmedName = displayName.trim();
     final firstName = trimmedName.isEmpty
         ? 'Athlete'
         : trimmedName.split(RegExp(r'\s+')).first;
-    final mapWidth = compact ? 170.0 : 200.0;
+    final mapWidth = math
+        .min(screenSize.width * 0.52, screenSize.height * 0.24)
+        .clamp(130.0, 210.0)
+        .toDouble();
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 400),
       child: Stack(
@@ -156,13 +185,17 @@ class _HomeHero extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Expanded(
+                      Flexible(
                         child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               'GYMTRACKER',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: GymTypography.display(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
@@ -173,6 +206,8 @@ class _HomeHero extends StatelessWidget {
                             const SizedBox(height: 2),
                             Text(
                               '${streak == null ? 'TODAY' : 'DAY $streak'} · $_dateLabel',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: GymTypography.body(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w500,
@@ -182,7 +217,27 @@ class _HomeHero extends StatelessWidget {
                           ],
                         ),
                       ),
-                      Icon(Icons.bolt_rounded, color: colors.accent, size: 20),
+                      const SizedBox(width: 12),
+                      Container(
+                        width: 40,
+                        height: 40,
+                        padding: const EdgeInsets.all(5),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: colors.accent.withValues(alpha: .055),
+                          border: Border.all(color: colors.accent, width: 1.8),
+                          boxShadow: [
+                            BoxShadow(
+                              color: colors.accent.withValues(alpha: .26),
+                              blurRadius: 12,
+                            ),
+                          ],
+                        ),
+                        child: Image.asset(
+                          'assets/images/biceps_logo.webp',
+                          fit: BoxFit.contain,
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 16),
@@ -309,43 +364,6 @@ class _HomeHero extends StatelessWidget {
   }
 }
 
-class _ProgressOverview extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.gym;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final ringSize = constraints.maxWidth <= 288 ? 44.0 : 52.0;
-        return DashboardCard(
-          color: colors.surface,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
-          child: Column(
-            children: [
-              Text(
-                'SAMPLE PREVIEW',
-                style: GymTypography.display(fontSize: 9, color: colors.muted),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: homeProgressMetrics
-                    .map((metric) => Expanded(
-                      child: ProgressRing(
-                        percent: metric.percent,
-                        color: metric.colorRole.resolve(colors),
-                        label: metric.label,
-                        size: ringSize,
-                      ),
-                    ))
-                    .toList(),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
 class _MuscleFocusCard extends StatelessWidget {
   const _MuscleFocusCard({
     required this.onTap,
@@ -373,118 +391,85 @@ class _MuscleFocusCard extends StatelessWidget {
               unavailable ? 'Could not load muscle focus.' : 'Loading muscle focus…',
               style: TextStyle(color: colors.muted),
             )
-          else LayoutBuilder(
-            builder: (context, constraints) {
-              final columns = constraints.maxWidth < 290 ? 2 : 3;
-              final itemWidth = (constraints.maxWidth - 8 * (columns - 1)) / columns;
-              return Wrap(
-                spacing: 8,
-                runSpacing: 10,
-                children: data!.groups.map((item) {
-                  final color = BodyMapVisual.colorFor(item.status);
-                  final isRest = item.status == 'rest';
-                  final labelColor = isRest ? colors.muted : color;
-                  final max = data!.groups.fold<int>(
-                    0, (n, group) => group.sets > n ? group.sets : n,
-                  );
-                  return SizedBox(
-                    width: itemWidth,
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 7,
-                          height: 7,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: color,
-                            border: isRest
-                                ? Border.all(
-                                    color: colors.muted.withValues(alpha: .5),
-                                  )
-                                : null,
+          else ...[
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final columns = constraints.maxWidth < 290 ? 2 : 3;
+                final itemWidth = (constraints.maxWidth - 8 * (columns - 1)) / columns;
+                return Wrap(
+                  spacing: 8,
+                  runSpacing: 10,
+                  children: data!.groups.map((item) {
+                    final color = BodyMapVisual.colorFor(item.status);
+                    final isRest = item.status == 'rest';
+                    final labelColor = isRest ? colors.muted : color;
+                    final max = data!.groups.fold<int>(
+                      0, (n, group) => group.sets > n ? group.sets : n,
+                    );
+                    return SizedBox(
+                      width: itemWidth,
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 7,
+                            height: 7,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: color,
+                              border: isRest
+                                  ? Border.all(
+                                      color: colors.muted.withValues(alpha: .5),
+                                    )
+                                  : null,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 5),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      item.label.toUpperCase(),
-                                      overflow: TextOverflow.ellipsis,
-                                      style: GymTypography.display(fontSize: 8, color: colors.text),
+                          const SizedBox(width: 5),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        item.label.toUpperCase(),
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GymTypography.display(fontSize: 8, color: colors.text),
+                                      ),
                                     ),
-                                  ),
-                                  Text(
-                                    '${item.sets} sets',
-                                    style: GymTypography.display(fontSize: 8, color: labelColor),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 3),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(3),
-                                child: LinearProgressIndicator(
-                                  value: max == 0 ? 0 : item.sets / max,
-                                  minHeight: 3,
-                                  color: color,
-                                  backgroundColor: colors.track,
+                                    Text(
+                                      '${item.sets} sets',
+                                      style: GymTypography.display(fontSize: 8, color: labelColor),
+                                    ),
+                                  ],
                                 ),
-                              ),
-                            ],
+                                const SizedBox(height: 3),
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(3),
+                                  child: LinearProgressIndicator(
+                                    value: max == 0 ? 0 : item.sets / max,
+                                    minHeight: 3,
+                                    color: color,
+                                    backgroundColor: colors.track,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  );
-                }).toList(),
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StreakCard extends StatelessWidget {
-  const _StreakCard();
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.gym;
-    return DashboardCard(
-      color: colors.accent.withValues(alpha: .08),
-      borderColor: colors.accent.withValues(alpha: .22),
-      child: Row(
-        children: [
-          Icon(Icons.local_fire_department_rounded, color: colors.accent, size: 42),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '14',
-                  style: GymTypography.display(
-                    fontSize: 25,
-                    fontWeight: FontWeight.w700,
-                    color: colors.text,
-                  ),
-                ),
-                Text(
-                  'Sample preview · day streak',
-                  style: GymTypography.body(fontSize: 10, color: colors.muted),
-                ),
-              ],
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                );
+              },
             ),
-          ),
-          Text(
-            'Sample best: 21',
-            style: GymTypography.display(fontSize: 10, color: colors.accent),
-          ),
+            const SizedBox(height: 10),
+            Text(
+              muscleFocusNudge(data!),
+              key: const Key('muscle-focus-nudge'),
+              style: GymTypography.body(fontSize: 11, color: colors.muted),
+            ),
+          ],
         ],
       ),
     );

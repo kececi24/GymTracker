@@ -7,8 +7,8 @@ import '../auth/auth_controller.dart';
 import '../dashboard/presentation/home_tab.dart';
 import '../dashboard/presentation/muscle_map_screen.dart';
 import '../history/progress_repository.dart';
-import '../plan/plan_repository.dart';
 import '../profile/profile_repository.dart';
+import '../workouts/training_programs.dart';
 import '../workouts/workout_repository.dart';
 
 @visibleForTesting
@@ -36,20 +36,36 @@ int calculateWorkoutStreak(
 }
 
 class HomePage extends ConsumerStatefulWidget {
-  const HomePage({super.key});
+  const HomePage({
+    this.onStartScheduled,
+    this.onStartProgram,
+    this.onOpenWorkouts,
+    this.onOpenPlan,
+    this.onOpenProgress,
+    super.key,
+  });
+
+  final void Function(TrainingProgram program, String sessionId)?
+  onStartScheduled;
+  final ValueChanged<TrainingProgram>? onStartProgram;
+  final VoidCallback? onOpenWorkouts;
+  final VoidCallback? onOpenPlan;
+  final VoidCallback? onOpenProgress;
 
   @override
   ConsumerState<HomePage> createState() => HomePageState();
 }
 
 class HomePageState extends ConsumerState<HomePage> {
-  final Set<int> _completedLifts = {0, 1};
+  HomeSummaryData? _summary;
+  bool _summaryUnavailable = false;
   BodyMapData? _bodyMap;
   bool _bodyMapUnavailable = false;
   String? _profileName;
   int? _streak;
-  bool _todayHasSession = false;
-  bool _todayCompletedSession = false;
+  int _pendingSyncCount = 0;
+  bool _syncing = false;
+  String? _respondingInvitationId;
   int _refreshGeneration = 0;
   Timer? _dateTimer;
 
@@ -85,26 +101,42 @@ class HomePageState extends ConsumerState<HomePage> {
     }
     if (!mounted || generation != _refreshGeneration) return;
     await Future.wait([
-      _loadBodyMap(generation),
+      _loadPendingSync(generation),
+      _loadHomeSummary(generation),
       _loadProfile(generation),
-      _loadProgress(generation),
-      _loadTodayPlan(generation),
     ]);
   }
 
-  Future<void> _loadBodyMap(int generation) async {
+  Future<void> _loadPendingSync(int generation) async {
     try {
-      final data = await ref.read(progressRepositoryProvider).currentWeekBodyMap();
+      final pending = await ref.read(workoutRepositoryProvider).pending();
+      if (!mounted || generation != _refreshGeneration) return;
+      setState(() => _pendingSyncCount = pending.length);
+    } catch (_) {
+      if (!mounted || generation != _refreshGeneration) return;
+      setState(() => _pendingSyncCount = 0);
+    }
+  }
+
+  Future<void> _loadHomeSummary(int generation) async {
+    try {
+      final summary = await ref.read(progressRepositoryProvider).homeSummary();
       if (!mounted || generation != _refreshGeneration) return;
       setState(() {
-        _bodyMap = data;
+        _summary = summary;
+        _summaryUnavailable = false;
+        _bodyMap = summary.bodyMap;
         _bodyMapUnavailable = false;
+        _streak = summary.consistency.currentStreakDays;
       });
     } catch (_) {
       if (!mounted || generation != _refreshGeneration) return;
       setState(() {
+        _summary = null;
+        _summaryUnavailable = true;
         _bodyMap = null;
         _bodyMapUnavailable = true;
+        _streak = null;
       });
     }
   }
@@ -120,59 +152,63 @@ class HomePageState extends ConsumerState<HomePage> {
     }
   }
 
-  Future<void> _loadProgress(int generation) async {
+  Future<void> _syncNow() async {
+    if (_syncing) return;
+    setState(() => _syncing = true);
     try {
-      final progress = await ref.read(progressRepositoryProvider).load();
-      if (!mounted || generation != _refreshGeneration) return;
-      setState(() => _streak = calculateWorkoutStreak(progress.history));
+      await ref.read(workoutRepositoryProvider).sync(manual: true);
     } catch (_) {
-      if (!mounted || generation != _refreshGeneration) return;
-      setState(() => _streak = null);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not sync yet. Check your connection.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _syncing = false);
+        await refresh();
+      }
     }
   }
 
-  Future<void> _loadTodayPlan(int generation) async {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+  Future<void> _respondInvitation(String invitationId, String decision) async {
+    if (_respondingInvitationId != null) return;
+    setState(() => _respondingInvitationId = invitationId);
     try {
-      final sessions = await ref.read(planRepositoryProvider).sessions(
-        today.subtract(const Duration(days: 1)),
-        today.add(const Duration(days: 2)),
-      );
-      if (!mounted || generation != _refreshGeneration) return;
-      var hasUpcomingToday = false;
-      var completedToday = false;
-      for (final session in sessions) {
-        if (session['cancelledAtUtc'] != null) continue;
-        final start = DateTime.tryParse(session['localStart'] as String? ?? '');
-        if (start == null ||
-            start.year != today.year ||
-            start.month != today.month ||
-            start.day != today.day) {
-          continue;
-        }
-        if (session['completedWorkoutId'] != null) {
-          completedToday = true;
-        } else {
-          hasUpcomingToday = true;
-        }
+      await ref
+          .read(progressRepositoryProvider)
+          .respondToInvitation(invitationId, decision);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              decision == 'accepted'
+                  ? 'Joint workout invitation accepted.'
+                  : 'Joint workout invitation declined.',
+            ),
+          ),
+        );
       }
-      setState(() {
-        _todayHasSession = hasUpcomingToday;
-        _todayCompletedSession = completedToday;
-      });
+      await refresh();
     } catch (_) {
-      if (!mounted || generation != _refreshGeneration) return;
-      setState(() {
-        _todayHasSession = false;
-        _todayCompletedSession = false;
-      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not update invitation.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _respondingInvitationId = null);
     }
   }
 
   String get _motivation {
-    if (_todayHasSession) return "Ready for today's planned workout?";
-    if (_todayCompletedSession) {
+    final today = _summary?.todaySession;
+    if (today != null && today.isScheduled) {
+      return "Ready for today's planned workout?";
+    }
+    if (today != null && today.isCompleted) {
       return "Today's planned workout is complete. Great work.";
     }
     if (_bodyMap?.hasWorkoutHistory == false) {
@@ -185,10 +221,23 @@ class HomePageState extends ConsumerState<HomePage> {
     return 'Ready to move today? Your next session is yours to make.';
   }
 
-  void _toggleLift(int index) {
-    setState(() {
-      if (!_completedLifts.add(index)) _completedLifts.remove(index);
-    });
+  void _startScheduled(HomeTodaySession session) {
+    if (session.sessionId != null && session.exercises.isNotEmpty) {
+      widget.onStartScheduled?.call(
+        session.toTrainingProgram(),
+        session.sessionId!,
+      );
+      return;
+    }
+    widget.onOpenWorkouts?.call();
+  }
+
+  void _startProgram(HomeTodaySession session) {
+    if (session.exercises.isNotEmpty) {
+      widget.onStartProgram?.call(session.toTrainingProgram());
+      return;
+    }
+    widget.onOpenWorkouts?.call();
   }
 
   void _openMuscleMap() {
@@ -221,12 +270,13 @@ class HomePageState extends ConsumerState<HomePage> {
         if (previous == next) return;
         _refreshGeneration++;
         setState(() {
+          _summary = null;
+          _summaryUnavailable = false;
           _bodyMap = null;
           _bodyMapUnavailable = false;
           _profileName = null;
           _streak = null;
-          _todayHasSession = false;
-          _todayCompletedSession = false;
+          _pendingSyncCount = 0;
         });
         if (next != null) refresh();
       },
@@ -235,14 +285,24 @@ class HomePageState extends ConsumerState<HomePage> {
     final name = (_profileName?.trim().isNotEmpty == true ? _profileName : authName)?.trim();
     return Scaffold(
       body: HomeTab(
-        completedWorkoutIndexes: _completedLifts,
-        onToggleWorkout: _toggleLift,
         onOpenMuscleMap: _openMuscleMap,
         displayName: name?.isNotEmpty == true ? name! : 'Athlete',
         motivation: _motivation,
         bodyMap: _bodyMap,
         bodyMapUnavailable: _bodyMapUnavailable,
         streak: _streak,
+        summary: _summary,
+        summaryUnavailable: _summaryUnavailable,
+        pendingSyncCount: _pendingSyncCount,
+        syncing: _syncing,
+        respondingInvitationId: _respondingInvitationId,
+        onSyncNow: _syncNow,
+        onRespondInvitation: _respondInvitation,
+        onStartScheduled: _startScheduled,
+        onStartProgram: _startProgram,
+        onOpenWorkouts: widget.onOpenWorkouts,
+        onOpenPlan: widget.onOpenPlan,
+        onOpenProgress: widget.onOpenProgress,
       ),
     );
   }
