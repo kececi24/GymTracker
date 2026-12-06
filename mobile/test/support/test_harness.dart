@@ -56,6 +56,19 @@ class FakeProgressRepository extends ProgressRepository {
   FakeProgressRepository() : super(Dio());
 
   @override
+  Future<BodyMapData> currentWeekBodyMap() async => const BodyMapData(
+    hasWorkoutHistory: false,
+    groups: [
+      BodyMapGroup('Back', 0, 'starting'),
+      BodyMapGroup('Chest', 0, 'starting'),
+      BodyMapGroup('Shoulders', 0, 'starting'),
+      BodyMapGroup('Arms', 0, 'starting'),
+      BodyMapGroup('Core', 0, 'starting'),
+      BodyMapGroup('Legs', 0, 'starting'),
+    ],
+  );
+
+  @override
   Future<ProgressData> load() async => const ProgressData(
     weeks: [],
     muscles: [
@@ -141,8 +154,6 @@ Widget buildTestApp({AuthRepository? repository}) {
         return database;
       }),
     ],
-    child: GymTrackerApp(
-      homeAnatomyBuilder: (context, measurements) => const SizedBox.shrink(),
-    ),
+    child: const GymTrackerApp(),
   );
 }

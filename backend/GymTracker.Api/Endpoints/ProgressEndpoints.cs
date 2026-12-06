@@ -21,6 +21,7 @@ public static class ProgressEndpoints
         var group = app.MapGroup("/api/progress").RequireAuthorization();
         group.MapGet("", GetProgressAsync);
         group.MapGet("/muscles/current-week", GetCurrentWeekMusclesAsync);
+        group.MapGet("/body-map/current-week", GetCurrentWeekBodyMapAsync);
         group.MapGet("/photos", ListPhotosAsync);
         group.MapPut("/photos/{pose}/{slot:int}", PutPhotoAsync);
         group.MapDelete("/photos/{pose}/{slot:int}", DeletePhotoAsync);
@@ -48,6 +49,37 @@ public static class ProgressEndpoints
             .ToListAsync(cancellationToken);
         return Results.Ok(MuscleGroups.Select(label => new MuscleCount(label,
             counts.FirstOrDefault(x => x.Label.ToLower() == label.ToLower())?.Sets ?? 0)).ToList());
+    }
+
+    private static async Task<IResult> GetCurrentWeekBodyMapAsync(ClaimsPrincipal principal,
+        GymTrackerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        var uid = principal.GetFirebaseUid()!;
+        var timezoneId = await db.UserAccounts.AsNoTracking().Where(x => x.FirebaseUid == uid)
+            .Select(x => x.DisplayTimezone).SingleOrDefaultAsync(cancellationToken) ?? "UTC";
+        var timezone = TimeZoneInfo.TryFindSystemTimeZoneById(timezoneId, out var configured)
+            ? configured : TimeZoneInfo.Utc;
+        var localNow = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), timezone).Date;
+        var monday = localNow.AddDays(-((int)localNow.DayOfWeek + 6) % 7);
+        var start = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(monday, timezone));
+        var end = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(monday.AddDays(7), timezone));
+        var hasWorkoutHistory = await db.WorkoutRecords.AsNoTracking()
+            .AnyAsync(x => x.OwnerUid == uid, cancellationToken);
+        var counts = await (from workout in db.WorkoutRecords.AsNoTracking()
+                where workout.OwnerUid == uid && workout.PerformedAtUtc >= start && workout.PerformedAtUtc < end
+                from set in workout.Sets
+                join exercise in db.Exercises on set.ExerciseId equals exercise.Id
+                group set by exercise.PrimaryMuscleGroup into muscle
+                select new { Label = muscle.Key, Sets = muscle.Count() })
+            .ToListAsync(cancellationToken);
+        var groups = MuscleGroups.Select(label =>
+        {
+            var sets = counts.FirstOrDefault(x => x.Label.Equals(label, StringComparison.OrdinalIgnoreCase))?.Sets ?? 0;
+            var status = !hasWorkoutHistory ? "starting" : sets == 0 ? "rest" :
+                sets <= 5 ? "low" : sets <= 11 ? "building" : "strong";
+            return new BodyMapMuscle(label, sets, status);
+        }).ToList();
+        return Results.Ok(new BodyMapResponse(hasWorkoutHistory, groups));
     }
 
     private static async Task<IResult> GetProgressAsync(ClaimsPrincipal principal, GymTrackerDbContext db,
@@ -170,6 +202,8 @@ public static class ProgressEndpoints
 
 public sealed record ProgressWeek(string StartDate, int Sessions, decimal VolumeKg, int BodyweightRepetitions);
 public sealed record MuscleCount(string Label, int Sets);
+public sealed record BodyMapMuscle(string Label, int Sets, string Status);
+public sealed record BodyMapResponse(bool HasWorkoutHistory, IReadOnlyList<BodyMapMuscle> Groups);
 public sealed record ExerciseMetric(string Label, string ExerciseId, IReadOnlyList<decimal?> WeeklyBestKg,
     IReadOnlyList<int?> WeeklyBestRepetitions);
 public sealed record HistorySet(string ExerciseId, int Repetitions, decimal? LoadKg);

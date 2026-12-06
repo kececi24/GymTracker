@@ -1,34 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:vector_math/vector_math.dart';
-
-@immutable
-class BodyMeasurements {
-  const BodyMeasurements({
-    this.biceps = 38,
-    this.height = 180,
-    this.chest = 104,
-  });
-
-  final double biceps;
-  final double height;
-  final double chest;
-
-  BodyMeasurements copyWith({double? biceps, double? height, double? chest}) {
-    return BodyMeasurements(
-      biceps: biceps ?? this.biceps,
-      height: height ?? this.height,
-      chest: chest ?? this.chest,
-    );
-  }
-
-  Vector3 get modelScale {
-    final armScale = biceps / 35;
-    final heightScale = height / 175;
-    final chestScale = chest / 100;
-    return Vector3(chestScale * armScale, heightScale, chestScale);
-  }
-}
-
 @immutable
 class WorkoutSummary {
   const WorkoutSummary({

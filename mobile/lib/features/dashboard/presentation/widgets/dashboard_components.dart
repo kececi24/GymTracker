@@ -73,7 +73,6 @@ class DashboardCard extends StatelessWidget {
     );
   }
 }
-
 class DashboardSectionLabel extends StatelessWidget {
   const DashboardSectionLabel({required this.label, this.trailing, super.key});
 
@@ -96,40 +95,6 @@ class DashboardSectionLabel extends StatelessWidget {
         ),
         ?trailing,
       ],
-    );
-  }
-}
-
-class MetricBadge extends StatelessWidget {
-  const MetricBadge({required this.value, required this.unit, super.key});
-
-  final String value;
-  final String unit;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.gym;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: colors.chip,
-        border: Border.all(color: colors.hairline),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            value,
-            style: GymTypography.display(fontSize: 13, color: colors.text),
-          ),
-          Text(
-            unit,
-            style: GymTypography.body(fontSize: 10, color: colors.muted),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -273,6 +238,17 @@ class _RadarPainter extends CustomPainter {
     return path..close();
   }
 
+  Path _dot(Offset center, double radius) {
+    final path = Path();
+    for (var i = 0; i < 12; i++) {
+      final angle = math.pi * 2 * i / 12;
+      final x = center.dx + math.cos(angle) * radius;
+      final y = center.dy + math.sin(angle) * radius;
+      i == 0 ? path.moveTo(x, y) : path.lineTo(x, y);
+    }
+    return path..close();
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     if (data.isEmpty) return;
@@ -315,8 +291,7 @@ class _RadarPainter extends CustomPainter {
         Paint()
           ..color = colors.accent.withValues(alpha: 0.5)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 5
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+          ..strokeWidth = 4,
       );
       canvas.drawPath(
         dataPath,
@@ -326,9 +301,11 @@ class _RadarPainter extends CustomPainter {
           ..strokeWidth = 1.5,
       );
     } else {
-      canvas.drawCircle(
-        size.center(Offset.zero),
-        math.max(2.5, size.shortestSide * 0.009),
+      canvas.drawPath(
+        _dot(
+          size.center(Offset.zero),
+          math.max(2.5, size.shortestSide * 0.009),
+        ),
         Paint()..color = colors.accent,
       );
     }
@@ -338,14 +315,11 @@ class _RadarPainter extends CustomPainter {
         final point = _point(size, i, item.value / 100);
         final dotColor = item.colorRole.resolve(colors);
         final dotRadius = math.max(2.5, size.shortestSide * 0.009);
-        canvas.drawCircle(
-          point,
-          dotRadius + 2,
-          Paint()
-            ..color = dotColor.withValues(alpha: 0.65)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+        canvas.drawPath(
+          _dot(point, dotRadius + 2),
+          Paint()..color = dotColor.withValues(alpha: 0.35),
         );
-        canvas.drawCircle(point, dotRadius, Paint()..color = dotColor);
+        canvas.drawPath(_dot(point, dotRadius), Paint()..color = dotColor);
       }
       final labelPoint = _point(size, i, 1.28);
       final painter = TextPainter(
@@ -539,58 +513,6 @@ class WeekActivityChart extends StatelessWidget {
           );
         }),
       ),
-    );
-  }
-}
-
-class MorphSlider extends StatelessWidget {
-  const MorphSlider({
-    required this.label,
-    required this.value,
-    required this.min,
-    required this.max,
-    required this.onChanged,
-    super.key,
-  });
-
-  final String label;
-  final double value;
-  final double min;
-  final double max;
-  final ValueChanged<double> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.gym;
-    return Column(
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: GymTypography.body(fontSize: 11, color: colors.muted),
-              ),
-            ),
-            Text(
-              '${value.round()} cm',
-              style: GymTypography.body(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: colors.text,
-              ),
-            ),
-          ],
-        ),
-        Slider(
-          key: Key('morph-${label.toLowerCase().replaceAll(' ', '-')}'),
-          value: value,
-          min: min,
-          max: max,
-          divisions: (max - min).round(),
-          onChanged: onChanged,
-        ),
-      ],
     );
   }
 }

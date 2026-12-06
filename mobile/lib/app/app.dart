@@ -3,15 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/auth/auth_controller.dart';
 import '../features/auth/auth_screen.dart';
-import '../features/dashboard/presentation/home_tab.dart';
 import '../features/shell/app_shell.dart';
 import '../core/theme/gym_theme.dart';
 import 'startup_screen.dart';
 
 class GymTrackerApp extends ConsumerStatefulWidget {
-  const GymTrackerApp({this.homeAnatomyBuilder, super.key});
-
-  final AnatomyBuilder? homeAnatomyBuilder;
+  const GymTrackerApp({super.key});
 
   @override
   ConsumerState<GymTrackerApp> createState() => _GymTrackerAppState();
@@ -29,7 +26,6 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp> {
     final screen = switch (status) {
       AuthStatus.unknown => const StartupScreen(),
       AuthStatus.signedIn => AppShell(
-        homeAnatomyBuilder: widget.homeAnatomyBuilder,
         themeMode: _themeMode,
         onThemeChanged: (value) => setState(() => _themeMode = value),
       ),

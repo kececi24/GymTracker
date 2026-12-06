@@ -221,11 +221,14 @@ All routes below require the caller's Firebase bearer token and return only that
 | --- | --- |
 | `GET /api/progress` | Eight Monday-based UTC weeks of session count, resistance volume in kg-reps, bodyweight repetitions, primary-muscle set counts, featured exercise weekly maximum loads/repetitions, current profile weight, and complete workout history. Missing weekly records are `null`. |
 | `GET /api/progress/muscles/current-week` | Six primary-muscle set counts for the caller's current Monday–Sunday week in their profile display timezone. |
+| `GET /api/progress/body-map/current-week` | Owner-scoped body-map statuses derived from saved workouts and primary-muscle set counts for the current Monday–Sunday week in the profile display timezone. |
 | `GET /api/progress/photos` | List the caller's transformation photo pairs, including base64 image data. |
 | `PUT /api/progress/photos/{pose}/{slot}` | Upsert one photo and its metadata; `slot` is `0` or `1`. |
 | `DELETE /api/progress/photos/{pose}/{slot}` | Remove one photo. |
 
 Valid poses are `Front`, `Back`, `Left Side`, and `Front Flexed`. Photo input has `takenAtUtc`, optional `weightKg`, `fatPercent`, `score`, and optional base64 `imageData`. Images must be JPEG or PNG and at most 1,000,000 decoded bytes. The backend stores images privately in PostgreSQL.
+
+The body-map response contains `hasWorkoutHistory` and six `groups` entries with `label`, `sets`, and `status`. Status is `starting` when the owner has no completed workouts, otherwise `rest` for 0 sets this week, `low` for 1–5, `building` for 6–11, and `strong` for 12 or more. Counts come from saved workout sets and each exercise's primary muscle group. The client maps these six group statuses to body regions; the API does not infer anatomical detail beyond the recorded group. A failed request is an unavailable state, not a `starting` state.
 
 ## Workout records
 

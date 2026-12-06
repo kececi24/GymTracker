@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../dashboard/presentation/home_tab.dart';
 import '../history/progress_screen.dart';
 import '../home/home_page.dart';
 import '../profile/profile_page.dart';
@@ -14,11 +13,9 @@ class AppShell extends StatefulWidget {
   const AppShell({
     required this.themeMode,
     required this.onThemeChanged,
-    this.homeAnatomyBuilder,
     super.key,
   });
 
-  final AnatomyBuilder? homeAnatomyBuilder;
   final ThemeMode themeMode;
   final ValueChanged<ThemeMode> onThemeChanged;
 
@@ -38,7 +35,7 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      HomePage(key: _homeKey, anatomyBuilder: widget.homeAnatomyBuilder),
+      HomePage(key: _homeKey),
       ProgressScreen(
         key: _progressKey,
         onOpenWorkouts: () => setState(() => _selectedIndex = 2),

@@ -15,22 +15,17 @@ enum BodySide { front, back }
 
 enum BodyGender { male, female }
 
-/// 0 sets = [zero], then green -> yellow -> orange -> red up to [max] sets.
+/// Local fallback colors. The app passes server-computed colors through
+/// [MuscleMap.colorsBySlug] for its signed-in body map.
 Color heatColor(
   num sets, {
   num max = 20,
   Color zero = const Color(0xFF3A3D42),
 }) {
   if (sets <= 0) return zero;
-  const stops = [
-    Color(0xFF3FAE49),
-    Color(0xFFD9D93A),
-    Color(0xFFF08A24),
-    Color(0xFFE5373A),
-  ];
-  final x = (sets / max).clamp(0.0, 1.0) * (stops.length - 1);
-  final i = x.floor().clamp(0, stops.length - 2);
-  return Color.lerp(stops[i], stops[i + 1], x - i)!;
+  if (sets <= 5) return const Color(0xFFE5373A);
+  if (sets <= 11) return const Color(0xFFD9D93A);
+  return const Color(0xFF3FAE49);
 }
 
 /// Draws one side of the body. Pass a NEW map when your sets change so it repaints.
@@ -47,6 +42,7 @@ class MuscleMap extends StatefulWidget {
     this.gender = BodyGender.male,
     this.maxSets = 20,
     this.zeroColor = const Color(0xFF3A3D42),
+    this.colorsBySlug,
     this.onMuscleTap,
   });
 
@@ -55,6 +51,8 @@ class MuscleMap extends StatefulWidget {
   final BodyGender gender;
   final num maxSets;
   final Color zeroColor;
+  /// Explicit colors from the account's server-computed body map statuses.
+  final Map<String, Color>? colorsBySlug;
   final void Function(String slug)? onMuscleTap;
 
   @override
@@ -107,7 +105,9 @@ class _MuscleMapState extends State<MuscleMap> {
         final scale = c.maxWidth / box[2];
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTapUp: (d) => _handleTap(d.localPosition, scale),
+          onTapUp: widget.onMuscleTap == null
+              ? null
+              : (d) => _handleTap(d.localPosition, scale),
           child: CustomPaint(
             painter: _MusclePainter(
               _paths,
@@ -115,6 +115,7 @@ class _MuscleMapState extends State<MuscleMap> {
               box,
               widget.maxSets,
               widget.zeroColor,
+              widget.colorsBySlug,
             ),
           ),
         );
@@ -124,13 +125,14 @@ class _MuscleMapState extends State<MuscleMap> {
 }
 
 class _MusclePainter extends CustomPainter {
-  _MusclePainter(this.paths, this.sets, this.box, this.maxSets, this.zero);
+  _MusclePainter(this.paths, this.sets, this.box, this.maxSets, this.zero, this.colorsBySlug);
 
   final Map<String, List<Path>> paths;
   final Map<String, num> sets;
   final List<double> box;
   final num maxSets;
   final Color zero;
+  final Map<String, Color>? colorsBySlug;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -140,7 +142,9 @@ class _MusclePainter extends CustomPainter {
       ..style = PaintingStyle.fill
       ..isAntiAlias = true;
     paths.forEach((slug, list) {
-      paint.color = heatColor(sets[slug] ?? 0, max: maxSets, zero: zero);
+      paint.color = colorsBySlug == null
+          ? heatColor(sets[slug] ?? 0, max: maxSets, zero: zero)
+          : colorsBySlug![slug] ?? zero;
       for (final p in list) {
         canvas.drawPath(p, paint);
       }
@@ -150,6 +154,7 @@ class _MusclePainter extends CustomPainter {
   @override
   bool shouldRepaint(_MusclePainter old) =>
       old.sets != sets ||
+      old.colorsBySlug != colorsBySlug ||
       !identical(old.paths, paths) ||
       old.maxSets != maxSets ||
       old.zero != zero;

@@ -32,6 +32,12 @@ class ProgressRepository {
     return response.data!.map(MuscleCount.fromJson).toList();
   }
 
+  Future<BodyMapData> currentWeekBodyMap() async {
+    final response = await client.get<Map<String, dynamic>>(
+      '/api/progress/body-map/current-week', options: await _auth());
+    return BodyMapData.fromJson(response.data!);
+  }
+
   Future<List<Map<String, dynamic>>> loadPhotos() async {
     final response = await client.get<List<dynamic>>(
       '/api/progress/photos',
@@ -105,6 +111,32 @@ class MuscleCount {
     final json = value as Map<String, dynamic>;
     return MuscleCount(json['label'] as String, json['sets'] as int);
   }
+}
+
+class BodyMapData {
+  const BodyMapData({required this.hasWorkoutHistory, required this.groups});
+  final bool hasWorkoutHistory;
+  final List<BodyMapGroup> groups;
+
+  factory BodyMapData.fromJson(Map<String, dynamic> json) => BodyMapData(
+    hasWorkoutHistory: json['hasWorkoutHistory'] as bool,
+    groups: (json['groups'] as List)
+        .map((item) => BodyMapGroup.fromJson(item as Map<String, dynamic>))
+        .toList(),
+  );
+}
+
+class BodyMapGroup {
+  const BodyMapGroup(this.label, this.sets, this.status);
+  final String label;
+  final int sets;
+  final String status;
+
+  factory BodyMapGroup.fromJson(Map<String, dynamic> json) => BodyMapGroup(
+    json['label'] as String,
+    json['sets'] as int,
+    json['status'] as String,
+  );
 }
 
 class ExerciseMetric {
