@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/gym_theme.dart';
 import '../../core/theme/gym_typography.dart';
+import '../../core/widgets/gym_action_card.dart';
 import '../auth/auth_controller.dart';
 import '../history/progress_repository.dart';
 import '../workouts/workout_repository.dart';
@@ -376,13 +377,11 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
                       _profile?['displayTimezone'] as String? ?? 'UTC',
                     ),
                     const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: _profile == null ? null : _editProfile,
-                        icon: const Icon(Icons.edit_outlined),
-                        label: const Text('EDIT PROFILE'),
-                      ),
+                    GymActionCard(
+                      title: 'EDIT PROFILE',
+                      subtitle: 'Update your account details',
+                      icon: Icons.edit_outlined,
+                      onTap: _profile == null ? null : _editProfile,
                     ),
                   ],
                 ),
@@ -390,11 +389,12 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: OutlinedButton.icon(
-                key: const ValueKey('profile-sign-out'),
-                onPressed: _confirmSignOut,
-                icon: const Icon(Icons.logout),
-                label: const Text('Sign out'),
+              child: GymActionCard(
+                actionKey: const ValueKey('profile-sign-out'),
+                title: 'SIGN OUT',
+                subtitle: 'Leave this account',
+                icon: Icons.logout,
+                onTap: _confirmSignOut,
               ),
             ),
           ],
