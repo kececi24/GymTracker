@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/gym_theme.dart';
 import '../../../core/theme/gym_typography.dart';
+import '../../../core/widgets/gym_hero_backdrop.dart';
 import '../data/home_demo_data.dart';
 import '../domain/home_models.dart';
 import 'widgets/anatomy_model_view.dart';
@@ -142,16 +143,7 @@ class _HomeHero extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [colors.heroStart, colors.heroEnd],
-                ),
-              ),
-              child: CustomPaint(painter: _HeroGridPainter(colors.accent)),
-            ),
+            child: const GymHeroBackdrop(),
           ),
           Positioned(
             width: 240,
@@ -350,30 +342,6 @@ class _HomeHero extends StatelessWidget {
       ),
     );
   }
-}
-
-class _HeroGridPainter extends CustomPainter {
-  const _HeroGridPainter(this.accent);
-
-  final Color accent;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = accent.withValues(alpha: 0.055)
-      ..strokeWidth = 1;
-    const spacing = 38.0;
-    for (var x = 0.0; x <= size.width; x += spacing) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
-    }
-    for (var y = 0.0; y <= size.height; y += spacing) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _HeroGridPainter oldDelegate) =>
-      accent != oldDelegate.accent;
 }
 
 class _MorphologyPanel extends StatelessWidget {

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/gym_theme.dart';
 import '../../core/theme/gym_typography.dart';
+import '../../core/widgets/gym_hero_backdrop.dart';
 import 'training_programs.dart';
 import 'workout_library_screen.dart';
 import 'workout_move_card.dart';
@@ -724,6 +725,9 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
           )
         : Stack(
             children: [
+              const Positioned.fill(
+                child: GymHeroBackdrop(showAccentGlow: true),
+              ),
               _buildWorkout(context),
               Positioned(
                 right: 19,
