@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/gym_theme.dart';
 import '../../core/theme/gym_typography.dart';
 import '../dashboard/domain/home_models.dart';
+import '../dashboard/presentation/muscle_map_screen.dart';
 import '../dashboard/presentation/widgets/dashboard_components.dart';
 import 'progress_repository.dart';
 import 'transformation_view.dart';
@@ -13,7 +14,9 @@ import '../workouts/workout_repository.dart';
 import '../../core/storage/local_workout_repository.dart';
 
 class ProgressScreen extends ConsumerStatefulWidget {
-  const ProgressScreen({super.key});
+  const ProgressScreen({this.onOpenWorkouts, super.key});
+
+  final VoidCallback? onOpenWorkouts;
 
   @override
   ProgressScreenState createState() => ProgressScreenState();
@@ -21,6 +24,7 @@ class ProgressScreen extends ConsumerStatefulWidget {
 
 class ProgressScreenState extends ConsumerState<ProgressScreen> {
   bool transformation = false;
+  bool _showMuscleMap = false;
   _Metric? _selectedMetric;
   WorkoutHistory? _selectedWorkout;
   ProgressData? _data;
@@ -72,14 +76,41 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
     for (final (index, item)
         in (_data?.metrics ??
                 const <ExerciseMetric>[
-                  ExerciseMetric('Bench Press', []),
-                  ExerciseMetric('Deadlift', []),
-                  ExerciseMetric('Squat', []),
+                  ExerciseMetric('Bench Press', [
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                  ]),
+                  ExerciseMetric('Deadlift', [
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                  ]),
+                  ExerciseMetric('Squat', [
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                  ]),
                 ])
             .indexed)
       _Metric(
         item.label,
-        item.weeklyBestKg.whereType<double>().toList(),
+        item.weeklyBestKg,
         'kg',
         null,
         const [
@@ -95,7 +126,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
       ),
     _Metric(
       'Body Weight',
-      _data?.currentWeightKg == null ? const [] : [_data!.currentWeightKg!],
+      [null, null, null, null, null, null, null, _data?.currentWeightKg],
       'kg',
       null,
       'Body composition',
@@ -103,11 +134,40 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
     ),
   ];
 
+  List<MuscleFocusValue> get _radarValues {
+    const labels = ['Back', 'Chest', 'Shoulders', 'Arms', 'Core', 'Legs'];
+    const roles = [
+      MuscleColorRole.accent,
+      MuscleColorRole.peach,
+      MuscleColorRole.electric,
+      MuscleColorRole.purple,
+      MuscleColorRole.green,
+      MuscleColorRole.amber,
+    ];
+    final counts = {
+      for (final item in _data?.muscles ?? const <MuscleCount>[])
+        item.label.toLowerCase(): item.sets,
+    };
+    final maxSets = counts.values.fold<int>(0, math.max);
+    return [
+      for (final (index, label) in labels.indexed)
+        MuscleFocusValue(
+          label: label.toUpperCase(),
+          sets: counts[label.toLowerCase()] ?? 0,
+          value: maxSets == 0
+              ? 0
+              : (counts[label.toLowerCase()] ?? 0) / maxSets * 100,
+          colorRole: roles[index],
+        ),
+    ];
+  }
+
   void closeDetail() {
-    if (_selectedMetric != null || _selectedWorkout != null) {
+    if (_selectedMetric != null || _selectedWorkout != null || _showMuscleMap) {
       setState(() {
         _selectedMetric = null;
         _selectedWorkout = null;
+        _showMuscleMap = false;
       });
     }
   }
@@ -115,8 +175,29 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
+    if (_showMuscleMap) {
+      return MuscleMapScreen(
+        onBack: closeDetail,
+        values: _radarValues,
+        periodLabel: 'LAST 8 WEEKS',
+        backLabel: 'Back to progress',
+        showSummary: false,
+        statusMessage: _loading ? 'Loading muscle data…' : _error,
+      );
+    }
     if (_selectedMetric case final metric?) {
-      return _ProgressDetailView(metric: metric, onBack: closeDetail);
+      final currentMetric = _metrics.firstWhere(
+        (item) => item.label == metric.label,
+        orElse: () => metric,
+      );
+      return _ProgressDetailView(
+        metric: currentMetric,
+        onBack: closeDetail,
+        onOpenWorkouts: widget.onOpenWorkouts,
+        isLoading: _loading,
+        errorMessage: _error,
+        onRetry: refresh,
+      );
     }
     if (_selectedWorkout case final workout?) {
       return _WorkoutDetail(
@@ -208,33 +289,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
 
   List<Widget> _progressContent() {
     final colors = context.gym;
-    final muscle =
-        _data?.muscles ??
-        const <MuscleCount>[
-          MuscleCount('Back', 0),
-          MuscleCount('Chest', 0),
-          MuscleCount('Shoulders', 0),
-          MuscleCount('Arms', 0),
-          MuscleCount('Core', 0),
-          MuscleCount('Legs', 0),
-        ];
-    final maxSets = muscle.fold<int>(0, (n, item) => math.max(n, item.sets));
-    final radar = muscle
-        .map(
-          (item) => MuscleFocusValue(
-            label: item.label.toUpperCase(),
-            value: maxSets == 0 ? 0 : item.sets / maxSets * 100,
-            colorRole: switch (item.label) {
-              'Back' => MuscleColorRole.accent,
-              'Chest' => MuscleColorRole.peach,
-              'Shoulders' => MuscleColorRole.electric,
-              'Arms' => MuscleColorRole.purple,
-              'Core' => MuscleColorRole.green,
-              _ => MuscleColorRole.amber,
-            },
-          ),
-        )
-        .toList();
+    final radar = _radarValues;
     return [
       Row(
         children: [
@@ -273,76 +328,85 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
         Text(_error!, style: GymTypography.body(color: colors.muted)),
         TextButton(onPressed: refresh, child: const Text('Retry')),
       ],
-      Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: colors.card,
-          border: Border.all(color: colors.hairline),
+      Semantics(
+        button: true,
+        label: 'Open expanded muscle map',
+        child: InkWell(
+          key: const Key('progress-muscle-map-preview'),
+          onTap: () => setState(() => _showMuscleMap = true),
           borderRadius: BorderRadius.circular(16),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'MUSCLE GROUP VOLUME',
-              style: GymTypography.display(
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 1.2,
-                color: colors.muted,
-              ),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: colors.card,
+              border: Border.all(color: colors.hairline),
+              borderRadius: BorderRadius.circular(16),
             ),
-            Center(child: RadarChart(data: radar, size: 220)),
-            const SizedBox(height: 8),
-            ...List.generate(
-              2,
-              (row) => Padding(
-                padding: const EdgeInsets.only(bottom: 5),
-                child: Row(
-                  children: List.generate(3, (column) {
-                    final item = radar[row * 3 + column];
-                    final color = item.colorRole.resolve(colors);
-                    return Expanded(
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: color,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text.rich(
-                              TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text: '${item.label} ',
-                                    style: TextStyle(color: colors.text),
-                                  ),
-                                  TextSpan(
-                                    text: '${item.value}%',
-                                    style: TextStyle(color: color),
-                                  ),
-                                ],
-                              ),
-                              maxLines: 1,
-                              style: GymTypography.display(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'MUSCLE GROUP VOLUME',
+                  style: GymTypography.display(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 1.2,
+                    color: colors.muted,
+                  ),
                 ),
-              ),
+                Center(child: RadarChart(data: radar, size: 220)),
+                const SizedBox(height: 8),
+                ...List.generate(
+                  2,
+                  (row) => Padding(
+                    padding: const EdgeInsets.only(bottom: 5),
+                    child: Row(
+                      children: List.generate(3, (column) {
+                        final item = radar[row * 3 + column];
+                        final color = item.colorRole.resolve(colors);
+                        return Expanded(
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: color,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text.rich(
+                                  TextSpan(
+                                    children: [
+                                      TextSpan(
+                                        text: '${item.label} ',
+                                        style: TextStyle(color: colors.text),
+                                      ),
+                                      TextSpan(
+                                        text: '${item.value}%',
+                                        style: TextStyle(color: color),
+                                      ),
+                                    ],
+                                  ),
+                                  maxLines: 1,
+                                  style: GymTypography.display(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
       const SizedBox(height: 16),
@@ -607,36 +671,33 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
 }
 
 class _ProgressDetailView extends StatelessWidget {
-  const _ProgressDetailView({required this.metric, required this.onBack});
+  const _ProgressDetailView({
+    required this.metric,
+    required this.onBack,
+    required this.isLoading,
+    required this.errorMessage,
+    required this.onRetry,
+    this.onOpenWorkouts,
+  });
 
   final _Metric metric;
   final VoidCallback onBack;
+  final VoidCallback? onOpenWorkouts;
+  final bool isLoading;
+  final String? errorMessage;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
-    if (metric.values.isEmpty) {
-      return ColoredBox(
-        color: colors.background,
-        child: SafeArea(
-          child: Column(
-            children: [
-              TextButton(onPressed: onBack, child: const Text('Back')),
-              Text(
-                '${metric.label}: no recorded values yet',
-                style: GymTypography.body(color: colors.text),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
     final accent = metric.color(colors);
-    final first = metric.values.first;
-    final latest = metric.values.last;
-    final delta = latest - first;
-    final change = '${delta >= 0 ? '+' : ''}${delta.toInt()}${metric.unit}';
-    final goalProgress = metric.goal == null
+    final first = metric.first;
+    final latest = metric.latest;
+    final delta = metric.delta;
+    final change = delta == null
+        ? '—'
+        : '${delta >= 0 ? '+' : ''}${delta.toInt()}${metric.unit}';
+    final goalProgress = metric.goal == null || latest == null
         ? null
         : (latest / metric.goal!).clamp(0.0, 1.0);
     final quote = _detailQuotes[0];
@@ -718,7 +779,7 @@ class _ProgressDetailView extends StatelessWidget {
                   TextSpan(
                     children: [
                       TextSpan(
-                        text: latest.toInt().toString(),
+                        text: latest?.toInt().toString() ?? '—',
                         style: GymTypography.display(
                           fontSize: 25,
                           fontWeight: FontWeight.w700,
@@ -727,7 +788,7 @@ class _ProgressDetailView extends StatelessWidget {
                         ),
                       ),
                       TextSpan(
-                        text: metric.unit,
+                        text: latest == null ? '' : metric.unit,
                         style: GymTypography.display(
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
@@ -788,18 +849,47 @@ class _ProgressDetailView extends StatelessWidget {
                     },
                   ),
                   const SizedBox(height: 6),
-                  if (metric.values.length > 1)
-                    AspectRatio(
-                      aspectRatio: 320 / 210,
-                      child: CustomPaint(
-                        key: const Key('progress-detail-chart'),
-                        painter: _DetailChartPainter(
-                          values: metric.values,
-                          color: accent,
-                          card: colors.card,
-                          hairline: colors.hairline,
-                          muted: colors.muted,
-                        ),
+                  AspectRatio(
+                    aspectRatio: 320 / 210,
+                    child: CustomPaint(
+                      key: const Key('progress-detail-chart'),
+                      painter: _DetailChartPainter(
+                        values: metric.values,
+                        color: accent,
+                        card: colors.card,
+                        hairline: colors.hairline,
+                        muted: colors.muted,
+                      ),
+                    ),
+                  ),
+                  if (isLoading)
+                    const LinearProgressIndicator()
+                  else if (errorMessage != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Column(
+                        children: [
+                          Text(
+                            errorMessage!,
+                            textAlign: TextAlign.center,
+                            style: GymTypography.body(color: colors.muted),
+                          ),
+                          TextButton(
+                            onPressed: onRetry,
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    )
+                  else if (latest == null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        metric.label == 'Body Weight'
+                            ? 'Add your weight in Profile to see it here.'
+                            : 'Log a workout with ${metric.label} to see your progress.',
+                        textAlign: TextAlign.center,
+                        style: GymTypography.body(color: colors.muted),
                       ),
                     ),
                 ],
@@ -811,7 +901,9 @@ class _ProgressDetailView extends StatelessWidget {
                 Expanded(
                   child: _DetailStat(
                     label: 'START',
-                    value: '${first.toInt()}${metric.unit}',
+                    value: first == null
+                        ? '—'
+                        : '${first.toInt()}${metric.unit}',
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -834,6 +926,18 @@ class _ProgressDetailView extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
+            if (!isLoading &&
+                errorMessage == null &&
+                latest == null &&
+                metric.label != 'Body Weight' &&
+                onOpenWorkouts != null) ...[
+              FilledButton(
+                key: const Key('progress-open-workouts'),
+                onPressed: onOpenWorkouts,
+                child: const Text('Open Workouts'),
+              ),
+              const SizedBox(height: 12),
+            ],
             if (goalProgress != null)
               Container(
                 padding: const EdgeInsets.all(14),
@@ -1049,7 +1153,7 @@ class _DetailChartPainter extends CustomPainter {
     required this.muted,
   });
 
-  final List<double> values;
+  final List<double?> values;
   final Color color;
   final Color card;
   final Color hairline;
@@ -1067,52 +1171,69 @@ class _DetailChartPainter extends CustomPainter {
       canvas.drawLine(Offset(12, y), Offset(308, y), gridPaint);
     }
 
-    final minimum = values.reduce(math.min);
-    final maximum = values.reduce(math.max);
-    final padding = math.max(4.0, (maximum - minimum) * .18);
-    final chartMin = minimum - padding;
-    final range = maximum + padding - chartMin;
-    final points = List.generate(values.length, (index) {
-      final x = 12 + index / (values.length - 1) * 296;
-      final y = 12 + (1 - (values[index] - chartMin) / range) * 168;
-      return Offset(x, y);
-    });
-    final line = Path()..moveTo(points.first.dx, points.first.dy);
-    for (final point in points.skip(1)) {
-      line.lineTo(point.dx, point.dy);
+    final recorded = values.whereType<double>().toList();
+    if (recorded.isNotEmpty) {
+      final minimum = recorded.reduce(math.min);
+      final maximum = recorded.reduce(math.max);
+      final padding = math.max(4.0, (maximum - minimum) * .18);
+      final chartMin = minimum - padding;
+      final range = maximum + padding - chartMin;
+      final slots = math.max(8, values.length);
+      final points = <Offset?>[
+        for (var index = 0; index < values.length; index++)
+          if (values[index] case final value?)
+            Offset(
+              12 + index / (slots - 1) * 296,
+              12 + (1 - (value - chartMin) / range) * 168,
+            )
+          else
+            null,
+      ];
+      for (var index = 1; index < points.length; index++) {
+        final previous = points[index - 1];
+        final current = points[index];
+        if (previous == null || current == null) continue;
+        final line = Path()
+          ..moveTo(previous.dx, previous.dy)
+          ..lineTo(current.dx, current.dy);
+        final area = Path.from(line)
+          ..lineTo(current.dx, 180)
+          ..lineTo(previous.dx, 180)
+          ..close();
+        canvas.drawPath(
+          area,
+          Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                color.withValues(alpha: .32),
+                color.withValues(alpha: 0),
+              ],
+            ).createShader(const Rect.fromLTWH(0, 0, 320, 180)),
+        );
+        canvas.drawPath(
+          line,
+          Paint()
+            ..color = color
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3
+            ..strokeCap = StrokeCap.round,
+        );
+      }
+      for (final point in points.whereType<Offset>()) {
+        canvas.drawCircle(point, 4, Paint()..color = card);
+        canvas.drawCircle(
+          point,
+          4,
+          Paint()
+            ..color = color
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.5,
+        );
+      }
     }
-    final area = Path.from(line)
-      ..lineTo(points.last.dx, 180)
-      ..lineTo(points.first.dx, 180)
-      ..close();
-    canvas.drawPath(
-      area,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [color.withValues(alpha: .32), color.withValues(alpha: 0)],
-        ).createShader(const Rect.fromLTWH(0, 0, 320, 180)),
-    );
-    canvas.drawPath(
-      line,
-      Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round,
-    );
-    for (var index = 0; index < points.length; index++) {
-      canvas.drawCircle(points[index], 4, Paint()..color = card);
-      canvas.drawCircle(
-        points[index],
-        4,
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.5,
-      );
+    for (var index = 0; index < math.max(8, values.length); index++) {
       final label = TextPainter(
         text: TextSpan(
           text: 'W${index + 1}',
@@ -1124,7 +1245,8 @@ class _DetailChartPainter extends CustomPainter {
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      label.paint(canvas, Offset(points[index].dx - label.width / 2, 192));
+      final x = 12 + index / (math.max(8, values.length) - 1) * 296;
+      label.paint(canvas, Offset(x - label.width / 2, 192));
     }
     canvas.restore();
   }
@@ -1148,25 +1270,30 @@ class _Metric {
     this.color,
   );
   final String label;
-  final List<double> values;
+  final List<double?> values;
   final String unit;
   final int? goal;
   final String context;
   final Color Function(GymColors) color;
+
+  List<double> get recorded => values.whereType<double>().toList();
+  double? get first => recorded.isEmpty ? null : recorded.first;
+  double? get latest => recorded.isEmpty ? null : recorded.last;
+  double? get delta =>
+      recorded.length < 2 ? null : recorded.last - recorded.first;
 }
 
 class _MetricCard extends StatelessWidget {
   const _MetricCard({required this.metric, required this.onTap});
   final _Metric metric;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
     final color = metric.color(colors);
-    final delta = metric.values.length < 2
-        ? null
-        : metric.values.last - metric.values.first;
+    final delta = metric.delta;
+    final latest = metric.latest;
     return Material(
       color: colors.card,
       shape: RoundedRectangleBorder(
@@ -1193,9 +1320,7 @@ class _MetricCard extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    metric.values.isEmpty
-                        ? '—'
-                        : '${metric.values.last.toInt()}${metric.unit}',
+                    latest == null ? '—' : '${latest.toInt()}${metric.unit}',
                     style: GymTypography.display(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
@@ -1205,7 +1330,7 @@ class _MetricCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 8),
-              if (metric.values.length > 1)
+              if (metric.recorded.length > 1)
                 SizedBox(
                   height: 58,
                   width: double.infinity,
@@ -1213,7 +1338,7 @@ class _MetricCard extends StatelessWidget {
                     painter: _MiniChartPainter(metric.values, color),
                   ),
                 ),
-              if (metric.values.length <= 1)
+              if (metric.recorded.length <= 1)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   child: Text(
@@ -1258,47 +1383,60 @@ class _MetricCard extends StatelessWidget {
 
 class _MiniChartPainter extends CustomPainter {
   const _MiniChartPainter(this.values, this.color);
-  final List<double> values;
+  final List<double?> values;
   final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final minimum = values.reduce(math.min);
-    final range = math.max(values.reduce(math.max) - minimum, 1.0);
-    final points = List.generate(
-      values.length,
-      (i) => Offset(
-        size.width * i / (values.length - 1),
-        size.height -
-            ((values[i] - minimum) / range) * size.height * .75 -
-            size.height * .1,
-      ),
-    );
-    final line = Path()..moveTo(points.first.dx, points.first.dy);
-    for (final point in points.skip(1)) {
-      line.lineTo(point.dx, point.dy);
+    final recorded = values.whereType<double>().toList();
+    if (recorded.isEmpty) return;
+    final minimum = recorded.reduce(math.min);
+    final range = math.max(recorded.reduce(math.max) - minimum, 1.0);
+    final slots = math.max(8, values.length);
+    final points = <Offset?>[
+      for (var index = 0; index < values.length; index++)
+        if (values[index] case final value?)
+          Offset(
+            size.width * index / (slots - 1),
+            size.height -
+                ((value - minimum) / range) * size.height * .75 -
+                size.height * .1,
+          )
+        else
+          null,
+    ];
+    for (var index = 1; index < points.length; index++) {
+      final previous = points[index - 1];
+      final current = points[index];
+      if (previous == null || current == null) continue;
+      final line = Path()
+        ..moveTo(previous.dx, previous.dy)
+        ..lineTo(current.dx, current.dy);
+      final fill = Path.from(line)
+        ..lineTo(current.dx, size.height)
+        ..lineTo(previous.dx, size.height)
+        ..close();
+      canvas.drawPath(
+        fill,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [color.withValues(alpha: .25), color.withValues(alpha: 0)],
+          ).createShader(Offset.zero & size),
+      );
+      canvas.drawPath(
+        line,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..strokeCap = StrokeCap.round,
+      );
     }
-    final fill = Path.from(line)
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-    canvas.drawPath(
-      fill,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [color.withValues(alpha: .25), color.withValues(alpha: 0)],
-        ).createShader(Offset.zero & size),
-    );
-    canvas.drawPath(
-      line,
-      Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..strokeCap = StrokeCap.round,
-    );
+    for (final point in points.whereType<Offset>()) {
+      canvas.drawCircle(point, 2, Paint()..color = color);
+    }
   }
 
   @override

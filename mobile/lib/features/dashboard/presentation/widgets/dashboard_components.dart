@@ -221,10 +221,16 @@ class _RingPainter extends CustomPainter {
 }
 
 class RadarChart extends StatelessWidget {
-  const RadarChart({required this.data, this.size = 148, super.key});
+  const RadarChart({
+    required this.data,
+    this.size = 148,
+    this.radiusFraction = .38,
+    super.key,
+  });
 
   final List<MuscleFocusValue> data;
   final double size;
+  final double radiusFraction;
 
   @override
   Widget build(BuildContext context) {
@@ -234,21 +240,24 @@ class RadarChart extends StatelessWidget {
       label: 'Muscle volume radar chart',
       child: SizedBox.square(
         dimension: size,
-        child: CustomPaint(painter: _RadarPainter(data, colors)),
+        child: CustomPaint(
+          painter: _RadarPainter(data, colors, radiusFraction),
+        ),
       ),
     );
   }
 }
 
 class _RadarPainter extends CustomPainter {
-  const _RadarPainter(this.data, this.colors);
+  const _RadarPainter(this.data, this.colors, this.radiusFraction);
 
   final List<MuscleFocusValue> data;
   final GymColors colors;
+  final double radiusFraction;
 
   Offset _point(Size size, int index, double fraction) {
     final angle = math.pi * 2 * index / data.length - math.pi / 2;
-    final radius = size.shortestSide * 0.34 * fraction;
+    final radius = size.shortestSide * radiusFraction * fraction;
     return size.center(Offset.zero) +
         Offset(math.cos(angle) * radius, math.sin(angle) * radius);
   }
@@ -266,6 +275,7 @@ class _RadarPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (data.isEmpty) return;
     final line = Paint()
       ..color = colors.hairline
       ..style = PaintingStyle.stroke
@@ -273,9 +283,14 @@ class _RadarPainter extends CustomPainter {
     for (var level = 1; level <= 4; level++) {
       canvas.drawPath(_polygon(size, level / 4), line);
     }
+    final spoke = Paint()
+      ..color = colors.text.withValues(alpha: 0.12)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8;
     for (var i = 0; i < data.length; i++) {
-      canvas.drawLine(size.center(Offset.zero), _point(size, i, 1), line);
+      canvas.drawLine(size.center(Offset.zero), _point(size, i, 1), spoke);
     }
+    final isEmpty = data.every((item) => item.value == 0);
     final dataPath = Path();
     for (var i = 0; i < data.length; i++) {
       final point = _point(size, i, data[i].value / 100);
@@ -284,50 +299,84 @@ class _RadarPainter extends CustomPainter {
           : dataPath.lineTo(point.dx, point.dy);
     }
     dataPath.close();
-    canvas.drawPath(
-      dataPath,
-      Paint()
-        ..color = colors.accent.withValues(alpha: 0.14)
-        ..style = PaintingStyle.fill,
-    );
-    canvas.drawPath(
-      dataPath,
-      Paint()
-        ..color = colors.accent
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5,
-    );
+    if (!isEmpty) {
+      canvas.drawPath(
+        dataPath,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [
+              colors.accent.withValues(alpha: 0.35),
+              colors.accent.withValues(alpha: 0.05),
+            ],
+          ).createShader(Offset.zero & size),
+      );
+      canvas.drawPath(
+        dataPath,
+        Paint()
+          ..color = colors.accent.withValues(alpha: 0.5)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 5
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+      );
+      canvas.drawPath(
+        dataPath,
+        Paint()
+          ..color = colors.accent
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5,
+      );
+    } else {
+      canvas.drawCircle(
+        size.center(Offset.zero),
+        math.max(2.5, size.shortestSide * 0.009),
+        Paint()..color = colors.accent,
+      );
+    }
     for (var i = 0; i < data.length; i++) {
       final item = data[i];
-      canvas.drawCircle(
-        _point(size, i, item.value / 100),
-        2.5,
-        Paint()..color = item.colorRole.resolve(colors),
-      );
+      if (!isEmpty) {
+        final point = _point(size, i, item.value / 100);
+        final dotColor = item.colorRole.resolve(colors);
+        final dotRadius = math.max(2.5, size.shortestSide * 0.009);
+        canvas.drawCircle(
+          point,
+          dotRadius + 2,
+          Paint()
+            ..color = dotColor.withValues(alpha: 0.65)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+        );
+        canvas.drawCircle(point, dotRadius, Paint()..color = dotColor);
+      }
       final labelPoint = _point(size, i, 1.28);
       final painter = TextPainter(
         text: TextSpan(
           text: item.label,
           style: GymTypography.display(
-            fontSize: 7.5,
+            fontSize: math.max(8, size.shortestSide * 0.032),
             color: item.value >= 80
                 ? item.colorRole.resolve(colors)
                 : colors.muted,
-            letterSpacing: 0.3,
+            fontWeight: FontWeight.w600,
+            letterSpacing: size.shortestSide * 0.00128,
           ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
+      final labelX = labelPoint.dx < size.width / 2 - 2
+          ? labelPoint.dx - painter.width
+          : labelPoint.dx > size.width / 2 + 2
+          ? labelPoint.dx
+          : labelPoint.dx - painter.width / 2;
       painter.paint(
         canvas,
-        labelPoint - Offset(painter.width / 2, painter.height / 2),
+        Offset(labelX, labelPoint.dy + 3 - painter.height * 0.8),
       );
     }
     final center = TextPainter(
       text: TextSpan(
-        text: 'SETS',
+        text: 'VOLUME',
         style: GymTypography.display(
-          fontSize: 7,
+          fontSize: math.max(7, size.shortestSide * 0.026),
           color: colors.radarLabel,
           letterSpacing: 0.3,
         ),
@@ -336,13 +385,15 @@ class _RadarPainter extends CustomPainter {
     )..layout();
     center.paint(
       canvas,
-      size.center(Offset(-center.width / 2, -center.height / 2)),
+      size.center(Offset(-center.width / 2, isEmpty ? 8 : -center.height / 2)),
     );
   }
 
   @override
   bool shouldRepaint(covariant _RadarPainter oldDelegate) =>
-      data != oldDelegate.data || colors != oldDelegate.colors;
+      data != oldDelegate.data ||
+      colors != oldDelegate.colors ||
+      radiusFraction != oldDelegate.radiusFraction;
 }
 
 class WorkoutTile extends StatelessWidget {

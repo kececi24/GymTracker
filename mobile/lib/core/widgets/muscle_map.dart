@@ -1,6 +1,7 @@
 // Flutter port of the muscle map idea from react-native-body-highlighter (MIT).
-// The shape data lives in muscle_paths.dart. Keep LICENSE-react-native-body-highlighter.txt
-// in your project and list it on your app's open source licenses screen.
+// The shape data lives in muscle_paths.dart (male) and muscle_paths_female.dart (female).
+// Keep LICENSE-react-native-body-highlighter.txt in your project and list it on
+// your app's open source licenses screen.
 //
 // pubspec.yaml needs:  path_drawing: ^1.0.1
 
@@ -8,8 +9,11 @@ import 'package:flutter/material.dart';
 import 'package:path_drawing/path_drawing.dart';
 
 import 'muscle_paths.dart';
+import 'muscle_paths_female.dart';
 
 enum BodySide { front, back }
+
+enum BodyGender { male, female }
 
 /// 0 sets = [zero], then green -> yellow -> orange -> red up to [max] sets.
 Color heatColor(
@@ -31,7 +35,7 @@ Color heatColor(
 
 /// Draws one side of the body. Pass a NEW map when your sets change so it repaints.
 ///
-/// [setsBySlug] keys are the slugs in muscle_paths.dart, for example
+/// [setsBySlug] keys are the library's slugs, for example
 /// 'chest', 'deltoids', 'biceps', 'triceps', 'forearm', 'abs', 'obliques',
 /// 'trapezius', 'upper-back', 'lower-back', 'gluteal', 'quadriceps',
 /// 'hamstring', 'calves'.
@@ -40,6 +44,7 @@ class MuscleMap extends StatefulWidget {
     super.key,
     required this.setsBySlug,
     this.side = BodySide.front,
+    this.gender = BodyGender.male,
     this.maxSets = 20,
     this.zeroColor = const Color(0xFF3A3D42),
     this.onMuscleTap,
@@ -47,6 +52,7 @@ class MuscleMap extends StatefulWidget {
 
   final Map<String, num> setsBySlug;
   final BodySide side;
+  final BodyGender gender;
   final num maxSets;
   final Color zeroColor;
   final void Function(String slug)? onMuscleTap;
@@ -56,21 +62,33 @@ class MuscleMap extends StatefulWidget {
 }
 
 class _MuscleMapState extends State<MuscleMap> {
-  // Parsing path strings is the slow part, so do it once for the whole app.
-  static final Map<BodySide, Map<String, List<Path>>> _cache = {};
+  // Parsing path strings is the slow part, so do it once per body for the whole app.
+  static final Map<String, Map<String, List<Path>>> _cache = {};
 
-  Map<String, List<Path>> get _paths => _cache.putIfAbsent(widget.side, () {
-        final raw = widget.side == BodySide.front ? kFrontPaths : kBackPaths;
+  bool get _isFront => widget.side == BodySide.front;
+  bool get _isMale => widget.gender == BodyGender.male;
+
+  /// [x, y, width, height] of the area to draw.
+  List<double> get _box => _isMale
+      ? (_isFront ? kMaleFrontBox : kMaleBackBox)
+      : (_isFront ? kFemaleFrontBox : kFemaleBackBox);
+
+  Map<String, List<Path>> get _paths =>
+      _cache.putIfAbsent('${widget.gender.name}-${widget.side.name}', () {
+        final raw = _isMale
+            ? (_isFront ? kMaleFrontPaths : kMaleBackPaths)
+            : (_isFront ? kFemaleFrontPaths : kFemaleBackPaths);
         return {
-          for (final e in raw.entries) e.key: e.value.map(parseSvgPathData).toList(),
+          for (final e in raw.entries)
+            e.key: e.value.map(parseSvgPathData).toList(),
         };
       });
 
   void _handleTap(Offset local, double scale) {
     final cb = widget.onMuscleTap;
     if (cb == null) return;
-    final x = widget.side == BodySide.back ? kViewW : 0.0;
-    final p = Offset(local.dx / scale + x, local.dy / scale);
+    final box = _box;
+    final p = Offset(local.dx / scale + box[0], local.dy / scale + box[1]);
     // Last drawn is on top, so check from the end.
     for (final e in _paths.entries.toList().reversed) {
       if (e.value.any((path) => path.contains(p))) {
@@ -82,10 +100,11 @@ class _MuscleMapState extends State<MuscleMap> {
 
   @override
   Widget build(BuildContext context) {
+    final box = _box;
     return AspectRatio(
-      aspectRatio: kViewW / kViewH,
+      aspectRatio: box[2] / box[3],
       child: LayoutBuilder(builder: (context, c) {
-        final scale = c.maxWidth / kViewW;
+        final scale = c.maxWidth / box[2];
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTapUp: (d) => _handleTap(d.localPosition, scale),
@@ -93,7 +112,7 @@ class _MuscleMapState extends State<MuscleMap> {
             painter: _MusclePainter(
               _paths,
               widget.setsBySlug,
-              widget.side,
+              box,
               widget.maxSets,
               widget.zeroColor,
             ),
@@ -105,18 +124,18 @@ class _MuscleMapState extends State<MuscleMap> {
 }
 
 class _MusclePainter extends CustomPainter {
-  _MusclePainter(this.paths, this.sets, this.side, this.maxSets, this.zero);
+  _MusclePainter(this.paths, this.sets, this.box, this.maxSets, this.zero);
 
   final Map<String, List<Path>> paths;
   final Map<String, num> sets;
-  final BodySide side;
+  final List<double> box;
   final num maxSets;
   final Color zero;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / kViewW);
-    if (side == BodySide.back) canvas.translate(-kViewW, 0);
+    canvas.scale(size.width / box[2]);
+    canvas.translate(-box[0], -box[1]);
     final paint = Paint()
       ..style = PaintingStyle.fill
       ..isAntiAlias = true;
@@ -131,7 +150,7 @@ class _MusclePainter extends CustomPainter {
   @override
   bool shouldRepaint(_MusclePainter old) =>
       old.sets != sets ||
-      old.side != side ||
+      !identical(old.paths, paths) ||
       old.maxSets != maxSets ||
       old.zero != zero;
 }

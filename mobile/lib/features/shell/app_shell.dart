@@ -39,12 +39,23 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     final pages = [
       HomePage(key: _homeKey, anatomyBuilder: widget.homeAnatomyBuilder),
-      ProgressScreen(key: _progressKey),
+      ProgressScreen(
+        key: _progressKey,
+        onOpenWorkouts: () => setState(() => _selectedIndex = 2),
+      ),
       WorkoutsPage(workoutKey: _workoutKey),
-      PlanPage(key: _planKey, onStart: (TrainingProgram program, String sessionId) {
-        setState(() => _selectedIndex = 2);
-        WidgetsBinding.instance.addPostFrameCallback((_) => _workoutKey.currentState?.loadScheduledProgram(program, sessionId));
-      }),
+      PlanPage(
+        key: _planKey,
+        onStart: (TrainingProgram program, String sessionId) {
+          setState(() => _selectedIndex = 2);
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => _workoutKey.currentState?.loadScheduledProgram(
+              program,
+              sessionId,
+            ),
+          );
+        },
+      ),
       ProfilePage(
         key: _profileKey,
         themeMode: widget.themeMode,

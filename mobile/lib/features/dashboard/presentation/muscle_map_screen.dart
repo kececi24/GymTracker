@@ -9,10 +9,22 @@ import 'widgets/dashboard_components.dart';
 
 /// Expanded weekly radar view, matching the dashboard's React reference.
 class MuscleMapScreen extends StatelessWidget {
-  const MuscleMapScreen({required this.onBack, required this.values, super.key});
+  const MuscleMapScreen({
+    required this.onBack,
+    required this.values,
+    this.periodLabel = 'THIS WEEK',
+    this.backLabel = 'Back to home',
+    this.showSummary = true,
+    this.statusMessage,
+    super.key,
+  });
 
   final VoidCallback onBack;
   final List<MuscleFocusValue> values;
+  final String periodLabel;
+  final String backLabel;
+  final bool showSummary;
+  final String? statusMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +32,9 @@ class MuscleMapScreen extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final chartSize = math.min(342.0, constraints.maxWidth - 28);
-        final stageHeight = math.max(610.0, constraints.maxHeight - 58);
+        final stageHeight = statusMessage == null
+            ? math.max(610.0, constraints.maxHeight - 58)
+            : math.max(510.0, constraints.maxHeight - 118);
         return DecoratedBox(
           decoration: BoxDecoration(color: colors.background),
           child: Stack(
@@ -50,7 +64,7 @@ class MuscleMapScreen extends StatelessWidget {
                         children: [
                           Semantics(
                             button: true,
-                            label: 'Back to home',
+                            label: backLabel,
                             child: InkWell(
                               key: const Key('muscle-map-back'),
                               onTap: onBack,
@@ -84,7 +98,7 @@ class MuscleMapScreen extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'THIS WEEK',
+                                  periodLabel,
                                   style: GymTypography.display(
                                     fontSize: 9,
                                     fontWeight: FontWeight.w600,
@@ -144,23 +158,46 @@ class MuscleMapScreen extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              RadarChart(
-                                data: values,
-                                size: chartSize,
-                              ),
+                              RadarChart(data: values, size: chartSize),
                             ],
                           ),
                         ),
                       ),
-                      if (values.isEmpty)
-                        Text('Could not load muscle focus.', style: TextStyle(color: colors.muted))
-                      else if (values.every((item) => item.sets == 0))
-                        Text('No sets logged this week.', style: TextStyle(color: colors.muted))
-                      else
-                        Wrap(spacing: 8, children: [
-                          for (final item in values)
-                            Chip(label: Text('${item.label} · ${item.sets} sets')),
-                        ]),
+                      if (showSummary && values.isEmpty)
+                        Text(
+                          'Could not load muscle focus.',
+                          style: TextStyle(color: colors.muted),
+                        )
+                      else if (showSummary &&
+                          values.every((item) => item.sets == 0))
+                        Text(
+                          'No sets logged this week.',
+                          style: TextStyle(color: colors.muted),
+                        )
+                      else if (showSummary)
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            for (final item in values)
+                              Chip(
+                                label: Text(
+                                  '${item.label} · ${item.sets} sets',
+                                ),
+                              ),
+                          ],
+                        ),
+                      if (statusMessage != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            statusMessage!,
+                            textAlign: TextAlign.center,
+                            style: GymTypography.body(
+                              fontSize: 12,
+                              color: colors.muted,
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
