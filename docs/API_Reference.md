@@ -316,6 +316,7 @@ Schedule requests accept `localStart` and optional `programVersionId` and `remin
 
 | Method and path | Purpose |
 | --- | --- |
+| `GET /api/coach/conversations/status` | Return whether live AI chat is configured; no API key is exposed. |
 | `GET /api/coach/conversations` | List the caller's conversations. |
 | `POST /api/coach/conversations` | Create a conversation. |
 | `GET /api/coach/conversations/{id}` | Read the caller's messages in order. |
@@ -358,7 +359,7 @@ The joint cancellation endpoint is available only for sessions with at least one
 
 The metadata response contains `provider`, `modelId`, `supportsStructuredOutput`, `timeoutSeconds`, `maxInputCharacters`, `maxOutputTokens`, `maxRequestsPerPeriod`, `budgetCapUsd`, `estimatedCostPerRequestUsd`, `zeroDataRetention`, `enabled`, `requestsUsed`, and `estimatedSpendUsd`. These describe configuration and local accounting, rather than provider billing or a successful live-provider health check.
 
-The backend returns fixed sample proposals through the stub adapter by default (`Ai:UseStub` is `true`) or when the API key is missing. Live generation requires `Ai:UseStub` set to `false` and an API key configured on the server.
+The backend uses the live Gemini adapter by default. Set `Ai__ApiKey` on the server to enable generation; with no key, coach messages return `503` and are not saved. Set `Ai:UseStub=true` explicitly only for deterministic development or tests. The mobile chat marks the coach available only when live AI is configured.
 
 ### Preview request and response
 

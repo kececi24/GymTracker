@@ -18,6 +18,8 @@ public sealed class CoachMessage
     public Guid ConversationId { get; init; }
     public required string Role { get; init; }
     public required string Text { get; init; }
+    public byte[]? ImageBytes { get; init; }
+    public string? ImageMimeType { get; init; }
     public DateTimeOffset CreatedAtUtc { get; init; }
 }
 
@@ -46,6 +48,8 @@ internal sealed class CoachMessageConfiguration : IEntityTypeConfiguration<Coach
         entity.Property(x => x.ConversationId).HasColumnName("conversation_id");
         entity.Property(x => x.Role).HasColumnName("role").HasMaxLength(16);
         entity.Property(x => x.Text).HasColumnName("text").HasMaxLength(4000);
+        entity.Property(x => x.ImageBytes).HasColumnName("image_bytes").HasColumnType("bytea");
+        entity.Property(x => x.ImageMimeType).HasColumnName("image_mime_type").HasMaxLength(32);
         entity.Property(x => x.CreatedAtUtc).HasColumnName("created_at_utc");
         entity.HasOne<CoachConversation>().WithMany(x => x.Messages).HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.Cascade);
         entity.HasIndex(x => new { x.ConversationId, x.CreatedAtUtc });

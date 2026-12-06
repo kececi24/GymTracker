@@ -15,7 +15,7 @@ public sealed class AiProviderOptions
     public string ModelId { get; set; } = "gemini-2.5-flash";
     public string Endpoint { get; set; } = "https://generativelanguage.googleapis.com/v1beta";
     public string? ApiKey { get; set; }
-    public bool UseStub { get; set; } = true;
+    public bool UseStub { get; set; } = false;
     public bool Enabled { get; set; } = true;
     public int TimeoutSeconds { get; set; } = 30;
     public int MaxInputCharacters { get; set; } = 2000;
@@ -59,7 +59,9 @@ public sealed record AiStructuredRequest(
     string UserUid,
     string SystemInstruction,
     string UserPrompt,
-    string? ResponseSchemaJson = null);
+    string? ResponseSchemaJson = null,
+    string? ImageData = null,
+    string? ImageMimeType = null);
 
 public sealed record AiAdapterResult<T>(
     bool IsSuccess,
@@ -460,7 +462,13 @@ public sealed class GeminiAiProviderAdapter(
                         new
                         {
                             role = "user",
-                            parts = new[] { new { text = request.UserPrompt } }
+                            parts = request.ImageData is null
+                                ? new object[] { new { text = request.UserPrompt } }
+                                : new object[]
+                                {
+                                    new { text = request.UserPrompt },
+                                    new { inlineData = new { mimeType = request.ImageMimeType, data = request.ImageData } }
+                                }
                         }
                     },
                     generationConfig = new

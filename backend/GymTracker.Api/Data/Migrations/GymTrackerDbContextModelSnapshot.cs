@@ -37,6 +37,8 @@ namespace GymTracker.Api.Data.Migrations
                 {
                     b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid").HasColumnName("id");
                     b.Property<Guid>("ConversationId").HasColumnType("uuid").HasColumnName("conversation_id");
+                    b.Property<byte[]>("ImageBytes").HasColumnType("bytea").HasColumnName("image_bytes");
+                    b.Property<string>("ImageMimeType").HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("image_mime_type");
                     b.Property<string>("Role").IsRequired().HasMaxLength(16).HasColumnType("character varying(16)").HasColumnName("role");
                     b.Property<string>("Text").IsRequired().HasMaxLength(4000).HasColumnType("character varying(4000)").HasColumnName("text");
                     b.Property<DateTimeOffset>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");

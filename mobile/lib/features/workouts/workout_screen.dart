@@ -671,6 +671,44 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     unawaited(_persist());
   }
 
+  Future<void> _renameWorkout() async {
+    final controller = TextEditingController(text: _nameController.text);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Rename workout'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 24,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(labelText: 'Workout name'),
+          onSubmitted: (value) => Navigator.pop(dialogContext, value),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (!mounted || name == null || name.trim().isEmpty) return;
+    setState(() => _nameController.text = name.trim());
+    unawaited(_persist());
+  }
+
+  void _openCoach() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => CoachChatScreen(onReviewProgram: _reviewProgramProposal),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => SafeArea(
     child: _loading
@@ -684,7 +722,16 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
             onCreate: () => _editProgram(null),
             onEdit: (program) => _editProgram(program),
           )
-        : _buildWorkout(context),
+        : Stack(
+            children: [
+              _buildWorkout(context),
+              Positioned(
+                right: 19,
+                bottom: 10,
+                child: _coachLauncher(context),
+              ),
+            ],
+          ),
   );
 
   Widget _buildWorkout(BuildContext context) {
@@ -701,19 +748,6 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
       children: [
         Row(
           children: [
-            _squareButton(
-              context,
-              Icons.fitness_center,
-              () => setState(() => _libraryOpen = true),
-              key: const Key('workout-library-launcher'),
-              tooltip: 'Open workout library',
-              accent: true,
-              size: 34,
-            ),
-            _squareButton(context, Icons.auto_awesome, () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => CoachChatScreen(onReviewProgram: _reviewProgramProposal))),
-              key: const Key('workout-coach-launcher'), tooltip: 'Open workout coach', size: 34),
-            const SizedBox(width: 8),
             Text(
               'WORKOUT',
               style: GymTypography.display(
@@ -722,41 +756,33 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                 color: colors.text,
               ),
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: Container(
-                  constraints: const BoxConstraints(maxWidth: 180),
-                  height: 29,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  decoration: BoxDecoration(
-                    color: colors.accent.withValues(alpha: .12),
-                    borderRadius: BorderRadius.circular(99),
-                    border: Border.all(
-                      color: colors.accent.withValues(alpha: .25),
-                    ),
-                  ),
-                  child: TextFormField(
-                    key: const Key('workout-name'),
-                    controller: _nameController,
-                    onChanged: (_) => unawaited(_persist()),
-                    maxLength: 24,
-                    textAlign: TextAlign.center,
-                    style: GymTypography.display(
-                      fontSize: 12,
-                      color: colors.accent,
-                    ),
-                    decoration: const InputDecoration(
-                      counterText: '',
-                      hintText: 'Workout name',
-                    ),
-                  ),
-                ),
-              ),
+            const Spacer(),
+            OutlinedButton.icon(
+              key: const Key('workout-library-launcher'),
+              onPressed: () => setState(() => _libraryOpen = true),
+              icon: const Icon(Icons.fitness_center, size: 17),
+              label: const Text('SEE WORKOUTS'),
             ),
           ],
         ),
+        if (_exercises.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Text('CURRENT WORKOUT  ', style: GymTypography.display(
+                fontSize: 10, color: colors.muted, letterSpacing: .6)),
+              Flexible(child: Text(_nameController.text, key: const Key('workout-name'),
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: GymTypography.display(fontSize: 13, color: colors.text))),
+              IconButton(
+                tooltip: 'Rename workout',
+                onPressed: _renameWorkout,
+                icon: Icon(Icons.edit_outlined, size: 16, color: colors.muted),
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: 16),
         Container(
           padding: const EdgeInsets.all(18),
@@ -988,6 +1014,37 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
           style: GymTypography.display(
             fontSize: 12,
             color: selected ? colors.accent : colors.muted,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _coachLauncher(BuildContext context) {
+    final colors = context.gym;
+    return Tooltip(
+      message: 'Open workout coach',
+      child: Semantics(
+        button: true,
+        label: 'Open workout coach chat',
+        child: InkWell(
+          key: const Key('workout-coach-launcher'),
+          onTap: _openCoach,
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            width: 54,
+            height: 54,
+            decoration: BoxDecoration(
+              color: colors.accent,
+              border: Border.all(color: colors.accent.withValues(alpha: .5)),
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: [BoxShadow(
+                color: colors.accent.withValues(alpha: .34),
+                blurRadius: 24,
+                offset: const Offset(0, 8),
+              )],
+            ),
+            child: const Icon(Icons.chat_bubble_outline, size: 23, color: Colors.white),
           ),
         ),
       ),

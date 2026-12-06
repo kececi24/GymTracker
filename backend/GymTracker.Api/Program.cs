@@ -39,7 +39,7 @@ builder.Services.AddHttpClient<GeminiAiProviderAdapter>();
 builder.Services.AddScoped<IAiProviderAdapter>(sp =>
 {
     var options = sp.GetRequiredService<IOptions<AiProviderOptions>>().Value;
-    return options.UseStub || string.IsNullOrWhiteSpace(options.ApiKey)
+    return options.UseStub
         ? sp.GetRequiredService<StubAiProviderAdapter>()
         : sp.GetRequiredService<GeminiAiProviderAdapter>();
 });

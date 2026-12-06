@@ -332,43 +332,12 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
               child: _ProfileCard(
                 child: Column(
                   children: [
-                    const _SectionHeading(
-                      title: 'Training Goals',
-                      trailing: 'Examples',
-                    ),
+                    const _SectionHeading(title: 'Training Goals'),
                     const SizedBox(height: 12),
-                    const _GoalRow(
-                      title: 'Bench 140kg',
-                      percent: 0.86,
-                      colorRole: 0,
-                    ),
-                    const _GoalRow(
-                      title: 'Run 5km under 25 min',
-                      percent: 0.60,
-                      colorRole: 1,
-                    ),
-                    const _GoalRow(
-                      title: '10% body fat',
-                      percent: 0.45,
-                      colorRole: 2,
-                    ),
-                    Divider(color: colors.track, height: 16),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'YOUR SAVED GOAL',
-                        style: GymTypography.display(
-                          fontSize: 10,
-                          letterSpacing: 1,
-                          color: colors.muted,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      _profile?['primaryGoal'] as String? ??
-                          'No training goal set',
-                      style: GymTypography.body(color: colors.text),
+                    _GoalRow(
+                      goal: _profile?['primaryGoal'] as String?,
+                      loaded: _profile != null,
+                      onEdit: _profile == null ? null : _editProfile,
                     ),
                   ],
                 ),
@@ -919,60 +888,51 @@ class _ThemeButton extends StatelessWidget {
 
 class _GoalRow extends StatelessWidget {
   const _GoalRow({
-    required this.title,
-    required this.percent,
-    required this.colorRole,
+    required this.goal,
+    required this.loaded,
+    required this.onEdit,
   });
 
-  final String title;
-  final double percent;
-  final int colorRole;
+  final String? goal;
+  final bool loaded;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
-    final color = switch (colorRole) {
-      1 => colors.electric,
-      2 => colors.purple,
-      _ => colors.accent,
-    };
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        children: [
-          Row(
+    final savedGoal = goal?.trim();
+    final hasGoal = savedGoal != null && savedGoal.isNotEmpty;
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: GymTypography.display(
-                    fontSize: 14,
-                    color: colors.text,
-                  ),
-                ),
-              ),
               Text(
-                '${(percent * 100).toInt()}%',
-                style: GymTypography.body(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: color,
-                ),
+                !loaded
+                    ? 'Goal unavailable'
+                    : hasGoal
+                    ? savedGoal
+                    : 'No training goal set',
+                style: GymTypography.display(fontSize: 14, color: colors.text),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                hasGoal ? 'Saved to your profile' : 'Add a goal in your profile',
+                style: GymTypography.body(fontSize: 10, color: colors.muted),
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: LinearProgressIndicator(
-              value: percent,
-              minHeight: 5,
-              backgroundColor: colors.track,
-              valueColor: AlwaysStoppedAnimation(color),
+        ),
+        if (onEdit != null)
+          TextButton(
+            onPressed: onEdit,
+            child: Text(
+              hasGoal ? 'EDIT' : 'ADD',
+              style: GymTypography.display(fontSize: 11, color: colors.accent),
             ),
           ),
-        ],
-      ),
+      ],
     );
   }
 }
