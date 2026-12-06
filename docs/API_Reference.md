@@ -319,10 +319,10 @@ Schedule requests accept `localStart` and optional `programVersionId` and `remin
 | `GET /api/coach/conversations/status` | Return whether live AI chat is configured; no API key is exposed. |
 | `GET /api/coach/conversations` | List the caller's conversations. |
 | `POST /api/coach/conversations` | Create a conversation. |
-| `GET /api/coach/conversations/{id}` | Read the caller's messages in order. |
-| `POST /api/coach/conversations/{id}/messages` | Submit `{ "text": "..." }` and receive an AI adapter reply. The request does not modify workouts or programs. |
+| `GET /api/coach/conversations/{id}` | Read the caller's messages in order, including timestamps and any saved image. |
+| `POST /api/coach/conversations/{id}/messages` | Submit `{ "text": "..." }`, optionally with a base64 `imageData` JPEG or PNG, and receive an AI adapter reply. The request does not modify workouts or programs. |
 
-Coach messages are limited to 1000 characters. The server uses a 30-second cancellation window and stores the user's message together with the successful reply. A failed or cancelled generation does not add either message.
+Coach messages are limited to 1000 characters; images are limited to 1 MB. A message can contain text, one image, or both. The server uses a 30-second cancellation window and stores the user's message together with the successful reply. A failed or cancelled generation does not add either message. The mobile app uses native camera and gallery pickers and groups messages by their saved timestamps in the device's local timezone.
 The mobile coach can also request `/api/ai/program-proposal`; its result opens the existing editable program form and is saved only if the user confirms it there.
 
 Create and move requests take a local date and time such as `{"localStart":"2028-03-27T18:30:00"}`. Supply hours and minutes, with optional seconds and up to six fractional digits. The API obtains the timezone from the caller's profile and stores it with the converted UTC instant. A caller creating their first session without a local account starts with the default `UTC` timezone.
