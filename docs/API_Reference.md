@@ -228,7 +228,33 @@ All routes below require the caller's Firebase bearer token and return only that
 
 Valid poses are `Front`, `Back`, `Left Side`, and `Front Flexed`. Photo input has `takenAtUtc`, optional `weightKg`, `fatPercent`, `score`, and optional base64 `imageData`. Images must be JPEG or PNG and at most 1,000,000 decoded bytes. The backend stores images privately in PostgreSQL.
 
-The body-map response contains `hasWorkoutHistory` and six `groups` entries with `label`, `sets`, and `status`. Status is `starting` when the owner has no completed workouts, otherwise `rest` for 0 sets this week, `low` for 1–5, `building` for 6–11, and `strong` for 12 or more. Counts come from saved workout sets and each exercise's primary muscle group. The client maps these six group statuses to body regions; the API does not infer anatomical detail beyond the recorded group. A failed request is an unavailable state, not a `starting` state.
+### Body map response and calculation
+
+`GET /api/progress/body-map/current-week` evaluates only the authenticated caller's saved workout records. It determines the caller's current Monday 00:00 through next Monday 00:00 window using their profile `displayTimezone` (falling back to `UTC`), checks whether the account has any completed workouts on record (`hasWorkoutHistory`), and counts sets saved during that week grouped by each exercise's `primaryMuscleGroup` across the six fixed groups (`Back`, `Chest`, `Shoulders`, `Arms`, `Core`, `Legs`).
+
+```json
+{
+  "hasWorkoutHistory": true,
+  "groups": [
+    { "label": "Back", "sets": 0, "status": "rest" },
+    { "label": "Chest", "sets": 4, "status": "low" },
+    { "label": "Shoulders", "sets": 8, "status": "building" },
+    { "label": "Arms", "sets": 12, "status": "strong" },
+    { "label": "Core", "sets": 0, "status": "rest" },
+    { "label": "Legs", "sets": 6, "status": "building" }
+  ]
+}
+```
+
+| Condition | `status` | Mobile map meaning |
+| --- | --- | --- |
+| `hasWorkoutHistory: false` (no completed workouts ever) | `starting` | Red starting state across all six muscle groups |
+| `hasWorkoutHistory: true` and `sets == 0` this week | `rest` | Nearly black (Rest) |
+| `hasWorkoutHistory: true` and `1–5` sets this week | `low` | Red (Low) |
+| `hasWorkoutHistory: true` and `6–11` sets this week | `building` | Yellow (Building) |
+| `hasWorkoutHistory: true` and `12+` sets this week | `strong` | Green (Strong) |
+
+The client maps these six group statuses onto detailed anatomical regions and keeps decorative paths neutral; the API does not infer sub-group detail beyond `primaryMuscleGroup`. Workout edits and deletions take effect on the next request. A failed request is treated as an unavailable state rather than a `starting` or `rest` workout status.
 
 ## Workout records
 
@@ -480,6 +506,7 @@ This list describes planned scope, not working API capabilities. See the [projec
 - [Program endpoint implementation](../backend/GymTracker.Api/Endpoints/ProgramEndpoints.cs)
 - [Program sharing endpoint implementation](../backend/GymTracker.Api/Endpoints/ProgramSharingEndpoints.cs)
 - [Workout endpoint implementation](../backend/GymTracker.Api/Endpoints/WorkoutEndpoints.cs)
+- [Progress and body-map endpoint implementation](../backend/GymTracker.Api/Endpoints/ProgressEndpoints.cs)
 - [Scheduling endpoint implementation](../backend/GymTracker.Api/Endpoints/SchedulingEndpoints.cs)
 - [Joint-workout endpoint implementation](../backend/GymTracker.Api/Endpoints/JointWorkoutEndpoints.cs)
 - [Workout schema and constraints](../backend/GymTracker.Api/Data/WorkoutRecord.cs)
@@ -490,6 +517,7 @@ This list describes planned scope, not working API capabilities. See the [projec
 - [Program integration tests](../backend/GymTracker.Api.Tests/ProgramEndpointsTests.cs)
 - [Program sharing integration tests](../backend/GymTracker.Api.Tests/ProgramSharingEndpointsTests.cs)
 - [Workout integration tests](../backend/GymTracker.Api.Tests/WorkoutEndpointsTests.cs)
+- [Progress and body-map integration tests](../backend/GymTracker.Api.Tests/ProgressEndpointsTests.cs)
 - [Scheduling integration tests](../backend/GymTracker.Api.Tests/SchedulingEndpointsTests.cs)
 - [Joint-workout integration tests](../backend/GymTracker.Api.Tests/JointWorkoutEndpointsTests.cs)
 - [Health and OpenAPI tests](../backend/GymTracker.Api.Tests/FoundationTests.cs)

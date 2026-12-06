@@ -9,6 +9,31 @@ import '../dashboard/presentation/muscle_map_screen.dart';
 import '../history/progress_repository.dart';
 import '../plan/plan_repository.dart';
 import '../profile/profile_repository.dart';
+import '../workouts/workout_repository.dart';
+
+@visibleForTesting
+int calculateWorkoutStreak(
+  List<WorkoutHistory> history, {
+  DateTime? now,
+}) {
+  final days = {
+    for (final workout in history)
+      DateTime(
+        workout.performedAtUtc.toLocal().year,
+        workout.performedAtUtc.toLocal().month,
+        workout.performedAtUtc.toLocal().day,
+      ),
+  };
+  final localNow = (now ?? DateTime.now()).toLocal();
+  var day = DateTime(localNow.year, localNow.month, localNow.day);
+  if (!days.contains(day)) day = DateTime(day.year, day.month, day.day - 1);
+  var count = 0;
+  while (days.contains(day)) {
+    count++;
+    day = DateTime(day.year, day.month, day.day - 1);
+  }
+  return count;
+}
 
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
@@ -24,6 +49,8 @@ class HomePageState extends ConsumerState<HomePage> {
   String? _profileName;
   int? _streak;
   bool _todayHasSession = false;
+  bool _todayCompletedSession = false;
+  int _refreshGeneration = 0;
   Timer? _dateTimer;
 
   @override
@@ -49,58 +76,62 @@ class HomePageState extends ConsumerState<HomePage> {
     });
   }
 
-  void refresh() {
-    _loadBodyMap();
-    _loadProfile();
-    _loadProgress();
-    _loadTodayPlan();
+  Future<void> refresh() async {
+    final generation = ++_refreshGeneration;
+    try {
+      await ref.read(workoutRepositoryProvider).sync();
+    } catch (_) {
+      // Keep loading remote home data even when local sync fails.
+    }
+    if (!mounted || generation != _refreshGeneration) return;
+    await Future.wait([
+      _loadBodyMap(generation),
+      _loadProfile(generation),
+      _loadProgress(generation),
+      _loadTodayPlan(generation),
+    ]);
   }
 
-  Future<void> _loadBodyMap() async {
+  Future<void> _loadBodyMap(int generation) async {
     try {
       final data = await ref.read(progressRepositoryProvider).currentWeekBodyMap();
-      if (!mounted) return;
+      if (!mounted || generation != _refreshGeneration) return;
       setState(() {
         _bodyMap = data;
         _bodyMapUnavailable = false;
       });
     } catch (_) {
-      if (mounted) {
-        setState(() {
-          _bodyMap = null;
-          _bodyMapUnavailable = true;
-        });
-      }
+      if (!mounted || generation != _refreshGeneration) return;
+      setState(() {
+        _bodyMap = null;
+        _bodyMapUnavailable = true;
+      });
     }
   }
 
-  Future<void> _loadProfile() async {
+  Future<void> _loadProfile(int generation) async {
     try {
       final profile = await ref.read(profileRepositoryProvider).load();
-      if (mounted) {
-        setState(() => _profileName = profile['displayName'] as String?);
-      }
+      if (!mounted || generation != _refreshGeneration) return;
+      setState(() => _profileName = profile['displayName'] as String?);
     } catch (_) {
-      if (mounted) {
-        setState(() => _profileName = null);
-      }
+      if (!mounted || generation != _refreshGeneration) return;
+      setState(() => _profileName = null);
     }
   }
 
-  Future<void> _loadProgress() async {
+  Future<void> _loadProgress(int generation) async {
     try {
       final progress = await ref.read(progressRepositoryProvider).load();
-      if (mounted) {
-        setState(() => _streak = _currentStreak(progress.history));
-      }
+      if (!mounted || generation != _refreshGeneration) return;
+      setState(() => _streak = calculateWorkoutStreak(progress.history));
     } catch (_) {
-      if (mounted) {
-        setState(() => _streak = null);
-      }
+      if (!mounted || generation != _refreshGeneration) return;
+      setState(() => _streak = null);
     }
   }
 
-  Future<void> _loadTodayPlan() async {
+  Future<void> _loadTodayPlan(int generation) async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     try {
@@ -108,44 +139,42 @@ class HomePageState extends ConsumerState<HomePage> {
         today.subtract(const Duration(days: 1)),
         today.add(const Duration(days: 2)),
       );
-      if (!mounted) return;
-      setState(() => _todayHasSession = sessions.any((session) {
-        if (session['cancelledAtUtc'] != null) return false;
+      if (!mounted || generation != _refreshGeneration) return;
+      var hasUpcomingToday = false;
+      var completedToday = false;
+      for (final session in sessions) {
+        if (session['cancelledAtUtc'] != null) continue;
         final start = DateTime.tryParse(session['localStart'] as String? ?? '');
-        return start != null &&
-            start.year == today.year &&
-            start.month == today.month &&
-            start.day == today.day;
-      }));
-    } catch (_) {
-      if (mounted) {
-        setState(() => _todayHasSession = false);
+        if (start == null ||
+            start.year != today.year ||
+            start.month != today.month ||
+            start.day != today.day) {
+          continue;
+        }
+        if (session['completedWorkoutId'] != null) {
+          completedToday = true;
+        } else {
+          hasUpcomingToday = true;
+        }
       }
+      setState(() {
+        _todayHasSession = hasUpcomingToday;
+        _todayCompletedSession = completedToday;
+      });
+    } catch (_) {
+      if (!mounted || generation != _refreshGeneration) return;
+      setState(() {
+        _todayHasSession = false;
+        _todayCompletedSession = false;
+      });
     }
-  }
-
-  int _currentStreak(List<WorkoutHistory> history) {
-    final days = {
-      for (final workout in history)
-        DateTime(
-          workout.performedAtUtc.toLocal().year,
-          workout.performedAtUtc.toLocal().month,
-          workout.performedAtUtc.toLocal().day,
-        ),
-    };
-    final now = DateTime.now();
-    var day = DateTime(now.year, now.month, now.day);
-    if (!days.contains(day)) day = DateTime(day.year, day.month, day.day - 1);
-    var count = 0;
-    while (days.contains(day)) {
-      count++;
-      day = DateTime(day.year, day.month, day.day - 1);
-    }
-    return count;
   }
 
   String get _motivation {
     if (_todayHasSession) return "Ready for today's planned workout?";
+    if (_todayCompletedSession) {
+      return "Today's planned workout is complete. Great work.";
+    }
     if (_bodyMap?.hasWorkoutHistory == false) {
       return 'Ready for your first workout? Your journey starts today.';
     }
@@ -163,17 +192,45 @@ class HomePageState extends ConsumerState<HomePage> {
   }
 
   void _openMuscleMap() {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (routeContext) => MuscleMapScreen(
-        data: _bodyMap,
-        onBack: () => Navigator.of(routeContext).pop(),
-        statusMessage: _bodyMapUnavailable ? 'Muscle map unavailable. Try again from Home.' : null,
-      ),
-    ));
+    final wasUnavailable = _bodyMapUnavailable;
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(
+          builder: (routeContext) => MuscleMapScreen(
+            data: _bodyMap,
+            unavailable: _bodyMapUnavailable,
+            onDataLoaded: (data) {
+              if (!mounted) return;
+              setState(() {
+                _bodyMap = data;
+                _bodyMapUnavailable = false;
+              });
+            },
+            onBack: () => Navigator.of(routeContext).pop(),
+          ),
+        ))
+        .then((_) {
+          if (mounted && wasUnavailable && _bodyMap == null) refresh();
+        });
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<String?>(
+      authControllerProvider.select((state) => state.uid),
+      (previous, next) {
+        if (previous == next) return;
+        _refreshGeneration++;
+        setState(() {
+          _bodyMap = null;
+          _bodyMapUnavailable = false;
+          _profileName = null;
+          _streak = null;
+          _todayHasSession = false;
+          _todayCompletedSession = false;
+        });
+        if (next != null) refresh();
+      },
+    );
     final authName = ref.watch(authControllerProvider).displayName;
     final name = (_profileName?.trim().isNotEmpty == true ? _profileName : authName)?.trim();
     return Scaffold(

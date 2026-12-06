@@ -17,7 +17,9 @@ class MuscleMapScreen extends ConsumerStatefulWidget {
     this.periodLabel = 'THIS WEEK',
     this.backLabel = 'Back to home',
     this.showSummary = true,
+    this.unavailable = false,
     this.statusMessage,
+    this.onDataLoaded,
     super.key,
   });
 
@@ -27,38 +29,59 @@ class MuscleMapScreen extends ConsumerStatefulWidget {
   final String periodLabel;
   final String backLabel;
   final bool showSummary;
+  final bool unavailable;
   final String? statusMessage;
+  final ValueChanged<BodyMapData>? onDataLoaded;
 
   @override
   ConsumerState<MuscleMapScreen> createState() => _MuscleMapScreenState();
 }
 
 class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
+  static const _defaultUnavailableMessage =
+      'Muscle map unavailable. Tap to retry.';
+
   late BodyMapData? _data = widget.data;
-  late String? _statusMessage = widget.statusMessage;
+  late String? _statusMessage =
+      widget.statusMessage ??
+      (widget.unavailable ? _defaultUnavailableMessage : null);
+  bool _loading = false;
   BodySide _side = BodySide.front;
   BodyGender _gender = BodyGender.male;
 
   @override
   void initState() {
     super.initState();
-    if (_data == null && widget.values == null) _load();
+    if (_data == null &&
+        widget.values == null &&
+        !widget.unavailable &&
+        _statusMessage == null) {
+      _load();
+    }
   }
 
   Future<void> _load() async {
+    if (_loading) return;
+    setState(() {
+      _loading = true;
+      _statusMessage = null;
+    });
     try {
       final data = await ref.read(progressRepositoryProvider).currentWeekBodyMap();
       if (mounted) {
         setState(() {
           _data = data;
+          _loading = false;
           _statusMessage = null;
         });
+        widget.onDataLoaded?.call(data);
       }
     } catch (_) {
       if (mounted) {
         setState(() {
           _data = null;
-          _statusMessage = 'Muscle map unavailable. Tap to retry.';
+          _loading = false;
+          _statusMessage = _defaultUnavailableMessage;
         });
       }
     }
@@ -68,9 +91,10 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
   Widget build(BuildContext context) {
     if (widget.values != null) return _legacyRadar(context);
     final colors = context.gym;
-    return DecoratedBox(
-      decoration: BoxDecoration(color: colors.background),
-      child: Stack(
+    final neutralColor = BodyMapVisual.neutralFor(Theme.of(context).brightness);
+    return Scaffold(
+      backgroundColor: colors.background,
+      body: Stack(
         children: [
           Positioned.fill(
             child: DecoratedBox(
@@ -144,42 +168,56 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
                     ],
                   ),
                   const SizedBox(height: 20),
-                  if (_data != null)
-                    Center(
-                      child: SizedBox(
-                        width: 220,
-                        child: MuscleMap(
-                          side: _side,
-                          gender: _gender,
-                          setsBySlug: BodyMapVisual.sets(_data!),
-                          colorsBySlug: BodyMapVisual.colors(_data!),
-                          zeroColor: BodyMapVisual.neutral,
-                          onMuscleTap: (slug) {
-                            final entry = BodyMapVisual.slugsByGroup.entries
-                                .where((item) => item.value.contains(slug))
-                                .firstOrNull;
-                            if (entry == null) return;
-                            final group = _data!.groups
-                                .where((item) => item.label == entry.key)
-                                .firstOrNull;
-                            if (group == null) return;
-                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                              content: Text('${entry.key}: ${group.sets} sets this week'),
-                            ));
-                          },
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final width = constraints.maxWidth
+                          .clamp(0.0, 220.0)
+                          .toDouble();
+                      final map = MuscleMap(
+                        side: _side,
+                        gender: _gender,
+                        setsBySlug: _data == null
+                            ? const {}
+                            : BodyMapVisual.sets(_data!),
+                        colorsBySlug: _data == null
+                            ? const {}
+                            : BodyMapVisual.colors(_data!),
+                        zeroColor: neutralColor,
+                        onMuscleTap: _data == null
+                            ? null
+                            : (slug) {
+                                final entry = BodyMapVisual.slugsByGroup.entries
+                                    .where((item) => item.value.contains(slug))
+                                    .firstOrNull;
+                                if (entry == null) return;
+                                final group = _data!.groups
+                                    .where((item) => item.label == entry.key)
+                                    .firstOrNull;
+                                if (group == null) return;
+                                ScaffoldMessenger.of(context)
+                                  ..hideCurrentSnackBar()
+                                  ..showSnackBar(SnackBar(
+                                    content: Text(
+                                      '${entry.key}: ${group.sets} sets this week · ${BodyMapVisual.statusLabel(group.status)}',
+                                    ),
+                                  ));
+                              },
+                      );
+                      return Center(
+                        child: SizedBox(
+                          width: width,
+                          child: _loading && _data == null
+                              ? Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    Opacity(opacity: 0.45, child: map),
+                                    const CircularProgressIndicator(),
+                                  ],
+                                )
+                              : map,
                         ),
-                      ),
-                    )
-                  else SizedBox(
-                    height: 360,
-                    child: Center(
-                      child: _statusMessage == null
-                          ? const CircularProgressIndicator()
-                          : TextButton(
-                              onPressed: _load,
-                              child: Text(_statusMessage!),
-                            ),
-                    ),
+                      );
+                    },
                   ),
                   const SizedBox(height: 14),
                   const BodyMapLegend(),
@@ -191,6 +229,16 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
                           : 'Start logging workouts to build your muscle map.',
                       textAlign: TextAlign.center,
                       style: GymTypography.body(fontSize: 11, color: colors.muted),
+                    ),
+                  ] else if (!_loading && _statusMessage != null) ...[
+                    const SizedBox(height: 12),
+                    TextButton(
+                      key: const Key('muscle-map-retry'),
+                      onPressed: _load,
+                      child: Text(
+                        _statusMessage!,
+                        textAlign: TextAlign.center,
+                      ),
                     ),
                   ],
                 ],
@@ -204,9 +252,9 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
 
   Widget _legacyRadar(BuildContext context) {
     final colors = context.gym;
-    return ColoredBox(
-      color: colors.background,
-      child: SafeArea(
+    return Scaffold(
+      backgroundColor: colors.background,
+      body: SafeArea(
         child: SingleChildScrollView(
           key: const Key('muscle-map-screen'),
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
@@ -218,14 +266,20 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
                   onPressed: widget.onBack,
                   tooltip: widget.backLabel,
                   icon: const Icon(Icons.chevron_left),
+                  color: colors.text,
                 ),
                 const SizedBox(width: 8),
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(widget.periodLabel,
-                      style: GymTypography.display(fontSize: 9, color: colors.accent)),
-                  Text('MUSCLE MAP',
-                      style: GymTypography.display(fontSize: 24, color: colors.text)),
-                ]),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(widget.periodLabel,
+                          style: GymTypography.display(fontSize: 9, color: colors.accent)),
+                      Text('MUSCLE MAP',
+                          style: GymTypography.display(fontSize: 24, color: colors.text)),
+                    ],
+                  ),
+                ),
               ]),
               const SizedBox(height: 30),
               LayoutBuilder(builder: (context, constraints) => RadarChart(
@@ -250,9 +304,18 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
   Widget _choice(BuildContext context, String label, bool selected, VoidCallback onTap) {
     final colors = context.gym;
     return ChoiceChip(
-      label: Text(label, style: GymTypography.body(fontSize: 11)),
+      key: Key('muscle-map-control-${label.toLowerCase()}'),
+      label: Text(
+        label,
+        style: GymTypography.body(
+          fontSize: 11,
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+          color: selected ? colors.text : colors.muted,
+        ),
+      ),
       selected: selected,
       onSelected: (_) => onTap(),
+      checkmarkColor: colors.accent,
       selectedColor: colors.accent.withValues(alpha: .25),
       backgroundColor: colors.fill,
       side: BorderSide(color: selected ? colors.accent : colors.hairline),

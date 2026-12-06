@@ -9,7 +9,11 @@ abstract final class BodyMapVisual {
   static const yellow = Color(0xFFD9D93A);
   static const green = Color(0xFF3FAE49);
   static const rest = Color(0xFF222228);
-  static const neutral = Color(0xFF3A3D42);
+  static const neutral = Color(0xFF565B64);
+  static const neutralLight = Color(0xFF9CA3AF);
+
+  static Color neutralFor(Brightness brightness) =>
+      brightness == Brightness.dark ? neutral : neutralLight;
 
   static const slugsByGroup = <String, List<String>>{
     'Back': ['trapezius', 'upper-back', 'lower-back'],
@@ -26,6 +30,15 @@ abstract final class BodyMapVisual {
     'strong' => green,
     'rest' => rest,
     _ => neutral,
+  };
+
+  static String statusLabel(String status) => switch (status) {
+    'starting' => 'Starting',
+    'low' => 'Low',
+    'building' => 'Building',
+    'strong' => 'Strong',
+    'rest' => 'Rest',
+    _ => 'Unavailable',
   };
 
   static Map<String, Color> colors(BodyMapData data) => {
@@ -46,7 +59,8 @@ class BodyMapLegend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textColor = context.gym.muted;
+    final colors = context.gym;
+    final textColor = colors.text.withValues(alpha: .8);
     const items = [
       ('Start / Low', BodyMapVisual.red),
       ('Building', BodyMapVisual.yellow),
@@ -55,26 +69,36 @@ class BodyMapLegend extends StatelessWidget {
     ];
     return Wrap(
       alignment: WrapAlignment.center,
-      spacing: 8,
-      runSpacing: 5,
+      spacing: 12,
+      runSpacing: 6,
       children: [
         for (final (label, color) in items)
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 7,
-                height: 7,
+                width: 10,
+                height: 10,
                 decoration: BoxDecoration(
                   color: color,
                   shape: BoxShape.circle,
                   border: color == BodyMapVisual.rest
-                      ? Border.all(color: textColor.withValues(alpha: .5))
+                      ? Border.all(
+                          color: colors.text.withValues(alpha: .45),
+                          width: 1.2,
+                        )
                       : null,
                 ),
               ),
-              const SizedBox(width: 3),
-              Text(label, style: GymTypography.body(fontSize: 8, color: textColor)),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: GymTypography.body(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w500,
+                  color: textColor,
+                ),
+              ),
             ],
           ),
       ],

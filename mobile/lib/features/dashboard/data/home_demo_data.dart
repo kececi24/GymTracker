@@ -31,19 +31,6 @@ const homeWorkouts = [
   ),
 ];
 
-const homeMuscleFocus = [
-  MuscleFocusValue(label: 'BACK', value: 90, colorRole: MuscleColorRole.accent),
-  MuscleFocusValue(label: 'CHEST', value: 65, colorRole: MuscleColorRole.peach),
-  MuscleFocusValue(
-    label: 'SHOULDERS',
-    value: 72,
-    colorRole: MuscleColorRole.electric,
-  ),
-  MuscleFocusValue(label: 'ARMS', value: 58, colorRole: MuscleColorRole.purple),
-  MuscleFocusValue(label: 'CORE', value: 78, colorRole: MuscleColorRole.green),
-  MuscleFocusValue(label: 'LEGS', value: 60, colorRole: MuscleColorRole.amber),
-];
-
 const homeProgressMetrics = [
   ProgressMetric(
     label: 'Workout',

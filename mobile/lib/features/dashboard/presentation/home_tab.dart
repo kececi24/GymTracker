@@ -19,6 +19,7 @@ class HomeTab extends StatelessWidget {
     required this.bodyMap,
     required this.bodyMapUnavailable,
     required this.streak,
+    this.now,
     super.key,
   });
 
@@ -30,6 +31,7 @@ class HomeTab extends StatelessWidget {
   final BodyMapData? bodyMap;
   final bool bodyMapUnavailable;
   final int? streak;
+  final DateTime? now;
 
   @override
   Widget build(BuildContext context) => CustomScrollView(
@@ -42,6 +44,7 @@ class HomeTab extends StatelessWidget {
           bodyMap: bodyMap,
           bodyMapUnavailable: bodyMapUnavailable,
           streak: streak,
+          now: now,
           onOpenMuscleMap: onOpenMuscleMap,
         ),
       ),
@@ -108,6 +111,7 @@ class _HomeHero extends StatelessWidget {
     required this.bodyMapUnavailable,
     required this.streak,
     required this.onOpenMuscleMap,
+    this.now,
   });
 
   final String displayName;
@@ -115,10 +119,11 @@ class _HomeHero extends StatelessWidget {
   final BodyMapData? bodyMap;
   final bool bodyMapUnavailable;
   final int? streak;
+  final DateTime? now;
   final VoidCallback onOpenMuscleMap;
 
   String get _dateLabel {
-    final today = DateTime.now();
+    final today = (now ?? DateTime.now()).toLocal();
     const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     const months = [
       'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -130,18 +135,25 @@ class _HomeHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
+    final neutralColor = BodyMapVisual.neutralFor(Theme.of(context).brightness);
     final compact = MediaQuery.sizeOf(context).width <= 340;
-    final firstName = displayName.trim().split(RegExp(r'\s+')).first;
-    return SizedBox(
-      height: 440,
+    final trimmedName = displayName.trim();
+    final firstName = trimmedName.isEmpty
+        ? 'Athlete'
+        : trimmedName.split(RegExp(r'\s+')).first;
+    final mapWidth = compact ? 170.0 : 200.0;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 400),
       child: Stack(
         children: [
           const Positioned.fill(child: GymHeroBackdrop(showAccentGlow: true)),
           SafeArea(
             bottom: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 16, 14),
+              padding: const EdgeInsets.fromLTRB(20, 8, 16, 16),
               child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
                     children: [
@@ -152,16 +164,19 @@ class _HomeHero extends StatelessWidget {
                             Text(
                               'GYMTRACKER',
                               style: GymTypography.display(
-                                fontSize: 12,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
                                 color: colors.accent,
-                                letterSpacing: 1.7,
+                                letterSpacing: 2.0,
                               ),
                             ),
+                            const SizedBox(height: 2),
                             Text(
                               '${streak == null ? 'TODAY' : 'DAY $streak'} · $_dateLabel',
                               style: GymTypography.body(
-                                fontSize: 10,
-                                color: colors.muted,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w500,
+                                color: colors.text.withValues(alpha: .72),
                               ),
                             ),
                           ],
@@ -170,100 +185,118 @@ class _HomeHero extends StatelessWidget {
                       Icon(Icons.bolt_rounded, color: colors.accent, size: 20),
                     ],
                   ),
-                  const SizedBox(height: 22),
-                  Expanded(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.only(top: 14),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'HEY,',
-                                  style: GymTypography.display(
-                                    fontSize: compact ? 30 : 36,
-                                    fontWeight: FontWeight.w700,
-                                    color: colors.text,
-                                    height: 1,
-                                  ),
-                                ),
-                                FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  alignment: Alignment.centerLeft,
-                                  child: Text(
-                                    firstName.toUpperCase(),
-                                    maxLines: 1,
-                                    style: GymTypography.display(
-                                      fontSize: compact ? 30 : 36,
-                                      fontWeight: FontWeight.w700,
-                                      color: colors.accent,
-                                      height: 1.05,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  motivation,
-                                  style: GymTypography.body(
-                                    fontSize: compact ? 10 : 11,
-                                    color: colors.muted,
-                                    height: 1.4,
-                                  ),
-                                ),
-                              ],
+                  const SizedBox(height: 16),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Text(
+                              'HEY, ',
+                              maxLines: 1,
+                              style: GymTypography.display(
+                                fontSize: compact ? 30 : 36,
+                                fontWeight: FontWeight.w700,
+                                color: colors.text,
+                                height: 1.05,
+                              ),
                             ),
-                          ),
+                            Text(
+                              firstName.toUpperCase(),
+                              maxLines: 1,
+                              style: GymTypography.display(
+                                fontSize: compact ? 30 : 36,
+                                fontWeight: FontWeight.w700,
+                                color: colors.accent,
+                                height: 1.05,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 8),
-                        SizedBox(
-                          width: compact ? 116 : 138,
-                          child: InkWell(
-                            key: const Key('muscle-map-preview'),
-                            onTap: onOpenMuscleMap,
-                            borderRadius: BorderRadius.circular(12),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                if (bodyMap != null)
-                                  MuscleMap(
-                                    setsBySlug: BodyMapVisual.sets(bodyMap!),
-                                    colorsBySlug: BodyMapVisual.colors(bodyMap!),
-                                    zeroColor: BodyMapVisual.neutral,
-                                  )
-                                else SizedBox(
-                                  height: 255,
-                                  child: Center(
-                                    child: bodyMapUnavailable
-                                        ? Text(
-                                            'Muscle map unavailable',
-                                            textAlign: TextAlign.center,
-                                            style: GymTypography.body(
-                                              fontSize: 11,
-                                              color: colors.muted,
+                      ),
+                      // const SizedBox(height: 12),
+                      // Text(
+                      //   motivation,
+                      //   style: GymTypography.body(
+                      //     fontSize: compact ? 10 : 11,
+                      //     color: colors.muted,
+                      //     height: 1.4,
+                      //   ),
+                      // ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Center(
+                    child: InkWell(
+                      key: const Key('muscle-map-preview'),
+                      onTap: onOpenMuscleMap,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SizedBox(
+                              width: mapWidth,
+                              child: bodyMap != null
+                                  ? MuscleMap(
+                                      setsBySlug: BodyMapVisual.sets(bodyMap!),
+                                      colorsBySlug: BodyMapVisual.colors(bodyMap!),
+                                      zeroColor: neutralColor,
+                                    )
+                                  : bodyMapUnavailable
+                                      ? MuscleMap(
+                                          setsBySlug: const {},
+                                          colorsBySlug: const {},
+                                          zeroColor: neutralColor,
+                                        )
+                                      : Stack(
+                                          alignment: Alignment.center,
+                                          children: [
+                                            Opacity(
+                                              opacity: 0.45,
+                                              child: MuscleMap(
+                                                setsBySlug: const {},
+                                                colorsBySlug: const {},
+                                                zeroColor: neutralColor,
+                                              ),
                                             ),
-                                          )
-                                        : const CircularProgressIndicator(),
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  'MUSCLE MAP',
-                                  style: GymTypography.display(
-                                    fontSize: 9,
-                                    color: colors.muted,
-                                    letterSpacing: .7,
-                                  ),
-                                ),
-                                const SizedBox(height: 7),
-                                const BodyMapLegend(),
-                              ],
+                                            const CircularProgressIndicator(),
+                                          ],
+                                        ),
                             ),
-                          ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'MUSCLE MAP',
+                              style: GymTypography.display(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: colors.muted,
+                                letterSpacing: 1.5,
+                              ),
+                            ),
+                            if (bodyMap == null && bodyMapUnavailable) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                'Muscle map unavailable',
+                                textAlign: TextAlign.center,
+                                style: GymTypography.body(
+                                  fontSize: 11,
+                                  color: colors.muted,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 8),
+                            const BodyMapLegend(),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ],
@@ -342,12 +375,15 @@ class _MuscleFocusCard extends StatelessWidget {
             )
           else LayoutBuilder(
             builder: (context, constraints) {
-              final itemWidth = (constraints.maxWidth - 16) / 3;
+              final columns = constraints.maxWidth < 290 ? 2 : 3;
+              final itemWidth = (constraints.maxWidth - 8 * (columns - 1)) / columns;
               return Wrap(
                 spacing: 8,
                 runSpacing: 10,
                 children: data!.groups.map((item) {
                   final color = BodyMapVisual.colorFor(item.status);
+                  final isRest = item.status == 'rest';
+                  final labelColor = isRest ? colors.muted : color;
                   final max = data!.groups.fold<int>(
                     0, (n, group) => group.sets > n ? group.sets : n,
                   );
@@ -358,7 +394,15 @@ class _MuscleFocusCard extends StatelessWidget {
                         Container(
                           width: 7,
                           height: 7,
-                          decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: color,
+                            border: isRest
+                                ? Border.all(
+                                    color: colors.muted.withValues(alpha: .5),
+                                  )
+                                : null,
+                          ),
                         ),
                         const SizedBox(width: 5),
                         Expanded(
@@ -376,7 +420,7 @@ class _MuscleFocusCard extends StatelessWidget {
                                   ),
                                   Text(
                                     '${item.sets} sets',
-                                    style: GymTypography.display(fontSize: 8, color: color),
+                                    style: GymTypography.display(fontSize: 8, color: labelColor),
                                   ),
                                 ],
                               ),

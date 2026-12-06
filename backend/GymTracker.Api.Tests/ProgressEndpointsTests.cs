@@ -50,4 +50,132 @@ public sealed class ProgressEndpointsTests(PostgresApiFactory factory)
         using var deleted = await owner.DeleteAsync("/api/progress/photos/Front/0");
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
     }
+
+    [Fact]
+    public async Task BodyMapRequiresAuthentication()
+    {
+        using var anonymous = factory.CreateClient();
+        using var response = await anonymous.GetAsync("/api/progress/body-map/current-week");
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task BodyMapTracksNewAccountRestingThresholdsEditsDeletesAndIsolation()
+    {
+        using var owner = factory.CreateAuthenticatedClient($"bodymap-{Guid.NewGuid():N}");
+        using var other = factory.CreateAuthenticatedClient($"bodymap-other-{Guid.NewGuid():N}");
+
+        // 1. New account: no completed workouts ever -> starting state across all 6 groups.
+        var initial = await owner.GetFromJsonAsync<BodyMapResponse>("/api/progress/body-map/current-week");
+        Assert.NotNull(initial);
+        Assert.False(initial.HasWorkoutHistory);
+        Assert.Equal(6, initial.Groups.Count);
+        Assert.All(initial.Groups, group =>
+        {
+            Assert.Equal(0, group.Sets);
+            Assert.Equal("starting", group.Status);
+        });
+
+        // 2. Established account resting this week (only prior-week workout) -> rest state.
+        using var priorCreate = await owner.PostAsJsonAsync("/api/workouts", new
+        {
+            operationId = Guid.NewGuid(),
+            performedAtUtc = DateTimeOffset.UtcNow.AddDays(-10),
+            sets = new[] { new { exerciseId = "barbell-bench-press", repetitions = 8, loadKg = 60 } }
+        });
+        Assert.Equal(HttpStatusCode.Created, priorCreate.StatusCode);
+        var priorWorkout = await priorCreate.Content.ReadFromJsonAsync<WorkoutHistory>();
+        Assert.NotNull(priorWorkout);
+
+        var resting = await owner.GetFromJsonAsync<BodyMapResponse>("/api/progress/body-map/current-week");
+        Assert.NotNull(resting);
+        Assert.True(resting.HasWorkoutHistory);
+        Assert.All(resting.Groups, group =>
+        {
+            Assert.Equal(0, group.Sets);
+            Assert.Equal("rest", group.Status);
+        });
+
+        // 3. Current-week workouts across every set threshold: 0 rest, 1 & 5 low, 6 & 11 building, 12 strong.
+        var thresholdSets = new List<object>();
+        thresholdSets.Add(new { exerciseId = "conventional-deadlift", repetitions = 5, loadKg = 100 }); // Back: 1 (low)
+        for (var i = 0; i < 5; i++)
+            thresholdSets.Add(new { exerciseId = "barbell-bench-press", repetitions = 8, loadKg = 70 }); // Chest: 5 (low)
+        for (var i = 0; i < 6; i++)
+            thresholdSets.Add(new { exerciseId = "overhead-barbell-press", repetitions = 8, loadKg = 40 }); // Shoulders: 6 (building)
+        for (var i = 0; i < 11; i++)
+            thresholdSets.Add(new { exerciseId = "dumbbell-bicep-curl", repetitions = 10, loadKg = 12 }); // Arms: 11 (building)
+        for (var i = 0; i < 12; i++)
+            thresholdSets.Add(new { exerciseId = "barbell-back-squat", repetitions = 6, loadKg = 90 }); // Legs: 12 (strong)
+
+        using var weekCreate = await owner.PostAsJsonAsync("/api/workouts", new
+        {
+            operationId = Guid.NewGuid(),
+            performedAtUtc = DateTimeOffset.UtcNow,
+            sets = thresholdSets
+        });
+        Assert.Equal(HttpStatusCode.Created, weekCreate.StatusCode);
+        var weekWorkout = await weekCreate.Content.ReadFromJsonAsync<WorkoutHistory>();
+        Assert.NotNull(weekWorkout);
+
+        var active = await owner.GetFromJsonAsync<BodyMapResponse>("/api/progress/body-map/current-week");
+        Assert.NotNull(active);
+        Assert.True(active.HasWorkoutHistory);
+        Assert.Equal((1, "low"), GroupState(active, "Back"));
+        Assert.Equal((5, "low"), GroupState(active, "Chest"));
+        Assert.Equal((6, "building"), GroupState(active, "Shoulders"));
+        Assert.Equal((11, "building"), GroupState(active, "Arms"));
+        Assert.Equal((0, "rest"), GroupState(active, "Core"));
+        Assert.Equal((12, "strong"), GroupState(active, "Legs"));
+
+        // 4. Account isolation: another user never sees owner's history or weekly sets.
+        var otherMap = await other.GetFromJsonAsync<BodyMapResponse>("/api/progress/body-map/current-week");
+        Assert.NotNull(otherMap);
+        Assert.False(otherMap.HasWorkoutHistory);
+        Assert.All(otherMap.Groups, group =>
+        {
+            Assert.Equal(0, group.Sets);
+            Assert.Equal("starting", group.Status);
+        });
+
+        // 5. Editing the current-week workout updates counts and statuses immediately.
+        var editedSets = Enumerable.Range(0, 12)
+            .Select(_ => (object)new { exerciseId = "barbell-bench-press", repetitions = 8, loadKg = 75 })
+            .ToList();
+        using var edited = await owner.PutAsJsonAsync($"/api/workouts/{weekWorkout.Id}", new
+        {
+            operationId = Guid.NewGuid(),
+            performedAtUtc = DateTimeOffset.UtcNow,
+            sets = editedSets
+        });
+        Assert.Equal(HttpStatusCode.OK, edited.StatusCode);
+
+        var afterEdit = await owner.GetFromJsonAsync<BodyMapResponse>("/api/progress/body-map/current-week");
+        Assert.NotNull(afterEdit);
+        Assert.True(afterEdit.HasWorkoutHistory);
+        Assert.Equal((12, "strong"), GroupState(afterEdit, "Chest"));
+        Assert.Equal((0, "rest"), GroupState(afterEdit, "Back"));
+        Assert.Equal((0, "rest"), GroupState(afterEdit, "Legs"));
+
+        // 6. Deleting current-week workout returns established user to rest; deleting all workouts returns to starting.
+        using var deleteWeek = await owner.DeleteAsync($"/api/workouts/{weekWorkout.Id}");
+        Assert.Equal(HttpStatusCode.NoContent, deleteWeek.StatusCode);
+        var afterDeleteWeek = await owner.GetFromJsonAsync<BodyMapResponse>("/api/progress/body-map/current-week");
+        Assert.NotNull(afterDeleteWeek);
+        Assert.True(afterDeleteWeek.HasWorkoutHistory);
+        Assert.All(afterDeleteWeek.Groups, group => Assert.Equal("rest", group.Status));
+
+        using var deletePrior = await owner.DeleteAsync($"/api/workouts/{priorWorkout.Id}");
+        Assert.Equal(HttpStatusCode.NoContent, deletePrior.StatusCode);
+        var afterDeleteAll = await owner.GetFromJsonAsync<BodyMapResponse>("/api/progress/body-map/current-week");
+        Assert.NotNull(afterDeleteAll);
+        Assert.False(afterDeleteAll.HasWorkoutHistory);
+        Assert.All(afterDeleteAll.Groups, group => Assert.Equal("starting", group.Status));
+    }
+
+    private static (int Sets, string Status) GroupState(BodyMapResponse response, string label)
+    {
+        var group = response.Groups.Single(x => x.Label == label);
+        return (group.Sets, group.Status);
+    }
 }
