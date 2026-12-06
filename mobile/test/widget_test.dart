@@ -6,6 +6,8 @@ import 'support/test_harness.dart';
 void main() {
   Future<void> signIn(WidgetTester tester) async {
     await tester.pumpWidget(buildTestApp());
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const ValueKey('entry-sign-in')));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('auth-email')),
@@ -54,9 +56,9 @@ void main() {
     expect(find.text('Sign out?'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.byKey(const ValueKey('auth-screen')), findsOneWidget);
-    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.byKey(const ValueKey('entry-screen')), findsOneWidget);
+    expect(find.text('CREATE ACCOUNT'), findsOneWidget);
   });
 }

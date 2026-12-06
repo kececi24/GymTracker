@@ -1,24 +1,47 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gymtracker/features/auth/widgets/animated_gym_tracker_brand.dart';
 
 import 'support/test_harness.dart';
 
 void main() {
   Future<void> pumpApp(WidgetTester tester) async {
     await tester.pumpWidget(buildTestApp());
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+
+  Future<void> openSignIn(WidgetTester tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.byKey(const ValueKey('entry-sign-in')));
     await tester.pumpAndSettle();
   }
 
-  testWidgets('starts on the authentication screen', (tester) async {
+  testWidgets('starts on the opening entry screen', (tester) async {
     await pumpApp(tester);
 
+    expect(find.byKey(const ValueKey('entry-screen')), findsOneWidget);
+    expect(find.byType(AnimatedGymTrackerBrand), findsOneWidget);
+    expect(find.text('TRAIN · TRACK · TRANSFORM'), findsOneWidget);
+    expect(find.text('CREATE ACCOUNT'), findsOneWidget);
+    expect(find.text('Already have an account? Sign in'), findsOneWidget);
+  });
+
+  testWidgets('opens registration mode from Create Account', (tester) async {
+    await pumpApp(tester);
+
+    await tester.tap(find.byKey(const ValueKey('entry-create-account')));
+    await tester.pumpAndSettle();
+
     expect(find.byKey(const ValueKey('auth-screen')), findsOneWidget);
-    expect(find.text('Welcome back'), findsOneWidget);
-    expect(find.text('Plan, log, and review your training.'), findsOneWidget);
+    expect(find.text('Create your account'), findsOneWidget);
+    expect(find.byKey(const ValueKey('auth-display-name')), findsOneWidget);
   });
 
   testWidgets('validates the sign-in form', (tester) async {
-    await pumpApp(tester);
+    await openSignIn(tester);
+
+    expect(find.byKey(const ValueKey('auth-screen')), findsOneWidget);
+    expect(find.text('Welcome back'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('auth-submit')));
     await tester.pump();
@@ -28,7 +51,7 @@ void main() {
   });
 
   testWidgets('switches to registration mode', (tester) async {
-    await pumpApp(tester);
+    await openSignIn(tester);
 
     final toggle = find.byKey(const ValueKey('auth-toggle-mode'));
     await tester.ensureVisible(toggle);
@@ -41,7 +64,7 @@ void main() {
   });
 
   testWidgets('signs in and opens the navigation shell', (tester) async {
-    await pumpApp(tester);
+    await openSignIn(tester);
 
     await tester.enterText(
       find.byKey(const ValueKey('auth-email')),
@@ -60,7 +83,7 @@ void main() {
   });
 
   testWidgets('signs in with Google', (tester) async {
-    await pumpApp(tester);
+    await openSignIn(tester);
 
     final googleButton = find.byKey(const ValueKey('auth-google'));
     await tester.ensureVisible(googleButton);

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/auth/auth_controller.dart';
-import '../features/auth/auth_screen.dart';
+import '../features/auth/entry_screen.dart';
 import '../features/shell/app_shell.dart';
 import '../core/theme/gym_theme.dart';
 import 'startup_screen.dart';
@@ -29,7 +29,8 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp> {
         themeMode: _themeMode,
         onThemeChanged: (value) => setState(() => _themeMode = value),
       ),
-      AuthStatus.signedOut || AuthStatus.authenticating => const AuthScreen(),
+      AuthStatus.signedOut || AuthStatus.authenticating =>
+        const AuthEntryFlow(key: ValueKey('auth-entry-flow')),
     };
 
     return MaterialApp(

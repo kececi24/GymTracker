@@ -4,7 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'auth_controller.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
-  const AuthScreen({super.key});
+  const AuthScreen({
+    this.initialRegistering = false,
+    this.onBackToEntry,
+    super.key,
+  });
+
+  final bool initialRegistering;
+  final VoidCallback? onBackToEntry;
 
   @override
   ConsumerState<AuthScreen> createState() => _AuthScreenState();
@@ -16,7 +23,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
-  bool _isRegistering = false;
+  late bool _isRegistering = widget.initialRegistering;
   bool _obscurePassword = true;
 
   @override
@@ -113,6 +120,18 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        if (widget.onBackToEntry != null)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: IconButton(
+                              key: const ValueKey('auth-back-to-entry'),
+                              onPressed: authState.isBusy
+                                  ? null
+                                  : widget.onBackToEntry,
+                              tooltip: 'Back',
+                              icon: const Icon(Icons.chevron_left),
+                            ),
+                          ),
                         _BrandHeader(theme: theme),
                         const SizedBox(height: 28),
                         Card(
