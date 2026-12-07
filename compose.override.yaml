@@ -1,0 +1,9 @@
+services:
+  api:
+    environment:
+      Ai__ApiKey: "${GEMINI_API_KEY:-}"
+      Ai__ModelId: "gemini-3.5-flash-lite"
+      Ai__Enabled: "true"
+      Ai__UseStub: "false"
+      FirebaseAuth__ProjectId: "gymtracker-dd0d6"
+      FirebaseAuth__AllowDevelopmentTokens: "false"
