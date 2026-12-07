@@ -1,7 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/theme/gym_theme.dart';
+import '../../core/theme/gym_typography.dart';
 import 'auth_controller.dart';
+import 'widgets/auth_widgets.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
   const AuthScreen({
@@ -99,269 +104,217 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final colors = context.gym;
+    final colorScheme = Theme.of(context).colorScheme;
     final authState = ref.watch(authControllerProvider);
+    final hostSize = MediaQuery.sizeOf(context);
+    final frameWidth = math.min(hostSize.width, 520.0);
+    final frameHeight = math.min(hostSize.height, 980.0);
+    final s = math
+        .min(frameWidth / 390.0, frameHeight / 844.0)
+        .clamp(0.75, 1.15);
 
     return Scaffold(
       key: const ValueKey('auth-screen'),
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+      backgroundColor: colors.background,
+      body: AuthBackdrop(
+        scale: s,
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: EdgeInsets.fromLTRB(28 * s, 20 * s, 28 * s, 28 * s),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  minHeight: constraints.maxHeight - 64,
+                  minHeight: math.max(0, constraints.maxHeight - 48 * s),
                 ),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 440),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (widget.onBackToEntry != null)
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: IconButton(
-                              key: const ValueKey('auth-back-to-entry'),
-                              onPressed: authState.isBusy
-                                  ? null
-                                  : widget.onBackToEntry,
-                              tooltip: 'Back',
-                              icon: const Icon(Icons.chevron_left),
+                    child: Form(
+                      key: _formKey,
+                      child: AutofillGroup(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _BrandHeader(
+                              scale: s,
+                              onBackToEntry: widget.onBackToEntry,
+                              isBusy: authState.isBusy,
                             ),
-                          ),
-                        _BrandHeader(theme: theme),
-                        const SizedBox(height: 28),
-                        Card(
-                          child: Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Form(
-                              key: _formKey,
-                              child: AutofillGroup(
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
+                            SizedBox(height: 22 * s),
+                            Text(
+                              _isRegistering
+                                  ? 'Create your account'
+                                  : 'Welcome back',
+                              style: GymTypography.display(
+                                color: colors.text,
+                                fontSize: 34 * s,
+                                fontWeight: FontWeight.w700,
+                                height: 1.05,
+                                letterSpacing: -.7 * s,
+                              ),
+                            ),
+                            SizedBox(height: 8 * s),
+                            Text(
+                              _isRegistering
+                                  ? 'Set up your private training space.'
+                                  : 'Sign in to continue your training.',
+                              style: GymTypography.body(
+                                color: colors.muted,
+                                fontSize: 14 * s,
+                                height: 1.55,
+                              ),
+                            ),
+                            SizedBox(height: 20 * s),
+                            if (_isRegistering) ...[
+                              AuthField(
+                                fieldKey: const ValueKey('auth-display-name'),
+                                label: 'Display name',
+                                icon: Icons.person_outline,
+                                controller: _nameController,
+                                textCapitalization: TextCapitalization.words,
+                                textInputAction: TextInputAction.next,
+                                autofillHints: const [AutofillHints.name],
+                                validator: _validateName,
+                                scale: s,
+                              ),
+                              SizedBox(height: 15 * s),
+                            ],
+                            AuthField(
+                              fieldKey: const ValueKey('auth-email'),
+                              label: 'Email',
+                              hint: 'you@example.com',
+                              icon: Icons.mail_outline,
+                              controller: _emailController,
+                              keyboardType: TextInputType.emailAddress,
+                              textInputAction: TextInputAction.next,
+                              autocorrect: false,
+                              autofillHints: const [AutofillHints.email],
+                              validator: _validateEmail,
+                              scale: s,
+                            ),
+                            SizedBox(height: 15 * s),
+                            AuthField(
+                              fieldKey: const ValueKey('auth-password'),
+                              label: 'Password',
+                              hint: _isRegistering
+                                  ? 'Create a password'
+                                  : 'Enter your password',
+                              icon: Icons.lock_outline,
+                              controller: _passwordController,
+                              obscureText: _obscurePassword,
+                              textInputAction: TextInputAction.done,
+                              autofillHints: [
+                                _isRegistering
+                                    ? AutofillHints.newPassword
+                                    : AutofillHints.password,
+                              ],
+                              onFieldSubmitted: (_) {
+                                if (!authState.isBusy) {
+                                  _submit();
+                                }
+                              },
+                              validator: _validatePassword,
+                              scale: s,
+                              suffix: IconButton(
+                                tooltip: _obscurePassword
+                                    ? 'Show password'
+                                    : 'Hide password',
+                                onPressed: () {
+                                  setState(() {
+                                    _obscurePassword = !_obscurePassword;
+                                  });
+                                },
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                ),
+                              ),
+                            ),
+                            if (authState.errorMessage != null) ...[
+                              SizedBox(height: 14 * s),
+                              Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 14 * s,
+                                  vertical: 12 * s,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: colorScheme.error.withValues(
+                                    alpha: .1,
+                                  ),
+                                  borderRadius: BorderRadius.circular(14 * s),
+                                  border: Border.all(
+                                    color: colorScheme.error.withValues(
+                                      alpha: .35,
+                                    ),
+                                  ),
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      _isRegistering
-                                          ? 'Create your account'
-                                          : 'Welcome back',
-                                      style: theme.textTheme.titleLarge
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w700,
-                                          ),
+                                    Icon(
+                                      Icons.error_outline,
+                                      size: 18 * s,
+                                      color: colorScheme.error,
                                     ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      _isRegistering
-                                          ? 'Set up your private training space.'
-                                          : 'Sign in to continue your training.',
-                                      style: theme.textTheme.bodyMedium
-                                          ?.copyWith(
-                                            color: colorScheme.onSurfaceVariant,
-                                          ),
-                                    ),
-                                    const SizedBox(height: 20),
-                                    if (_isRegistering) ...[
-                                      TextFormField(
-                                        key: const ValueKey(
-                                          'auth-display-name',
-                                        ),
-                                        controller: _nameController,
-                                        textCapitalization:
-                                            TextCapitalization.words,
-                                        textInputAction: TextInputAction.next,
-                                        autofillHints: const [
-                                          AutofillHints.name,
-                                        ],
-                                        decoration: const InputDecoration(
-                                          labelText: 'Display name',
-                                          prefixIcon: Icon(
-                                            Icons.person_outline,
-                                          ),
-                                        ),
-                                        validator: _validateName,
-                                      ),
-                                      const SizedBox(height: 12),
-                                    ],
-                                    TextFormField(
-                                      key: const ValueKey('auth-email'),
-                                      controller: _emailController,
-                                      keyboardType: TextInputType.emailAddress,
-                                      textInputAction: TextInputAction.next,
-                                      autocorrect: false,
-                                      autofillHints: const [
-                                        AutofillHints.email,
-                                      ],
-                                      decoration: const InputDecoration(
-                                        labelText: 'Email',
-                                        prefixIcon: Icon(Icons.mail_outline),
-                                      ),
-                                      validator: _validateEmail,
-                                    ),
-                                    const SizedBox(height: 12),
-                                    TextFormField(
-                                      key: const ValueKey('auth-password'),
-                                      controller: _passwordController,
-                                      obscureText: _obscurePassword,
-                                      textInputAction: TextInputAction.done,
-                                      autofillHints: [
-                                        _isRegistering
-                                            ? AutofillHints.newPassword
-                                            : AutofillHints.password,
-                                      ],
-                                      onFieldSubmitted: (_) {
-                                        if (!authState.isBusy) {
-                                          _submit();
-                                        }
-                                      },
-                                      decoration: InputDecoration(
-                                        labelText: 'Password',
-                                        prefixIcon: const Icon(
-                                          Icons.lock_outline,
-                                        ),
-                                        suffixIcon: IconButton(
-                                          tooltip: _obscurePassword
-                                              ? 'Show password'
-                                              : 'Hide password',
-                                          onPressed: () {
-                                            setState(() {
-                                              _obscurePassword =
-                                                  !_obscurePassword;
-                                            });
-                                          },
-                                          icon: Icon(
-                                            _obscurePassword
-                                                ? Icons.visibility_outlined
-                                                : Icons.visibility_off_outlined,
-                                          ),
+                                    SizedBox(width: 8 * s),
+                                    Expanded(
+                                      child: Text(
+                                        authState.errorMessage!,
+                                        style: GymTypography.body(
+                                          color: colorScheme.error,
+                                          fontSize: 12.5 * s,
+                                          height: 1.4,
                                         ),
                                       ),
-                                      validator: _validatePassword,
-                                    ),
-                                    if (authState.errorMessage != null) ...[
-                                      const SizedBox(height: 12),
-                                      Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Icon(
-                                            Icons.error_outline,
-                                            size: 18,
-                                            color: colorScheme.error,
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Expanded(
-                                            child: Text(
-                                              authState.errorMessage!,
-                                              style: theme.textTheme.bodySmall
-                                                  ?.copyWith(
-                                                    color: colorScheme.error,
-                                                  ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                    const SizedBox(height: 20),
-                                    FilledButton(
-                                      key: const ValueKey('auth-submit'),
-                                      onPressed: authState.isBusy
-                                          ? null
-                                          : _submit,
-                                      style: FilledButton.styleFrom(
-                                        minimumSize: const Size.fromHeight(52),
-                                      ),
-                                      child: authState.isBusy
-                                          ? const SizedBox(
-                                              width: 20,
-                                              height: 20,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2.5,
-                                              ),
-                                            )
-                                          : Text(
-                                              _isRegistering
-                                                  ? 'Create account'
-                                                  : 'Sign in',
-                                            ),
-                                    ),
-                                    const SizedBox(height: 18),
-                                    Row(
-                                      children: [
-                                        const Expanded(child: Divider()),
-                                        Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 12,
-                                          ),
-                                          child: Text(
-                                            'or',
-                                            style: theme.textTheme.bodySmall
-                                                ?.copyWith(
-                                                  color: colorScheme
-                                                      .onSurfaceVariant,
-                                                ),
-                                          ),
-                                        ),
-                                        const Expanded(child: Divider()),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 18),
-                                    OutlinedButton.icon(
-                                      key: const ValueKey('auth-google'),
-                                      onPressed: authState.isBusy
-                                          ? null
-                                          : _signInWithGoogle,
-                                      style: OutlinedButton.styleFrom(
-                                        minimumSize: const Size.fromHeight(52),
-                                      ),
-                                      icon: Text(
-                                        'G',
-                                        style: theme.textTheme.titleMedium
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.w800,
-                                              color: colorScheme.primary,
-                                            ),
-                                      ),
-                                      label: const Text('Continue with Google'),
                                     ),
                                   ],
                                 ),
                               ),
+                            ],
+                            SizedBox(height: 20 * s),
+                            AuthPrimaryButton(
+                              buttonKey: const ValueKey('auth-submit'),
+                              label: _isRegistering
+                                  ? 'Create account'
+                                  : 'Sign in',
+                              isLoading: authState.isBusy,
+                              onPressed: authState.isBusy ? null : _submit,
+                              scale: s,
                             ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              _isRegistering
+                            AuthDivider(label: 'or', scale: s),
+                            AuthSecondaryButton.google(
+                              buttonKey: const ValueKey('auth-google'),
+                              label: 'Continue with Google',
+                              onPressed: authState.isBusy
+                                  ? null
+                                  : _signInWithGoogle,
+                              scale: s,
+                            ),
+                            SizedBox(height: 8 * s),
+                            AuthFooterLink(
+                              buttonKey: const ValueKey('auth-toggle-mode'),
+                              prefix: _isRegistering
                                   ? 'Already have an account?'
                                   : 'New to GymTracker?',
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            TextButton(
-                              key: const ValueKey('auth-toggle-mode'),
+                              action: _isRegistering
+                                  ? 'Sign in'
+                                  : 'Create account',
                               onPressed: authState.isBusy ? null : _toggleMode,
-                              child: Text(
-                                _isRegistering ? 'Sign in' : 'Create account',
-                              ),
+                              scale: s,
                             ),
                           ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            );
-          },
+            ),
+          ),
         ),
       ),
     );
@@ -369,47 +322,64 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 }
 
 class _BrandHeader extends StatelessWidget {
-  const _BrandHeader({required this.theme});
+  const _BrandHeader({
+    required this.scale,
+    required this.isBusy,
+    this.onBackToEntry,
+  });
 
-  final ThemeData theme;
+  final double scale;
+  final bool isBusy;
+  final VoidCallback? onBackToEntry;
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = theme.colorScheme;
+    final colors = context.gym;
 
     return Column(
       children: [
-        Container(
-          width: 68,
-          height: 68,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [colorScheme.primary, colorScheme.tertiary],
-            ),
-          ),
-          child: Icon(
-            Icons.fitness_center_rounded,
-            size: 34,
-            color: colorScheme.onPrimary,
-          ),
+        Stack(
+          alignment: Alignment.center,
+          children: [
+            if (onBackToEntry != null)
+              Align(
+                alignment: Alignment.topLeft,
+                child: IconButton(
+                  key: const ValueKey('auth-back-to-entry'),
+                  onPressed: isBusy ? null : onBackToEntry,
+                  tooltip: 'Back',
+                  style: IconButton.styleFrom(
+                    backgroundColor: colors.card,
+                    foregroundColor: colors.text,
+                    disabledForegroundColor: colors.muted,
+                    side: BorderSide(color: colors.hairline),
+                    fixedSize: Size.square(40 * scale),
+                    padding: EdgeInsets.zero,
+                  ),
+                  icon: Icon(Icons.chevron_left, size: 22 * scale),
+                ),
+              ),
+            AuthBrandMark(scale: scale),
+          ],
         ),
-        const SizedBox(height: 16),
+        SizedBox(height: 14 * scale),
         Text(
           'GymTracker',
-          style: theme.textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.5,
+          style: GymTypography.display(
+            color: colors.accent,
+            fontSize: 13 * scale,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 2.9 * scale,
           ),
         ),
-        const SizedBox(height: 6),
+        SizedBox(height: 4 * scale),
         Text(
           'Plan, log, and review your training.',
           textAlign: TextAlign.center,
-          style: theme.textTheme.bodyLarge?.copyWith(
-            color: colorScheme.onSurfaceVariant,
+          style: GymTypography.body(
+            color: colors.muted,
+            fontSize: 13 * scale,
+            height: 1.45,
           ),
         ),
       ],
