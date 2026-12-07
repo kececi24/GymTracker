@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/notifications/device_push_service.dart';
 import '../../core/storage/local_workout_repository.dart';
 import 'auth_repository.dart';
 
@@ -28,12 +31,18 @@ class AuthState {
 }
 
 class AuthController extends Notifier<AuthState> {
+  String? _lastSyncedUid;
+
   @override
   AuthState build() {
     final repository = ref.watch(authRepositoryProvider);
     final subscription = repository.authStateChanges().listen(
-      (user) => state = _stateFor(user),
+      (user) {
+        state = _stateFor(user);
+        _handlePushSync(user);
+      },
       onError: (Object error, StackTrace stackTrace) {
+        _lastSyncedUid = null;
         state = const AuthState(
           errorMessage: 'Could not restore your session. Please sign in again.',
         );
@@ -42,6 +51,18 @@ class AuthController extends Notifier<AuthState> {
 
     ref.onDispose(subscription.cancel);
     return const AuthState(status: AuthStatus.unknown);
+  }
+
+  void _handlePushSync(AuthUser? user) {
+    if (user == null) {
+      _lastSyncedUid = null;
+      return;
+    }
+    if (_lastSyncedUid == user.uid) {
+      return;
+    }
+    _lastSyncedUid = user.uid;
+    unawaited(ref.read(devicePushServiceProvider).syncIfAuthorized());
   }
 
   Future<bool> signIn({required String email, required String password}) {
@@ -77,10 +98,12 @@ class AuthController extends Notifier<AuthState> {
     try {
       final uid =
           previous.uid ?? ref.read(authRepositoryProvider).currentUser?.uid;
+      await ref.read(devicePushServiceProvider).unregisterOnSignOut();
       if (uid != null) {
         await ref.read(localWorkoutRepositoryProvider).clearAccountData(uid);
       }
       await ref.read(authRepositoryProvider).signOut();
+      _lastSyncedUid = null;
       state = const AuthState();
       return true;
     } catch (_) {
@@ -101,6 +124,7 @@ class AuthController extends Notifier<AuthState> {
     try {
       final user = await action();
       state = _stateFor(user);
+      _handlePushSync(user);
       return true;
     } on AuthCancelled {
       state = const AuthState();

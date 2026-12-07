@@ -1095,7 +1095,6 @@ namespace GymTracker.Api.Data.Migrations
                 {
                     b.HasOne("GymTracker.Api.Data.UserAccount", null)
                         .WithMany().HasForeignKey("OwnerUid").OnDelete(DeleteBehavior.Cascade).IsRequired();
-                    b.Navigation("Messages");
                 });
 
             modelBuilder.Entity("GymTracker.Api.Data.CoachMessage", b =>
@@ -1256,6 +1255,11 @@ namespace GymTracker.Api.Data.Migrations
                         .HasForeignKey("OwnerUid")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("GymTracker.Api.Data.CoachConversation", b =>
+                {
+                    b.Navigation("Messages");
                 });
 
             modelBuilder.Entity("GymTracker.Api.Data.ProgramTemplate", b =>

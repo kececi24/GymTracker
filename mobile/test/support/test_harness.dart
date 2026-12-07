@@ -1,7 +1,9 @@
 import 'package:drift/native.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gymtracker/app/app.dart';
+import 'package:gymtracker/core/notifications/device_push_service.dart';
 import 'package:gymtracker/core/storage/local_workout_repository.dart';
 import 'package:gymtracker/core/storage/workout_database.dart';
 import 'package:gymtracker/features/auth/auth_repository.dart';
@@ -12,11 +14,7 @@ import 'package:dio/dio.dart';
 import 'package:gymtracker/features/workouts/workout_repository.dart';
 
 class FakeWorkoutRepository extends WorkoutRepository {
-  FakeWorkoutRepository()
-    : super(
-        Dio(),
-        LocalWorkoutRepository(WorkoutDatabase(NativeDatabase.memory())),
-      );
+  FakeWorkoutRepository(LocalWorkoutRepository local) : super(Dio(), local);
 
   @override
   Future<List<Map<String, dynamic>>> exercises() async => [
@@ -115,8 +113,9 @@ class FakeProgressRepository extends ProgressRepository {
 
   @override
   Future<HomeSummaryData> homeSummary() async {
-    if (failSummary || failBodyMap)
+    if (failSummary || failBodyMap) {
       throw StateError('Home summary unavailable');
+    }
     if (_customSummary != null) return _customSummary!;
     return HomeSummaryData(
       bodyMap: bodyMap,
@@ -231,6 +230,28 @@ class FakePlanRepository extends PlanRepository {
   ) async => scheduledSessions;
 }
 
+class FakeDevicePushGateway implements DevicePushGateway {
+  @override
+  Future<bool> isSupported() async => false;
+
+  @override
+  Future<AuthorizationStatus> getAuthorizationStatus() async =>
+      AuthorizationStatus.notDetermined;
+
+  @override
+  Future<AuthorizationStatus> requestPermission() async =>
+      AuthorizationStatus.denied;
+
+  @override
+  Stream<String> get onRegistered => const Stream<String>.empty();
+
+  @override
+  Future<void> register() async {}
+
+  @override
+  Future<void> unregister() async {}
+}
+
 class FakeAuthRepository implements AuthRepository {
   AuthUser? _currentUser;
 
@@ -287,6 +308,13 @@ class FakeAuthRepository implements AuthRepository {
   }
 }
 
+dynamic inMemoryWorkoutDatabaseOverride() =>
+    workoutDatabaseProvider.overrideWith((ref) {
+      final database = WorkoutDatabase(NativeDatabase.memory());
+      ref.onDispose(database.close);
+      return database;
+    });
+
 Widget buildTestApp({
   AuthRepository? repository,
   ProgressRepository? progressRepository,
@@ -307,12 +335,18 @@ Widget buildTestApp({
       planRepositoryProvider.overrideWithValue(
         planRepository ?? FakePlanRepository(),
       ),
-      workoutRepositoryProvider.overrideWithValue(FakeWorkoutRepository()),
-      workoutDatabaseProvider.overrideWith((ref) {
-        final database = WorkoutDatabase(NativeDatabase.memory());
-        ref.onDispose(database.close);
-        return database;
-      }),
+      deviceIdStoreProvider.overrideWithValue(
+        DeviceIdStore(
+          readPersisted: () async => null,
+          writePersisted: (_) async {},
+        ),
+      ),
+      devicePushGatewayProvider.overrideWithValue(FakeDevicePushGateway()),
+      inMemoryWorkoutDatabaseOverride(),
+      workoutRepositoryProvider.overrideWith(
+        (ref) =>
+            FakeWorkoutRepository(ref.watch(localWorkoutRepositoryProvider)),
+      ),
     ],
     child: const GymTrackerApp(),
   );

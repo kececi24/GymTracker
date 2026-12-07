@@ -349,7 +349,7 @@ Workout responses expose `id`, `performedAtUtc`, `programVersionId`, and `sets`.
 
 Schedule requests accept `localStart` and optional `programVersionId` and `reminderLeadMinutes` (0–1440, default 30). The program version must belong to the caller. Responses include those fields and `completedWorkoutId`. A workout create request can include `scheduledSessionId` to link a completed workout to an active session with the same program version. Reminders require FCM service-account JSON in `Fcm__ServiceAccountJson`; the dispatcher checks cancellation and completion immediately before sending. A lead time of zero disables reminders.
 
-`POST /api/devices/tokens` registers `{ "token": "..." }` for the caller; `DELETE /api/devices/tokens` removes it. The mobile Plan screen requests notification permission when a reminder is selected. Keep Firebase service-account credentials out of source control.
+`PUT /api/devices/{deviceId}` registers or refreshes `{ "token": "...", "platform": "android" }` for the caller using a persistent per-install UUID; `DELETE /api/devices/{deviceId}` removes an owned device registration with no request body. The mobile Plan screen requests notification permission when a reminder is selected, refreshes authorized devices on app launch and token rotation, and performs a best-effort unregister on sign-out. The reminder service automatically prunes tokens rejected by FCM (`UNREGISTERED` / `INVALID_ARGUMENT`) and expires stale registrations older than 60 days. Keep Firebase service-account credentials out of source control.
 `GET /api/devices/reminders/available` reports whether FCM credentials are configured.
 
 ## Workout coach

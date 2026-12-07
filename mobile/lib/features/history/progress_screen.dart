@@ -520,11 +520,12 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
       closeDetail();
       await refresh();
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => _historyNotice =
               'Could not delete workout. Retry when connected.',
         );
+      }
     }
   }
 
@@ -646,8 +647,9 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
                                   'sets': sets,
                                 },
                               );
-                              if (sheetContext.mounted)
+                              if (sheetContext.mounted) {
                                 Navigator.pop(sheetContext);
+                              }
                               closeDetail();
                               await refresh();
                             },
@@ -661,11 +663,12 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
         ),
       );
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(
           () =>
               _historyNotice = 'Could not edit workout. Retry when connected.',
         );
+      }
     }
   }
 }

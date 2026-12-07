@@ -38,16 +38,18 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
   Future<void> _load() async {
     try {
       final profile = await ref.read(profileRepositoryProvider).load();
-      if (mounted)
+      if (mounted) {
         setState(() {
           _profile = profile;
           _notice = null;
         });
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => _notice = 'Account details are unavailable. Tap to retry.',
         );
+      }
     }
     try {
       final progress = await ref.read(progressRepositoryProvider).load();
@@ -61,13 +63,14 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
     }
     try {
       final exercises = await ref.read(workoutRepositoryProvider).exercises();
-      if (mounted)
+      if (mounted) {
         setState(
           () => _exerciseNames = {
             for (final exercise in exercises)
               exercise['id'] as String: exercise['name'] as String,
           },
         );
+      }
     } catch (_) {
       /* Record IDs remain readable without the catalogue. */
     }
@@ -611,11 +614,12 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
                                   });
                               if (!sheetContext.mounted) return;
                               Navigator.pop(sheetContext);
-                              if (mounted)
+                              if (mounted) {
                                 setState(() {
                                   _profile = saved;
                                   _notice = null;
                                 });
+                              }
                             } catch (_) {
                               update(() {
                                 saving = false;

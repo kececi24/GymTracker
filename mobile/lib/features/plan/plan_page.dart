@@ -1,6 +1,3 @@
-import 'dart:async';
-
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -28,26 +25,11 @@ class PlanPageState extends ConsumerState<PlanPage> {
   bool _calendar = false;
   String? _error;
   String _timezone = 'UTC';
-  StreamSubscription<String>? _tokenSubscription;
 
   @override
   void initState() {
     super.initState();
-    _tokenSubscription = FirebaseMessaging.instance.onRegistered.listen((
-      token,
-    ) {
-      ref
-          .read(planRepositoryProvider)
-          .registerToken(token)
-          .catchError((Object _) {});
-    });
     _reload();
-  }
-
-  @override
-  void dispose() {
-    _tokenSubscription?.cancel();
-    super.dispose();
   }
 
   Future<void> _reload() async {
@@ -87,11 +69,12 @@ class PlanPageState extends ConsumerState<PlanPage> {
         _loading = false;
       });
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _error = 'Could not load your plan.';
           _loading = false;
         });
+      }
     }
   }
 
@@ -241,7 +224,7 @@ class PlanPageState extends ConsumerState<PlanPage> {
       _selected = DateUtils.dateOnly(local);
       await _reload();
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
@@ -249,6 +232,7 @@ class PlanPageState extends ConsumerState<PlanPage> {
             ),
           ),
         );
+      }
     }
   }
 
@@ -269,10 +253,11 @@ class PlanPageState extends ConsumerState<PlanPage> {
         session['id'] as String,
       );
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Could not open program.')),
         );
+      }
     }
   }
 

@@ -6,6 +6,8 @@ import 'package:gymtracker/core/theme/gym_theme.dart';
 import 'package:gymtracker/features/history/progress_repository.dart';
 import 'package:gymtracker/features/history/progress_screen.dart';
 
+import 'support/test_harness.dart';
+
 class LoadedProgressRepository extends ProgressRepository {
   LoadedProgressRepository() : super(Dio());
   @override
@@ -64,7 +66,10 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [progressRepositoryProvider.overrideWithValue(repository)],
+        overrides: [
+          progressRepositoryProvider.overrideWithValue(repository),
+          inMemoryWorkoutDatabaseOverride(),
+        ],
         child: MaterialApp(
           theme: buildGymTheme(Brightness.dark),
           home: const Scaffold(body: ProgressScreen()),

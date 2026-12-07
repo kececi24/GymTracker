@@ -112,6 +112,11 @@ public sealed class FcmReminderService(
 
     private async Task PruneStaleTokensIfDueAsync(CancellationToken token)
     {
+        if (string.IsNullOrWhiteSpace(configuration.GetConnectionString("GymTracker")))
+        {
+            return;
+        }
+
         var now = clock.GetUtcNow();
         if (_lastStalePruneAtUtc is not null && now - _lastStalePruneAtUtc.Value < StaleTokenPruneInterval)
         {

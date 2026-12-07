@@ -286,12 +286,15 @@ class HomePageState extends ConsumerState<HomePage> {
       });
       if (next != null) refresh();
     });
-    final authName = ref.watch(authControllerProvider).displayName;
+    final auth = ref.watch(authControllerProvider);
     final name =
-        (_profileName?.trim().isNotEmpty == true ? _profileName : authName)
+        (_profileName?.trim().isNotEmpty == true
+                ? _profileName
+                : auth.displayName)
             ?.trim();
     return Scaffold(
       body: HomeTab(
+        key: ValueKey(auth.uid),
         onOpenMuscleMap: _openMuscleMap,
         displayName: name?.isNotEmpty == true ? name! : 'Athlete',
         motivation: _motivation,

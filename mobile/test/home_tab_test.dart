@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:gymtracker/core/storage/local_workout_repository.dart';
 import 'package:gymtracker/core/theme/gym_theme.dart';
 import 'package:gymtracker/core/widgets/muscle_map.dart';
 import 'package:gymtracker/features/auth/auth_repository.dart';
@@ -504,8 +505,11 @@ void main() {
             authRepositoryProvider.overrideWithValue(authRepo),
             progressRepositoryProvider.overrideWithValue(progressRepo),
             profileRepositoryProvider.overrideWithValue(profileRepo),
-            workoutRepositoryProvider.overrideWithValue(
-              FakeWorkoutRepository(),
+            inMemoryWorkoutDatabaseOverride(),
+            workoutRepositoryProvider.overrideWith(
+              (ref) => FakeWorkoutRepository(
+                ref.watch(localWorkoutRepositoryProvider),
+              ),
             ),
           ],
           child: MaterialApp(

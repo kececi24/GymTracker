@@ -21,6 +21,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> scrollProfileTo(WidgetTester tester, Finder target) async {
+    final profileScrollable = find.descendant(
+      of: find.byKey(const Key('profile-screen')),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(target, 300, scrollable: profileScrollable);
+  }
+
   testWidgets('bottom navigation switches between primary pages', (
     tester,
   ) async {
@@ -36,6 +44,7 @@ void main() {
 
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
+    await scrollProfileTo(tester, find.text('ahmet@example.com'));
     expect(find.text('ahmet@example.com'), findsOneWidget);
 
     await tester.tap(find.text('Home'));
@@ -50,12 +59,15 @@ void main() {
 
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('profile-sign-out')));
+    final signOutCard = find.byKey(const ValueKey('profile-sign-out'));
+    await scrollProfileTo(tester, signOutCard);
+    await tester.tap(signOutCard);
     await tester.pumpAndSettle();
 
     expect(find.text('Sign out?'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.byKey(const ValueKey('entry-screen')), findsOneWidget);

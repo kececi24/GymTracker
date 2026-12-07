@@ -96,8 +96,9 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
             '/api/coach/conversations/status',
             options: Options(headers: {'Authorization': 'Bearer $token'}),
           );
-      if (mounted)
+      if (mounted) {
         setState(() => _coachAvailable = response.data?['available'] == true);
+      }
     } catch (_) {
       if (mounted) setState(() => _coachAvailable = false);
     }
@@ -106,12 +107,13 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
   Future<void> _load() async {
     try {
       final drafts = await _repo.drafts();
-      if (drafts.isNotEmpty && mounted)
+      if (drafts.isNotEmpty && mounted) {
         _restore(
           drafts.first.payload,
           drafts.first.draftId,
           drafts.first.workoutId,
         );
+      }
     } catch (_) {
       /* API data can still load without a local draft. */
     }
@@ -153,11 +155,12 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
       });
       unawaited(_repo.sync());
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _loading = false;
           _notice = 'Could not load programs. Retry when connected.';
         });
+      }
     }
   }
 
@@ -402,7 +405,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                             loadKg: (item['targetLoadKg'] as num?)?.toDouble(),
                           ),
                       ],
-                      setKeyPrefix: 'program-' + item['exerciseId'].toString(),
+                      setKeyPrefix: 'program-${item['exerciseId']}',
                       onSetTap: (setIndex) async {
                         final result = await showWorkoutSetEditor(
                           sheetContext,
@@ -516,8 +519,9 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                         Navigator.pop(sheetContext);
                         await _load();
                       } catch (_) {
-                        if (mounted)
+                        if (mounted) {
                           setState(() => _notice = 'Could not save program.');
+                        }
                       }
                     },
                     child: Text(

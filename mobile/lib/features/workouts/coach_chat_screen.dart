@@ -100,12 +100,13 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
       });
       _scrollToBottom();
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _loading = false;
           _error =
               'Could not load your conversation. Check your connection and retry.';
         });
+      }
     }
   }
 
@@ -189,8 +190,9 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
     if ((value.isEmpty && image == null) ||
         _id == null ||
         !_available ||
-        _sending)
+        _sending) {
       return;
+    }
     final pendingMessage = <String, dynamic>{
       'role': 'user',
       'text': value,
@@ -273,12 +275,13 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
       Navigator.of(context).pop();
       widget.onReviewProgram(proposal);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => _error = cancel.isCancelled
               ? 'Request cancelled.'
               : 'Could not generate a program. Check your goal and equipment in Profile.',
         );
+      }
     } finally {
       if (identical(_sendCancel, cancel)) _sendCancel = null;
       if (mounted) setState(() => _sending = false);
@@ -647,8 +650,9 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
         ),
       ),
     );
-    if (isUser)
+    if (isUser) {
       return Row(mainAxisAlignment: MainAxisAlignment.end, children: [bubble]);
+    }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
