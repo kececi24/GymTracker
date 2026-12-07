@@ -130,7 +130,7 @@ public static class CoachEndpoints
         if (!reply.IsSuccess || reply.Proposal is null)
             return Results.Json(new { error = reply.ErrorMessage ?? "Coach is unavailable.", reason = reply.FailureReason.ToString() }, statusCode: 503);
         var now = clock.GetUtcNow();
-        conversation.Messages.Add(new CoachMessage
+        db.CoachMessages.Add(new CoachMessage
         {
             Id = Guid.NewGuid(),
             ConversationId = id,
@@ -140,13 +140,14 @@ public static class CoachEndpoints
             ImageMimeType = imageMimeType,
             CreatedAtUtc = now
         });
-        conversation.Messages.Add(new CoachMessage
+        db.CoachMessages.Add(new CoachMessage
         {
             Id = Guid.NewGuid(),
             ConversationId = id,
             Role = "assistant",
             Text = reply.Proposal.Text,
-            CreatedAtUtc = now.AddTicks(1)
+            // PostgreSQL stores timestamps to microsecond precision.
+            CreatedAtUtc = now.AddTicks(TimeSpan.TicksPerMicrosecond)
         });
         conversation.UpdatedAtUtc = now;
         await db.SaveChangesAsync(token);
