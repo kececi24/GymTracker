@@ -50,7 +50,17 @@ For a release web build, pass the reCAPTCHA v3 site key with `--dart-define=APP_
 
 Install Flutter **3.44.0**, JDK 17, Android SDK Platform 36, Android Build Tools 36.0.0, and Android NDK 28.2.13676358. Start an Android emulator.
 
-Firebase client configuration is generated locally and is not committed. Install the Firebase and FlutterFire CLIs once, then run the configuration from `mobile/`:
+### Firebase local setup (required one-time step after pulling)
+
+> **Important — What changed:** `mobile/android/app/google-services.json` and `mobile/lib/firebase_options.dart` were untracked from Git and are now strictly gitignored (`.gitignore`). Previously committing these files exposed Firebase API keys in version control (causing key expiration/rotation issues and failing the Trivy secret scanner in CI).
+>
+> **What to expect on your next `git pull`:** Git will delete the old tracked copies of those two files once. After you regenerate or restore them locally using one of the options below, Git will ignore them and never overwrite or remove them again.
+
+#### 1. Restore `google-services.json` and `firebase_options.dart`
+
+**Option A (Recommended) — Generate directly from Firebase with FlutterFire CLI:**
+
+Install the Firebase and FlutterFire CLIs once, then run from `mobile/`:
 
 ```sh
 npm install -g firebase-tools
@@ -58,7 +68,11 @@ firebase login
 dart pub global activate flutterfire_cli
 
 cd mobile
+# macOS/Linux:
 export PATH="$PATH:$HOME/.pub-cache/bin"
+# Windows PowerShell:
+# $env:PATH += ";$env:LOCALAPPDATA\Pub\Cache\bin"
+
 flutterfire configure \
   --project=gymtracker-dd0d6 \
   --platforms=android,web \
@@ -66,9 +80,44 @@ flutterfire configure \
   --yes
 ```
 
-This writes `lib/firebase_options.dart` and `android/app/google-services.json`, both gitignored. For Google Sign-In, register the SHA-1 and SHA-256 fingerprints of every signing key (debug and release) on the Android app in Firebase.
+This writes both `mobile/lib/firebase_options.dart` and `mobile/android/app/google-services.json` with the current active API keys.
 
-Then run:
+**Option B — Place the files manually:**
+
+- Download the latest `google-services.json` from **Firebase Console → Project Settings → Your apps (`com.gymtracker.app`)** and save it to `mobile/android/app/google-services.json`.
+- Obtain the matching `firebase_options.dart` (from a teammate via private chat or generated via `flutterfire configure`) and save it to `mobile/lib/firebase_options.dart`. Ensure `android.apiKey` matches `current_key` in `google-services.json`.
+
+*(Never commit either file or paste live API keys into Git; `.gitignore` ignores both paths automatically.)*
+
+#### 2. Register your machine's Android debug SHA-1 / SHA-256 (for Google Sign-In)
+
+Each developer machine has its own local Android `debug.keystore`. Without your machine's SHA-1 registered in Firebase, Google Sign-In fails on Android (`CredManProvService: GetCredentialResponse error returned from framework`).
+
+1. Print your local debug fingerprints:
+   ```sh
+   # From mobile/android (macOS/Linux):
+   ./gradlew signingReport
+
+   # Or directly with keytool (Windows PowerShell):
+   keytool -list -v -keystore "$env:USERPROFILE\.android\debug.keystore" -alias androiddebugkey -storepass android -keypass android
+   ```
+2. Copy the **SHA1** and **SHA-256** values and add them under **Firebase Console → Project Settings → Your apps (`com.gymtracker.app`) → Add fingerprint**.
+3. If the Android API key in Google Cloud Console has Android application restrictions, add your SHA-1 there as well, then re-download `google-services.json`.
+4. Ensure a Google account is signed into the Android emulator (**Settings → Google**).
+
+#### 3. Register your Firebase App Check debug token (debug builds)
+
+Debug builds activate `AndroidDebugProvider()` in `mobile/lib/main.dart`. On first launch, check the Flutter/logcat output for:
+
+```text
+Firebase App Check debug token: <uuid>
+```
+
+Register that UUID once under **Firebase Console → App Check → Apps → Android app (`com.gymtracker.app`) → Manage debug tokens**.
+
+#### 4. Run the app
+
+Then run from `mobile/`:
 
 ```sh
 flutter pub get --enforce-lockfile
@@ -77,13 +126,15 @@ flutter test
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8080
 ```
 
+If you just replaced `google-services.json`, run `flutter clean` first so Gradle regenerates the Google Services resources.
+
 `10.0.2.2` reaches the host from the standard Android emulator. Local HTTP is enabled in debug builds. The auth and navigation widget tests use a fake auth repository, so they need neither Firebase nor an API URL. Run `flutter build apk --debug` to build the same APK variant as CI.
 
 Mobile CI checks Dart formatting, runs Flutter analysis, and runs widget tests on pull requests and pushes to `main` or `dev`. It builds and uploads the debug APK on pushes to `main`.
 
 ### CI Firebase configuration
 
-The CI build has no generated Firebase files. It uses inert placeholders from `mobile/tool/firebase/` by default so formatting, analysis, tests, and the debug build still run. To produce a CI APK that connects to the real Firebase project, add these repository secrets under **Settings → Secrets and variables → Actions**:
+The CI build has no generated Firebase files committed in Git. It uses inert placeholders from `mobile/tool/firebase/` by default so formatting, analysis, tests, and the debug build still run. To produce a CI APK that connects to the real Firebase project (or after rotating Firebase API keys), update these repository secrets under **Settings → Secrets and variables → Actions**:
 
 ```sh
 base64 -w0 mobile/lib/firebase_options.dart

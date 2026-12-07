@@ -2,6 +2,12 @@
 
 Flutter client for GymTracker.
 
+## Firebase configuration (required locally)
+
+`android/app/google-services.json` and `lib/firebase_options.dart` are gitignored and intentionally not tracked in Git so live Firebase API keys are never committed.
+
+Before running the app for the first time (or after pulling the commit that untracked them), follow the one-time setup in [Firebase local setup](../README.md#firebase-local-setup-required-one-time-step-after-pulling) to generate or restore both files, register your machine's debug SHA-1/SHA-256 (for Google Sign-In), and register your App Check debug token.
+
 ## Offline workout storage
 
 Workout drafts and pending create/edit requests are stored in a local Drift
