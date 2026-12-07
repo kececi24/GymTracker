@@ -9,36 +9,99 @@ public static class DeviceTokenEndpoints
 {
     public static IEndpointRouteBuilder MapDeviceTokenEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/devices/tokens").RequireAuthorization();
-        group.MapPost("", RegisterAsync);
-        group.MapDelete("", RemoveAsync);
-        app.MapGet("/api/devices/reminders/available", (IConfiguration configuration) =>
-            Results.Ok(new { available = !string.IsNullOrWhiteSpace(configuration["Fcm:ServiceAccountJson"]) }))
-            .RequireAuthorization();
+        var group = app.MapGroup("/api/devices").RequireAuthorization();
+        group.MapPut("/{deviceId:guid}", UpsertAsync)
+            .WithName("UpsertDevice")
+            .WithSummary("Register or refresh an authenticated user's device push token by stable device ID");
+        group.MapDelete("/{deviceId:guid}", RemoveAsync)
+            .WithName("RemoveDevice")
+            .WithSummary("Unregister an owned device by stable device ID");
+        group.MapGet("/reminders/available", (IConfiguration configuration) =>
+            Results.Ok(new
+            {
+                available = !string.IsNullOrWhiteSpace(configuration["Fcm:ServiceAccountJson"])
+            }))
+            .WithName("GetReminderAvailability")
+            .WithSummary("Check whether FCM reminder credentials are configured");
         return app;
     }
 
-    private static async Task<IResult> RegisterAsync(DeviceTokenRequest request, ClaimsPrincipal principal,
-        GymTrackerDbContext db, TimeProvider clock, CancellationToken token)
+    private static async Task<IResult> UpsertAsync(
+        Guid deviceId,
+        DeviceRegistrationRequest request,
+        ClaimsPrincipal principal,
+        GymTrackerDbContext db,
+        TimeProvider clock,
+        CancellationToken token)
     {
-        if (string.IsNullOrWhiteSpace(request.Token) || request.Token.Length > 512)
+        if (deviceId == Guid.Empty)
+        {
+            return Results.BadRequest(new { error = "A non-empty deviceId is required." });
+        }
+
+        var pushToken = request.Token?.Trim();
+        if (string.IsNullOrWhiteSpace(pushToken) || pushToken.Length > 512)
+        {
             return Results.BadRequest(new { error = "Invalid device token." });
+        }
+
+        var platform = string.IsNullOrWhiteSpace(request.Platform)
+            ? "android"
+            : request.Platform.Trim().ToLowerInvariant();
+        if (platform is not ("android" or "ios" or "web"))
+        {
+            return Results.BadRequest(new { error = "Unsupported device platform." });
+        }
+
         var uid = principal.GetFirebaseUid()!;
-        var existing = await db.DeviceTokens.SingleOrDefaultAsync(x => x.Token == request.Token, token);
+        var now = clock.GetUtcNow();
+
+        await using var transaction = await db.Database.BeginTransactionAsync(token);
+        await UserAccountPersistence.EnsureExistsAsync(db, principal, now, token);
+
+        // If the same FCM token was previously registered under a different device ID
+        // (for example, after an app reinstall or account switch), remove the stale row first.
+        await db.DeviceTokens
+            .Where(x => x.Token == pushToken && x.Id != deviceId)
+            .ExecuteDeleteAsync(token);
+
+        var existing = await db.DeviceTokens.SingleOrDefaultAsync(x => x.Id == deviceId, token);
         if (existing is null)
-            db.DeviceTokens.Add(new DeviceToken { Token = request.Token, OwnerUid = uid, UpdatedAtUtc = clock.GetUtcNow() });
-        else { existing.OwnerUid = uid; existing.UpdatedAtUtc = clock.GetUtcNow(); }
+        {
+            db.DeviceTokens.Add(new DeviceToken
+            {
+                Id = deviceId,
+                OwnerUid = uid,
+                Token = pushToken,
+                Platform = platform,
+                CreatedAtUtc = now,
+                UpdatedAtUtc = now
+            });
+        }
+        else
+        {
+            existing.OwnerUid = uid;
+            existing.Token = pushToken;
+            existing.Platform = platform;
+            existing.UpdatedAtUtc = now;
+        }
+
         await db.SaveChangesAsync(token);
+        await transaction.CommitAsync(token);
         return Results.NoContent();
     }
 
-    private static async Task<IResult> RemoveAsync(DeviceTokenRequest request, ClaimsPrincipal principal,
-        GymTrackerDbContext db, CancellationToken token)
+    private static async Task<IResult> RemoveAsync(
+        Guid deviceId,
+        ClaimsPrincipal principal,
+        GymTrackerDbContext db,
+        CancellationToken token)
     {
-        await db.DeviceTokens.Where(x => x.Token == request.Token && x.OwnerUid == principal.GetFirebaseUid())
+        await db.DeviceTokens
+            .Where(x => x.Id == deviceId && x.OwnerUid == principal.GetFirebaseUid())
             .ExecuteDeleteAsync(token);
         return Results.NoContent();
     }
 }
 
-public sealed record DeviceTokenRequest(string? Token);
+public sealed record DeviceRegistrationRequest(string? Token, string? Platform = null);

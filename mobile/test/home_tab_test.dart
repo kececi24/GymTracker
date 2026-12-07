@@ -92,13 +92,55 @@ final _sampleHomeSummary = HomeSummaryData(
     bodyweightReps: 40,
     previousBodyweightReps: 30,
     dailyActivity: [
-      HomeDailyActivity(label: 'M', sets: 12, reps: 96, sessions: 1, isToday: false),
-      HomeDailyActivity(label: 'T', sets: 0, reps: 0, sessions: 0, isToday: false),
-      HomeDailyActivity(label: 'W', sets: 10, reps: 88, sessions: 1, isToday: false),
-      HomeDailyActivity(label: 'T', sets: 0, reps: 0, sessions: 0, isToday: false),
-      HomeDailyActivity(label: 'F', sets: 8, reps: 76, sessions: 1, isToday: false),
-      HomeDailyActivity(label: 'S', sets: 0, reps: 0, sessions: 0, isToday: false),
-      HomeDailyActivity(label: 'S', sets: 0, reps: 0, sessions: 0, isToday: true),
+      HomeDailyActivity(
+        label: 'M',
+        sets: 12,
+        reps: 96,
+        sessions: 1,
+        isToday: false,
+      ),
+      HomeDailyActivity(
+        label: 'T',
+        sets: 0,
+        reps: 0,
+        sessions: 0,
+        isToday: false,
+      ),
+      HomeDailyActivity(
+        label: 'W',
+        sets: 10,
+        reps: 88,
+        sessions: 1,
+        isToday: false,
+      ),
+      HomeDailyActivity(
+        label: 'T',
+        sets: 0,
+        reps: 0,
+        sessions: 0,
+        isToday: false,
+      ),
+      HomeDailyActivity(
+        label: 'F',
+        sets: 8,
+        reps: 76,
+        sessions: 1,
+        isToday: false,
+      ),
+      HomeDailyActivity(
+        label: 'S',
+        sets: 0,
+        reps: 0,
+        sessions: 0,
+        isToday: false,
+      ),
+      HomeDailyActivity(
+        label: 'S',
+        sets: 0,
+        reps: 0,
+        sessions: 0,
+        isToday: true,
+      ),
     ],
     weeklyVolumeTrend: [6000, 7200, 8100, 9000, 9500, 10200, 11000, 12400],
   ),
@@ -166,38 +208,41 @@ class _SwitchableAuthRepository implements AuthRepository {
 }
 
 void main() {
-  test('BodyMapVisual maps statuses to expected colors and leaves decorative paths unmapped', () {
-    final startingColors = BodyMapVisual.colors(_sampleStartingMap);
-    expect(startingColors['chest'], BodyMapVisual.red);
-    expect(startingColors['quadriceps'], BodyMapVisual.red);
-    expect(startingColors['upper-back'], BodyMapVisual.red);
+  test(
+    'BodyMapVisual maps statuses to expected colors and leaves decorative paths unmapped',
+    () {
+      final startingColors = BodyMapVisual.colors(_sampleStartingMap);
+      expect(startingColors['chest'], BodyMapVisual.red);
+      expect(startingColors['quadriceps'], BodyMapVisual.red);
+      expect(startingColors['upper-back'], BodyMapVisual.red);
 
-    final restingColors = BodyMapVisual.colors(_sampleRestingMap);
-    expect(restingColors['chest'], BodyMapVisual.rest);
-    expect(restingColors['abs'], BodyMapVisual.rest);
+      final restingColors = BodyMapVisual.colors(_sampleRestingMap);
+      expect(restingColors['chest'], BodyMapVisual.rest);
+      expect(restingColors['abs'], BodyMapVisual.rest);
 
-    final activeColors = BodyMapVisual.colors(_sampleActiveMap);
-    expect(activeColors['trapezius'], BodyMapVisual.rest);
-    expect(activeColors['chest'], BodyMapVisual.red);
-    expect(activeColors['deltoids'], BodyMapVisual.yellow);
-    expect(activeColors['biceps'], BodyMapVisual.green);
-    expect(activeColors['triceps'], BodyMapVisual.green);
-    expect(activeColors['forearm'], BodyMapVisual.green);
-    expect(activeColors['abs'], BodyMapVisual.rest);
-    expect(activeColors['quadriceps'], BodyMapVisual.yellow);
+      final activeColors = BodyMapVisual.colors(_sampleActiveMap);
+      expect(activeColors['trapezius'], BodyMapVisual.rest);
+      expect(activeColors['chest'], BodyMapVisual.red);
+      expect(activeColors['deltoids'], BodyMapVisual.yellow);
+      expect(activeColors['biceps'], BodyMapVisual.green);
+      expect(activeColors['triceps'], BodyMapVisual.green);
+      expect(activeColors['forearm'], BodyMapVisual.green);
+      expect(activeColors['abs'], BodyMapVisual.rest);
+      expect(activeColors['quadriceps'], BodyMapVisual.yellow);
 
-    for (final decorative in const [
-      'head',
-      'hair',
-      'neck',
-      'knees',
-      'hands',
-      'ankles',
-      'feet',
-    ]) {
-      expect(activeColors.containsKey(decorative), isFalse);
-    }
-  });
+      for (final decorative in const [
+        'head',
+        'hair',
+        'neck',
+        'knees',
+        'hands',
+        'ankles',
+        'feet',
+      ]) {
+        expect(activeColors.containsKey(decorative), isFalse);
+      }
+    },
+  );
 
   test('muscleFocusNudge reports untouched groups and balanced training', () {
     expect(
@@ -234,89 +279,100 @@ void main() {
     expect(calculateWorkoutStreak(staleHistory, now: now), 0);
   });
 
-  testWidgets('home displays real Bento cards, smart banners, and real WeekActivityChart', (tester) async {
-    await _pumpHome(
-      tester,
-      now: DateTime(2026, 12, 6, 12, 0),
-      summary: _sampleHomeSummary,
-      pendingSyncCount: 2,
-    );
+  testWidgets(
+    'home displays real Bento cards, smart banners, and real WeekActivityChart',
+    (tester) async {
+      await _pumpHome(
+        tester,
+        now: DateTime(2026, 12, 6, 12, 0),
+        summary: _sampleHomeSummary,
+        pendingSyncCount: 2,
+      );
 
-    expect(find.text('GYMTRACKER'), findsOneWidget);
-    expect(find.text('AHMET'), findsOneWidget);
-    expect(find.text('DAY 3 · Sun Dec 6'), findsOneWidget);
-    expect(find.byType(MuscleMap), findsOneWidget);
-    expect(find.byKey(const Key('morph-toggle')), findsNothing);
-    expect(find.text('SAMPLE PREVIEW'), findsNothing);
+      expect(find.text('GYMTRACKER'), findsOneWidget);
+      expect(find.text('AHMET'), findsOneWidget);
+      expect(find.text('DAY 3 · Sun Dec 6'), findsOneWidget);
+      expect(find.byType(MuscleMap), findsOneWidget);
+      expect(find.byKey(const Key('morph-toggle')), findsNothing);
+      expect(find.text('SAMPLE PREVIEW'), findsNothing);
 
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('home-offline-sync-banner')),
-      200,
-      scrollable: find.byType(Scrollable),
-    );
-    expect(find.text('2 workouts waiting to sync'), findsOneWidget);
-    expect(find.byKey(const Key('home-joint-invite-inv-1')), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('home-offline-sync-banner')),
+        200,
+        scrollable: find.byType(Scrollable),
+      );
+      expect(find.text('2 workouts waiting to sync'), findsOneWidget);
+      expect(find.byKey(const Key('home-joint-invite-inv-1')), findsOneWidget);
 
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('today-workout-card')),
-      200,
-      scrollable: find.byType(Scrollable),
-    );
-    expect(find.text('Upper Power'), findsOneWidget);
-    expect(find.text('Barbell Bench Press'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('today-workout-card')),
+        200,
+        scrollable: find.byType(Scrollable),
+      );
+      expect(find.text('Upper Power'), findsOneWidget);
+      expect(find.text('Barbell Bench Press'), findsOneWidget);
 
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('muscle-focus-nudge')),
-      200,
-      scrollable: find.byType(Scrollable),
-    );
-    expect(find.text('Back and Core are still at 0 sets this week.'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('muscle-focus-nudge')),
+        200,
+        scrollable: find.byType(Scrollable),
+      );
+      expect(
+        find.text('Back and Core are still at 0 sets this week.'),
+        findsOneWidget,
+      );
 
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('home-volume-card')),
-      200,
-      scrollable: find.byType(Scrollable),
-    );
-    expect(find.byKey(const Key('home-kpi-card')), findsOneWidget);
-    expect(find.text('12.4k'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('home-volume-card')),
+        200,
+        scrollable: find.byType(Scrollable),
+      );
+      expect(find.byKey(const Key('home-kpi-card')), findsOneWidget);
+      expect(find.text('12.4k'), findsOneWidget);
 
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('home-week-activity-card')),
-      200,
-      scrollable: find.byType(Scrollable),
-    );
-    final chart = tester.widget<WeekActivityChart>(find.byType(WeekActivityChart));
-    expect(chart.highlightIndex, 6);
-    expect(chart.activity.first.percent, 100);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('home-week-activity-card')),
+        200,
+        scrollable: find.byType(Scrollable),
+      );
+      final chart = tester.widget<WeekActivityChart>(
+        find.byType(WeekActivityChart),
+      );
+      expect(chart.highlightIndex, 6);
+      expect(chart.activity.first.percent, 100);
 
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('home-consistency-card')),
-      250,
-      scrollable: find.byType(Scrollable),
-    );
-    expect(find.text('3 day streak'), findsOneWidget);
-    expect(find.text('BEST: 9'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('home-consistency-card')),
+        250,
+        scrollable: find.byType(Scrollable),
+      );
+      expect(find.text('3 day streak'), findsOneWidget);
+      expect(find.text('BEST: 9'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-  testWidgets('home shows neutral MuscleMap with unavailable message on API failure', (tester) async {
-    await _pumpHome(
-      tester,
-      bodyMap: null,
-      bodyMapUnavailable: true,
-      summary: null,
-      summaryUnavailable: true,
-      streak: null,
-      now: DateTime(2026, 12, 6, 12, 0),
-    );
+  testWidgets(
+    'home shows neutral MuscleMap with unavailable message on API failure',
+    (tester) async {
+      await _pumpHome(
+        tester,
+        bodyMap: null,
+        bodyMapUnavailable: true,
+        summary: null,
+        summaryUnavailable: true,
+        streak: null,
+        now: DateTime(2026, 12, 6, 12, 0),
+      );
 
-    expect(find.text('TODAY · Sun Dec 6'), findsOneWidget);
-    expect(find.text('Muscle map unavailable'), findsOneWidget);
-    final map = tester.widget<MuscleMap>(find.byType(MuscleMap));
-    expect(map.colorsBySlug, isEmpty);
-    expect(map.setsBySlug, isEmpty);
-    expect(tester.takeException(), isNull);
-  });
+      expect(find.text('TODAY · Sun Dec 6'), findsOneWidget);
+      expect(find.text('Muscle map unavailable'), findsOneWidget);
+      final map = tester.widget<MuscleMap>(find.byType(MuscleMap));
+      expect(map.colorsBySlug, isEmpty);
+      expect(map.setsBySlug, isEmpty);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('map entry points retain navigation callbacks', (tester) async {
     var opens = 0;
@@ -326,159 +382,194 @@ void main() {
     expect(opens, 1);
 
     final card = find.byKey(const Key('muscle-focus-card'));
-    await tester.scrollUntilVisible(card, 200, scrollable: find.byType(Scrollable));
+    await tester.scrollUntilVisible(
+      card,
+      200,
+      scrollable: find.byType(Scrollable),
+    );
     await tester.tap(card);
     await tester.pump();
     expect(opens, 2);
   });
 
   for (final brightness in Brightness.values) {
-    testWidgets('home has no overflow at 320x568 with SafeArea inset in ${brightness.name} mode', (tester) async {
-      await _pumpHome(
-        tester,
-        brightness: brightness,
-        size: const Size(320, 568),
-        topInset: 48,
-        summary: _sampleHomeSummary,
-        pendingSyncCount: 1,
-      );
-      expect(tester.takeException(), isNull);
-      await tester.drag(find.byKey(const Key('home-screen')), const Offset(0, -600));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-    });
+    testWidgets(
+      'home has no overflow at 320x568 with SafeArea inset in ${brightness.name} mode',
+      (tester) async {
+        await _pumpHome(
+          tester,
+          brightness: brightness,
+          size: const Size(320, 568),
+          topInset: 48,
+          summary: _sampleHomeSummary,
+          pendingSyncCount: 1,
+        );
+        expect(tester.takeException(), isNull);
+        await tester.drag(
+          find.byKey(const Key('home-screen')),
+          const Offset(0, -600),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
 
-    testWidgets('expanded muscle map has no overflow at 320x568 in ${brightness.name} mode', (tester) async {
-      await _pumpExpandedMap(
-        tester,
-        brightness: brightness,
-        size: const Size(320, 568),
-        data: _sampleActiveMap,
-      );
-      expect(find.byType(MuscleMap), findsOneWidget);
-      expect(find.text('Start / Low'), findsOneWidget);
-      expect(find.text('Rest'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+    testWidgets(
+      'expanded muscle map has no overflow at 320x568 in ${brightness.name} mode',
+      (tester) async {
+        await _pumpExpandedMap(
+          tester,
+          brightness: brightness,
+          size: const Size(320, 568),
+          data: _sampleActiveMap,
+        );
+        expect(find.byType(MuscleMap), findsOneWidget);
+        expect(find.text('Start / Low'), findsOneWidget);
+        expect(find.text('Rest'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 
-  testWidgets('expanded muscle map defaults to front male and toggles back/female', (tester) async {
-    await _pumpExpandedMap(tester, data: _sampleActiveMap);
+  testWidgets(
+    'expanded muscle map defaults to front male and toggles back/female',
+    (tester) async {
+      await _pumpExpandedMap(tester, data: _sampleActiveMap);
 
-    MuscleMap currentMap() => tester.widget<MuscleMap>(find.byType(MuscleMap));
-    expect(currentMap().side, BodySide.front);
-    expect(currentMap().gender, BodyGender.male);
+      MuscleMap currentMap() =>
+          tester.widget<MuscleMap>(find.byType(MuscleMap));
+      expect(currentMap().side, BodySide.front);
+      expect(currentMap().gender, BodyGender.male);
 
-    await tester.tap(find.byKey(const Key('muscle-map-control-back')));
-    await tester.pumpAndSettle();
-    expect(currentMap().side, BodySide.back);
+      await tester.tap(find.byKey(const Key('muscle-map-control-back')));
+      await tester.pumpAndSettle();
+      expect(currentMap().side, BodySide.back);
 
-    await tester.tap(find.byKey(const Key('muscle-map-control-female')));
-    await tester.pumpAndSettle();
-    expect(currentMap().gender, BodyGender.female);
-  });
+      await tester.tap(find.byKey(const Key('muscle-map-control-female')));
+      await tester.pumpAndSettle();
+      expect(currentMap().gender, BodyGender.female);
+    },
+  );
 
-  testWidgets('expanded muscle map shows neutral map with retry when unavailable and recovers on retry', (tester) async {
-    final progressRepo = FakeProgressRepository(
-      bodyMap: _sampleActiveMap,
-      failBodyMap: true,
-    );
-    await _pumpExpandedMap(
-      tester,
-      data: null,
-      unavailable: true,
-      progressRepository: progressRepo,
-    );
+  testWidgets(
+    'expanded muscle map shows neutral map with retry when unavailable and recovers on retry',
+    (tester) async {
+      final progressRepo = FakeProgressRepository(
+        bodyMap: _sampleActiveMap,
+        failBodyMap: true,
+      );
+      await _pumpExpandedMap(
+        tester,
+        data: null,
+        unavailable: true,
+        progressRepository: progressRepo,
+      );
 
-    final neutralMap = tester.widget<MuscleMap>(find.byType(MuscleMap));
-    expect(neutralMap.colorsBySlug, isEmpty);
-    expect(find.byKey(const Key('muscle-map-retry')), findsOneWidget);
+      final neutralMap = tester.widget<MuscleMap>(find.byType(MuscleMap));
+      expect(neutralMap.colorsBySlug, isEmpty);
+      expect(find.byKey(const Key('muscle-map-retry')), findsOneWidget);
 
-    progressRepo.failBodyMap = false;
-    await tester.tap(find.byKey(const Key('muscle-map-retry')));
-    await tester.pumpAndSettle();
+      progressRepo.failBodyMap = false;
+      await tester.tap(find.byKey(const Key('muscle-map-retry')));
+      await tester.pumpAndSettle();
 
-    final loadedMap = tester.widget<MuscleMap>(find.byType(MuscleMap));
-    expect(loadedMap.colorsBySlug, isNotEmpty);
-    expect(tester.takeException(), isNull);
-  });
+      final loadedMap = tester.widget<MuscleMap>(find.byType(MuscleMap));
+      expect(loadedMap.colorsBySlug, isNotEmpty);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-  testWidgets('HomePage navigates to expanded map, refreshes updates, responds to invites, and clears on account switch', (tester) async {
-    final authRepo = _SwitchableAuthRepository(
-      const AuthUser(uid: 'user-a', email: 'a@example.com', displayName: 'Efe'),
-    );
-    addTearDown(authRepo.dispose);
+  testWidgets(
+    'HomePage navigates to expanded map, refreshes updates, responds to invites, and clears on account switch',
+    (tester) async {
+      final authRepo = _SwitchableAuthRepository(
+        const AuthUser(
+          uid: 'user-a',
+          email: 'a@example.com',
+          displayName: 'Efe',
+        ),
+      );
+      addTearDown(authRepo.dispose);
 
-    final progressRepo = FakeProgressRepository(summary: _sampleHomeSummary);
-    final profileRepo = FakeProfileRepository(profile: {'displayName': 'Efe Aytemur'});
-    final homeKey = GlobalKey<HomePageState>();
-    String? startedSessionId;
+      final progressRepo = FakeProgressRepository(summary: _sampleHomeSummary);
+      final profileRepo = FakeProfileRepository(
+        profile: {'displayName': 'Efe Aytemur'},
+      );
+      final homeKey = GlobalKey<HomePageState>();
+      String? startedSessionId;
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          authRepositoryProvider.overrideWithValue(authRepo),
-          progressRepositoryProvider.overrideWithValue(progressRepo),
-          profileRepositoryProvider.overrideWithValue(profileRepo),
-          workoutRepositoryProvider.overrideWithValue(FakeWorkoutRepository()),
-        ],
-        child: MaterialApp(
-          theme: buildGymTheme(Brightness.light),
-          darkTheme: buildGymTheme(Brightness.dark),
-          themeMode: ThemeMode.dark,
-          home: HomePage(
-            key: homeKey,
-            onStartScheduled: (_, sessionId) => startedSessionId = sessionId,
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(authRepo),
+            progressRepositoryProvider.overrideWithValue(progressRepo),
+            profileRepositoryProvider.overrideWithValue(profileRepo),
+            workoutRepositoryProvider.overrideWithValue(
+              FakeWorkoutRepository(),
+            ),
+          ],
+          child: MaterialApp(
+            theme: buildGymTheme(Brightness.light),
+            darkTheme: buildGymTheme(Brightness.dark),
+            themeMode: ThemeMode.dark,
+            home: HomePage(
+              key: homeKey,
+              onStartScheduled: (_, sessionId) => startedSessionId = sessionId,
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('EFE'), findsOneWidget);
+      expect(find.text('EFE'), findsOneWidget);
 
-    // Open expanded muscle map route from HomePage.
-    await tester.tap(find.byKey(const Key('muscle-map-preview')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('muscle-map-screen')), findsOneWidget);
-    expect(find.byType(MuscleMap), findsOneWidget);
+      // Open expanded muscle map route from HomePage.
+      await tester.tap(find.byKey(const Key('muscle-map-preview')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('muscle-map-screen')), findsOneWidget);
+      expect(find.byType(MuscleMap), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('muscle-map-back')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('home-screen')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('muscle-map-back')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('home-screen')), findsOneWidget);
 
-    // Accept pending joint workout invite and start today's scheduled workout.
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('home-invite-accept-inv-1')),
-      200,
-      scrollable: find.byType(Scrollable),
-    );
-    await tester.tap(find.byKey(const Key('home-invite-accept-inv-1')));
-    await tester.pumpAndSettle();
-    expect(progressRepo.invitationResponses, contains(('inv-1', 'accepted')));
+      // Accept pending joint workout invite and start today's scheduled workout.
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('home-invite-accept-inv-1')),
+        200,
+        scrollable: find.byType(Scrollable),
+      );
+      await tester.tap(find.byKey(const Key('home-invite-accept-inv-1')));
+      await tester.pumpAndSettle();
+      expect(progressRepo.invitationResponses, contains(('inv-1', 'accepted')));
 
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('home-start-workout')),
-      200,
-      scrollable: find.byType(Scrollable),
-    );
-    await tester.tap(find.byKey(const Key('home-start-workout')));
-    await tester.pumpAndSettle();
-    expect(startedSessionId, 'session-1');
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('home-start-workout')),
+        200,
+        scrollable: find.byType(Scrollable),
+      );
+      await tester.tap(find.byKey(const Key('home-start-workout')));
+      await tester.pumpAndSettle();
+      expect(startedSessionId, 'session-1');
 
-    // Switching signed-in account clears prior user's profile and loads the new account.
-    profileRepo.profile = {'displayName': 'Deniz'};
-    progressRepo.summary = null;
-    progressRepo.bodyMap = _sampleRestingMap;
-    authRepo.emitUser(
-      const AuthUser(uid: 'user-b', email: 'b@example.com', displayName: 'Deniz'),
-    );
-    await tester.pumpAndSettle();
+      // Switching signed-in account clears prior user's profile and loads the new account.
+      profileRepo.profile = {'displayName': 'Deniz'};
+      progressRepo.summary = null;
+      progressRepo.bodyMap = _sampleRestingMap;
+      authRepo.emitUser(
+        const AuthUser(
+          uid: 'user-b',
+          email: 'b@example.com',
+          displayName: 'Deniz',
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('DENIZ'), findsOneWidget);
-    expect(find.text('EFE'), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
+      expect(find.text('DENIZ'), findsOneWidget);
+      expect(find.text('EFE'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
 
 Future<void> _pumpHome(
@@ -499,32 +590,36 @@ Future<void> _pumpHome(
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  await tester.pumpWidget(MaterialApp(
-    theme: buildGymTheme(Brightness.light),
-    darkTheme: buildGymTheme(Brightness.dark),
-    themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
-    home: Builder(
-      builder: (context) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          padding: EdgeInsets.only(top: topInset),
-        ),
-        child: Scaffold(
-          body: HomeTab(
-            onOpenMuscleMap: onOpenMuscleMap ?? () {},
-            displayName: 'Ahmet',
-            motivation: "Ready for today's planned workout?",
-            streak: streak,
-            bodyMapUnavailable: bodyMapUnavailable,
-            bodyMap: bodyMap,
-            summary: summary,
-            summaryUnavailable: summaryUnavailable,
-            pendingSyncCount: pendingSyncCount,
-            now: now,
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: buildGymTheme(Brightness.light),
+      darkTheme: buildGymTheme(Brightness.dark),
+      themeMode: brightness == Brightness.dark
+          ? ThemeMode.dark
+          : ThemeMode.light,
+      home: Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(padding: EdgeInsets.only(top: topInset)),
+          child: Scaffold(
+            body: HomeTab(
+              onOpenMuscleMap: onOpenMuscleMap ?? () {},
+              displayName: 'Ahmet',
+              motivation: "Ready for today's planned workout?",
+              streak: streak,
+              bodyMapUnavailable: bodyMapUnavailable,
+              bodyMap: bodyMap,
+              summary: summary,
+              summaryUnavailable: summaryUnavailable,
+              pendingSyncCount: pendingSyncCount,
+              now: now,
+            ),
           ),
         ),
       ),
     ),
-  ));
+  );
   await tester.pumpAndSettle();
 }
 
@@ -549,7 +644,9 @@ Future<void> _pumpExpandedMap(
       child: MaterialApp(
         theme: buildGymTheme(Brightness.light),
         darkTheme: buildGymTheme(Brightness.dark),
-        themeMode: brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light,
+        themeMode: brightness == Brightness.dark
+            ? ThemeMode.dark
+            : ThemeMode.light,
         home: MuscleMapScreen(
           data: data,
           unavailable: unavailable,

@@ -90,11 +90,14 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     try {
       final token = await FirebaseAuth.instance.currentUser?.getIdToken();
       if (token == null) return;
-      final response = await ref.read(apiClientProvider).get<Map<String, dynamic>>(
-        '/api/coach/conversations/status',
-        options: Options(headers: {'Authorization': 'Bearer $token'}),
-      );
-      if (mounted) setState(() => _coachAvailable = response.data?['available'] == true);
+      final response = await ref
+          .read(apiClientProvider)
+          .get<Map<String, dynamic>>(
+            '/api/coach/conversations/status',
+            options: Options(headers: {'Authorization': 'Bearer $token'}),
+          );
+      if (mounted)
+        setState(() => _coachAvailable = response.data?['available'] == true);
     } catch (_) {
       if (mounted) setState(() => _coachAvailable = false);
     }
@@ -250,21 +253,32 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
             children: [
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: Text('CHOOSE EXERCISE', style: GymTypography.display(
-                  fontSize: 18, color: sheetContext.gym.text)),
+                child: Text(
+                  'CHOOSE EXERCISE',
+                  style: GymTypography.display(
+                    fontSize: 18,
+                    color: sheetContext.gym.text,
+                  ),
+                ),
               ),
               Expanded(
                 child: ListView(
                   children: [
                     for (final exercise in _catalogue)
                       ListTile(
-                        title: Text(exercise['name'] as String,
-                          style: GymTypography.display(fontSize: 15,
-                            color: sheetContext.gym.text)),
+                        title: Text(
+                          exercise['name'] as String,
+                          style: GymTypography.display(
+                            fontSize: 15,
+                            color: sheetContext.gym.text,
+                          ),
+                        ),
                         subtitle: Text(
                           exercise['primaryMuscleGroup'] as String,
-                          style: GymTypography.display(fontSize: 11,
-                            color: sheetContext.gym.muted),
+                          style: GymTypography.display(
+                            fontSize: 11,
+                            color: sheetContext.gym.muted,
+                          ),
                         ),
                         onTap: () => Navigator.pop(sheetContext, exercise),
                       ),
@@ -290,7 +304,10 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     unawaited(_persist());
   }
 
-  Future<void> _editProgram(TrainingProgram? existing, {bool asNew = false}) async {
+  Future<void> _editProgram(
+    TrainingProgram? existing, {
+    bool asNew = false,
+  }) async {
     final name = TextEditingController(text: existing?.name ?? '');
     final description = TextEditingController(
       text: existing?.description ?? '',
@@ -324,7 +341,9 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    existing == null || asNew ? 'CREATE PROGRAM' : 'EDIT PROGRAM',
+                    existing == null || asNew
+                        ? 'CREATE PROGRAM'
+                        : 'EDIT PROGRAM',
                     style: GymTypography.display(
                       fontSize: 22,
                       color: sheetContext.gym.text,
@@ -332,19 +351,31 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                   ),
                   TextField(
                     controller: name,
-                    style: GymTypography.display(fontSize: 15,
-                      color: sheetContext.gym.text),
-                    decoration: InputDecoration(labelText: 'Name',
-                      labelStyle: GymTypography.display(fontSize: 13,
-                        color: sheetContext.gym.muted)),
+                    style: GymTypography.display(
+                      fontSize: 15,
+                      color: sheetContext.gym.text,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: 'Name',
+                      labelStyle: GymTypography.display(
+                        fontSize: 13,
+                        color: sheetContext.gym.muted,
+                      ),
+                    ),
                   ),
                   TextField(
                     controller: description,
-                    style: GymTypography.display(fontSize: 15,
-                      color: sheetContext.gym.text),
-                    decoration: InputDecoration(labelText: 'Description',
-                      labelStyle: GymTypography.display(fontSize: 13,
-                        color: sheetContext.gym.muted)),
+                    style: GymTypography.display(
+                      fontSize: 15,
+                      color: sheetContext.gym.text,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: 'Description',
+                      labelStyle: GymTypography.display(
+                        fontSize: 13,
+                        color: sheetContext.gym.muted,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 10),
                   for (final item in exercises)
@@ -424,9 +455,13 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                       final picked = await showDialog<Map<String, dynamic>>(
                         context: sheetContext,
                         builder: (ctx) => AlertDialog(
-                          title: Text('Choose exercise',
-                            style: GymTypography.display(fontSize: 20,
-                              color: ctx.gym.text)),
+                          title: Text(
+                            'Choose exercise',
+                            style: GymTypography.display(
+                              fontSize: 20,
+                              color: ctx.gym.text,
+                            ),
+                          ),
                           content: SizedBox(
                             width: 300,
                             height: 320,
@@ -434,9 +469,13 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                               children: [
                                 for (final exercise in _catalogue)
                                   ListTile(
-                                    title: Text(exercise['name'] as String,
-                                      style: GymTypography.display(fontSize: 15,
-                                        color: ctx.gym.text)),
+                                    title: Text(
+                                      exercise['name'] as String,
+                                      style: GymTypography.display(
+                                        fontSize: 15,
+                                        color: ctx.gym.text,
+                                      ),
+                                    ),
                                     onTap: () => Navigator.pop(ctx, exercise),
                                   ),
                               ],
@@ -481,8 +520,13 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                           setState(() => _notice = 'Could not save program.');
                       }
                     },
-                    child: Text('SAVE PROGRAM', style: GymTypography.display(
-                      fontSize: 13, fontWeight: FontWeight.w700)),
+                    child: Text(
+                      'SAVE PROGRAM',
+                      style: GymTypography.display(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -597,23 +641,36 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     });
   }
 
-  Future<void> _loadProgram(TrainingProgram program, {String? scheduledSessionId}) async {
+  Future<void> _loadProgram(
+    TrainingProgram program, {
+    String? scheduledSessionId,
+  }) async {
     if (_exercises.isNotEmpty && !_finished) {
       final replace = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text('Replace current draft?', style: GymTypography.display(
-            fontSize: 20, color: ctx.gym.text)),
-          content: Text('Your current workout draft will be discarded.',
-            style: GymTypography.display(fontSize: 14, color: ctx.gym.muted)),
+          title: Text(
+            'Replace current draft?',
+            style: GymTypography.display(fontSize: 20, color: ctx.gym.text),
+          ),
+          content: Text(
+            'Your current workout draft will be discarded.',
+            style: GymTypography.display(fontSize: 14, color: ctx.gym.muted),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: Text('Keep draft', style: GymTypography.display(fontSize: 13)),
+              child: Text(
+                'Keep draft',
+                style: GymTypography.display(fontSize: 13),
+              ),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: Text('Replace', style: GymTypography.display(fontSize: 13)),
+              child: Text(
+                'Replace',
+                style: GymTypography.display(fontSize: 13),
+              ),
             ),
           ],
         ),
@@ -655,16 +712,29 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
       _loadProgram(program, scheduledSessionId: sessionId);
 
   void _reviewProgramProposal(Map<String, dynamic> proposal) {
-    final exercises = (proposal['exercises'] as List).cast<Map<String, dynamic>>();
+    final exercises = (proposal['exercises'] as List)
+        .cast<Map<String, dynamic>>();
     final program = TrainingProgram(
-      id: '', name: proposal['name'] as String, category: 'AI proposal',
+      id: '',
+      name: proposal['name'] as String,
+      category: 'AI proposal',
       description: proposal['description'] as String? ?? '',
-      moves: exercises.map((e) => _catalogue.where((x) => x['id'] == e['exerciseId'])
-        .map((x) => x['name'] as String).firstOrNull ?? e['exerciseId'] as String).toList(),
+      moves: exercises
+          .map(
+            (e) =>
+                _catalogue
+                    .where((x) => x['id'] == e['exerciseId'])
+                    .map((x) => x['name'] as String)
+                    .firstOrNull ??
+                e['exerciseId'] as String,
+          )
+          .toList(),
       exerciseIds: exercises.map((e) => e['exerciseId'] as String).toList(),
       targetSets: exercises.map((e) => e['targetSets'] as int).toList(),
       targetReps: exercises.map((e) => e['targetReps'] as int).toList(),
-      targetLoads: exercises.map((e) => (e['targetLoadKg'] as num?)?.toDouble()).toList(),
+      targetLoads: exercises
+          .map((e) => (e['targetLoadKg'] as num?)?.toDouble())
+          .toList(),
       accent: const Color(0xFFFF3D00),
     );
     _editProgram(program, asNew: true);
@@ -720,17 +790,29 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     final name = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('Rename workout', style: GymTypography.display(
-          fontSize: 20, color: dialogContext.gym.text)),
+        title: Text(
+          'Rename workout',
+          style: GymTypography.display(
+            fontSize: 20,
+            color: dialogContext.gym.text,
+          ),
+        ),
         content: TextField(
           controller: controller,
           autofocus: true,
           maxLength: 24,
           textCapitalization: TextCapitalization.words,
-          style: GymTypography.display(fontSize: 15, color: dialogContext.gym.text),
-          decoration: InputDecoration(labelText: 'Workout name',
-            labelStyle: GymTypography.display(fontSize: 13,
-              color: dialogContext.gym.muted)),
+          style: GymTypography.display(
+            fontSize: 15,
+            color: dialogContext.gym.text,
+          ),
+          decoration: InputDecoration(
+            labelText: 'Workout name',
+            labelStyle: GymTypography.display(
+              fontSize: 13,
+              color: dialogContext.gym.muted,
+            ),
+          ),
           onSubmitted: (value) => Navigator.pop(dialogContext, value),
         ),
         actions: [
@@ -754,7 +836,8 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
   Future<void> _openCoach() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => CoachChatScreen(onReviewProgram: _reviewProgramProposal),
+        builder: (_) =>
+            CoachChatScreen(onReviewProgram: _reviewProgramProposal),
       ),
     );
     if (mounted) unawaited(_refreshCoachStatus());
@@ -779,11 +862,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                 child: GymHeroBackdrop(showAccentGlow: true),
               ),
               _buildWorkout(context),
-              Positioned(
-                right: 19,
-                bottom: 10,
-                child: _coachLauncher(context),
-              ),
+              Positioned(right: 19, bottom: 10, child: _coachLauncher(context)),
             ],
           ),
   );
@@ -805,198 +884,235 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-        Row(
-          children: [
-            Text(
-              'WORKOUT',
-              style: GymTypography.display(
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
-                color: colors.text,
-              ),
-            ),
-            const Spacer(),
-            OutlinedButton.icon(
-              key: const Key('workout-library-launcher'),
-              onPressed: () => setState(() => _libraryOpen = true),
-              icon: const Icon(Icons.fitness_center, size: 17),
-              label: Text('SEE WORKOUTS', style: GymTypography.display(
-                fontSize: 12, fontWeight: FontWeight.w600,
-                letterSpacing: .5, color: colors.accent)),
-            ),
-          ],
-        ),
-        if (_exercises.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Text('CURRENT WORKOUT  ', style: GymTypography.display(
-                fontSize: 10, color: colors.muted, letterSpacing: .6)),
-              Flexible(child: Text(_nameController.text, key: const Key('workout-name'),
-                maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: GymTypography.display(fontSize: 13, color: colors.text))),
-              IconButton(
-                tooltip: 'Rename workout',
-                onPressed: _renameWorkout,
-                icon: Icon(Icons.edit_outlined, size: 16, color: colors.muted),
-                visualDensity: VisualDensity.compact,
-              ),
-            ],
-          ),
-        ],
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: colors.accent.withValues(alpha: .25)),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                colors.accent.withValues(alpha: .16),
-                colors.accent.withValues(alpha: .04),
-              ],
-            ),
-          ),
-          child: Column(
-            children: [
               Row(
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _finished
-                              ? 'FINISHED'
-                              : _running
-                              ? 'LIVE TRAINING'
-                              : _elapsedBase + _stopwatch.elapsed.inSeconds > 0
-                              ? 'PAUSED'
-                              : 'READY TO TRAIN',
-                          style: GymTypography.display(
-                            fontSize: 10,
-                            color: colors.accent,
-                            letterSpacing: .8,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          _elapsed,
-                          key: const Key('workout-timer'),
-                          style: GymTypography.display(
-                            fontSize: 32,
-                            fontWeight: FontWeight.w700,
-                            color: colors.text,
-                            height: 1,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          '$completed/$total sets Â· $_plannedMinutes min plan',
-                          style: GymTypography.body(
-                            fontSize: 12,
-                            color: colors.muted,
-                          ),
-                        ),
-                      ],
+                  Text(
+                    'WORKOUT',
+                    style: GymTypography.display(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                      color: colors.text,
                     ),
                   ),
-                  const SizedBox(width: 5),
-                  _squareButton(
-                    context,
-                    _running ? Icons.pause : Icons.play_arrow,
-                    () {
-                      _setRunning(!_running);
-                      unawaited(_persist());
-                    },
-                    key: const Key('timer-toggle'),
-                    tooltip: _running
-                        ? 'Pause workout timer'
-                        : 'Start workout timer',
-                  ),
-                  const SizedBox(width: 8),
-                  _squareButton(
-                    context,
-                    Icons.check,
-                    _finish,
-                    key: const Key('finish-workout'),
-                    tooltip: 'Finish workout',
-                    filled: true,
+                  const Spacer(),
+                  OutlinedButton.icon(
+                    key: const Key('workout-library-launcher'),
+                    onPressed: () => setState(() => _libraryOpen = true),
+                    icon: const Icon(Icons.fitness_center, size: 17),
+                    label: Text(
+                      'SEE WORKOUTS',
+                      style: GymTypography.display(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: .5,
+                        color: colors.accent,
+                      ),
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
-              Divider(height: 1, color: colors.hairline),
-              const SizedBox(height: 12),
-              Row(
-                children: [30, 45, 60, 90]
-                    .map(
-                      (minutes) => Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.only(
-                            right: minutes == 90 ? 0 : 7,
-                          ),
-                          child: _durationChip(context, minutes),
+              if (_exercises.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Text(
+                      'CURRENT WORKOUT  ',
+                      style: GymTypography.display(
+                        fontSize: 10,
+                        color: colors.muted,
+                        letterSpacing: .6,
+                      ),
+                    ),
+                    Flexible(
+                      child: Text(
+                        _nameController.text,
+                        key: const Key('workout-name'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GymTypography.display(
+                          fontSize: 13,
+                          color: colors.text,
                         ),
                       ),
-                    )
-                    .toList(),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        if (_finished) ...[
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: colors.accent.withValues(alpha: .08),
-              border: Border.all(color: colors.accent.withValues(alpha: .25)),
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Workout complete',
-                    style: GymTypography.body(fontSize: 11, color: colors.text),
-                  ),
-                ),
-                InkWell(
-                  onTap: _reset,
-                  child: Text(
-                    'Start over',
-                    style: GymTypography.body(
-                      fontSize: 11,
-                      color: colors.accent,
                     ),
-                  ),
+                    IconButton(
+                      tooltip: 'Rename workout',
+                      onPressed: _renameWorkout,
+                      icon: Icon(
+                        Icons.edit_outlined,
+                        size: 16,
+                        color: colors.muted,
+                      ),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ],
                 ),
               ],
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
-        for (var i = 0; i < _exercises.length; i++)
-          _exerciseCard(context, i, active),
-        GymActionCard(
-          title: 'ADD EXERCISE',
-          subtitle: 'Choose from the exercise library',
-          icon: Icons.add,
-          onTap: _addExercise,
-        ),
-        const SizedBox(height: 12),
-        if (_notice != null)
-          Padding(
-            padding: const EdgeInsets.all(10),
-            child: Text(
-              _notice!,
-              style: GymTypography.body(color: colors.accent),
-            ),
-          ),
-        const SizedBox(height: 2),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: colors.accent.withValues(alpha: .25),
+                  ),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      colors.accent.withValues(alpha: .16),
+                      colors.accent.withValues(alpha: .04),
+                    ],
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _finished
+                                    ? 'FINISHED'
+                                    : _running
+                                    ? 'LIVE TRAINING'
+                                    : _elapsedBase +
+                                              _stopwatch.elapsed.inSeconds >
+                                          0
+                                    ? 'PAUSED'
+                                    : 'READY TO TRAIN',
+                                style: GymTypography.display(
+                                  fontSize: 10,
+                                  color: colors.accent,
+                                  letterSpacing: .8,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                _elapsed,
+                                key: const Key('workout-timer'),
+                                style: GymTypography.display(
+                                  fontSize: 32,
+                                  fontWeight: FontWeight.w700,
+                                  color: colors.text,
+                                  height: 1,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                '$completed/$total sets Â· $_plannedMinutes min plan',
+                                style: GymTypography.body(
+                                  fontSize: 12,
+                                  color: colors.muted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        _squareButton(
+                          context,
+                          _running ? Icons.pause : Icons.play_arrow,
+                          () {
+                            _setRunning(!_running);
+                            unawaited(_persist());
+                          },
+                          key: const Key('timer-toggle'),
+                          tooltip: _running
+                              ? 'Pause workout timer'
+                              : 'Start workout timer',
+                        ),
+                        const SizedBox(width: 8),
+                        _squareButton(
+                          context,
+                          Icons.check,
+                          _finish,
+                          key: const Key('finish-workout'),
+                          tooltip: 'Finish workout',
+                          filled: true,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Divider(height: 1, color: colors.hairline),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [30, 45, 60, 90]
+                          .map(
+                            (minutes) => Expanded(
+                              child: Padding(
+                                padding: EdgeInsets.only(
+                                  right: minutes == 90 ? 0 : 7,
+                                ),
+                                child: _durationChip(context, minutes),
+                              ),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              if (_finished) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.accent.withValues(alpha: .08),
+                    border: Border.all(
+                      color: colors.accent.withValues(alpha: .25),
+                    ),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Workout complete',
+                          style: GymTypography.body(
+                            fontSize: 11,
+                            color: colors.text,
+                          ),
+                        ),
+                      ),
+                      InkWell(
+                        onTap: _reset,
+                        child: Text(
+                          'Start over',
+                          style: GymTypography.body(
+                            fontSize: 11,
+                            color: colors.accent,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              for (var i = 0; i < _exercises.length; i++)
+                _exerciseCard(context, i, active),
+              GymActionCard(
+                title: 'ADD EXERCISE',
+                subtitle: 'Choose from the exercise library',
+                icon: Icons.add,
+                onTap: _addExercise,
+              ),
+              const SizedBox(height: 12),
+              if (_notice != null)
+                Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Text(
+                    _notice!,
+                    style: GymTypography.body(color: colors.accent),
+                  ),
+                ),
+              const SizedBox(height: 2),
             ],
           ),
         ),
@@ -1110,16 +1226,22 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                 decoration: BoxDecoration(
                   color: colors.accent,
                   border: Border.all(
-                    color: colors.accent.withValues(alpha: .5)),
+                    color: colors.accent.withValues(alpha: .5),
+                  ),
                   borderRadius: BorderRadius.circular(18),
-                  boxShadow: [BoxShadow(
-                    color: colors.accent.withValues(alpha: .34),
-                    blurRadius: 24,
-                    offset: const Offset(0, 8),
-                  )],
+                  boxShadow: [
+                    BoxShadow(
+                      color: colors.accent.withValues(alpha: .34),
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
                 ),
-                child: const Icon(Icons.chat_bubble_outline,
-                  size: 23, color: Colors.white),
+                child: const Icon(
+                  Icons.chat_bubble_outline,
+                  size: 23,
+                  color: Colors.white,
+                ),
               ),
             ),
           ),
@@ -1128,8 +1250,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
               top: -5,
               right: -4,
               child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 5, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
                 decoration: BoxDecoration(
                   color: _coachAvailable!
                       ? (dark ? colors.accent : colors.green)

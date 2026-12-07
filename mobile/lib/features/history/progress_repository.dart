@@ -30,13 +30,17 @@ class ProgressRepository {
 
   Future<List<MuscleCount>> currentWeekMuscles() async {
     final response = await client.get<List<dynamic>>(
-      '/api/progress/muscles/current-week', options: await _auth());
+      '/api/progress/muscles/current-week',
+      options: await _auth(),
+    );
     return response.data!.map(MuscleCount.fromJson).toList();
   }
 
   Future<BodyMapData> currentWeekBodyMap() async {
     final response = await client.get<Map<String, dynamic>>(
-      '/api/progress/body-map/current-week', options: await _auth());
+      '/api/progress/body-map/current-week',
+      options: await _auth(),
+    );
     return BodyMapData.fromJson(response.data!);
   }
 
@@ -224,26 +228,27 @@ class HomeSummaryData {
   final HomeConsistency consistency;
   final List<HomePendingInvitation> pendingInvitations;
 
-  factory HomeSummaryData.fromJson(Map<String, dynamic> json) => HomeSummaryData(
-    bodyMap: BodyMapData.fromJson(json['bodyMap'] as Map<String, dynamic>),
-    todaySession: json['todaySession'] == null
-        ? null
-        : HomeTodaySession.fromJson(
-            json['todaySession'] as Map<String, dynamic>,
-          ),
-    weeklySummary: HomeWeeklySummary.fromJson(
-      json['weeklySummary'] as Map<String, dynamic>,
-    ),
-    consistency: HomeConsistency.fromJson(
-      json['consistency'] as Map<String, dynamic>,
-    ),
-    pendingInvitations: (json['pendingInvitations'] as List? ?? const [])
-        .map(
-          (item) =>
-              HomePendingInvitation.fromJson(item as Map<String, dynamic>),
-        )
-        .toList(),
-  );
+  factory HomeSummaryData.fromJson(Map<String, dynamic> json) =>
+      HomeSummaryData(
+        bodyMap: BodyMapData.fromJson(json['bodyMap'] as Map<String, dynamic>),
+        todaySession: json['todaySession'] == null
+            ? null
+            : HomeTodaySession.fromJson(
+                json['todaySession'] as Map<String, dynamic>,
+              ),
+        weeklySummary: HomeWeeklySummary.fromJson(
+          json['weeklySummary'] as Map<String, dynamic>,
+        ),
+        consistency: HomeConsistency.fromJson(
+          json['consistency'] as Map<String, dynamic>,
+        ),
+        pendingInvitations: (json['pendingInvitations'] as List? ?? const [])
+            .map(
+              (item) =>
+                  HomePendingInvitation.fromJson(item as Map<String, dynamic>),
+            )
+            .toList(),
+      );
 }
 
 class HomePlannedExercise {
@@ -428,14 +433,15 @@ class HomeConsistency {
   final int sessionsLastWeek;
   final List<bool> last30Days;
 
-  factory HomeConsistency.fromJson(Map<String, dynamic> json) => HomeConsistency(
-    currentStreakDays: json['currentStreakDays'] as int,
-    bestStreakDays: json['bestStreakDays'] as int,
-    sessionsLast30Days: json['sessionsLast30Days'] as int,
-    sessionsThisWeek: json['sessionsThisWeek'] as int,
-    sessionsLastWeek: json['sessionsLastWeek'] as int,
-    last30Days: (json['last30Days'] as List).cast<bool>(),
-  );
+  factory HomeConsistency.fromJson(Map<String, dynamic> json) =>
+      HomeConsistency(
+        currentStreakDays: json['currentStreakDays'] as int,
+        bestStreakDays: json['bestStreakDays'] as int,
+        sessionsLast30Days: json['sessionsLast30Days'] as int,
+        sessionsThisWeek: json['sessionsThisWeek'] as int,
+        sessionsLastWeek: json['sessionsLastWeek'] as int,
+        last30Days: (json['last30Days'] as List).cast<bool>(),
+      );
 }
 
 class HomePendingInvitation {

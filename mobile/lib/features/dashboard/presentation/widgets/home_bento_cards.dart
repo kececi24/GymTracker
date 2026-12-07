@@ -40,7 +40,11 @@ class HomeSmartBanners extends StatelessWidget {
             borderColor: colors.amber.withValues(alpha: .32),
             child: Row(
               children: [
-                Icon(Icons.cloud_upload_outlined, color: colors.amber, size: 18),
+                Icon(
+                  Icons.cloud_upload_outlined,
+                  color: colors.amber,
+                  size: 18,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -374,7 +378,10 @@ class TodayWorkoutCard extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 2),
                   child: Text(
                     '+$remaining more ${remaining == 1 ? 'exercise' : 'exercises'}',
-                    style: GymTypography.body(fontSize: 11, color: colors.muted),
+                    style: GymTypography.body(
+                      fontSize: 11,
+                      color: colors.muted,
+                    ),
                   ),
                 ),
             ],
@@ -604,7 +611,10 @@ class WeeklyBentoRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     '8-week trend',
-                    style: GymTypography.body(fontSize: 10, color: colors.muted),
+                    style: GymTypography.body(
+                      fontSize: 10,
+                      color: colors.muted,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -688,11 +698,7 @@ class WeeklyBentoRow extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Icon(
-                        Icons.bolt_rounded,
-                        size: 14,
-                        color: colors.accent,
-                      ),
+                      Icon(Icons.bolt_rounded, size: 14, color: colors.accent),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
@@ -710,7 +716,10 @@ class WeeklyBentoRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     'Training output',
-                    style: GymTypography.body(fontSize: 10, color: colors.muted),
+                    style: GymTypography.body(
+                      fontSize: 10,
+                      color: colors.muted,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -789,11 +798,7 @@ class WeeklyBentoRow extends StatelessWidget {
 }
 
 class _CompactKpiRow extends StatelessWidget {
-  const _CompactKpiRow({
-    required this.label,
-    required this.value,
-    this.delta,
-  });
+  const _CompactKpiRow({required this.label, required this.value, this.delta});
 
   final String label;
   final String value;
@@ -992,7 +997,9 @@ class ConsistencyCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      data == null ? '—' : '${data.currentStreakDays} day streak',
+                      data == null
+                          ? '—'
+                          : '${data.currentStreakDays} day streak',
                       style: GymTypography.display(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
@@ -1201,9 +1208,8 @@ String _formatCompactNumber(double value) {
       : value.toStringAsFixed(1);
 }
 
-String _formatWeight(double kg) => kg == kg.roundToDouble()
-    ? '${kg.round()}kg'
-    : '${kg.toStringAsFixed(1)}kg';
+String _formatWeight(double kg) =>
+    kg == kg.roundToDouble() ? '${kg.round()}kg' : '${kg.toStringAsFixed(1)}kg';
 
 String _formatLocalTime(String isoLocal) {
   final parsed = DateTime.tryParse(isoLocal);
@@ -1215,8 +1221,18 @@ String _formatLocalTime(String isoLocal) {
 
 String _formatDateTime(DateTime local) {
   const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
   final h = local.hour.toString().padLeft(2, '0');
   final m = local.minute.toString().padLeft(2, '0');

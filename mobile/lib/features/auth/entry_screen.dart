@@ -152,13 +152,14 @@ class EntryScreen extends StatelessWidget {
                           ),
                           child: Text(
                             'Already have an account? Sign in',
-                            style: GymTypography.body(
-                              fontSize: 14 * s,
-                              color: colors.text,
-                            ).copyWith(
-                              decoration: TextDecoration.underline,
-                              decorationColor: colors.text,
-                            ),
+                            style:
+                                GymTypography.body(
+                                  fontSize: 14 * s,
+                                  color: colors.text,
+                                ).copyWith(
+                                  decoration: TextDecoration.underline,
+                                  decorationColor: colors.text,
+                                ),
                           ),
                         ),
                       ],
@@ -211,7 +212,9 @@ class _EntryBackdrop extends StatelessWidget {
             ),
           ),
           Positioned.fill(
-            child: CustomPaint(painter: _EntryGridPainter(colors.accent, scale)),
+            child: CustomPaint(
+              painter: _EntryGridPainter(colors.accent, scale),
+            ),
           ),
           Positioned.fill(child: child),
         ],

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+
 @immutable
 class WorkoutSummary {
   const WorkoutSummary({

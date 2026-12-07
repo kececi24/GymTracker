@@ -12,10 +12,7 @@ import '../workouts/training_programs.dart';
 import '../workouts/workout_repository.dart';
 
 @visibleForTesting
-int calculateWorkoutStreak(
-  List<WorkoutHistory> history, {
-  DateTime? now,
-}) {
+int calculateWorkoutStreak(List<WorkoutHistory> history, {DateTime? now}) {
   final days = {
     for (final workout in history)
       DateTime(
@@ -85,11 +82,14 @@ class HomePageState extends ConsumerState<HomePage> {
   void _scheduleDateRefresh() {
     final now = DateTime.now();
     final midnight = DateTime(now.year, now.month, now.day + 1);
-    _dateTimer = Timer(midnight.difference(now) + const Duration(seconds: 1), () {
-      if (!mounted) return;
-      refresh();
-      _scheduleDateRefresh();
-    });
+    _dateTimer = Timer(
+      midnight.difference(now) + const Duration(seconds: 1),
+      () {
+        if (!mounted) return;
+        refresh();
+        _scheduleDateRefresh();
+      },
+    );
   }
 
   Future<void> refresh() async {
@@ -214,7 +214,10 @@ class HomePageState extends ConsumerState<HomePage> {
     if (_bodyMap?.hasWorkoutHistory == false) {
       return 'Ready for your first workout? Your journey starts today.';
     }
-    final weeklySets = _bodyMap?.groups.fold<int>(0, (n, item) => n + item.sets);
+    final weeklySets = _bodyMap?.groups.fold<int>(
+      0,
+      (n, item) => n + item.sets,
+    );
     if (weeklySets != null && weeklySets > 0) {
       return '$weeklySets sets logged this week. Keep your momentum going.';
     }
@@ -243,20 +246,22 @@ class HomePageState extends ConsumerState<HomePage> {
   void _openMuscleMap() {
     final wasUnavailable = _bodyMapUnavailable;
     Navigator.of(context)
-        .push(MaterialPageRoute<void>(
-          builder: (routeContext) => MuscleMapScreen(
-            data: _bodyMap,
-            unavailable: _bodyMapUnavailable,
-            onDataLoaded: (data) {
-              if (!mounted) return;
-              setState(() {
-                _bodyMap = data;
-                _bodyMapUnavailable = false;
-              });
-            },
-            onBack: () => Navigator.of(routeContext).pop(),
+        .push(
+          MaterialPageRoute<void>(
+            builder: (routeContext) => MuscleMapScreen(
+              data: _bodyMap,
+              unavailable: _bodyMapUnavailable,
+              onDataLoaded: (data) {
+                if (!mounted) return;
+                setState(() {
+                  _bodyMap = data;
+                  _bodyMapUnavailable = false;
+                });
+              },
+              onBack: () => Navigator.of(routeContext).pop(),
+            ),
           ),
-        ))
+        )
         .then((_) {
           if (mounted && wasUnavailable && _bodyMap == null) refresh();
         });
@@ -264,25 +269,27 @@ class HomePageState extends ConsumerState<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<String?>(
-      authControllerProvider.select((state) => state.uid),
-      (previous, next) {
-        if (previous == next) return;
-        _refreshGeneration++;
-        setState(() {
-          _summary = null;
-          _summaryUnavailable = false;
-          _bodyMap = null;
-          _bodyMapUnavailable = false;
-          _profileName = null;
-          _streak = null;
-          _pendingSyncCount = 0;
-        });
-        if (next != null) refresh();
-      },
-    );
+    ref.listen<String?>(authControllerProvider.select((state) => state.uid), (
+      previous,
+      next,
+    ) {
+      if (previous == next) return;
+      _refreshGeneration++;
+      setState(() {
+        _summary = null;
+        _summaryUnavailable = false;
+        _bodyMap = null;
+        _bodyMapUnavailable = false;
+        _profileName = null;
+        _streak = null;
+        _pendingSyncCount = 0;
+      });
+      if (next != null) refresh();
+    });
     final authName = ref.watch(authControllerProvider).displayName;
-    final name = (_profileName?.trim().isNotEmpty == true ? _profileName : authName)?.trim();
+    final name =
+        (_profileName?.trim().isNotEmpty == true ? _profileName : authName)
+            ?.trim();
     return Scaffold(
       body: HomeTab(
         onOpenMuscleMap: _openMuscleMap,

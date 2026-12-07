@@ -69,7 +69,9 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
       _statusMessage = null;
     });
     try {
-      final data = await ref.read(progressRepositoryProvider).currentWeekBodyMap();
+      final data = await ref
+          .read(progressRepositoryProvider)
+          .currentWeekBodyMap();
       if (mounted) {
         setState(() {
           _data = data;
@@ -159,21 +161,40 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
                     spacing: 10,
                     runSpacing: 8,
                     children: [
-                      _choice(context, 'Front', _side == BodySide.front,
-                          () => setState(() => _side = BodySide.front)),
-                      _choice(context, 'Back', _side == BodySide.back,
-                          () => setState(() => _side = BodySide.back)),
-                      _choice(context, 'Male', _gender == BodyGender.male,
-                          () => setState(() => _gender = BodyGender.male)),
-                      _choice(context, 'Female', _gender == BodyGender.female,
-                          () => setState(() => _gender = BodyGender.female)),
+                      _choice(
+                        context,
+                        'Front',
+                        _side == BodySide.front,
+                        () => setState(() => _side = BodySide.front),
+                      ),
+                      _choice(
+                        context,
+                        'Back',
+                        _side == BodySide.back,
+                        () => setState(() => _side = BodySide.back),
+                      ),
+                      _choice(
+                        context,
+                        'Male',
+                        _gender == BodyGender.male,
+                        () => setState(() => _gender = BodyGender.male),
+                      ),
+                      _choice(
+                        context,
+                        'Female',
+                        _gender == BodyGender.female,
+                        () => setState(() => _gender = BodyGender.female),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 20),
                   LayoutBuilder(
                     builder: (context, constraints) {
                       final screenHeight = MediaQuery.sizeOf(context).height;
-                      final targetWidth = (screenHeight * 0.30).clamp(130.0, 240.0);
+                      final targetWidth = (screenHeight * 0.30).clamp(
+                        130.0,
+                        240.0,
+                      );
                       final width = math
                           .min(constraints.maxWidth, targetWidth)
                           .toDouble();
@@ -200,11 +221,13 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
                                 if (group == null) return;
                                 ScaffoldMessenger.of(context)
                                   ..hideCurrentSnackBar()
-                                  ..showSnackBar(SnackBar(
-                                    content: Text(
-                                      '${entry.key}: ${group.sets} sets this week · ${BodyMapVisual.statusLabel(group.status)}',
+                                  ..showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        '${entry.key}: ${group.sets} sets this week · ${BodyMapVisual.statusLabel(group.status)}',
+                                      ),
                                     ),
-                                  ));
+                                  );
                               },
                       );
                       return Center(
@@ -232,17 +255,17 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
                           ? 'Colors reflect saved sets for the current week.'
                           : 'Start logging workouts to build your muscle map.',
                       textAlign: TextAlign.center,
-                      style: GymTypography.body(fontSize: 11, color: colors.muted),
+                      style: GymTypography.body(
+                        fontSize: 11,
+                        color: colors.muted,
+                      ),
                     ),
                   ] else if (!_loading && _statusMessage != null) ...[
                     const SizedBox(height: 12),
                     TextButton(
                       key: const Key('muscle-map-retry'),
                       onPressed: _load,
-                      child: Text(
-                        _statusMessage!,
-                        textAlign: TextAlign.center,
-                      ),
+                      child: Text(_statusMessage!, textAlign: TextAlign.center),
                     ),
                   ],
                 ],
@@ -264,40 +287,61 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
           child: Column(
             children: [
-              Row(children: [
-                IconButton(
-                  key: const Key('muscle-map-back'),
-                  onPressed: widget.onBack,
-                  tooltip: widget.backLabel,
-                  icon: const Icon(Icons.chevron_left),
-                  color: colors.text,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(widget.periodLabel,
-                          style: GymTypography.display(fontSize: 9, color: colors.accent)),
-                      Text('MUSCLE MAP',
-                          style: GymTypography.display(fontSize: 24, color: colors.text)),
-                    ],
+              Row(
+                children: [
+                  IconButton(
+                    key: const Key('muscle-map-back'),
+                    onPressed: widget.onBack,
+                    tooltip: widget.backLabel,
+                    icon: const Icon(Icons.chevron_left),
+                    color: colors.text,
                   ),
-                ),
-              ]),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.periodLabel,
+                          style: GymTypography.display(
+                            fontSize: 9,
+                            color: colors.accent,
+                          ),
+                        ),
+                        Text(
+                          'MUSCLE MAP',
+                          style: GymTypography.display(
+                            fontSize: 24,
+                            color: colors.text,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 30),
-              LayoutBuilder(builder: (context, constraints) => RadarChart(
-                data: widget.values!,
-                size: (constraints.maxWidth - 12).clamp(0.0, 342.0).toDouble(),
-              )),
+              LayoutBuilder(
+                builder: (context, constraints) => RadarChart(
+                  data: widget.values!,
+                  size: (constraints.maxWidth - 12)
+                      .clamp(0.0, 342.0)
+                      .toDouble(),
+                ),
+              ),
               if (widget.statusMessage != null)
-                Text(widget.statusMessage!,
-                    style: GymTypography.body(fontSize: 12, color: colors.muted)),
+                Text(
+                  widget.statusMessage!,
+                  style: GymTypography.body(fontSize: 12, color: colors.muted),
+                ),
               if (widget.showSummary)
-                Wrap(spacing: 8, children: [
-                  for (final item in widget.values!)
-                    Chip(label: Text('${item.label} · ${item.sets} sets')),
-                ]),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final item in widget.values!)
+                      Chip(label: Text('${item.label} · ${item.sets} sets')),
+                  ],
+                ),
             ],
           ),
         ),
@@ -305,7 +349,12 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
     );
   }
 
-  Widget _choice(BuildContext context, String label, bool selected, VoidCallback onTap) {
+  Widget _choice(
+    BuildContext context,
+    String label,
+    bool selected,
+    VoidCallback onTap,
+  ) {
     final colors = context.gym;
     return ChoiceChip(
       key: Key('muscle-map-control-${label.toLowerCase()}'),

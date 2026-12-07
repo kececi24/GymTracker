@@ -918,7 +918,9 @@ class _GoalRow extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                hasGoal ? 'Saved to your profile' : 'Add a goal in your profile',
+                hasGoal
+                    ? 'Saved to your profile'
+                    : 'Add a goal in your profile',
                 style: GymTypography.body(fontSize: 10, color: colors.muted),
               ),
             ],

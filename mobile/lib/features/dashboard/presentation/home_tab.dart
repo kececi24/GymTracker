@@ -47,7 +47,8 @@ class HomeTab extends StatelessWidget {
   final bool syncing;
   final String? respondingInvitationId;
   final VoidCallback? onSyncNow;
-  final void Function(String invitationId, String decision)? onRespondInvitation;
+  final void Function(String invitationId, String decision)?
+  onRespondInvitation;
   final ValueChanged<HomeTodaySession>? onStartScheduled;
   final ValueChanged<HomeTodaySession>? onStartProgram;
   final VoidCallback? onOpenWorkouts;
@@ -58,7 +59,8 @@ class HomeTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final effectiveNow = now ?? DateTime.now();
-    final pendingInvitations = summary?.pendingInvitations ?? const <HomePendingInvitation>[];
+    final pendingInvitations =
+        summary?.pendingInvitations ?? const <HomePendingInvitation>[];
     return CustomScrollView(
       key: const Key('home-screen'),
       slivers: [
@@ -151,8 +153,18 @@ class _HomeHero extends StatelessWidget {
     final today = (now ?? DateTime.now()).toLocal();
     const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     return '${weekdays[today.weekday - 1]} ${months[today.month - 1]} ${today.day}';
   }
@@ -293,7 +305,10 @@ class _HomeHero extends StatelessWidget {
                       onTap: onOpenMuscleMap,
                       borderRadius: BorderRadius.circular(12),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -302,29 +317,31 @@ class _HomeHero extends StatelessWidget {
                               child: bodyMap != null
                                   ? MuscleMap(
                                       setsBySlug: BodyMapVisual.sets(bodyMap!),
-                                      colorsBySlug: BodyMapVisual.colors(bodyMap!),
+                                      colorsBySlug: BodyMapVisual.colors(
+                                        bodyMap!,
+                                      ),
                                       zeroColor: neutralColor,
                                     )
                                   : bodyMapUnavailable
-                                      ? MuscleMap(
-                                          setsBySlug: const {},
-                                          colorsBySlug: const {},
-                                          zeroColor: neutralColor,
-                                        )
-                                      : Stack(
-                                          alignment: Alignment.center,
-                                          children: [
-                                            Opacity(
-                                              opacity: 0.45,
-                                              child: MuscleMap(
-                                                setsBySlug: const {},
-                                                colorsBySlug: const {},
-                                                zeroColor: neutralColor,
-                                              ),
-                                            ),
-                                            const CircularProgressIndicator(),
-                                          ],
+                                  ? MuscleMap(
+                                      setsBySlug: const {},
+                                      colorsBySlug: const {},
+                                      zeroColor: neutralColor,
+                                    )
+                                  : Stack(
+                                      alignment: Alignment.center,
+                                      children: [
+                                        Opacity(
+                                          opacity: 0.45,
+                                          child: MuscleMap(
+                                            setsBySlug: const {},
+                                            colorsBySlug: const {},
+                                            zeroColor: neutralColor,
+                                          ),
                                         ),
+                                        const CircularProgressIndicator(),
+                                      ],
+                                    ),
                             ),
                             const SizedBox(height: 6),
                             Text(
@@ -388,14 +405,17 @@ class _MuscleFocusCard extends StatelessWidget {
           const SizedBox(height: 10),
           if (data == null)
             Text(
-              unavailable ? 'Could not load muscle focus.' : 'Loading muscle focus…',
+              unavailable
+                  ? 'Could not load muscle focus.'
+                  : 'Loading muscle focus…',
               style: TextStyle(color: colors.muted),
             )
           else ...[
             LayoutBuilder(
               builder: (context, constraints) {
                 final columns = constraints.maxWidth < 290 ? 2 : 3;
-                final itemWidth = (constraints.maxWidth - 8 * (columns - 1)) / columns;
+                final itemWidth =
+                    (constraints.maxWidth - 8 * (columns - 1)) / columns;
                 return Wrap(
                   spacing: 8,
                   runSpacing: 10,
@@ -404,7 +424,8 @@ class _MuscleFocusCard extends StatelessWidget {
                     final isRest = item.status == 'rest';
                     final labelColor = isRest ? colors.muted : color;
                     final max = data!.groups.fold<int>(
-                      0, (n, group) => group.sets > n ? group.sets : n,
+                      0,
+                      (n, group) => group.sets > n ? group.sets : n,
                     );
                     return SizedBox(
                       width: itemWidth,
@@ -434,12 +455,18 @@ class _MuscleFocusCard extends StatelessWidget {
                                       child: Text(
                                         item.label.toUpperCase(),
                                         overflow: TextOverflow.ellipsis,
-                                        style: GymTypography.display(fontSize: 8, color: colors.text),
+                                        style: GymTypography.display(
+                                          fontSize: 8,
+                                          color: colors.text,
+                                        ),
                                       ),
                                     ),
                                     Text(
                                       '${item.sets} sets',
-                                      style: GymTypography.display(fontSize: 8, color: labelColor),
+                                      style: GymTypography.display(
+                                        fontSize: 8,
+                                        color: labelColor,
+                                      ),
                                     ),
                                   ],
                                 ),

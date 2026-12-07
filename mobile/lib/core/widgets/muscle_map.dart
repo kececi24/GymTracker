@@ -51,6 +51,7 @@ class MuscleMap extends StatefulWidget {
   final BodyGender gender;
   final num maxSets;
   final Color zeroColor;
+
   /// Explicit colors from the account's server-computed body map statuses.
   final Map<String, Color>? colorsBySlug;
   final void Function(String slug)? onMuscleTap;
@@ -101,31 +102,40 @@ class _MuscleMapState extends State<MuscleMap> {
     final box = _box;
     return AspectRatio(
       aspectRatio: box[2] / box[3],
-      child: LayoutBuilder(builder: (context, c) {
-        final scale = c.maxWidth / box[2];
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapUp: widget.onMuscleTap == null
-              ? null
-              : (d) => _handleTap(d.localPosition, scale),
-          child: CustomPaint(
-            painter: _MusclePainter(
-              _paths,
-              widget.setsBySlug,
-              box,
-              widget.maxSets,
-              widget.zeroColor,
-              widget.colorsBySlug,
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final scale = c.maxWidth / box[2];
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: widget.onMuscleTap == null
+                ? null
+                : (d) => _handleTap(d.localPosition, scale),
+            child: CustomPaint(
+              painter: _MusclePainter(
+                _paths,
+                widget.setsBySlug,
+                box,
+                widget.maxSets,
+                widget.zeroColor,
+                widget.colorsBySlug,
+              ),
             ),
-          ),
-        );
-      }),
+          );
+        },
+      ),
     );
   }
 }
 
 class _MusclePainter extends CustomPainter {
-  _MusclePainter(this.paths, this.sets, this.box, this.maxSets, this.zero, this.colorsBySlug);
+  _MusclePainter(
+    this.paths,
+    this.sets,
+    this.box,
+    this.maxSets,
+    this.zero,
+    this.colorsBySlug,
+  );
 
   final Map<String, List<Path>> paths;
   final Map<String, num> sets;

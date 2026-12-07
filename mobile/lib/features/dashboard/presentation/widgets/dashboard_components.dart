@@ -73,6 +73,7 @@ class DashboardCard extends StatelessWidget {
     );
   }
 }
+
 class DashboardSectionLabel extends StatelessWidget {
   const DashboardSectionLabel({required this.label, this.trailing, super.key});
 

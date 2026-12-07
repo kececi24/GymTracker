@@ -115,7 +115,8 @@ class FakeProgressRepository extends ProgressRepository {
 
   @override
   Future<HomeSummaryData> homeSummary() async {
-    if (failSummary || failBodyMap) throw StateError('Home summary unavailable');
+    if (failSummary || failBodyMap)
+      throw StateError('Home summary unavailable');
     if (_customSummary != null) return _customSummary!;
     return HomeSummaryData(
       bodyMap: bodyMap,
@@ -132,13 +133,55 @@ class FakeProgressRepository extends ProgressRepository {
         bodyweightReps: 0,
         previousBodyweightReps: 0,
         dailyActivity: const [
-          HomeDailyActivity(label: 'M', sets: 0, reps: 0, sessions: 0, isToday: false),
-          HomeDailyActivity(label: 'T', sets: 0, reps: 0, sessions: 0, isToday: false),
-          HomeDailyActivity(label: 'W', sets: 0, reps: 0, sessions: 0, isToday: false),
-          HomeDailyActivity(label: 'T', sets: 0, reps: 0, sessions: 0, isToday: false),
-          HomeDailyActivity(label: 'F', sets: 0, reps: 0, sessions: 0, isToday: false),
-          HomeDailyActivity(label: 'S', sets: 0, reps: 0, sessions: 0, isToday: false),
-          HomeDailyActivity(label: 'S', sets: 0, reps: 0, sessions: 0, isToday: true),
+          HomeDailyActivity(
+            label: 'M',
+            sets: 0,
+            reps: 0,
+            sessions: 0,
+            isToday: false,
+          ),
+          HomeDailyActivity(
+            label: 'T',
+            sets: 0,
+            reps: 0,
+            sessions: 0,
+            isToday: false,
+          ),
+          HomeDailyActivity(
+            label: 'W',
+            sets: 0,
+            reps: 0,
+            sessions: 0,
+            isToday: false,
+          ),
+          HomeDailyActivity(
+            label: 'T',
+            sets: 0,
+            reps: 0,
+            sessions: 0,
+            isToday: false,
+          ),
+          HomeDailyActivity(
+            label: 'F',
+            sets: 0,
+            reps: 0,
+            sessions: 0,
+            isToday: false,
+          ),
+          HomeDailyActivity(
+            label: 'S',
+            sets: 0,
+            reps: 0,
+            sessions: 0,
+            isToday: false,
+          ),
+          HomeDailyActivity(
+            label: 'S',
+            sets: 0,
+            reps: 0,
+            sessions: 0,
+            isToday: true,
+          ),
         ],
         weeklyVolumeTrend: const [0, 0, 0, 0, 0, 0, 0, 0],
       ),

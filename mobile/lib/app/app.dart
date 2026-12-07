@@ -29,8 +29,9 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp> {
         themeMode: _themeMode,
         onThemeChanged: (value) => setState(() => _themeMode = value),
       ),
-      AuthStatus.signedOut || AuthStatus.authenticating =>
-        const AuthEntryFlow(key: ValueKey('auth-entry-flow')),
+      AuthStatus.signedOut || AuthStatus.authenticating => const AuthEntryFlow(
+        key: ValueKey('auth-entry-flow'),
+      ),
     };
 
     return MaterialApp(

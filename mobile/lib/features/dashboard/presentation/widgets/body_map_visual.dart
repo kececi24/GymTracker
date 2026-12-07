@@ -21,7 +21,14 @@ abstract final class BodyMapVisual {
     'Shoulders': ['deltoids'],
     'Arms': ['biceps', 'triceps', 'forearm'],
     'Core': ['abs', 'obliques'],
-    'Legs': ['adductors', 'gluteal', 'quadriceps', 'hamstring', 'calves', 'tibialis'],
+    'Legs': [
+      'adductors',
+      'gluteal',
+      'quadriceps',
+      'hamstring',
+      'calves',
+      'tibialis',
+    ],
   };
 
   static Color colorFor(String status) => switch (status) {

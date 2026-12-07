@@ -11,28 +11,36 @@ class GymHeroBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
-    return Stack(fit: StackFit.expand, children: [
-      DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [colors.heroStart, colors.heroEnd],
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [colors.heroStart, colors.heroEnd],
+            ),
           ),
+          child: CustomPaint(painter: _HeroGridPainter(colors.accent)),
         ),
-        child: CustomPaint(painter: _HeroGridPainter(colors.accent)),
-      ),
-      if (showAccentGlow)
-        DecoratedBox(decoration: BoxDecoration(
-          gradient: RadialGradient(
-            center: const Alignment(.65, .65),
-            radius: 1.05,
-            colors: [colors.accent.withValues(alpha: .16),
-              colors.accent.withValues(alpha: .035), Colors.transparent],
-            stops: const [0, .45, 1],
+        if (showAccentGlow)
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: const Alignment(.65, .65),
+                radius: 1.05,
+                colors: [
+                  colors.accent.withValues(alpha: .16),
+                  colors.accent.withValues(alpha: .035),
+                  Colors.transparent,
+                ],
+                stops: const [0, .45, 1],
+              ),
+            ),
           ),
-        )),
-    ]);
+      ],
+    );
   }
 }
 
