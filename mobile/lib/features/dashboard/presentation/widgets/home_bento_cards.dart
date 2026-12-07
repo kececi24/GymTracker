@@ -986,7 +986,10 @@ class ConsistencyCard extends StatelessWidget {
                         : '${data.sessionsLast30Days} · ${data.sessionsThisWeek}/wk',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GymTypography.body(fontSize: 11, color: colors.muted),
+                    style: GymTypography.body(
+                      fontSize: 11,
+                      color: colors.muted,
+                    ),
                   ),
                 ),
               ),
