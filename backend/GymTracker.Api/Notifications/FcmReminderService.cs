@@ -13,7 +13,8 @@ public enum FcmSendOutcome
 {
     Sent = 0,
     PermanentTokenFailure = 1,
-    TransientFailure = 2
+    TransientFailure = 2,
+    SessionNoLongerEligible = 3
 }
 
 public sealed class FcmReminderService(
@@ -172,7 +173,7 @@ public sealed class FcmReminderService(
                     break;
                 }
 
-                var outcome = await SendAsync(device.Token, session, token);
+                var outcome = await SendAsync(device.Token, session, db, token);
                 if (outcome == FcmSendOutcome.Sent)
                 {
                     sent = true;
@@ -193,11 +194,29 @@ public sealed class FcmReminderService(
         }
     }
 
-    private async Task<FcmSendOutcome> SendAsync(string deviceToken, ScheduledSession session, CancellationToken token)
+    private async Task<FcmSendOutcome> SendAsync(
+        string deviceToken,
+        ScheduledSession session,
+        GymTrackerDbContext db,
+        CancellationToken token)
     {
         using var credential = JsonDocument.Parse(configuration["Fcm:ServiceAccountJson"]!);
         var projectId = credential.RootElement.GetProperty("project_id").GetString();
         var accessToken = await GetAccessTokenAsync(credential.RootElement, token);
+
+        // Fetching an OAuth token can take time. Re-check after that network call,
+        // immediately before sending, so a cancellation during token refresh wins.
+        var isStillEligible = await db.ScheduledSessions.AsNoTracking().AnyAsync(
+            x => x.Id == session.Id
+                && x.CancelledAtUtc == null
+                && x.CompletedWorkoutId == null
+                && x.ReminderSentAtUtc == null,
+            token);
+        if (!isStillEligible)
+        {
+            return FcmSendOutcome.SessionNoLongerEligible;
+        }
+
         var client = clients.CreateClient();
         using var request = new HttpRequestMessage(
             HttpMethod.Post,
