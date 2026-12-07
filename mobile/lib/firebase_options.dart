@@ -60,7 +60,7 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyAL7ojsdnY41qwc4CVXQinwQv6RkdWV32A',
+    apiKey: 'AIzaSyDbuRlwQrnn8lLXr7QOK8v9Ui0hbyB7l14',
     appId: '1:671038346556:android:c73619d43992932d9d3a39',
     messagingSenderId: '671038346556',
     projectId: 'gymtracker-dd0d6',
