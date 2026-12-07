@@ -283,6 +283,7 @@ class FakeAuthRepository implements AuthRepository {
         uid: 'test-uid',
         email: email.trim(),
         displayName: displayName.trim(),
+        isNewUser: true,
       ),
     );
   }

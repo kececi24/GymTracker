@@ -53,7 +53,11 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
             account.Property(user => user.WeightKg).HasColumnName("weight_kg").HasPrecision(5, 2);
             account.Property(user => user.ExperienceLevel).HasColumnName("experience_level").HasMaxLength(32);
             account.Property(user => user.PrimaryGoal).HasColumnName("primary_goal").HasMaxLength(64);
+            account.Property(user => user.PreferredTrainingStyles).HasColumnName("preferred_training_styles").HasMaxLength(256);
             account.Property(user => user.AvailableEquipment).HasColumnName("available_equipment").HasMaxLength(512);
+            account.Property(user => user.ThemePreference).HasColumnName("theme_preference").HasMaxLength(16).HasDefaultValue("dark");
+            account.Property(user => user.WorkoutRemindersEnabled).HasColumnName("workout_reminders_enabled").HasDefaultValue(true).ValueGeneratedNever();
+            account.Property(user => user.DefaultReminderLeadMinutes).HasColumnName("default_reminder_lead_minutes").HasDefaultValue(30).ValueGeneratedNever();
             account.Property(user => user.DisplayTimezone).HasColumnName("display_timezone").HasMaxLength(64).HasDefaultValue("UTC");
             account.Property(user => user.OnboardingCompleted).HasColumnName("onboarding_completed").HasDefaultValue(false);
             account.Property(user => user.CreatedAtUtc).HasColumnName("created_at_utc");
@@ -220,7 +224,11 @@ public sealed class UserAccount
     public decimal? WeightKg { get; set; }
     public string? ExperienceLevel { get; set; }
     public string? PrimaryGoal { get; set; }
+    public string? PreferredTrainingStyles { get; set; }
     public string? AvailableEquipment { get; set; }
+    public string ThemePreference { get; set; } = "dark";
+    public bool WorkoutRemindersEnabled { get; set; } = true;
+    public int DefaultReminderLeadMinutes { get; set; } = 30;
     public string DisplayTimezone { get; set; } = "UTC";
     public bool OnboardingCompleted { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; }

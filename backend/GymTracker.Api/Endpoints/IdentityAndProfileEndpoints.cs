@@ -15,6 +15,13 @@ public static class IdentityAndProfileEndpoints
         "Advanced"
     };
 
+    private static readonly HashSet<string> AllowedThemePreferences = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "dark",
+        "light",
+        "system"
+    };
+
     public static IEndpointRouteBuilder MapIdentityAndProfileEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api")
@@ -103,7 +110,10 @@ public static class IdentityAndProfileEndpoints
             request.HeightCm,
             request.WeightKg,
             request.ExperienceLevel,
-            request.DisplayTimezone);
+            request.DisplayTimezone,
+            request.PreferredTrainingStyles,
+            request.ThemePreference,
+            request.DefaultReminderLeadMinutes);
 
         if (validationError is not null)
         {
@@ -118,6 +128,23 @@ public static class IdentityAndProfileEndpoints
         account.ExperienceLevel = NormalizeExperienceLevel(request.ExperienceLevel);
         account.PrimaryGoal = request.PrimaryGoal?.Trim();
         account.AvailableEquipment = request.AvailableEquipment?.Trim();
+        if (request.PreferredTrainingStyles is not null)
+        {
+            var trimmedStyles = request.PreferredTrainingStyles.Trim();
+            account.PreferredTrainingStyles = trimmedStyles.Length == 0 ? null : trimmedStyles;
+        }
+        if (!string.IsNullOrWhiteSpace(request.ThemePreference))
+        {
+            account.ThemePreference = NormalizeThemePreference(request.ThemePreference);
+        }
+        if (request.WorkoutRemindersEnabled.HasValue)
+        {
+            account.WorkoutRemindersEnabled = request.WorkoutRemindersEnabled.Value;
+        }
+        if (request.DefaultReminderLeadMinutes.HasValue)
+        {
+            account.DefaultReminderLeadMinutes = request.DefaultReminderLeadMinutes.Value;
+        }
         account.DisplayTimezone = string.IsNullOrWhiteSpace(request.DisplayTimezone)
             ? "UTC"
             : request.DisplayTimezone.Trim();
@@ -156,7 +183,10 @@ public static class IdentityAndProfileEndpoints
             request.HeightCm,
             request.WeightKg,
             request.ExperienceLevel,
-            request.DisplayTimezone);
+            request.DisplayTimezone,
+            request.PreferredTrainingStyles,
+            request.ThemePreference,
+            request.DefaultReminderLeadMinutes);
 
         if (validationError is not null)
         {
@@ -171,6 +201,23 @@ public static class IdentityAndProfileEndpoints
         account.ExperienceLevel = NormalizeExperienceLevel(request.ExperienceLevel);
         account.PrimaryGoal = request.PrimaryGoal.Trim();
         account.AvailableEquipment = request.AvailableEquipment?.Trim();
+        if (request.PreferredTrainingStyles is not null)
+        {
+            var trimmedStyles = request.PreferredTrainingStyles.Trim();
+            account.PreferredTrainingStyles = trimmedStyles.Length == 0 ? null : trimmedStyles;
+        }
+        if (!string.IsNullOrWhiteSpace(request.ThemePreference))
+        {
+            account.ThemePreference = NormalizeThemePreference(request.ThemePreference);
+        }
+        if (request.WorkoutRemindersEnabled.HasValue)
+        {
+            account.WorkoutRemindersEnabled = request.WorkoutRemindersEnabled.Value;
+        }
+        if (request.DefaultReminderLeadMinutes.HasValue)
+        {
+            account.DefaultReminderLeadMinutes = request.DefaultReminderLeadMinutes.Value;
+        }
         account.DisplayTimezone = string.IsNullOrWhiteSpace(request.DisplayTimezone)
             ? "UTC"
             : request.DisplayTimezone.Trim();
@@ -201,7 +248,10 @@ public static class IdentityAndProfileEndpoints
         decimal? heightCm,
         decimal? weightKg,
         string? experienceLevel,
-        string? displayTimezone)
+        string? displayTimezone,
+        string? preferredTrainingStyles = null,
+        string? themePreference = null,
+        int? defaultReminderLeadMinutes = null)
     {
         if (string.IsNullOrWhiteSpace(displayName))
         {
@@ -238,8 +288,26 @@ public static class IdentityAndProfileEndpoints
             return "Display timezone must not exceed 64 characters.";
         }
 
+        if (!string.IsNullOrWhiteSpace(preferredTrainingStyles) && preferredTrainingStyles.Trim().Length > 256)
+        {
+            return "Preferred training styles must not exceed 256 characters.";
+        }
+
+        if (!string.IsNullOrWhiteSpace(themePreference) && !AllowedThemePreferences.Contains(themePreference.Trim()))
+        {
+            return "Theme preference must be dark, light, or system.";
+        }
+
+        if (defaultReminderLeadMinutes is < 0 or > 1440)
+        {
+            return "Default reminder lead minutes must be between 0 and 1440.";
+        }
+
         return null;
     }
+
+    private static string NormalizeThemePreference(string themePreference) =>
+        themePreference.Trim().ToLowerInvariant();
 
     private static string? NormalizeExperienceLevel(string? experienceLevel)
     {
@@ -287,7 +355,11 @@ public static class IdentityAndProfileEndpoints
             account.DisplayTimezone,
             account.OnboardingCompleted,
             account.CreatedAtUtc,
-            account.UpdatedAtUtc);
+            account.UpdatedAtUtc,
+            account.PreferredTrainingStyles,
+            account.ThemePreference,
+            account.WorkoutRemindersEnabled,
+            account.DefaultReminderLeadMinutes);
 }
 
 public sealed record UpdateProfileRequest(
@@ -298,7 +370,11 @@ public sealed record UpdateProfileRequest(
     string? ExperienceLevel,
     string? PrimaryGoal,
     string? AvailableEquipment,
-    string? DisplayTimezone);
+    string? DisplayTimezone,
+    string? PreferredTrainingStyles = null,
+    string? ThemePreference = null,
+    bool? WorkoutRemindersEnabled = null,
+    int? DefaultReminderLeadMinutes = null);
 
 public sealed record CompleteOnboardingRequest(
     string DisplayName,
@@ -308,7 +384,11 @@ public sealed record CompleteOnboardingRequest(
     string ExperienceLevel,
     string PrimaryGoal,
     string? AvailableEquipment,
-    string? DisplayTimezone);
+    string? DisplayTimezone,
+    string? PreferredTrainingStyles = null,
+    string? ThemePreference = null,
+    bool? WorkoutRemindersEnabled = null,
+    int? DefaultReminderLeadMinutes = null);
 
 public sealed record UserProfileResponse(
     string FirebaseUid,
@@ -324,4 +404,8 @@ public sealed record UserProfileResponse(
     string DisplayTimezone,
     bool OnboardingCompleted,
     DateTimeOffset CreatedAtUtc,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    string? PreferredTrainingStyles = null,
+    string ThemePreference = "dark",
+    bool WorkoutRemindersEnabled = true,
+    int DefaultReminderLeadMinutes = 30);

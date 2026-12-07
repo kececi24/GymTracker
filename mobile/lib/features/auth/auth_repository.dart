@@ -6,11 +6,17 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 @immutable
 class AuthUser {
-  const AuthUser({required this.uid, this.email, this.displayName});
+  const AuthUser({
+    required this.uid,
+    this.email,
+    this.displayName,
+    this.isNewUser = false,
+  });
 
   final String uid;
   final String? email;
   final String? displayName;
+  final bool isNewUser;
 }
 
 /// A user-facing authentication error.
@@ -107,6 +113,7 @@ class FirebaseAuthRepository implements AuthRepository {
         uid: user.uid,
         email: user.email,
         displayName: name.isEmpty ? _displayNameFromEmail(user.email) : name,
+        isNewUser: true,
       );
     } on FirebaseAuthException catch (error) {
       throw AuthFailure(_messageForFirebaseError(error));
@@ -138,7 +145,10 @@ class FirebaseAuthRepository implements AuthRepository {
 
       final credential = GoogleAuthProvider.credential(idToken: idToken);
       final userCredential = await _auth.signInWithCredential(credential);
-      return _requireUser(userCredential.user);
+      return _requireUser(
+        userCredential.user,
+        isNewUser: userCredential.additionalUserInfo?.isNewUser ?? false,
+      );
     } on GoogleSignInException catch (error) {
       if (error.code == GoogleSignInExceptionCode.canceled) {
         throw const AuthCancelled();
@@ -172,15 +182,15 @@ class FirebaseAuthRepository implements AuthRepository {
     return user;
   }
 
-  AuthUser _requireUser(User? user) {
-    final authUser = _toAuthUser(user);
+  AuthUser _requireUser(User? user, {bool isNewUser = false}) {
+    final authUser = _toAuthUser(user, isNewUser: isNewUser);
     if (authUser == null) {
       throw const AuthFailure('Sign-in failed. Please try again.');
     }
     return authUser;
   }
 
-  AuthUser? _toAuthUser(User? user) {
+  AuthUser? _toAuthUser(User? user, {bool isNewUser = false}) {
     if (user == null) {
       return null;
     }
@@ -192,6 +202,7 @@ class FirebaseAuthRepository implements AuthRepository {
       displayName: name == null || name.isEmpty
           ? _displayNameFromEmail(user.email)
           : name,
+      isNewUser: isNewUser,
     );
   }
 

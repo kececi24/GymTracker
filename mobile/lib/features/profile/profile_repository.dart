@@ -34,4 +34,18 @@ class ProfileRepository {
     );
     return response.data!;
   }
+
+  Future<Map<String, dynamic>> completeOnboarding(
+    Map<String, Object?> onboarding,
+  ) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) throw StateError('Sign in to complete onboarding.');
+    final token = await user.getIdToken();
+    final response = await client.put<Map<String, dynamic>>(
+      '/api/users/${Uri.encodeComponent(user.uid)}/onboarding',
+      data: onboarding,
+      options: Options(headers: {'Authorization': 'Bearer $token'}),
+    );
+    return response.data!;
+  }
 }
