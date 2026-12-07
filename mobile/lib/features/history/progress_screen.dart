@@ -1,17 +1,19 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/storage/local_workout_repository.dart';
+import '../../core/sync/workout_sync_service.dart';
 import '../../core/theme/gym_theme.dart';
 import '../../core/theme/gym_typography.dart';
 import '../dashboard/domain/home_models.dart';
 import '../dashboard/presentation/muscle_map_screen.dart';
 import '../dashboard/presentation/widgets/dashboard_components.dart';
+import '../workouts/workout_repository.dart';
 import 'progress_repository.dart';
 import 'transformation_view.dart';
-import '../workouts/workout_repository.dart';
-import '../../core/storage/local_workout_repository.dart';
 
 class ProgressScreen extends ConsumerStatefulWidget {
   const ProgressScreen({this.onOpenWorkouts, super.key});
@@ -174,6 +176,14 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<WorkoutSyncState>(workoutSyncStateProvider, (previous, next) {
+      if (previous != null && next.syncedRevision > previous.syncedRevision) {
+        unawaited(refresh());
+      } else if (previous?.pendingCount != next.pendingCount ||
+          previous?.status != next.status) {
+        unawaited(_reloadPendingWorkouts());
+      }
+    });
     final colors = context.gym;
     if (_showMuscleMap) {
       return MuscleMapScreen(
@@ -450,11 +460,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
                   ? 'Workout saved locally'
                   : 'Workout edit pending',
             ),
-            subtitle: Text(
-              pending.lastError == null
-                  ? 'Waiting to sync'
-                  : 'Sync failed · Tap to retry',
-            ),
+            subtitle: Text(_pendingSubtitle(pending)),
             onTap: _retryPending,
           ),
         ),
@@ -483,6 +489,33 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
   }
 
   void _openMetric(_Metric metric) => setState(() => _selectedMetric = metric);
+
+  String _pendingSubtitle(QueuedWorkoutOperation pending) {
+    final syncState = ref.watch(workoutSyncStateProvider);
+    if (syncState.isSyncing) {
+      return 'Syncing…';
+    }
+    if (!syncState.isOnline) {
+      return 'Offline · Will sync on reconnect';
+    }
+    if (WorkoutSyncService.isPermanentErrorText(pending.lastError) ||
+        pending.attemptCount >= WorkoutSyncService.defaultMaxAutoRetries) {
+      return 'Retry limit reached · Tap to retry';
+    }
+    if (pending.lastError != null) {
+      return 'Sync delayed · Retrying automatically (Tap to retry)';
+    }
+    return 'Waiting to sync';
+  }
+
+  Future<void> _reloadPendingWorkouts() async {
+    try {
+      final pending = await ref.read(workoutRepositoryProvider).pending();
+      if (mounted) setState(() => _pendingWorkouts = pending);
+    } catch (_) {
+      // Keep current list if local store is unavailable.
+    }
+  }
 
   Future<void> _retryPending() async {
     try {
@@ -533,7 +566,24 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
     if (workout.id == null) return;
     try {
       final repository = ref.read(workoutRepositoryProvider);
-      final full = await repository.workout(workout.id!);
+      Map<String, dynamic> full;
+      try {
+        full = await repository.workout(workout.id!);
+      } catch (_) {
+        full = {
+          'id': workout.id,
+          'performedAtUtc': workout.performedAtUtc.toUtc().toIso8601String(),
+          'programVersionId': workout.programVersionId,
+          'sets': [
+            for (final set in workout.sets)
+              {
+                'exerciseId': set.exerciseId,
+                'repetitions': set.repetitions,
+                'loadKg': set.loadKg,
+              },
+          ],
+        };
+      }
       if (!mounted) return;
       final sets = (full['sets'] as List)
           .map((raw) => Map<String, dynamic>.from(raw as Map))
@@ -565,68 +615,20 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
                           '${sets[i]['repetitions']} reps · ${sets[i]['loadKg'] ?? 'BW'} kg',
                         ),
                         onTap: () async {
-                          final reps = TextEditingController(
-                            text: '${sets[i]['repetitions']}',
-                          );
-                          final load = TextEditingController(
-                            text: '${sets[i]['loadKg'] ?? ''}',
-                          );
-                          final changed = await showDialog<bool>(
+                          final updated = await showDialog<(int, double?)>(
                             context: sheetContext,
-                            builder: (ctx) => AlertDialog(
-                              title: const Text('Edit set'),
-                              content: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  TextField(
-                                    controller: reps,
-                                    keyboardType: TextInputType.number,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Repetitions',
-                                    ),
-                                  ),
-                                  TextField(
-                                    controller: load,
-                                    keyboardType:
-                                        const TextInputType.numberWithOptions(
-                                          decimal: true,
-                                        ),
-                                    decoration: const InputDecoration(
-                                      labelText:
-                                          'Load kg (blank for bodyweight)',
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.pop(ctx, false),
-                                  child: const Text('Cancel'),
-                                ),
-                                FilledButton(
-                                  onPressed: () => Navigator.pop(ctx, true),
-                                  child: const Text('Apply'),
-                                ),
-                              ],
+                            builder: (ctx) => _EditSetDialog(
+                              initialReps: sets[i]['repetitions'] as int,
+                              initialLoadKg: (sets[i]['loadKg'] as num?)
+                                  ?.toDouble(),
                             ),
                           );
-                          final r = int.tryParse(reps.text);
-                          final l = load.text.isEmpty
-                              ? null
-                              : double.tryParse(load.text);
-                          if (changed == true &&
-                              r != null &&
-                              r >= 1 &&
-                              r <= 500 &&
-                              (load.text.isEmpty ||
-                                  l != null && l >= 0 && l <= 1000)) {
+                          if (updated != null) {
                             update(() {
-                              sets[i]['repetitions'] = r;
-                              sets[i]['loadKg'] = l;
+                              sets[i]['repetitions'] = updated.$1;
+                              sets[i]['loadKg'] = updated.$2;
                             });
                           }
-                          reps.dispose();
-                          load.dispose();
                         },
                         trailing: IconButton(
                           tooltip: 'Remove set',
@@ -639,7 +641,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
                           ? null
                           : () async {
                               await repository.finish(
-                                draftId: 'history-edit',
+                                draftId: 'history-edit-${workout.id}',
                                 workoutId: workout.id,
                                 body: {
                                   'performedAtUtc': full['performedAtUtc'],
@@ -647,8 +649,17 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
                                   'sets': sets,
                                 },
                               );
+                              final pending = await repository.pending();
                               if (sheetContext.mounted) {
                                 Navigator.pop(sheetContext);
+                              }
+                              if (mounted) {
+                                setState(() {
+                                  _pendingWorkouts = pending;
+                                  _historyNotice = pending.isEmpty
+                                      ? null
+                                      : 'Edit saved locally. Will sync when reconnected.';
+                                });
                               }
                               closeDetail();
                               await refresh();
@@ -670,6 +681,84 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
         );
       }
     }
+  }
+}
+
+class _EditSetDialog extends StatefulWidget {
+  const _EditSetDialog({
+    required this.initialReps,
+    required this.initialLoadKg,
+  });
+
+  final int initialReps;
+  final double? initialLoadKg;
+
+  @override
+  State<_EditSetDialog> createState() => _EditSetDialogState();
+}
+
+class _EditSetDialogState extends State<_EditSetDialog> {
+  late final TextEditingController _reps;
+  late final TextEditingController _load;
+
+  @override
+  void initState() {
+    super.initState();
+    _reps = TextEditingController(text: '${widget.initialReps}');
+    _load = TextEditingController(text: '${widget.initialLoadKg ?? ''}');
+  }
+
+  @override
+  void dispose() {
+    _reps.dispose();
+    _load.dispose();
+    super.dispose();
+  }
+
+  void _apply() {
+    final repsText = _reps.text.trim();
+    final loadText = _load.text.trim();
+    final reps = int.tryParse(repsText);
+    final load = loadText.isEmpty ? null : double.tryParse(loadText);
+    if (reps == null ||
+        reps < 1 ||
+        reps > 500 ||
+        (loadText.isNotEmpty && (load == null || load < 0 || load > 1000))) {
+      Navigator.pop(context);
+      return;
+    }
+    Navigator.pop(context, (reps, load));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Edit set'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _reps,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'Repetitions'),
+          ),
+          TextField(
+            controller: _load,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+              labelText: 'Load kg (blank for bodyweight)',
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(onPressed: _apply, child: const Text('Apply')),
+      ],
+    );
   }
 }
 
