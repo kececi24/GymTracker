@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
@@ -6,11 +9,11 @@ import 'package:gymtracker/app/app.dart';
 import 'package:gymtracker/core/notifications/device_push_service.dart';
 import 'package:gymtracker/core/storage/local_workout_repository.dart';
 import 'package:gymtracker/core/storage/workout_database.dart';
+import 'package:gymtracker/core/sync/connectivity_monitor.dart';
 import 'package:gymtracker/features/auth/auth_repository.dart';
 import 'package:gymtracker/features/history/progress_repository.dart';
 import 'package:gymtracker/features/plan/plan_repository.dart';
 import 'package:gymtracker/features/profile/profile_repository.dart';
-import 'package:dio/dio.dart';
 import 'package:gymtracker/features/workouts/workout_repository.dart';
 
 class FakeWorkoutRepository extends WorkoutRepository {
@@ -231,6 +234,36 @@ class FakePlanRepository extends PlanRepository {
   ) async => scheduledSessions;
 }
 
+class FakeConnectivityMonitor implements ConnectivityMonitor {
+  FakeConnectivityMonitor({bool initialOnline = true})
+    : _online = initialOnline;
+
+  final StreamController<bool> _controller = StreamController<bool>.broadcast();
+  bool _online;
+
+  bool get currentOnline => _online;
+
+  void setOnline(bool value) {
+    _online = value;
+    if (!_controller.isClosed) {
+      _controller.add(value);
+    }
+  }
+
+  @override
+  Stream<bool> get onConnectivityChanged => _controller.stream;
+
+  @override
+  Future<bool> isOnline() async => _online;
+
+  @override
+  void dispose() {
+    if (!_controller.isClosed) {
+      unawaited(_controller.close());
+    }
+  }
+}
+
 class FakeDevicePushGateway implements DevicePushGateway {
   @override
   Future<bool> isSupported() async => false;
@@ -321,6 +354,7 @@ Widget buildTestApp({
   ProgressRepository? progressRepository,
   ProfileRepository? profileRepository,
   PlanRepository? planRepository,
+  ConnectivityMonitor? connectivityMonitor,
 }) {
   return ProviderScope(
     overrides: [
@@ -343,6 +377,12 @@ Widget buildTestApp({
         ),
       ),
       devicePushGatewayProvider.overrideWithValue(FakeDevicePushGateway()),
+      connectivityMonitorProvider.overrideWith((ref) {
+        if (connectivityMonitor != null) return connectivityMonitor;
+        final monitor = FakeConnectivityMonitor();
+        ref.onDispose(monitor.dispose);
+        return monitor;
+      }),
       inMemoryWorkoutDatabaseOverride(),
       workoutRepositoryProvider.overrideWith(
         (ref) =>

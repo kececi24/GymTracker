@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/sync/workout_sync_service.dart';
 import '../auth/auth_controller.dart';
 import '../dashboard/presentation/home_tab.dart';
 import '../dashboard/presentation/muscle_map_screen.dart';
@@ -318,6 +319,18 @@ class HomePageState extends ConsumerState<HomePage> {
         _pendingSyncCount = 0;
       });
       if (next != null) refresh();
+    });
+    ref.listen<WorkoutSyncState>(workoutSyncStateProvider, (previous, next) {
+      if (!mounted) return;
+      if (previous != null && next.syncedRevision > previous.syncedRevision) {
+        unawaited(refresh());
+      } else if (previous?.pendingCount != next.pendingCount ||
+          previous?.isSyncing != next.isSyncing) {
+        setState(() {
+          _pendingSyncCount = next.pendingCount;
+          _syncing = next.isSyncing;
+        });
+      }
     });
     final auth = ref.watch(authControllerProvider);
     final name =
