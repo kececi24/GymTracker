@@ -123,8 +123,8 @@ final _sampleHomeSummary = HomeSummaryData(
       ),
       HomeDailyActivity(
         label: 'F',
-        sets: 8,
-        reps: 76,
+        sets: 1,
+        reps: 10,
         sessions: 1,
         isToday: false,
       ),
@@ -144,6 +144,7 @@ final _sampleHomeSummary = HomeSummaryData(
       ),
     ],
     weeklyVolumeTrend: [6000, 7200, 8100, 9000, 9500, 10200, 11000, 12400],
+    weeklyBodyweightTrend: [10, 20, 25, 30, 30, 35, 30, 40],
   ),
   consistency: HomeConsistency(
     currentStreakDays: 3,
@@ -341,6 +342,7 @@ void main() {
       );
       expect(chart.highlightIndex, 6);
       expect(chart.activity.first.percent, 100);
+      expect(chart.activity[4].percent, 12.0);
 
       await tester.scrollUntilVisible(
         find.byKey(const Key('home-consistency-card')),

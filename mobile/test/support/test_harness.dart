@@ -183,6 +183,7 @@ class FakeProgressRepository extends ProgressRepository {
           ),
         ],
         weeklyVolumeTrend: const [0, 0, 0, 0, 0, 0, 0, 0],
+        weeklyBodyweightTrend: const [0, 0, 0, 0, 0, 0, 0, 0],
       ),
       consistency: HomeConsistency(
         currentStreakDays: 0,

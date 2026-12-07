@@ -380,6 +380,7 @@ class HomeWeeklySummary {
     required this.previousBodyweightReps,
     required this.dailyActivity,
     required this.weeklyVolumeTrend,
+    this.weeklyBodyweightTrend = const [],
   });
 
   final int sessions;
@@ -394,6 +395,7 @@ class HomeWeeklySummary {
   final int previousBodyweightReps;
   final List<HomeDailyActivity> dailyActivity;
   final List<double> weeklyVolumeTrend;
+  final List<int> weeklyBodyweightTrend;
 
   factory HomeWeeklySummary.fromJson(Map<String, dynamic> json) =>
       HomeWeeklySummary(
@@ -413,6 +415,10 @@ class HomeWeeklySummary {
         weeklyVolumeTrend: (json['weeklyVolumeTrend'] as List)
             .map((x) => (x as num).toDouble())
             .toList(),
+        weeklyBodyweightTrend:
+            (json['weeklyBodyweightTrend'] as List? ?? const [])
+                .map((x) => (x as num).toInt())
+                .toList(),
       );
 }
 

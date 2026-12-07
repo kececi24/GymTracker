@@ -102,7 +102,7 @@ public static class ProgressEndpoints
 
         var localNow = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), timezone).Date;
         var todayDate = DateOnly.FromDateTime(localNow);
-        var thisMondayDate = todayDate.AddDays(-((int)todayDate.DayOfWeek + 6) % 7);
+        var thisMondayDate = todayDate.AddDays(-(((int)todayDate.DayOfWeek + 6) % 7));
         var prevMondayDate = thisMondayDate.AddDays(-7);
         var firstTrendMonday = thisMondayDate.AddDays(-49);
 
@@ -173,6 +173,16 @@ public static class ProgressEndpoints
             return VolumeOf(entries);
         }).ToList();
 
+        var weeklyBodyweightTrend = Enumerable.Range(0, 8).Select(index =>
+        {
+            var start = firstTrendMonday.AddDays(index * 7);
+            var end = start.AddDays(7);
+            var entries = localWorkouts
+                .Where(x => x.LocalDay >= start && x.LocalDay < end)
+                .Select(x => x.Workout);
+            return BodyweightRepsOf(entries);
+        }).ToList();
+
         var weeklySummary = new HomeWeeklySummary(
             Sessions: currentRecords.Count,
             PreviousSessions: previousRecords.Count,
@@ -185,7 +195,8 @@ public static class ProgressEndpoints
             BodyweightReps: BodyweightRepsOf(currentRecords),
             PreviousBodyweightReps: BodyweightRepsOf(previousRecords),
             DailyActivity: dailyActivity,
-            WeeklyVolumeTrend: weeklyVolumeTrend);
+            WeeklyVolumeTrend: weeklyVolumeTrend,
+            WeeklyBodyweightTrend: weeklyBodyweightTrend);
 
         // 3. Real consistency (current streak, best streak, last 30 days)
         var workoutDaySet = localWorkouts.Select(x => x.LocalDay).ToHashSet();
@@ -316,6 +327,7 @@ public static class ProgressEndpoints
                 && invitation.Status == JointWorkoutInvitationStatus.Pending
                 && session.CancelledAtUtc == null
                 && session.CompletedWorkoutId == null
+                && session.StartAtUtc >= todayStartUtc
             orderby session.StartAtUtc, invitation.CreatedAtUtc
             select new
             {
@@ -493,7 +505,7 @@ public sealed record HomeDailyActivity(string Label, int Sets, int Reps, int Ses
 public sealed record HomeWeeklySummary(int Sessions, int PreviousSessions, int TotalSets, int PreviousTotalSets,
     int TotalReps, int PreviousTotalReps, decimal VolumeKg, decimal PreviousVolumeKg,
     int BodyweightReps, int PreviousBodyweightReps, IReadOnlyList<HomeDailyActivity> DailyActivity,
-    IReadOnlyList<decimal> WeeklyVolumeTrend);
+    IReadOnlyList<decimal> WeeklyVolumeTrend, IReadOnlyList<int> WeeklyBodyweightTrend);
 public sealed record HomeConsistency(int CurrentStreakDays, int BestStreakDays, int SessionsLast30Days,
     int SessionsThisWeek, int SessionsLastWeek, IReadOnlyList<bool> Last30Days);
 public sealed record HomePendingInvitation(Guid InvitationId, Guid SessionId, string OwnerUid,

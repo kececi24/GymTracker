@@ -546,7 +546,14 @@ class WeeklyBentoRow extends StatelessWidget {
         data != null &&
         data.volumeKg <= 0 &&
         data.weeklyVolumeTrend.every((v) => v <= 0) &&
-        (data.bodyweightReps > 0 || data.previousBodyweightReps > 0);
+        (data.bodyweightReps > 0 ||
+            data.previousBodyweightReps > 0 ||
+            data.weeklyBodyweightTrend.any((v) => v > 0));
+    final trendValues = data == null
+        ? const <double>[]
+        : useBodyweight
+        ? data.weeklyBodyweightTrend.map((v) => v.toDouble()).toList()
+        : data.weeklyVolumeTrend;
 
     final volumeValue = data == null
         ? '—'
@@ -597,7 +604,7 @@ class WeeklyBentoRow extends StatelessWidget {
                       const SizedBox(width: 5),
                       Expanded(
                         child: Text(
-                          'Volume',
+                          useBodyweight ? 'Bodyweight' : 'Volume',
                           overflow: TextOverflow.ellipsis,
                           style: GymTypography.body(
                             fontSize: 12,
@@ -674,7 +681,7 @@ class WeeklyBentoRow extends StatelessWidget {
                     width: double.infinity,
                     child: CustomPaint(
                       painter: _VolumeTrendPainter(
-                        values: data?.weeklyVolumeTrend ?? const [],
+                        values: trendValues,
                         lineColor: colors.accent,
                         fillTop: colors.accent.withValues(alpha: .28),
                         fillBottom: colors.accent.withValues(alpha: .02),
@@ -813,26 +820,39 @@ class _CompactKpiRow extends StatelessWidget {
           label,
           style: GymTypography.body(fontSize: 11, color: colors.muted),
         ),
-        const Spacer(),
-        Text(
-          value,
-          style: GymTypography.display(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: colors.text,
-          ),
-        ),
-        if (delta != null) ...[
-          const SizedBox(width: 5),
-          Text(
-            delta!.text,
-            style: GymTypography.body(
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
-              color: delta!.positive ? colors.green : colors.muted,
+        const SizedBox(width: 6),
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  value,
+                  style: GymTypography.display(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: colors.text,
+                  ),
+                ),
+                if (delta != null) ...[
+                  const SizedBox(width: 5),
+                  Text(
+                    delta!.text,
+                    style: GymTypography.body(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: delta!.positive ? colors.green : colors.muted,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
-        ],
+        ),
       ],
     );
   }
@@ -866,9 +886,9 @@ class ThisWeekActivityCard extends StatelessWidget {
       for (final day in daily)
         WeekActivity(
           label: day.label,
-          percent: maxSets == 0
+          percent: maxSets == 0 || day.sets <= 0
               ? 0
-              : (day.sets / maxSets * 100).clamp(0.0, 100.0),
+              : (day.sets / maxSets * 100).clamp(12.0, 100.0),
         ),
     ];
   }
@@ -944,9 +964,11 @@ class ConsistencyCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(
+              Flexible(
                 child: Text(
                   'LAST 30 DAYS',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: GymTypography.display(
                     fontSize: 11,
                     color: colors.muted,
@@ -954,11 +976,19 @@ class ConsistencyCard extends StatelessWidget {
                   ),
                 ),
               ),
-              Text(
-                data == null
-                    ? (unavailable ? 'Unavailable' : 'Loading…')
-                    : '${data.sessionsLast30Days} sessions · ${data.sessionsThisWeek} this wk',
-                style: GymTypography.body(fontSize: 11, color: colors.muted),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    data == null
+                        ? (unavailable ? 'Unavailable' : 'Loading…')
+                        : '${data.sessionsLast30Days} · ${data.sessionsThisWeek}/wk',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GymTypography.body(fontSize: 11, color: colors.muted),
+                  ),
+                ),
               ),
               const SizedBox(width: 2),
               Icon(Icons.chevron_right_rounded, size: 16, color: colors.muted),

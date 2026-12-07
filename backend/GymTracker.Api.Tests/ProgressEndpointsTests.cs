@@ -232,6 +232,22 @@ public sealed class ProgressEndpointsTests(PostgresApiFactory factory)
         });
         Assert.Equal(HttpStatusCode.Created, inviteCreate.StatusCode);
 
+        // Also schedule an expired past session (3 days ago) and invite invitee; Home must exclude it.
+        var localPast = DateTime.UtcNow.Date.AddDays(-3).AddHours(18).ToString("yyyy-MM-ddTHH:mm:ss");
+        using var pastSchedule = await owner.PostAsJsonAsync("/api/scheduled-sessions", new
+        {
+            localStart = localPast,
+            programVersionId = versionId,
+            reminderLeadMinutes = 0
+        });
+        Assert.Equal(HttpStatusCode.Created, pastSchedule.StatusCode);
+        var pastSessionId = (await pastSchedule.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("id").GetGuid();
+        using var pastInvite = await owner.PostAsJsonAsync($"/api/scheduled-sessions/{pastSessionId}/invitations", new
+        {
+            inviteeUid
+        });
+        Assert.Equal(HttpStatusCode.Created, pastInvite.StatusCode);
+
         // Log two consecutive workout days for owner (yesterday and today).
         using var w1 = await owner.PostAsJsonAsync("/api/workouts", new
         {
@@ -261,6 +277,7 @@ public sealed class ProgressEndpointsTests(PostgresApiFactory factory)
         Assert.Single(ownerSummary.TodaySession.Exercises);
         Assert.Equal(7, ownerSummary.WeeklySummary.DailyActivity.Count);
         Assert.Equal(8, ownerSummary.WeeklySummary.WeeklyVolumeTrend.Count);
+        Assert.Equal(8, ownerSummary.WeeklySummary.WeeklyBodyweightTrend.Count);
         Assert.True(ownerSummary.WeeklySummary.TotalSets >= 2);
         Assert.Equal(2, ownerSummary.Consistency.CurrentStreakDays);
         Assert.Equal(2, ownerSummary.Consistency.BestStreakDays);

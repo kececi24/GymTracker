@@ -263,9 +263,9 @@ The client maps these six group statuses onto detailed anatomical regions and ke
 
 - `bodyMap`: same shape and status rules as `GET /api/progress/body-map/current-week`.
 - `todaySession`: today's next non-cancelled scheduled session (`source: "scheduled"`), today's completed session (`source: "completed"` with `completedSets` and `completedVolumeKg`), or the caller's most recently updated active program (`source: "recent_program"`), including its ordered `exercises`; `null` when none exist.
-- `weeklySummary`: current vs. previous Monday–Sunday `sessions`, `totalSets`, `totalReps`, resistance `volumeKg`, `bodyweightReps`, seven `dailyActivity` entries (`M`–`S`, with `sets`, `reps`, `sessions`, `isToday`), and `weeklyVolumeTrend` (eight Monday-based resistance volumes, oldest to current).
+- `weeklySummary`: current vs. previous Monday–Sunday `sessions`, `totalSets`, `totalReps`, resistance `volumeKg`, `bodyweightReps`, seven `dailyActivity` entries (`M`–`S`, with `sets`, `reps`, `sessions`, `isToday`), `weeklyVolumeTrend` (eight Monday-based resistance volumes, oldest to current), and `weeklyBodyweightTrend` (eight Monday-based bodyweight rep totals, oldest to current).
 - `consistency`: `currentStreakDays`, `bestStreakDays`, `sessionsLast30Days`, `sessionsThisWeek`, `sessionsLastWeek`, and `last30Days` (30 booleans ending on today).
-- `pendingInvitations`: up to three pending, non-cancelled, uncompleted joint workout invitations addressed to the caller (`invitationId`, `sessionId`, `ownerUid`, `ownerDisplayName`, `programName`, `startAtUtc`, `displayTimezone`). Clients accept or decline via `PUT /api/joint-workout-invitations/{invitationId}/response`.
+- `pendingInvitations`: up to three pending, non-cancelled, uncompleted joint workout invitations starting today or later addressed to the caller (`invitationId`, `sessionId`, `ownerUid`, `ownerDisplayName`, `programName`, `startAtUtc`, `displayTimezone`). Clients accept or decline via `PUT /api/joint-workout-invitations/{invitationId}/response`.
 
 ## Workout records
 

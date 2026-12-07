@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -129,6 +130,33 @@ class HomePageState extends ConsumerState<HomePage> {
         _bodyMapUnavailable = false;
         _streak = summary.consistency.currentStreakDays;
       });
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 404) {
+        try {
+          final fallbackMap = await ref
+              .read(progressRepositoryProvider)
+              .currentWeekBodyMap();
+          if (!mounted || generation != _refreshGeneration) return;
+          setState(() {
+            _summary = null;
+            _summaryUnavailable = true;
+            _bodyMap = fallbackMap;
+            _bodyMapUnavailable = false;
+            _streak = null;
+          });
+          return;
+        } catch (_) {
+          // Fall through to full unavailable state below.
+        }
+      }
+      if (!mounted || generation != _refreshGeneration) return;
+      setState(() {
+        _summary = null;
+        _summaryUnavailable = true;
+        _bodyMap = null;
+        _bodyMapUnavailable = true;
+        _streak = null;
+      });
     } catch (_) {
       if (!mounted || generation != _refreshGeneration) return;
       setState(() {
@@ -244,7 +272,7 @@ class HomePageState extends ConsumerState<HomePage> {
   }
 
   void _openMuscleMap() {
-    final wasUnavailable = _bodyMapUnavailable;
+    final wasUnavailable = _bodyMapUnavailable || _summaryUnavailable;
     Navigator.of(context)
         .push(
           MaterialPageRoute<void>(
@@ -257,13 +285,18 @@ class HomePageState extends ConsumerState<HomePage> {
                   _bodyMap = data;
                   _bodyMapUnavailable = false;
                 });
+                if (_summaryUnavailable) refresh();
               },
               onBack: () => Navigator.of(routeContext).pop(),
             ),
           ),
         )
         .then((_) {
-          if (mounted && wasUnavailable && _bodyMap == null) refresh();
+          if (mounted &&
+              wasUnavailable &&
+              (_bodyMap == null || _summary == null)) {
+            refresh();
+          }
         });
   }
 
