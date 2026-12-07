@@ -8,13 +8,31 @@ Flutter client for GymTracker.
 
 Before running the app for the first time (or after pulling the commit that untracked them), follow the one-time setup in [Firebase local setup](../README.md#firebase-local-setup-required-one-time-step-after-pulling) to generate or restore both files, register your machine's debug SHA-1/SHA-256 (for Google Sign-In), and register your App Check debug token.
 
-## Offline workout storage
+## Offline workout storage and synchronization
 
 Workout drafts and pending create/edit requests are stored in a local Drift
 SQLite database. Both tables include the authenticated user's UID, and reads
-and deletes are scoped to that UID. Queued requests carry the operation ID used
-by the API's idempotent write endpoints. On sign-out, the app asks for
-confirmation and then clears only that account's drafts and queued writes.
+and deletes are scoped to that UID. Queued requests carry the client-generated
+UUID `operationId` used by the API's idempotent write endpoints. On sign-out,
+the app stops active sync timers, asks for confirmation, and clears only that
+account's drafts and queued writes.
+
+`WorkoutSyncService` listens for connectivity transitions (via Android
+`ConnectivityManager` through a platform channel), app foreground resume, and
+authenticated session startup/restart:
+
+- Queued operations replay in strict FIFO sequence order, serialized through a
+  single-flight runner so concurrent triggers never overlap or reorder writes.
+- Transient failures (network errors, timeouts, `401` after token refresh,
+  `408`, `429`, `5xx`) keep the operation pending and retry with exponential
+  backoff up to a bounded retry limit (`5` automatic attempts). Permanent client
+  errors (`400`, `403`, `404`, `409`, `422`) halt automatic retries immediately
+  until manual intervention.
+- Reconnecting from offline to online resets transient retry counters and
+  replays the queue automatically.
+- Offline workout edits queue a full replacement `PUT /api/workouts/{id}`; when
+  synchronized after reconnection, the most recently synchronized write replaces
+  the server version (last-synchronized-write-wins, no conflict-resolution UI).
 
 After changing Drift table definitions, regenerate the checked-in database
 code from `mobile/`:

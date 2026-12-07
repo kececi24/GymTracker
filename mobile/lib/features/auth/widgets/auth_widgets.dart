@@ -8,11 +8,7 @@ import '../../../core/theme/gym_typography.dart';
 /// Shared hero gradient, radial accent glow, and fine grid backdrop for auth
 /// screens, matching the Flutter visual reference.
 class AuthBackdrop extends StatelessWidget {
-  const AuthBackdrop({
-    required this.scale,
-    required this.child,
-    super.key,
-  });
+  const AuthBackdrop({required this.scale, required this.child, super.key});
 
   final double scale;
   final Widget child;
@@ -48,9 +44,7 @@ class AuthBackdrop extends StatelessWidget {
             ),
           ),
           Positioned.fill(
-            child: CustomPaint(
-              painter: _AuthGridPainter(colors.accent, scale),
-            ),
+            child: CustomPaint(painter: _AuthGridPainter(colors.accent, scale)),
           ),
           Positioned.fill(child: child),
         ],
@@ -191,10 +185,7 @@ class AuthField extends StatelessWidget {
           onFieldSubmitted: onFieldSubmitted,
           validator: validator,
           cursorColor: colors.accent,
-          style: GymTypography.body(
-            fontSize: 14 * scale,
-            color: colors.text,
-          ),
+          style: GymTypography.body(fontSize: 14 * scale, color: colors.text),
           decoration: InputDecoration(
             hintText: hint,
             hintStyle: GymTypography.body(
@@ -221,7 +212,10 @@ class AuthField extends StatelessWidget {
                 : Padding(
                     padding: EdgeInsets.only(right: 4 * scale),
                     child: IconTheme(
-                      data: IconThemeData(color: colors.muted, size: 20 * scale),
+                      data: IconThemeData(
+                        color: colors.muted,
+                        size: 20 * scale,
+                      ),
                       child: suffix!,
                     ),
                   ),
@@ -391,9 +385,7 @@ class AuthSecondaryButton extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: google
-                ? Colors.white
-                : colors.accent.withValues(alpha: .12),
+            color: google ? Colors.white : colors.accent.withValues(alpha: .12),
             border: google ? Border.all(color: colors.hairline) : null,
           ),
           child: google
@@ -427,11 +419,7 @@ class AuthSecondaryButton extends StatelessWidget {
 
 /// Hairline horizontal divider matching the reference `AuthDivider`.
 class AuthDivider extends StatelessWidget {
-  const AuthDivider({
-    required this.label,
-    this.scale = 1.0,
-    super.key,
-  });
+  const AuthDivider({required this.label, this.scale = 1.0, super.key});
 
   final String label;
   final double scale;
@@ -506,10 +494,7 @@ class AuthFooterLink extends StatelessWidget {
             ),
           ],
         ),
-        style: GymTypography.body(
-          color: colors.muted,
-          fontSize: 12.5 * scale,
-        ),
+        style: GymTypography.body(color: colors.muted, fontSize: 12.5 * scale),
       ),
     );
   }

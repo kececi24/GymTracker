@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/notifications/device_push_service.dart';
 import '../../core/storage/local_workout_repository.dart';
+import '../../core/sync/workout_sync_service.dart';
 import 'auth_repository.dart';
 
 enum AuthStatus { unknown, signedOut, authenticating, signedIn }
@@ -45,10 +46,11 @@ class AuthController extends Notifier<AuthState> {
           return;
         }
         state = _stateFor(user);
-        _handlePushSync(user);
+        _handleUserSession(user);
       },
       onError: (Object error, StackTrace stackTrace) {
         _lastSyncedUid = null;
+        unawaited(ref.read(workoutSyncServiceProvider).setActiveUser(null));
         state = const AuthState(
           errorMessage: 'Could not restore your session. Please sign in again.',
         );
@@ -59,7 +61,8 @@ class AuthController extends Notifier<AuthState> {
     return const AuthState(status: AuthStatus.unknown);
   }
 
-  void _handlePushSync(AuthUser? user) {
+  void _handleUserSession(AuthUser? user) {
+    unawaited(ref.read(workoutSyncServiceProvider).setActiveUser(user?.uid));
     if (user == null) {
       _lastSyncedUid = null;
       return;
@@ -104,6 +107,7 @@ class AuthController extends Notifier<AuthState> {
     try {
       final uid =
           previous.uid ?? ref.read(authRepositoryProvider).currentUser?.uid;
+      await ref.read(workoutSyncServiceProvider).setActiveUser(null);
       await ref.read(devicePushServiceProvider).unregisterOnSignOut();
       if (uid != null) {
         await ref.read(localWorkoutRepositoryProvider).clearAccountData(uid);
@@ -146,7 +150,7 @@ class AuthController extends Notifier<AuthState> {
       final user = await action();
       _actionInFlight = false;
       state = _stateFor(user);
-      _handlePushSync(user);
+      _handleUserSession(user);
       return true;
     } on AuthCancelled {
       _actionInFlight = false;

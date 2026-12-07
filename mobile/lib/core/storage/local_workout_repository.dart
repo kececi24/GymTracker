@@ -210,6 +210,27 @@ class LocalWorkoutRepository {
         );
   }
 
+  Future<void> resetAttempts({
+    required String ownerUid,
+    Iterable<String>? operationIds,
+  }) async {
+    _validateOwner(ownerUid);
+    final ids = operationIds?.toSet();
+    if (ids != null && ids.isEmpty) return;
+
+    await (_database.update(_database.queuedWorkoutWrites)..where((entry) {
+          final owned = entry.ownerUid.equals(ownerUid);
+          if (ids == null) return owned;
+          return owned & entry.operationId.isIn(ids);
+        }))
+        .write(
+          const QueuedWorkoutWritesCompanion(
+            attemptCount: Value(0),
+            lastError: Value(null),
+          ),
+        );
+  }
+
   Future<void> deleteQueuedWrite({
     required String ownerUid,
     required String operationId,

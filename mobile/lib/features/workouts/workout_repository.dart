@@ -4,25 +4,41 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/storage/local_workout_repository.dart';
+import '../../core/sync/connectivity_monitor.dart';
+import '../../core/sync/workout_sync_service.dart';
 
 final workoutRepositoryProvider = Provider<WorkoutRepository>(
   (ref) => WorkoutRepository(
     ref.watch(apiClientProvider),
     ref.watch(localWorkoutRepositoryProvider),
+    syncService: ref.watch(workoutSyncServiceProvider),
   ),
 );
 
 class WorkoutRepository {
-  const WorkoutRepository(this.client, this.local);
+  const WorkoutRepository(
+    this.client,
+    this.local, {
+    this.syncService,
+    this.getUid,
+    this.getAuthToken,
+  });
+
   final Dio client;
   final LocalWorkoutRepository local;
+  final WorkoutSyncService? syncService;
+  final String? Function()? getUid;
+  final Future<String?> Function({bool forceRefresh})? getAuthToken;
 
   String get uid =>
+      getUid?.call() ??
       FirebaseAuth.instance.currentUser?.uid ??
       (throw StateError('Sign in to manage workouts.'));
 
-  Future<Options> _auth() async {
-    final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+  Future<Options> _auth({bool forceRefresh = false}) async {
+    final token = getAuthToken != null
+        ? await getAuthToken!(forceRefresh: forceRefresh)
+        : await FirebaseAuth.instance.currentUser?.getIdToken(forceRefresh);
     if (token == null) throw StateError('Sign in to manage workouts.');
     return Options(headers: {'Authorization': 'Bearer $token'});
   }
@@ -104,51 +120,53 @@ class WorkoutRepository {
     required Map<String, Object?> body,
     String? workoutId,
   }) async {
+    final owner = uid;
     await local.enqueueWrite(
-      ownerUid: uid,
+      ownerUid: owner,
       method: workoutId == null ? 'POST' : 'PUT',
       workoutId: workoutId,
       payload: body,
     );
-    await local.deleteDraft(ownerUid: uid, draftId: draftId);
+    await local.deleteDraft(ownerUid: owner, draftId: draftId);
+    await syncService?.refreshPendingState(ownerUid: owner);
     await sync();
   }
 
   Future<void> sync({bool manual = false}) async {
     final owner = uid;
-    for (final operation in await local.pendingWritesFor(owner)) {
-      if (!manual && operation.attemptCount >= 5) break;
-      try {
-        final path = operation.workoutId == null
-            ? '/api/workouts'
-            : '/api/workouts/${operation.workoutId}';
-        if (operation.method == 'POST') {
-          await client.post<Map<String, dynamic>>(
-            path,
-            data: operation.payload,
-            options: await _auth(),
-          );
-        } else {
-          await client.put<Map<String, dynamic>>(
-            path,
-            data: operation.payload,
-            options: await _auth(),
-          );
-        }
-        await local.deleteQueuedWrite(
-          ownerUid: owner,
-          operationId: operation.operationId,
-        );
-      } on DioException catch (error) {
-        await local.recordFailedAttempt(
-          ownerUid: owner,
-          operationId: operation.operationId,
-          error:
-              error.response?.statusCode?.toString() ??
-              'Connection unavailable',
-        );
-        break;
-      }
+    final service = syncService;
+    if (service != null) {
+      await service.sync(ownerUid: owner, manual: manual);
+      return;
+    }
+
+    final fallbackMonitor = _AlwaysOnlineConnectivityMonitor();
+    final fallbackService = WorkoutSyncService(
+      client: client,
+      local: local,
+      connectivityMonitor: fallbackMonitor,
+      retryDelays: const [],
+      getCurrentUid: () => owner,
+      getAuthToken: ({bool forceRefresh = false}) async => getAuthToken != null
+          ? getAuthToken!(forceRefresh: forceRefresh)
+          : FirebaseAuth.instance.currentUser?.getIdToken(forceRefresh),
+    );
+    try {
+      await fallbackService.sync(ownerUid: owner, manual: manual);
+    } finally {
+      fallbackService.dispose();
+      fallbackMonitor.dispose();
     }
   }
+}
+
+class _AlwaysOnlineConnectivityMonitor implements ConnectivityMonitor {
+  @override
+  Stream<bool> get onConnectivityChanged => const Stream<bool>.empty();
+
+  @override
+  Future<bool> isOnline() async => true;
+
+  @override
+  void dispose() {}
 }

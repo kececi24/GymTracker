@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../core/api/api_client.dart';
+import '../../core/sync/workout_sync_service.dart';
 import '../../core/theme/gym_theme.dart';
 import '../../core/theme/gym_typography.dart';
 import '../../core/widgets/gym_hero_backdrop.dart';
@@ -81,8 +82,23 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      unawaited(_repo.sync());
       unawaited(_refreshCoachStatus());
+    }
+  }
+
+  Future<void> _refreshAfterSync() async {
+    try {
+      final pending = await _repo.pending();
+      final history = await _repo.workouts();
+      if (!mounted) return;
+      setState(() {
+        _history = history;
+        if (pending.isEmpty && _notice == 'Saved locally. Sync pending.') {
+          _notice = 'Workout synced.';
+        }
+      });
+    } catch (_) {
+      // Keep current screen state if history refresh is unavailable.
     }
   }
 
@@ -848,28 +864,42 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
   }
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    child: _loading
-        ? const Center(child: CircularProgressIndicator())
-        : _libraryOpen
-        ? WorkoutLibraryScreen(
-            onBack: () => setState(() => _libraryOpen = false),
-            onStart: _loadProgram,
-            programs: _programs,
-            history: _history,
-            onCreate: () => _editProgram(null),
-            onEdit: (program) => _editProgram(program),
-          )
-        : Stack(
-            children: [
-              const Positioned.fill(
-                child: GymHeroBackdrop(showAccentGlow: true),
-              ),
-              _buildWorkout(context),
-              Positioned(right: 19, bottom: 10, child: _coachLauncher(context)),
-            ],
-          ),
-  );
+  Widget build(BuildContext context) {
+    ref.listen<int>(
+      workoutSyncStateProvider.select((state) => state.syncedRevision),
+      (previous, next) {
+        if (previous != null && next > previous) {
+          unawaited(_refreshAfterSync());
+        }
+      },
+    );
+    return SafeArea(
+      child: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _libraryOpen
+          ? WorkoutLibraryScreen(
+              onBack: () => setState(() => _libraryOpen = false),
+              onStart: _loadProgram,
+              programs: _programs,
+              history: _history,
+              onCreate: () => _editProgram(null),
+              onEdit: (program) => _editProgram(program),
+            )
+          : Stack(
+              children: [
+                const Positioned.fill(
+                  child: GymHeroBackdrop(showAccentGlow: true),
+                ),
+                _buildWorkout(context),
+                Positioned(
+                  right: 19,
+                  bottom: 10,
+                  child: _coachLauncher(context),
+                ),
+              ],
+            ),
+    );
+  }
 
   Widget _buildWorkout(BuildContext context) {
     final colors = context.gym;
