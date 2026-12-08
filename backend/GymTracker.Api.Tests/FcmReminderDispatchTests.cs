@@ -36,16 +36,14 @@ public sealed class FcmReminderDispatchTests(PostgresApiFactory factory)
     [Fact]
     public async Task Dispatch_RechecksCancellationAfterAccessTokenRefreshBeforeSending()
     {
-        var (_, sessionId) = await SeedDueSessionAsync();
+        var (ownerUid, sessionId) = await SeedDueSessionAsync();
+        using var owner = factory.CreateAuthenticatedClient(ownerUid);
         var handler = new FcmTestHandler(async (request, token) =>
         {
             if (request.RequestUri?.AbsoluteUri == TokenUri)
             {
-                await using var scope = factory.Services.CreateAsyncScope();
-                var db = scope.ServiceProvider.GetRequiredService<GymTrackerDbContext>();
-                await db.ScheduledSessions
-                    .Where(x => x.Id == sessionId)
-                    .ExecuteUpdateAsync(x => x.SetProperty(s => s.CancelledAtUtc, DateTimeOffset.UtcNow), token);
+                using var cancellation = await owner.DeleteAsync($"/api/scheduled-sessions/{sessionId}", token);
+                Assert.Equal(HttpStatusCode.OK, cancellation.StatusCode);
             }
 
             return FcmTestHandler.SuccessResponse(request.RequestUri?.AbsoluteUri == TokenUri);
