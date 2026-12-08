@@ -30,6 +30,12 @@ dotnet test GymTracker.slnx
 
 The CI workflow exercises the migration, rollback to an empty schema, and reapplication on a disposable PostgreSQL database. For EF CLI commands, run `dotnet tool restore`, set `ConnectionStrings__GymTracker` to a connection string for the target database, and pass `--project backend/GymTracker.Api` to `dotnet ef`.
 
+### Enable AI Coach locally
+
+Add `GEMINI_API_KEY=your-key` to the gitignored `.env` file in the repository root. Keep the key there. Docker Compose automatically loads `compose.override.yaml`, which passes the key to the API, selects `gemini-3.5-flash-lite`, and configures Firebase authentication for `gymtracker-dd0d6`.
+
+From the repository root, run `docker compose up -d` after adding or rotating the key. This applies the updated environment to the API container. Use `docker compose up --build -d` when you also need to rebuild the API after a code change. If the key is empty, the API still starts and AI Coach remains unavailable.
+
 ## Run the app in Chrome
 
 The Flutter client can be run in Chrome for quick UI development and debugging. From the repository root, use:
