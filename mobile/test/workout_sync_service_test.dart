@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -620,24 +621,44 @@ void main() {
   );
 
   test(
-    'replays persisted queue across service restart while keeping accounts isolated',
+    'restores drafts and queued writes after reopening the database',
     () async {
-      final db = WorkoutDatabase(NativeDatabase.memory());
+      final directory = await Directory.systemTemp.createTemp('workout-sync-');
+      addTearDown(() => directory.delete(recursive: true));
+      final file = File.fromUri(directory.uri.resolve('workouts.sqlite'));
+      final ownerPayload = _workoutPayload(loadKg: 90);
+      final initialDb = WorkoutDatabase(NativeDatabase(file));
+      late final String opUserA;
+      late final String opUserB;
+      try {
+        final initialLocal = LocalWorkoutRepository(initialDb);
+        await initialLocal.saveDraft(
+          ownerUid: 'user-a',
+          draftId: 'saved-draft',
+          payload: ownerPayload,
+        );
+        opUserA = await initialLocal.enqueueWrite(
+          ownerUid: 'user-a',
+          method: 'POST',
+          payload: ownerPayload,
+        );
+        opUserB = await initialLocal.enqueueWrite(
+          ownerUid: 'user-b',
+          method: 'POST',
+          payload: _workoutPayload(loadKg: 110),
+        );
+      } finally {
+        await initialDb.close();
+      }
+
+      final db = WorkoutDatabase(NativeDatabase(file));
       addTearDown(db.close);
       final local = LocalWorkoutRepository(db);
+      final draft = (await local.draftsFor('user-a')).single;
+      expect(draft.draftId, 'saved-draft');
+      expect(draft.payload, ownerPayload);
+      expect(await local.draftsFor('user-b'), isEmpty);
 
-      final opUserA = await local.enqueueWrite(
-        ownerUid: 'user-a',
-        method: 'POST',
-        payload: _workoutPayload(loadKg: 90),
-      );
-      final opUserB = await local.enqueueWrite(
-        ownerUid: 'user-b',
-        method: 'POST',
-        payload: _workoutPayload(loadKg: 110),
-      );
-
-      // Simulate app restart while still offline.
       final restartedMonitor = FakeConnectivityMonitor(initialOnline: false);
       addTearDown(restartedMonitor.dispose);
       final adapter = _FakeWorkoutApiAdapter();

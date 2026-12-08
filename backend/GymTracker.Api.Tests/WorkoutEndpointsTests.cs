@@ -148,6 +148,29 @@ public sealed class WorkoutEndpointsTests(PostgresApiFactory factory)
     }
 
     [Fact]
+    public async Task WorkoutUpdate_ReplayingOlderWriteDoesNotOverwriteLatestSyncedEdit()
+    {
+        using var client = NewClient();
+        var initial = ValidWorkout();
+        var workout = await CreateWorkoutAsync(client, initial);
+        var path = $"/api/workouts/{workout.Id}";
+        var earlierEdit = initial with { OperationId = Guid.NewGuid(), Sets = [new("push-up", 12, null)] };
+        var latestEdit = initial with { OperationId = Guid.NewGuid(), Sets = [new("push-up", 18, null)] };
+
+        using var first = await client.PutAsJsonAsync(path, earlierEdit);
+        using var second = await client.PutAsJsonAsync(path, latestEdit);
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+
+        using var replay = await client.PutAsJsonAsync(path, earlierEdit);
+        Assert.Equal(HttpStatusCode.OK, replay.StatusCode);
+        var receipt = await replay.Content.ReadFromJsonAsync<WorkoutResponse>();
+        Assert.NotNull(receipt);
+        Assert.Equal(earlierEdit.Sets.ToArray(), receipt.Sets.ToArray());
+        await AssertPersistedAsync(client, workout.Id, latestEdit);
+    }
+
+    [Fact]
     public async Task WorkoutWrites_RequireNonEmptyOperationId()
     {
         using var client = NewClient();
