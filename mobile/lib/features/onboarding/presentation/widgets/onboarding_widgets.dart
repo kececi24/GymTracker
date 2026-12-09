@@ -431,9 +431,10 @@ class SummaryStat extends StatelessWidget {
           children: [
             Text(
               label.toUpperCase(),
-              style: onboardingLabelStyle(context, scale).copyWith(
-                fontSize: 8.5 * scale,
-              ),
+              style: onboardingLabelStyle(
+                context,
+                scale,
+              ).copyWith(fontSize: 8.5 * scale),
             ),
             SizedBox(height: 2 * scale),
             FittedBox(
@@ -498,9 +499,10 @@ class SummaryPanel extends StatelessWidget {
                   children: [
                     Text(
                       title.toUpperCase(),
-                      style: onboardingLabelStyle(context, scale).copyWith(
-                        fontSize: 8.5 * scale,
-                      ),
+                      style: onboardingLabelStyle(
+                        context,
+                        scale,
+                      ).copyWith(fontSize: 8.5 * scale),
                     ),
                     Text(
                       value,

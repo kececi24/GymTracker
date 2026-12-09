@@ -374,16 +374,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     if (!mounted) return;
     setState(() => _saving = false);
     widget.onComplete(
-      _savedProfile ??
-          {...widget.initialProfile, 'onboardingCompleted': true},
+      _savedProfile ?? {...widget.initialProfile, 'onboardingCompleted': true},
     );
   }
 
   void _finishWithoutPermission() {
     if (_saving) return;
     widget.onComplete(
-      _savedProfile ??
-          {...widget.initialProfile, 'onboardingCompleted': true},
+      _savedProfile ?? {...widget.initialProfile, 'onboardingCompleted': true},
     );
   }
 
@@ -665,9 +663,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         ),
         Text(
           'YEARS OLD',
-          style: onboardingLabelStyle(context, s).copyWith(
-            letterSpacing: 2 * s,
-          ),
+          style: onboardingLabelStyle(
+            context,
+            s,
+          ).copyWith(letterSpacing: 2 * s),
         ),
         SizedBox(height: 27 * s),
         Slider(
@@ -743,10 +742,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         value: _heightInches,
                         unit: 'in',
                         onMinus: () => setState(
-                          () => _heightInches = (_heightInches - 1).clamp(0, 11),
+                          () =>
+                              _heightInches = (_heightInches - 1).clamp(0, 11),
                         ),
                         onPlus: () => setState(
-                          () => _heightInches = (_heightInches + 1).clamp(0, 11),
+                          () =>
+                              _heightInches = (_heightInches + 1).clamp(0, 11),
                         ),
                         scale: s,
                       ),
@@ -822,12 +823,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      StepTitle(
-        eyebrow: eyebrow,
-        title: title,
-        subtitle: subtitle,
-        scale: s,
-      ),
+      StepTitle(eyebrow: eyebrow, title: title, subtitle: subtitle, scale: s),
       SizedBox(height: 18 * s),
       ...options.map(
         (option) => Padding(
@@ -1003,11 +999,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       color: colors.accent.withValues(alpha: .1),
                       borderRadius: BorderRadius.circular(14 * s),
                     ),
-                    child: Icon(
-                      option.$2,
-                      color: colors.accent,
-                      size: 23 * s,
-                    ),
+                    child: Icon(option.$2, color: colors.accent, size: 23 * s),
                   ),
                   SizedBox(width: 12 * s),
                   Expanded(
@@ -1103,10 +1095,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   children: [
                     Text(
                       'YOUR PLAN IS READY',
-                      style: onboardingLabelStyle(context, s).copyWith(
-                        color: colors.accent,
-                        fontSize: 9.5 * s,
-                      ),
+                      style: onboardingLabelStyle(
+                        context,
+                        s,
+                      ).copyWith(color: colors.accent, fontSize: 9.5 * s),
                     ),
                     Text(
                       "$name's Setup",
@@ -1189,9 +1181,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     children: [
                       Text(
                         'MAIN GOAL',
-                        style: onboardingLabelStyle(context, s).copyWith(
-                          fontSize: 9 * s,
-                        ),
+                        style: onboardingLabelStyle(
+                          context,
+                          s,
+                        ).copyWith(fontSize: 9 * s),
                       ),
                       Text(
                         goalOption?.title ?? 'Not selected',

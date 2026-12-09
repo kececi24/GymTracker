@@ -125,10 +125,11 @@ String experienceLevelForId(String id) => switch (id) {
   _ => id,
 };
 
-String trainingStylesBackendValue(Iterable<String> ids) => exercisePreferenceOptions
-    .where((item) => ids.contains(item.id))
-    .map((item) => item.title)
-    .join(', ');
+String trainingStylesBackendValue(Iterable<String> ids) =>
+    exercisePreferenceOptions
+        .where((item) => ids.contains(item.id))
+        .map((item) => item.title)
+        .join(', ');
 
 /// Serializes equipment selections using tokens recognized by
 /// `AiPlanningEndpoints` (`Full Gym`, `Dumbbells`, `Barbell`, `Machines`,

@@ -31,6 +31,7 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final initialAuth = ref.read(authControllerProvider);
     if (initialAuth.status == AuthStatus.signedIn) {
       Future.microtask(
@@ -95,12 +96,6 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
       if (prefix.isNotEmpty) return prefix;
     }
     return 'Athlete';
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
   }
 
   @override
