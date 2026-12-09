@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Claims;
 using GymTracker.Api.Auth;
 using GymTracker.Api.Data;
+using GymTracker.Api.Goals;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -55,15 +56,15 @@ public static class SchedulingEndpoints
     {
         var uid = principal.GetFirebaseUid()!;
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var profileTimezone = await FindProfileTimezoneAsync(db, uid, cancellationToken);
-        if (profileTimezone is null)
+        var profileSettings = await FindProfileReminderSettingsAsync(db, uid, cancellationToken);
+        if (profileSettings is null)
         {
             var now = timeProvider.GetUtcNow();
             await UserAccountPersistence.EnsureExistsAsync(db, principal, now, cancellationToken);
-            profileTimezone = await FindProfileTimezoneAsync(db, uid, cancellationToken);
+            profileSettings = await FindProfileReminderSettingsAsync(db, uid, cancellationToken);
         }
 
-        var displayTimezone = profileTimezone ?? "UTC";
+        var displayTimezone = profileSettings?.DisplayTimezone ?? "UTC";
         var (startAtUtc, error) = ResolveStart(request.LocalStart, displayTimezone);
         if (error is not null)
         {
@@ -76,6 +77,11 @@ public static class SchedulingEndpoints
                 .AnyAsync(v => v.Id == versionId && v.Program!.OwnerUid == uid, cancellationToken))
             return TypedResults.BadRequest(new ApiErrorResponse("Program version is not owned by the caller."));
 
+        var effectiveReminderLeadMinutes = GoalsAndPreferencesValidator.ResolveEffectiveReminderLeadMinutes(
+            request.ReminderLeadMinutes,
+            profileSettings?.WorkoutRemindersEnabled ?? true,
+            profileSettings?.DefaultReminderLeadMinutes ?? 30);
+
         var session = new ScheduledSession
         {
             Id = Guid.NewGuid(),
@@ -83,7 +89,7 @@ public static class SchedulingEndpoints
             StartAtUtc = startAtUtc,
             DisplayTimezone = displayTimezone,
             ProgramVersionId = request.ProgramVersionId,
-            ReminderLeadMinutes = request.ReminderLeadMinutes ?? 30
+            ReminderLeadMinutes = effectiveReminderLeadMinutes
         };
         db.ScheduledSessions.Add(session);
         await db.SaveChangesAsync(cancellationToken);
@@ -174,6 +180,23 @@ public static class SchedulingEndpoints
     private static Task<string?> FindProfileTimezoneAsync(GymTrackerDbContext db, string uid, CancellationToken cancellationToken) =>
         db.UserAccounts.Where(u => u.FirebaseUid == uid).Select(u => u.DisplayTimezone)
             .SingleOrDefaultAsync(cancellationToken);
+
+    private static Task<ProfileReminderSettings?> FindProfileReminderSettingsAsync(
+        GymTrackerDbContext db,
+        string uid,
+        CancellationToken cancellationToken) =>
+        db.UserAccounts.AsNoTracking()
+            .Where(u => u.FirebaseUid == uid)
+            .Select(u => new ProfileReminderSettings(
+                u.DisplayTimezone,
+                u.WorkoutRemindersEnabled,
+                u.DefaultReminderLeadMinutes))
+            .SingleOrDefaultAsync(cancellationToken);
+
+    private sealed record ProfileReminderSettings(
+        string DisplayTimezone,
+        bool WorkoutRemindersEnabled,
+        int DefaultReminderLeadMinutes);
 
     private static Task<ScheduledSession?> FindSessionAsync(GymTrackerDbContext db, Guid id, CancellationToken cancellationToken) =>
         db.ScheduledSessions.AsNoTracking().SingleOrDefaultAsync(s => s.Id == id, cancellationToken);

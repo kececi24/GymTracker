@@ -104,7 +104,7 @@ public static class CoachEndpoints
         if (!aiOptions.Value.UseStub && string.IsNullOrWhiteSpace(aiOptions.Value.ApiKey))
             return Results.Json(new { error = "AI coach is not configured yet.", reason = "NotConfigured" }, statusCode: 503);
         var profile = await db.UserAccounts.AsNoTracking().Where(x => x.FirebaseUid == uid)
-            .Select(x => new { x.PrimaryGoal, x.ExperienceLevel, x.PreferredTrainingStyles }).SingleAsync(token);
+            .Select(x => new { x.PrimaryGoal, x.ExperienceLevel, x.PreferredTrainingStyles, x.GymStory, x.AiInternalReview }).SingleAsync(token);
         var recent = await db.WorkoutRecords.AsNoTracking().Where(x => x.OwnerUid == uid)
             .OrderByDescending(x => x.PerformedAtUtc).Take(3)
             .Select(x => new { x.PerformedAtUtc, SetCount = x.Sets.Count }).ToListAsync(token);
