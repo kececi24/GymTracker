@@ -6,6 +6,9 @@ COPY backend/GymTracker.Api/ backend/GymTracker.Api/
 RUN dotnet publish backend/GymTracker.Api/GymTracker.Api.csproj --configuration Release --no-restore --output /app
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app .
 USER $APP_UID

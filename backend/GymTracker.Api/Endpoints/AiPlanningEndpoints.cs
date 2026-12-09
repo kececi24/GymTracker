@@ -131,7 +131,11 @@ public static partial class AiAdapterEndpoints
     private static Task<PlanningProfile?> ReadPlanningProfileAsync(
         GymTrackerDbContext db, string uid, CancellationToken cancellationToken) =>
         db.UserAccounts.AsNoTracking().Where(account => account.FirebaseUid == uid)
-            .Select(account => new PlanningProfile(account.PrimaryGoal, account.ExperienceLevel, account.AvailableEquipment))
+            .Select(account => new PlanningProfile(
+                account.PrimaryGoal,
+                account.ExperienceLevel,
+                account.AvailableEquipment,
+                account.PreferredTrainingStyles))
             .SingleOrDefaultAsync(cancellationToken);
 
     private static string? ValidateProgramProposal(ProgramProposal proposal, IReadOnlyDictionary<string, Exercise> catalogue,
@@ -188,7 +192,11 @@ public static partial class AiAdapterEndpoints
         TypedResults.Json(new AiPlanningError(message, reason.ToString(), ManualFallbackAvailable: true),
             statusCode: GetAiFailureStatus(reason));
 
-    private sealed record PlanningProfile(string? PrimaryGoal, string? ExperienceLevel, string? AvailableEquipment);
+    private sealed record PlanningProfile(
+        string? PrimaryGoal,
+        string? ExperienceLevel,
+        string? AvailableEquipment,
+        string? PreferredTrainingStyles);
     private sealed record ProgressMetrics(int Sessions, decimal ResistanceVolumeKg, long BodyweightRepetitions);
 }
 

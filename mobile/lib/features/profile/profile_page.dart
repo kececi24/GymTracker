@@ -6,6 +6,7 @@ import '../../core/theme/gym_typography.dart';
 import '../../core/widgets/gym_action_card.dart';
 import '../auth/auth_controller.dart';
 import '../history/progress_repository.dart';
+import '../onboarding/data/onboarding_options.dart';
 import '../workouts/workout_repository.dart';
 import 'profile_repository.dart';
 
@@ -77,6 +78,43 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
   }
 
   Future<void> refresh() => _load();
+
+  Future<void> _selectTheme(ThemeMode mode) async {
+    widget.onThemeChanged(mode);
+    final profile = _profile;
+    if (profile == null) return;
+    final displayName = (profile['displayName'] as String? ?? '').trim();
+    if (displayName.isEmpty) return;
+    try {
+      final saved = await ref.read(profileRepositoryProvider).save({
+        'displayName': displayName,
+        'age': profile['age'],
+        'heightCm': profile['heightCm'],
+        'weightKg': profile['weightKg'],
+        'experienceLevel': profile['experienceLevel'],
+        'primaryGoal': profile['primaryGoal'],
+        'preferredTrainingStyles': profile['preferredTrainingStyles'],
+        'availableEquipment': profile['availableEquipment'],
+        'themePreference': themeModeToBackend(mode),
+        'workoutRemindersEnabled': profile['workoutRemindersEnabled'],
+        'defaultReminderLeadMinutes': profile['defaultReminderLeadMinutes'],
+        'displayTimezone': profile['displayTimezone'] ?? 'UTC',
+      });
+      if (mounted) {
+        setState(() => _profile = saved);
+      }
+    } catch (_) {
+      // Theme stays active locally even if offline.
+    }
+  }
+
+  String get _remindersSummary {
+    final enabled = _profile?['workoutRemindersEnabled'] as bool?;
+    if (enabled == false) return 'Off';
+    final lead = (_profile?['defaultReminderLeadMinutes'] as num?)?.round();
+    if (lead == null) return '—';
+    return lead == 0 ? 'Off' : '$lead min before';
+  }
 
   String get _displayName =>
       _profile?['displayName'] as String? ??
@@ -312,7 +350,7 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
                             label: 'Dark',
                             icon: Icons.dark_mode_outlined,
                             selected: widget.themeMode == ThemeMode.dark,
-                            onTap: widget.onThemeChanged,
+                            onTap: _selectTheme,
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -322,7 +360,17 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
                             label: 'Light',
                             icon: Icons.light_mode_outlined,
                             selected: widget.themeMode == ThemeMode.light,
-                            onTap: widget.onThemeChanged,
+                            onTap: _selectTheme,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _ThemeButton(
+                            mode: ThemeMode.system,
+                            label: 'System',
+                            icon: Icons.devices_outlined,
+                            selected: widget.themeMode == ThemeMode.system,
+                            onTap: _selectTheme,
                           ),
                         ),
                       ],
@@ -375,6 +423,16 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
                       'Equipment',
                       _profile?['availableEquipment'] as String? ?? '—',
                     ),
+                    _profileValue(
+                      'Styles',
+                      (_profile?['preferredTrainingStyles'] as String?)
+                                  ?.trim()
+                                  .isNotEmpty ==
+                              true
+                          ? _profile!['preferredTrainingStyles'] as String
+                          : '—',
+                    ),
+                    _profileValue('Reminders', _remindersSummary),
                     _profileValue(
                       'Timezone',
                       _profile?['displayTimezone'] as String? ?? 'UTC',
@@ -444,6 +502,9 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
     final goal = TextEditingController(
       text: profile['primaryGoal'] as String? ?? '',
     );
+    final styles = TextEditingController(
+      text: profile['preferredTrainingStyles'] as String? ?? '',
+    );
     final equipment = TextEditingController(
       text: profile['availableEquipment'] as String? ?? '',
     );
@@ -451,6 +512,11 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
       text: profile['displayTimezone'] as String? ?? 'UTC',
     );
     String? experience = profile['experienceLevel'] as String?;
+    var remindersEnabled = profile['workoutRemindersEnabled'] as bool? ?? true;
+    final rawLead = (profile['defaultReminderLeadMinutes'] as num?)?.round();
+    var reminderLeadMinutes = const [15, 30, 60].contains(rawLead)
+        ? rawLead!
+        : 30;
     String? error;
     var saving = false;
     await showModalBottomSheet<void>(
@@ -542,11 +608,45 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
                     ),
                   ),
                   TextField(
+                    controller: styles,
+                    maxLength: 256,
+                    decoration: const InputDecoration(
+                      labelText: 'Preferred training styles',
+                    ),
+                  ),
+                  TextField(
                     controller: equipment,
                     decoration: const InputDecoration(
                       labelText: 'Available equipment',
                     ),
                   ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Workout reminders'),
+                    value: remindersEnabled,
+                    onChanged: (value) =>
+                        update(() => remindersEnabled = value),
+                  ),
+                  if (remindersEnabled)
+                    DropdownButtonFormField<int>(
+                      initialValue: reminderLeadMinutes,
+                      decoration: const InputDecoration(
+                        labelText: 'Remind me before',
+                      ),
+                      items: const [15, 30, 60]
+                          .map(
+                            (m) => DropdownMenuItem(
+                              value: m,
+                              child: Text('$m minutes'),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) {
+                        if (value != null) {
+                          update(() => reminderLeadMinutes = value);
+                        }
+                      },
+                    ),
                   TextField(
                     controller: timezone,
                     maxLength: 64,
@@ -606,7 +706,17 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
                                     'weightKg': parsedWeight,
                                     'experienceLevel': experience,
                                     'primaryGoal': goal.text.trim(),
+                                    'preferredTrainingStyles': styles.text
+                                        .trim(),
                                     'availableEquipment': equipment.text.trim(),
+                                    'themePreference': themeModeToBackend(
+                                      widget.themeMode,
+                                    ),
+                                    'workoutRemindersEnabled': remindersEnabled,
+                                    'defaultReminderLeadMinutes':
+                                        remindersEnabled
+                                        ? reminderLeadMinutes
+                                        : 0,
                                     'displayTimezone':
                                         timezone.text.trim().isEmpty
                                         ? 'UTC'
@@ -641,6 +751,7 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
     height.dispose();
     weight.dispose();
     goal.dispose();
+    styles.dispose();
     equipment.dispose();
     timezone.dispose();
   }

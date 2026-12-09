@@ -24,26 +24,72 @@ namespace GymTracker.Api.Data.Migrations
 
             modelBuilder.Entity("GymTracker.Api.Data.CoachConversation", b =>
                 {
-                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid").HasColumnName("id");
-                    b.Property<string>("OwnerUid").IsRequired().HasMaxLength(128).HasColumnType("character varying(128)").HasColumnName("owner_uid");
-                    b.Property<DateTimeOffset>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
-                    b.Property<DateTimeOffset>("UpdatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("updated_at_utc");
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("OwnerUid")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("owner_uid");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
                     b.HasKey("Id");
+
                     b.HasIndex("OwnerUid", "UpdatedAtUtc");
+
                     b.ToTable("coach_conversations", (string)null);
                 });
 
             modelBuilder.Entity("GymTracker.Api.Data.CoachMessage", b =>
                 {
-                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uuid").HasColumnName("id");
-                    b.Property<Guid>("ConversationId").HasColumnType("uuid").HasColumnName("conversation_id");
-                    b.Property<byte[]>("ImageBytes").HasColumnType("bytea").HasColumnName("image_bytes");
-                    b.Property<string>("ImageMimeType").HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("image_mime_type");
-                    b.Property<string>("Role").IsRequired().HasMaxLength(16).HasColumnType("character varying(16)").HasColumnName("role");
-                    b.Property<string>("Text").IsRequired().HasMaxLength(4000).HasColumnType("character varying(4000)").HasColumnName("text");
-                    b.Property<DateTimeOffset>("CreatedAtUtc").HasColumnType("timestamp with time zone").HasColumnName("created_at_utc");
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<byte[]>("ImageBytes")
+                        .HasColumnType("bytea")
+                        .HasColumnName("image_bytes");
+
+                    b.Property<string>("ImageMimeType")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("image_mime_type");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("role");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("text");
+
                     b.HasKey("Id");
+
                     b.HasIndex("ConversationId", "CreatedAtUtc");
+
                     b.ToTable("coach_messages", (string)null);
                 });
 
@@ -767,11 +813,11 @@ namespace GymTracker.Api.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("OwnerUid", "StartAtUtc");
+                    b.HasIndex("CompletedWorkoutId");
 
                     b.HasIndex("ProgramVersionId");
 
-                    b.HasIndex("CompletedWorkoutId");
+                    b.HasIndex("OwnerUid", "StartAtUtc");
 
                     b.ToTable("scheduled_sessions", (string)null);
                 });
@@ -913,6 +959,11 @@ namespace GymTracker.Api.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at_utc");
 
+                    b.Property<int>("DefaultReminderLeadMinutes")
+                        .HasColumnType("integer")
+                        .HasDefaultValue(30)
+                        .HasColumnName("default_reminder_lead_minutes");
+
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -950,10 +1001,23 @@ namespace GymTracker.Api.Data.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("onboarding_completed");
 
+                    b.Property<string>("PreferredTrainingStyles")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("preferred_training_styles");
+
                     b.Property<string>("PrimaryGoal")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("primary_goal");
+
+                    b.Property<string>("ThemePreference")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("dark")
+                        .HasColumnName("theme_preference");
 
                     b.Property<DateTimeOffset>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone")
@@ -963,6 +1027,11 @@ namespace GymTracker.Api.Data.Migrations
                         .HasPrecision(5, 2)
                         .HasColumnType("numeric(5,2)")
                         .HasColumnName("weight_kg");
+
+                    b.Property<bool>("WorkoutRemindersEnabled")
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("workout_reminders_enabled");
 
                     b.HasKey("FirebaseUid");
 
@@ -1094,19 +1163,28 @@ namespace GymTracker.Api.Data.Migrations
             modelBuilder.Entity("GymTracker.Api.Data.CoachConversation", b =>
                 {
                     b.HasOne("GymTracker.Api.Data.UserAccount", null)
-                        .WithMany().HasForeignKey("OwnerUid").OnDelete(DeleteBehavior.Cascade).IsRequired();
+                        .WithMany()
+                        .HasForeignKey("OwnerUid")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("GymTracker.Api.Data.CoachMessage", b =>
                 {
                     b.HasOne("GymTracker.Api.Data.CoachConversation", null)
-                        .WithMany("Messages").HasForeignKey("ConversationId").OnDelete(DeleteBehavior.Cascade).IsRequired();
+                        .WithMany("Messages")
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("GymTracker.Api.Data.DeviceToken", b =>
                 {
                     b.HasOne("GymTracker.Api.Data.UserAccount", null)
-                        .WithMany().HasForeignKey("OwnerUid").OnDelete(DeleteBehavior.Cascade).IsRequired();
+                        .WithMany()
+                        .HasForeignKey("OwnerUid")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("GymTracker.Api.Data.JointWorkoutInvitation", b =>
@@ -1190,15 +1268,21 @@ namespace GymTracker.Api.Data.Migrations
 
             modelBuilder.Entity("GymTracker.Api.Data.ScheduledSession", b =>
                 {
-                    b.HasOne("GymTracker.Api.Data.ProgramVersion", null)
-                        .WithMany().HasForeignKey("ProgramVersionId").OnDelete(DeleteBehavior.Restrict);
                     b.HasOne("GymTracker.Api.Data.WorkoutRecord", null)
-                        .WithMany().HasForeignKey("CompletedWorkoutId").OnDelete(DeleteBehavior.Restrict);
+                        .WithMany()
+                        .HasForeignKey("CompletedWorkoutId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("GymTracker.Api.Data.UserAccount", null)
                         .WithMany()
                         .HasForeignKey("OwnerUid")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("GymTracker.Api.Data.ProgramVersion", null)
+                        .WithMany()
+                        .HasForeignKey("ProgramVersionId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("GymTracker.Api.Data.TrainingProgram", b =>

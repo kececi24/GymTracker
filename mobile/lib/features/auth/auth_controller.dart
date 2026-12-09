@@ -17,6 +17,7 @@ class AuthState {
     this.uid,
     this.email,
     this.displayName,
+    this.isNewAccount = false,
     this.errorMessage,
   });
 
@@ -24,6 +25,7 @@ class AuthState {
   final String? uid;
   final String? email;
   final String? displayName;
+  final bool isNewAccount;
   final String? errorMessage;
 
   bool get isSignedIn => status == AuthStatus.signedIn;
@@ -33,12 +35,16 @@ class AuthState {
 
 class AuthController extends Notifier<AuthState> {
   String? _lastSyncedUid;
+  bool _actionInFlight = false;
 
   @override
   AuthState build() {
     final repository = ref.watch(authRepositoryProvider);
     final subscription = repository.authStateChanges().listen(
       (user) {
+        if (_actionInFlight) {
+          return;
+        }
         state = _stateFor(user);
         _handleUserSession(user);
       },
@@ -122,21 +128,40 @@ class AuthController extends Notifier<AuthState> {
     }
   }
 
+  void markOnboardingCompleted() {
+    if (!state.isNewAccount) {
+      return;
+    }
+    state = AuthState(
+      status: state.status,
+      uid: state.uid,
+      email: state.email,
+      displayName: state.displayName,
+      isNewAccount: false,
+      errorMessage: state.errorMessage,
+    );
+  }
+
   Future<bool> _run(Future<AuthUser> Function() action) async {
+    _actionInFlight = true;
     state = const AuthState(status: AuthStatus.authenticating);
 
     try {
       final user = await action();
+      _actionInFlight = false;
       state = _stateFor(user);
       _handleUserSession(user);
       return true;
     } on AuthCancelled {
+      _actionInFlight = false;
       state = const AuthState();
       return false;
     } on AuthFailure catch (error) {
+      _actionInFlight = false;
       state = AuthState(errorMessage: error.message);
       return false;
     } catch (_) {
+      _actionInFlight = false;
       state = const AuthState(
         errorMessage: 'Something went wrong. Please try again.',
       );
@@ -154,6 +179,7 @@ class AuthController extends Notifier<AuthState> {
       uid: user.uid,
       email: user.email,
       displayName: user.displayName,
+      isNewAccount: user.isNewUser,
     );
   }
 }

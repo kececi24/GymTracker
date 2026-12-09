@@ -25,6 +25,7 @@ class PlanPageState extends ConsumerState<PlanPage> {
   bool _calendar = false;
   String? _error;
   String _timezone = 'UTC';
+  int _defaultReminderLeadMinutes = 30;
 
   @override
   void initState() {
@@ -66,6 +67,11 @@ class PlanPageState extends ConsumerState<PlanPage> {
         _programs = results[1];
         _versions = versions;
         _timezone = profile['displayTimezone'] as String? ?? 'UTC';
+        final remindersOn = profile['workoutRemindersEnabled'] as bool? ?? true;
+        final lead = (profile['defaultReminderLeadMinutes'] as num?)?.round();
+        _defaultReminderLeadMinutes = !remindersOn
+            ? 0
+            : (const [0, 15, 30, 60].contains(lead) ? lead! : 30);
         _loading = false;
       });
     } catch (_) {
@@ -104,7 +110,8 @@ class PlanPageState extends ConsumerState<PlanPage> {
     var versionId =
         existing?['programVersionId'] as String? ??
         _programs.first['currentVersionId'] as String;
-    var reminder = existing?['reminderLeadMinutes'] as int? ?? 30;
+    var reminder =
+        existing?['reminderLeadMinutes'] as int? ?? _defaultReminderLeadMinutes;
     final save = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
