@@ -82,6 +82,6 @@ Recorded results on 2026-12-09:
 - [x] Run the scan regression script.
 - [x] Fill the evidence document with the recorded results.
 - [x] Resolve the image scan finding with a runtime OS security update.
-- [ ] Re-run both scripts on the committed tree and refresh the evidence metadata.
-- [ ] Run `git diff --check`, review, commit, and open a PR closing #42.
+- [x] Re-run both scripts on the committed tree and refresh the evidence metadata.
+- [ ] Commit the plan state and decide with the user whether to push and open a PR closing #42 (no push performed yet).
 - [ ] If WBS-9.1/9.2 lands before release, re-run the restore comparison and update the evidence.
