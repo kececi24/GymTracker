@@ -63,6 +63,7 @@ app.MapGet("/health", () => TypedResults.Ok(new HealthResponse("ok")))
     .WithSummary("Check whether the API process is running");
 
 app.MapIdentityAndProfileEndpoints();
+app.MapGoalsAndPreferencesEndpoints();
 app.MapProgramEndpoints();
 app.MapProgramSharingEndpoints();
 app.MapWorkoutEndpoints();

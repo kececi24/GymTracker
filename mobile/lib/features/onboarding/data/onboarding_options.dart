@@ -4,93 +4,107 @@ enum OnboardingStep {
   age,
   body,
   goal,
-  exercisePreferences,
-  experience,
   equipment,
-  theme,
+  trainingStyles,
+  photo,
+  gymStory,
   summary,
+  privacy,
   notifications,
-  permission,
 }
 
 class ChoiceOption {
-  const ChoiceOption(this.id, this.emoji, this.title, [this.description = '']);
+  const ChoiceOption(this.id, this.icon, this.title, [this.description = '']);
 
   final String id;
-  final String emoji;
+  final IconData icon;
   final String title;
   final String description;
 }
 
-const onboardingGoals = [
-  ChoiceOption(
-    'build-muscle',
-    '🧱',
-    'Build Muscle',
-    'Add size and shape with hypertrophy training.',
+class GoalTypeOption {
+  const GoalTypeOption({
+    required this.apiType,
+    required this.icon,
+    required this.title,
+    required this.defaultTemplate,
+    required this.description,
+    required this.targetHint,
+  });
+
+  final String apiType;
+  final IconData icon;
+  final String title;
+  final String defaultTemplate;
+  final String description;
+  final String targetHint;
+}
+
+/// Three canonical manual goal types (Project Plan WBS-2.1 / FR-04).
+/// Each type provides an editable template text the user can keep or customize.
+const goalTypeOptions = [
+  GoalTypeOption(
+    apiType: 'Strength',
+    icon: Icons.fitness_center,
+    title: 'Strength',
+    defaultTemplate: 'Get stronger on main lifts',
+    description: 'Increase maximal load across key compound movements.',
+    targetHint: 'e.g. Bench 100 kg or Squat 140 kg',
   ),
-  ChoiceOption(
-    'get-stronger',
-    '⚡',
-    'Get Stronger',
-    'Increase strength across your main lifts.',
+  GoalTypeOption(
+    apiType: 'Hypertrophy',
+    icon: Icons.trending_up,
+    title: 'Hypertrophy',
+    defaultTemplate: 'Build muscle and training volume',
+    description: 'Grow lean muscle with progressive weekly set volume.',
+    targetHint: 'e.g. 16 weekly sets per muscle group',
   ),
-  ChoiceOption(
-    'powerlifting',
-    '🏋️',
-    'Powerlifting',
-    'Focus on squat, bench, and deadlift performance.',
-  ),
-  ChoiceOption(
-    'lose-fat',
-    '🔥',
-    'Lose Fat',
-    'Train consistently while improving body composition.',
-  ),
-  ChoiceOption(
-    'stay-fit',
-    '🌟',
-    'Stay Fit',
-    'Build a balanced, sustainable fitness routine.',
+  GoalTypeOption(
+    apiType: 'Endurance',
+    icon: Icons.bolt_outlined,
+    title: 'Endurance',
+    defaultTemplate: 'Stay fit and train consistently',
+    description: 'Build conditioning, work capacity, and sustainable habits.',
+    targetHint: 'e.g. Complete 4 sessions every week',
   ),
 ];
 
 const experienceLevels = [
   ChoiceOption(
     'beginner',
-    '🌱',
+    Icons.flag_outlined,
     'Beginner',
-    'I am building my training foundation.',
+    'Building my training foundation.',
   ),
   ChoiceOption(
     'intermediate',
-    '📈',
+    Icons.show_chart,
     'Intermediate',
-    'I train consistently and know the main lifts.',
+    'Training consistently and comfortable with main lifts.',
   ),
   ChoiceOption(
     'advanced',
-    '🏆',
+    Icons.workspace_premium_outlined,
     'Advanced',
-    'I follow structured programming and progression.',
+    'Following structured programming and progression.',
   ),
 ];
 
 const equipmentOptions = [
-  ChoiceOption('full-gym', '🏢', 'Full gym'),
-  ChoiceOption('dumbbells', '🏋️', 'Dumbbells'),
-  ChoiceOption('barbell-rack', '⚙️', 'Barbell & rack'),
-  ChoiceOption('machines', '🎛️', 'Machines'),
-  ChoiceOption('bodyweight', '🤸', 'Bodyweight only'),
+  ChoiceOption('full-gym', Icons.apartment_outlined, 'Full gym'),
+  ChoiceOption('dumbbells', Icons.fitness_center, 'Dumbbells'),
+  ChoiceOption('barbell-rack', Icons.view_week_outlined, 'Barbell & rack'),
+  ChoiceOption('machines', Icons.tune_outlined, 'Machines'),
+  ChoiceOption('bodyweight', Icons.accessibility_new, 'Bodyweight only'),
 ];
 
 const exercisePreferenceOptions = [
-  ChoiceOption('bodybuilding', '🏗️', 'Bodybuilding'),
-  ChoiceOption('strength', '⚡', 'Strength training'),
-  ChoiceOption('powerlifting', '🏋️', 'Powerlifting'),
-  ChoiceOption('calisthenics', '🤸', 'Calisthenics'),
-  ChoiceOption('cardio', '🏃', 'Cardio & conditioning'),
-  ChoiceOption('mixed', '🔀', 'Mixed training'),
+  ChoiceOption('bodybuilding', Icons.layers_outlined, 'Bodybuilding'),
+  ChoiceOption('strength', Icons.fitness_center, 'Strength training'),
+  ChoiceOption('powerlifting', Icons.speed_outlined, 'Powerlifting'),
+  ChoiceOption('calisthenics', Icons.accessibility_new, 'Calisthenics'),
+  ChoiceOption('cardio', Icons.directions_run, 'Cardio & conditioning'),
+  ChoiceOption('mixed', Icons.shuffle, 'Mixed training'),
 ];
 
 /// Countries where feet/inches and pounds are the default everyday units.
@@ -115,8 +129,10 @@ double kgFromLb(int lb) => ((lb / 2.20462) * 10).round() / 10;
 
 int lbFromKg(double kg) => (kg * 2.20462).round();
 
-String goalTitleForId(String id) =>
-    onboardingGoals.where((item) => item.id == id).firstOrNull?.title ?? id;
+GoalTypeOption goalTypeOptionFor(String apiType) => goalTypeOptions.firstWhere(
+  (item) => item.apiType.toLowerCase() == apiType.trim().toLowerCase(),
+  orElse: () => goalTypeOptions.first,
+);
 
 String experienceLevelForId(String id) => switch (id) {
   'beginner' => 'Beginner',
@@ -125,11 +141,34 @@ String experienceLevelForId(String id) => switch (id) {
   _ => id,
 };
 
+String experienceIdFromBackend(String? value) =>
+    switch (value?.trim().toLowerCase()) {
+      'beginner' => 'beginner',
+      'intermediate' => 'intermediate',
+      'advanced' => 'advanced',
+      _ => '',
+    };
+
 String trainingStylesBackendValue(Iterable<String> ids) =>
     exercisePreferenceOptions
         .where((item) => ids.contains(item.id))
         .map((item) => item.title)
         .join(', ');
+
+Set<String> trainingStyleIdsFromBackend(String? raw) {
+  if (raw == null || raw.trim().isEmpty) return <String>{};
+  final tokens = raw
+      .split(RegExp(r'[,;\n]+'))
+      .map((s) => s.trim().toLowerCase())
+      .where((s) => s.isNotEmpty)
+      .toSet();
+  return {
+    for (final option in exercisePreferenceOptions)
+      if (tokens.contains(option.title.toLowerCase()) ||
+          tokens.contains(option.id.toLowerCase()))
+        option.id,
+  };
+}
 
 /// Serializes equipment selections using tokens recognized by
 /// `AiPlanningEndpoints` (`Full Gym`, `Dumbbells`, `Barbell`, `Machines`,
@@ -146,6 +185,22 @@ String equipmentBackendValue(Iterable<String> ids) {
       .where((item) => ids.contains(item.id))
       .map((item) => tokenMap[item.id] ?? item.title)
       .join(', ');
+}
+
+Set<String> equipmentIdsFromBackend(String? raw) {
+  if (raw == null || raw.trim().isEmpty) return <String>{};
+  final lower = raw.toLowerCase();
+  final result = <String>{};
+  if (lower.contains('full gym')) result.add('full-gym');
+  if (lower.contains('dumbbell')) result.add('dumbbells');
+  if (lower.contains('barbell') || lower.contains('rack')) {
+    result.add('barbell-rack');
+  }
+  if (lower.contains('machine') || lower.contains('cable')) {
+    result.add('machines');
+  }
+  if (lower.contains('bodyweight')) result.add('bodyweight');
+  return result;
 }
 
 String themeModeToBackend(ThemeMode mode) => switch (mode) {

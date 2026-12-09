@@ -151,10 +151,19 @@ public sealed class FcmReminderService(
 
         foreach (var candidate in candidates.Where(x => x.StartAtUtc.AddMinutes(-x.ReminderLeadMinutes) <= now))
         {
-            // Reload immediately before dispatch so a cancellation or completion suppresses the send.
+            // Reload immediately before dispatch so a cancellation, completion, or disabled reminder preference suppresses the send.
             var session = await db.ScheduledSessions.AsNoTracking()
                 .SingleOrDefaultAsync(x => x.Id == candidate.Id, token);
             if (session is null || session.CancelledAtUtc is not null || session.CompletedWorkoutId is not null || session.ReminderSentAtUtc is not null)
+            {
+                continue;
+            }
+
+            var remindersEnabled = await db.UserAccounts.AsNoTracking()
+                .Where(x => x.FirebaseUid == session.OwnerUid)
+                .Select(x => (bool?)x.WorkoutRemindersEnabled)
+                .SingleOrDefaultAsync(token) ?? true;
+            if (!remindersEnabled)
             {
                 continue;
             }
@@ -205,14 +214,18 @@ public sealed class FcmReminderService(
         var accessToken = await GetAccessTokenAsync(credential.RootElement, token);
 
         // Fetching an OAuth token can take time. Re-check after that network call,
-        // immediately before sending, so a cancellation during token refresh wins.
+        // immediately before sending, so a cancellation or disabled preference during token refresh wins.
         var isStillEligible = await db.ScheduledSessions.AsNoTracking().AnyAsync(
             x => x.Id == session.Id
                 && x.CancelledAtUtc == null
                 && x.CompletedWorkoutId == null
                 && x.ReminderSentAtUtc == null,
             token);
-        if (!isStillEligible)
+        var ownerAllowsReminders = await db.UserAccounts.AsNoTracking()
+            .Where(x => x.FirebaseUid == session.OwnerUid)
+            .Select(x => (bool?)x.WorkoutRemindersEnabled)
+            .SingleOrDefaultAsync(token) ?? true;
+        if (!isStillEligible || !ownerAllowsReminders)
         {
             return FcmSendOutcome.SessionNoLongerEligible;
         }

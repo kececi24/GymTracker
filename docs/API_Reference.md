@@ -29,7 +29,16 @@ Program, version, workout, and scheduled session IDs are UUIDs. Exercise and tem
 | `POST /api/auth/session` | Verify the supplied Firebase token and initialize or load the caller's account. No request body is required. | `200`: user profile. |
 | `GET /api/users/{uid}/profile` | Load the caller's profile; initialize a default account if it does not exist. | `200`: user profile. |
 | `PUT /api/users/{uid}/profile` | Replace editable profile fields. | `200`: updated user profile. |
-| `PUT /api/users/{uid}/onboarding` | Save profile fields and set `onboardingCompleted` to `true`. | `200`: updated user profile. |
+| `PUT /api/users/{uid}/onboarding` | Save profile fields, optional avatar/privacy/reminder preferences, optional structured primary goal (`primaryGoalType`), and set `onboardingCompleted` to `true`. | `200`: updated user profile. |
+| `GET /api/users/{uid}/preferences` | Load the caller's training, notification, appearance, and privacy preferences. | `200`: user preferences. |
+| `PUT /api/users/{uid}/preferences` | Partial-category update of preferences (`UC-02 A2`) without modifying demographics or untouched fields. | `200`: updated user preferences. |
+| `GET /api/users/{uid}/goals` | List the caller's manual fitness goals (primary first, then active, then most recently updated). | `200`: goal array. |
+| `POST /api/users/{uid}/goals` | Create a manual fitness goal (`Strength`, `Hypertrophy`, or `Endurance`); mirrors the primary goal title into `user_accounts.primary_goal`. | `201`: goal; `Location: /api/users/{uid}/goals/{goalId}`. |
+| `PUT /api/users/{uid}/goals/{goalId}` | Edit an owned manual fitness goal or promote/demote primary status transactionally. | `200`: updated goal. |
+| `DELETE /api/users/{uid}/goals/{goalId}` | Delete an owned manual fitness goal and promote the next active goal if needed. | `204`: no body. |
+| `PUT /api/users/{uid}/avatar` | Upload or replace the caller's profile photo (WebP, JPEG, or PNG under 1 MB, base64 `imageData`; Android client compresses to WebP before upload). | `200`: `{ "imageData": "…", "updatedAtUtc": "…" }`. |
+| `DELETE /api/users/{uid}/avatar` | Remove the caller's profile photo. | `204`: no body. |
+| `POST /api/users/{uid}/gym-story/acknowledge` | Mark the caller's optional gym story as viewed once on the Profile screen (`gymStoryProfileViewed = true`). | `204`: no body. |
 
 Sign-in happens through Firebase on the client. `POST /api/auth/session` does not accept an email/password, issue a new token, or create a server session cookie. Continue sending the Firebase ID token with subsequent requests. Re-establishing a session refreshes the stored email/provider metadata without clearing profile fields.
 
@@ -54,12 +63,24 @@ Both profile write routes accept this shape:
 | `age` | `null` or an integer from 16 to 120. |
 | `heightCm` | `null` or a number greater than 0 and at most 300. |
 | `weightKg` | `null` or a number greater than 0 and at most 500. |
-| `experienceLevel` | Optional for profile updates; required for onboarding. Allowed values: `Beginner`, `Intermediate`, `Advanced`, compared without case and normalized in responses. |
-| `primaryGoal` | Optional for profile updates; non-blank for onboarding. Stored as trimmed text. |
-| `availableEquipment` | Optional trimmed text. |
-| `displayTimezone` | Blank or omitted values default to `UTC`; otherwise trimmed and limited to 64 characters. Timezone identifiers are not currently validated against a timezone database. |
+| `experienceLevel` | Optional for profile updates and onboarding (when omitted on onboarding, preserves any saved level or defaults to `Beginner`). Allowed values: `Beginner`, `Intermediate`, `Advanced`, compared without case and normalized in responses. |
+| `primaryGoal` | Optional for profile updates; non-blank for onboarding. Stored as trimmed text up to 64 characters. |
+| `availableEquipment` | Optional trimmed text up to 512 characters. |
+| `preferredTrainingStyles` | Optional trimmed text up to 256 characters. |
+| `themePreference` | Optional `dark`, `light`, or `system` (default `dark`). |
+| `workoutRemindersEnabled` | Optional boolean (default `true`). When `false`, new scheduled sessions without an explicit lead time default to `0` and FCM reminder dispatch is suppressed. |
+| `defaultReminderLeadMinutes` | Optional integer from `0` to `1440` (default `30`). Used as the default lead time for newly scheduled sessions when `reminderLeadMinutes` is omitted. |
+| `allowTracking` | Optional boolean (default `false`). |
+| `allowFriendRequests` | Optional boolean (default `true`). |
+| `allowWorkoutSharing` | Optional boolean (default `false`). |
+| `gymStory` | Optional voluntary gym history text (trimmed, up to 1500 characters). Displayed once on Profile (`gymStoryProfileViewed`) and reviewed privately by `/api/ai/review-gym-story`. |
+| `displayTimezone` | Blank or omitted values default to `UTC`; otherwise trimmed, at most 64 characters, and validated against `TimeZoneInfo.TryFindSystemTimeZoneById`. |
 
-Profile updates replace the optional fields too; send their desired values rather than treating the request as a partial patch. A normal profile update preserves the onboarding flag. Profile responses contain `firebaseUid`, `email`, `authProvider`, all eight editable fields above, `onboardingCompleted`, `createdAtUtc`, and `updatedAtUtc`. New default accounts have an empty display name, `UTC` timezone, and `onboardingCompleted: false`.
+Profile updates replace the core profile fields (`displayName`, `age`, `heightCm`, `weightKg`, `experienceLevel`, `primaryGoal`, `availableEquipment`, `displayTimezone`) while optional preference/privacy/avatar/story fields only change when provided; use `PUT /api/users/{uid}/preferences` for partial-category updates without resending demographics. Profile responses include `firebaseUid`, `email`, `authProvider`, demographics, `experienceLevel`, `primaryGoal`, `preferredTrainingStyles`, `availableEquipment`, `themePreference`, `workoutRemindersEnabled`, `defaultReminderLeadMinutes`, `allowTracking`, `allowFriendRequests`, `allowWorkoutSharing`, `avatarData` (base64 WebP/JPEG/PNG or `null`), `gymStory`, `gymStoryProfileViewed`, `displayTimezone`, `onboardingCompleted`, `createdAtUtc`, and `updatedAtUtc`. The internal AI coaching note (`ai_internal_review`) is strictly server-side and is never returned in any user-facing response.
+
+### Manual goals (`user_goals`)
+
+Each manual goal has `goalType` (`Strength`, `Hypertrophy`, or `Endurance`), editable `title` (1–64 characters), optional `targetMetric` (at most 120 characters), optional `targetDate` (`YYYY-MM-DD`), `isPrimary`, and `isActive`. PostgreSQL enforces at most one primary goal per owner (`IX_user_goals_owner_primary`), and primary goal changes transactionally mirror `title` into `user_accounts.primary_goal` for AI planning compatibility.
 
 Invalid profile/onboarding fields return `400`. A path UID different from the authenticated UID returns `403`, even if no account exists for that path UID.
 
@@ -396,6 +417,7 @@ The joint cancellation endpoint is available only for sessions with at least one
 | `POST /api/ai/goal-suggestion` | Suggest a goal using the signed-in user's saved goal and equipment preferences. | `200`: goal proposal. |
 | `POST /api/ai/program-proposal` | Suggest a program using the signed-in user's goal, experience, and available equipment. | `200`: program proposal. |
 | `POST /api/ai/progress-insight` | Explain the signed-in user's recent training metrics. | `200`: progress explanation. |
+| `POST /api/ai/review-gym-story` | Read the caller's optional `gymStory` (body or saved profile) and write a private server-side AI coaching note (`ai_internal_review`, up to 2000 characters) in PostgreSQL for internal AI personalization; never returns the note text to the client. | `200`: `{ "reviewed": true, "provider": "…", "modelId": "…", "latencyMs": …, "updatedAtUtc": "…" }`. |
 
 The metadata response contains `provider`, `modelId`, `supportsStructuredOutput`, `timeoutSeconds`, `maxInputCharacters`, `maxOutputTokens`, `maxRequestsPerPeriod`, `budgetCapUsd`, `estimatedCostPerRequestUsd`, `zeroDataRetention`, `enabled`, `requestsUsed`, and `estimatedSpendUsd`. These describe configuration and local accounting, rather than provider billing or a successful live-provider health check.
 
@@ -501,10 +523,7 @@ Malformed JSON and type-binding errors are handled by ASP.NET Core, so clients s
 
 The following project-plan areas do not currently have registered endpoints. Route names, request bodies, and response contracts are deferred until implementation:
 
-- Calendar session listings, reminder preferences, and notification delivery.
-- Operation-ID replay and offline synchronization endpoints.
-- Progress dashboard and personal-record APIs.
-- Dedicated goal management.
+- Progress dashboard and personal-record APIs (partial progress exists; fixture-backed all-exercise PRs pending).
 - Friend connections and private workout-summary sharing/revocation.
 - Optional badges/quotes and group chat.
 

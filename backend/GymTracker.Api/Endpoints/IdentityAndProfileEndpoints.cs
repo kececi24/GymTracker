@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using GymTracker.Api.Auth;
 using GymTracker.Api.Data;
+using GymTracker.Api.Goals;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -111,6 +112,8 @@ public static class IdentityAndProfileEndpoints
             request.WeightKg,
             request.ExperienceLevel,
             request.DisplayTimezone,
+            request.PrimaryGoal,
+            request.AvailableEquipment,
             request.PreferredTrainingStyles,
             request.ThemePreference,
             request.DefaultReminderLeadMinutes);
@@ -120,14 +123,31 @@ public static class IdentityAndProfileEndpoints
             return TypedResults.BadRequest(new ApiErrorResponse(validationError));
         }
 
+        var (_, normalizedTimezone) = GoalsAndPreferencesValidator.ValidateDisplayTimezone(request.DisplayTimezone);
+        var (storyError, normalizedStory) = GoalsAndPreferencesValidator.ValidateGymStory(request.GymStory);
+        if (storyError is not null)
+        {
+            return TypedResults.BadRequest(new ApiErrorResponse(storyError));
+        }
+        byte[]? decodedAvatar = null;
+        if (request.AvatarData is not null && request.AvatarData.Trim().Length > 0)
+        {
+            var (avatarError, bytes) = GoalsAndPreferencesValidator.ValidateAndDecodeAvatar(request.AvatarData);
+            if (avatarError is not null)
+            {
+                return TypedResults.BadRequest(new ApiErrorResponse(avatarError));
+            }
+            decodedAvatar = bytes;
+        }
+
         var account = await GetOrCreateOwnerAccountAsync(uid, principal, db, timeProvider, cancellationToken);
         account.DisplayName = request.DisplayName.Trim();
         account.Age = request.Age;
         account.HeightCm = request.HeightCm;
         account.WeightKg = request.WeightKg;
         account.ExperienceLevel = NormalizeExperienceLevel(request.ExperienceLevel);
-        account.PrimaryGoal = request.PrimaryGoal?.Trim();
-        account.AvailableEquipment = request.AvailableEquipment?.Trim();
+        account.PrimaryGoal = string.IsNullOrWhiteSpace(request.PrimaryGoal) ? null : request.PrimaryGoal.Trim();
+        account.AvailableEquipment = string.IsNullOrWhiteSpace(request.AvailableEquipment) ? null : request.AvailableEquipment.Trim();
         if (request.PreferredTrainingStyles is not null)
         {
             var trimmedStyles = request.PreferredTrainingStyles.Trim();
@@ -145,9 +165,31 @@ public static class IdentityAndProfileEndpoints
         {
             account.DefaultReminderLeadMinutes = request.DefaultReminderLeadMinutes.Value;
         }
-        account.DisplayTimezone = string.IsNullOrWhiteSpace(request.DisplayTimezone)
-            ? "UTC"
-            : request.DisplayTimezone.Trim();
+        if (request.AllowTracking.HasValue)
+        {
+            account.AllowTracking = request.AllowTracking.Value;
+        }
+        if (request.AllowFriendRequests.HasValue)
+        {
+            account.AllowFriendRequests = request.AllowFriendRequests.Value;
+        }
+        if (request.AllowWorkoutSharing.HasValue)
+        {
+            account.AllowWorkoutSharing = request.AllowWorkoutSharing.Value;
+        }
+        if (request.AvatarData is not null)
+        {
+            account.AvatarBytes = decodedAvatar;
+        }
+        if (request.GymStory is not null)
+        {
+            if (normalizedStory is not null && !string.Equals(account.GymStory, normalizedStory, StringComparison.Ordinal))
+            {
+                account.GymStoryProfileViewed = false;
+            }
+            account.GymStory = normalizedStory;
+        }
+        account.DisplayTimezone = normalizedTimezone;
         account.UpdatedAtUtc = timeProvider.GetUtcNow();
 
         await db.SaveChangesAsync(cancellationToken);
@@ -167,11 +209,6 @@ public static class IdentityAndProfileEndpoints
             return ForbiddenResult();
         }
 
-        if (string.IsNullOrWhiteSpace(request.ExperienceLevel))
-        {
-            return TypedResults.BadRequest(new ApiErrorResponse("Experience level is required to complete onboarding."));
-        }
-
         if (string.IsNullOrWhiteSpace(request.PrimaryGoal))
         {
             return TypedResults.BadRequest(new ApiErrorResponse("Primary goal is required to complete onboarding."));
@@ -184,6 +221,8 @@ public static class IdentityAndProfileEndpoints
             request.WeightKg,
             request.ExperienceLevel,
             request.DisplayTimezone,
+            request.PrimaryGoal,
+            request.AvailableEquipment,
             request.PreferredTrainingStyles,
             request.ThemePreference,
             request.DefaultReminderLeadMinutes);
@@ -193,14 +232,53 @@ public static class IdentityAndProfileEndpoints
             return TypedResults.BadRequest(new ApiErrorResponse(validationError));
         }
 
+        string? resolvedGoalType = null;
+        string? resolvedTargetMetric = null;
+        if (!string.IsNullOrWhiteSpace(request.PrimaryGoalType))
+        {
+            var (goalError, normalizedType, _, normalizedMetric) = GoalsAndPreferencesValidator.ValidateGoal(
+                request.PrimaryGoalType,
+                request.PrimaryGoal,
+                request.PrimaryGoalTargetMetric);
+            if (goalError is not null)
+            {
+                return TypedResults.BadRequest(new ApiErrorResponse(goalError));
+            }
+            resolvedGoalType = normalizedType;
+            resolvedTargetMetric = normalizedMetric;
+        }
+
+        byte[]? decodedAvatar = null;
+        if (request.AvatarData is not null && request.AvatarData.Trim().Length > 0)
+        {
+            var (avatarError, bytes) = GoalsAndPreferencesValidator.ValidateAndDecodeAvatar(request.AvatarData);
+            if (avatarError is not null)
+            {
+                return TypedResults.BadRequest(new ApiErrorResponse(avatarError));
+            }
+            decodedAvatar = bytes;
+        }
+
+        var (storyError, normalizedStory) = GoalsAndPreferencesValidator.ValidateGymStory(request.GymStory);
+        if (storyError is not null)
+        {
+            return TypedResults.BadRequest(new ApiErrorResponse(storyError));
+        }
+
+        var (_, normalizedTimezone) = GoalsAndPreferencesValidator.ValidateDisplayTimezone(request.DisplayTimezone);
+        var now = timeProvider.GetUtcNow();
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var account = await GetOrCreateOwnerAccountAsync(uid, principal, db, timeProvider, cancellationToken);
         account.DisplayName = request.DisplayName.Trim();
         account.Age = request.Age;
         account.HeightCm = request.HeightCm;
         account.WeightKg = request.WeightKg;
-        account.ExperienceLevel = NormalizeExperienceLevel(request.ExperienceLevel);
+        account.ExperienceLevel = string.IsNullOrWhiteSpace(request.ExperienceLevel)
+            ? (account.ExperienceLevel ?? "Beginner")
+            : NormalizeExperienceLevel(request.ExperienceLevel);
         account.PrimaryGoal = request.PrimaryGoal.Trim();
-        account.AvailableEquipment = request.AvailableEquipment?.Trim();
+        account.AvailableEquipment = string.IsNullOrWhiteSpace(request.AvailableEquipment) ? null : request.AvailableEquipment.Trim();
         if (request.PreferredTrainingStyles is not null)
         {
             var trimmedStyles = request.PreferredTrainingStyles.Trim();
@@ -218,13 +296,45 @@ public static class IdentityAndProfileEndpoints
         {
             account.DefaultReminderLeadMinutes = request.DefaultReminderLeadMinutes.Value;
         }
-        account.DisplayTimezone = string.IsNullOrWhiteSpace(request.DisplayTimezone)
-            ? "UTC"
-            : request.DisplayTimezone.Trim();
+        if (request.AllowTracking.HasValue)
+        {
+            account.AllowTracking = request.AllowTracking.Value;
+        }
+        if (request.AllowFriendRequests.HasValue)
+        {
+            account.AllowFriendRequests = request.AllowFriendRequests.Value;
+        }
+        if (request.AllowWorkoutSharing.HasValue)
+        {
+            account.AllowWorkoutSharing = request.AllowWorkoutSharing.Value;
+        }
+        if (request.AvatarData is not null)
+        {
+            account.AvatarBytes = decodedAvatar;
+        }
+        if (request.GymStory is not null)
+        {
+            account.GymStory = normalizedStory;
+            account.GymStoryProfileViewed = normalizedStory is null;
+        }
+        account.DisplayTimezone = normalizedTimezone;
         account.OnboardingCompleted = true;
-        account.UpdatedAtUtc = timeProvider.GetUtcNow();
+        account.UpdatedAtUtc = now;
+
+        if (resolvedGoalType is not null)
+        {
+            await GoalsAndPreferencesEndpoints.SyncPrimaryGoalFromOnboardingAsync(
+                db,
+                uid,
+                resolvedGoalType,
+                account.PrimaryGoal,
+                resolvedTargetMetric,
+                now,
+                cancellationToken);
+        }
 
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return TypedResults.Ok(ToResponse(account));
     }
 
@@ -249,6 +359,8 @@ public static class IdentityAndProfileEndpoints
         decimal? weightKg,
         string? experienceLevel,
         string? displayTimezone,
+        string? primaryGoal = null,
+        string? availableEquipment = null,
         string? preferredTrainingStyles = null,
         string? themePreference = null,
         int? defaultReminderLeadMinutes = null)
@@ -283,14 +395,19 @@ public static class IdentityAndProfileEndpoints
             return "Experience level must be Beginner, Intermediate, or Advanced.";
         }
 
-        if (!string.IsNullOrWhiteSpace(displayTimezone) && displayTimezone.Trim().Length > 64)
+        var (tzError, _) = GoalsAndPreferencesValidator.ValidateDisplayTimezone(displayTimezone);
+        if (tzError is not null)
         {
-            return "Display timezone must not exceed 64 characters.";
+            return tzError;
         }
 
-        if (!string.IsNullOrWhiteSpace(preferredTrainingStyles) && preferredTrainingStyles.Trim().Length > 256)
+        var textError = GoalsAndPreferencesValidator.ValidateProfileTextLimits(
+            primaryGoal,
+            availableEquipment,
+            preferredTrainingStyles);
+        if (textError is not null)
         {
-            return "Preferred training styles must not exceed 256 characters.";
+            return textError;
         }
 
         if (!string.IsNullOrWhiteSpace(themePreference) && !AllowedThemePreferences.Contains(themePreference.Trim()))
@@ -359,7 +476,13 @@ public static class IdentityAndProfileEndpoints
             account.PreferredTrainingStyles,
             account.ThemePreference,
             account.WorkoutRemindersEnabled,
-            account.DefaultReminderLeadMinutes);
+            account.DefaultReminderLeadMinutes,
+            account.AllowTracking,
+            account.AllowFriendRequests,
+            account.AllowWorkoutSharing,
+            account.AvatarBytes is null ? null : Convert.ToBase64String(account.AvatarBytes),
+            account.GymStory,
+            account.GymStoryProfileViewed);
 }
 
 public sealed record UpdateProfileRequest(
@@ -374,21 +497,33 @@ public sealed record UpdateProfileRequest(
     string? PreferredTrainingStyles = null,
     string? ThemePreference = null,
     bool? WorkoutRemindersEnabled = null,
-    int? DefaultReminderLeadMinutes = null);
+    int? DefaultReminderLeadMinutes = null,
+    bool? AllowTracking = null,
+    bool? AllowFriendRequests = null,
+    bool? AllowWorkoutSharing = null,
+    string? AvatarData = null,
+    string? GymStory = null);
 
 public sealed record CompleteOnboardingRequest(
     string DisplayName,
     int? Age,
     decimal? HeightCm,
     decimal? WeightKg,
-    string ExperienceLevel,
+    string? ExperienceLevel,
     string PrimaryGoal,
     string? AvailableEquipment,
     string? DisplayTimezone,
     string? PreferredTrainingStyles = null,
     string? ThemePreference = null,
     bool? WorkoutRemindersEnabled = null,
-    int? DefaultReminderLeadMinutes = null);
+    int? DefaultReminderLeadMinutes = null,
+    string? PrimaryGoalType = null,
+    string? PrimaryGoalTargetMetric = null,
+    bool? AllowTracking = null,
+    bool? AllowFriendRequests = null,
+    bool? AllowWorkoutSharing = null,
+    string? AvatarData = null,
+    string? GymStory = null);
 
 public sealed record UserProfileResponse(
     string FirebaseUid,
@@ -408,4 +543,10 @@ public sealed record UserProfileResponse(
     string? PreferredTrainingStyles = null,
     string ThemePreference = "dark",
     bool WorkoutRemindersEnabled = true,
-    int DefaultReminderLeadMinutes = 30);
+    int DefaultReminderLeadMinutes = 30,
+    bool AllowTracking = false,
+    bool AllowFriendRequests = true,
+    bool AllowWorkoutSharing = false,
+    string? AvatarData = null,
+    string? GymStory = null,
+    bool GymStoryProfileViewed = false);

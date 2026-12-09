@@ -6,6 +6,7 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
     : DbContext(options)
 {
     public DbSet<UserAccount> UserAccounts => Set<UserAccount>();
+    public DbSet<UserGoal> UserGoals => Set<UserGoal>();
     public DbSet<Exercise> Exercises => Set<Exercise>();
     public DbSet<ProgramTemplate> ProgramTemplates => Set<ProgramTemplate>();
     public DbSet<ProgramTemplateExercise> ProgramTemplateExercises => Set<ProgramTemplateExercise>();
@@ -40,9 +41,15 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
         modelBuilder.ApplyConfiguration(new CoachConversationConfiguration());
         modelBuilder.ApplyConfiguration(new CoachMessageConfiguration());
         modelBuilder.ApplyConfiguration(new DeviceTokenConfiguration());
+        modelBuilder.ApplyConfiguration(new UserGoalConfiguration());
         modelBuilder.Entity<UserAccount>(account =>
         {
-            account.ToTable("user_accounts");
+            account.ToTable("user_accounts", table =>
+            {
+                table.HasCheckConstraint(
+                    "chk_user_accounts_reminder_lead",
+                    "default_reminder_lead_minutes >= 0 AND default_reminder_lead_minutes <= 1440");
+            });
             account.HasKey(user => user.FirebaseUid);
             account.Property(user => user.FirebaseUid).HasColumnName("firebase_uid").HasMaxLength(128);
             account.Property(user => user.Email).HasColumnName("email").HasMaxLength(256);
@@ -58,6 +65,14 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
             account.Property(user => user.ThemePreference).HasColumnName("theme_preference").HasMaxLength(16).HasDefaultValue("dark");
             account.Property(user => user.WorkoutRemindersEnabled).HasColumnName("workout_reminders_enabled").HasDefaultValue(true).ValueGeneratedNever();
             account.Property(user => user.DefaultReminderLeadMinutes).HasColumnName("default_reminder_lead_minutes").HasDefaultValue(30).ValueGeneratedNever();
+            account.Property(user => user.AllowTracking).HasColumnName("allow_tracking").HasDefaultValue(false).ValueGeneratedNever();
+            account.Property(user => user.AllowFriendRequests).HasColumnName("allow_friend_requests").HasDefaultValue(true).ValueGeneratedNever();
+            account.Property(user => user.AllowWorkoutSharing).HasColumnName("allow_workout_sharing").HasDefaultValue(false).ValueGeneratedNever();
+            account.Property(user => user.AvatarBytes).HasColumnName("avatar_bytes");
+            account.Property(user => user.GymStory).HasColumnName("gym_story").HasMaxLength(1500);
+            account.Property(user => user.GymStoryProfileViewed).HasColumnName("gym_story_profile_viewed").HasDefaultValue(false).ValueGeneratedNever();
+            account.Property(user => user.AiInternalReview).HasColumnName("ai_internal_review").HasMaxLength(2000);
+            account.Property(user => user.AiInternalReviewUpdatedAtUtc).HasColumnName("ai_internal_review_updated_at_utc");
             account.Property(user => user.DisplayTimezone).HasColumnName("display_timezone").HasMaxLength(64).HasDefaultValue("UTC");
             account.Property(user => user.OnboardingCompleted).HasColumnName("onboarding_completed").HasDefaultValue(false);
             account.Property(user => user.CreatedAtUtc).HasColumnName("created_at_utc");
@@ -229,6 +244,14 @@ public sealed class UserAccount
     public string ThemePreference { get; set; } = "dark";
     public bool WorkoutRemindersEnabled { get; set; } = true;
     public int DefaultReminderLeadMinutes { get; set; } = 30;
+    public bool AllowTracking { get; set; }
+    public bool AllowFriendRequests { get; set; } = true;
+    public bool AllowWorkoutSharing { get; set; }
+    public byte[]? AvatarBytes { get; set; }
+    public string? GymStory { get; set; }
+    public bool GymStoryProfileViewed { get; set; }
+    public string? AiInternalReview { get; set; }
+    public DateTimeOffset? AiInternalReviewUpdatedAtUtc { get; set; }
     public string DisplayTimezone { get; set; } = "UTC";
     public bool OnboardingCompleted { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; }

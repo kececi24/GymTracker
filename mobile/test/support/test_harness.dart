@@ -12,6 +12,7 @@ import 'package:gymtracker/core/storage/workout_database.dart';
 import 'package:gymtracker/core/sync/connectivity_monitor.dart';
 import 'package:gymtracker/features/auth/auth_repository.dart';
 import 'package:gymtracker/features/history/progress_repository.dart';
+import 'package:gymtracker/features/onboarding/data/onboarding_draft_store.dart';
 import 'package:gymtracker/features/plan/plan_repository.dart';
 import 'package:gymtracker/features/profile/profile_repository.dart';
 import 'package:gymtracker/features/workouts/workout_repository.dart';
@@ -375,6 +376,13 @@ Widget buildTestApp({
         DeviceIdStore(
           readPersisted: () async => null,
           writePersisted: (_) async {},
+        ),
+      ),
+      onboardingDraftStoreProvider.overrideWithValue(
+        OnboardingDraftStore(
+          readRaw: (_) async => null,
+          writeRaw: (_, _) async {},
+          deleteRaw: (_) async {},
         ),
       ),
       devicePushGatewayProvider.overrideWithValue(FakeDevicePushGateway()),
