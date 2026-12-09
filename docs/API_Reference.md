@@ -240,13 +240,56 @@ All routes below require the caller's Firebase bearer token and return only that
 
 | Method and path | Purpose |
 | --- | --- |
-| `GET /api/progress` | Eight Monday-based UTC weeks of session count, resistance volume in kg-reps, bodyweight repetitions, primary-muscle set counts, featured exercise weekly maximum loads/repetitions, current profile weight, and complete workout history. Missing weekly records are `null`. |
+| `GET /api/progress?weeks=8` | Server-computed progress for the latest 4, 8, or 12 Monday-based calendar weeks in the caller's profile timezone (default 8), including session count, resistance volume in kg-reps, bodyweight repetitions, primary-muscle set counts, per-exercise weekly and period-best load/repetition records, current profile weight, and complete workout history. |
 | `GET /api/progress/muscles/current-week` | Six primary-muscle set counts for the caller's current Monday–Sunday week in their profile display timezone. |
 | `GET /api/progress/body-map/current-week` | Owner-scoped body-map statuses derived from saved workouts and primary-muscle set counts for the current Monday–Sunday week in the profile display timezone. |
 | `GET /api/progress/home-summary` | Combined owner-scoped Home dashboard payload: current-week body map, today's scheduled/completed session (or latest active program), weekly KPIs + Mon–Sun daily activity + 8-week volume trend, 30-day consistency + streaks, and pending joint workout invitations. |
 | `GET /api/progress/photos` | List the caller's transformation photo pairs, including base64 image data. |
 | `PUT /api/progress/photos/{pose}/{slot}` | Upsert one photo and its metadata; `slot` is `0` or `1`. |
 | `DELETE /api/progress/photos/{pose}/{slot}` | Remove one photo. |
+
+### Progress metrics and periods
+
+`GET /api/progress` accepts the optional `weeks` query parameter with values `4`, `8`, or `12`. It defaults to eight weeks and returns `400` for other values. The current Monday-to-Monday week counts as the last week in the selected range. `startDate` is each week's local Monday (`yyyy-MM-dd`). The API converts the inclusive start and exclusive end of each local week to UTC, preserving calendar-day grouping across daylight-saving changes. Future-dated workouts remain in `history`. Completed-session metrics include workouts through the current time. If the account has no usable display timezone, the endpoint uses `UTC`.
+
+`weeks` returns oldest to newest. Each item retains `startDate`, `sessions`, `volumeKg`, and `bodyweightRepetitions`. Session count is the number of completed workout records in that week. `volumeKg` is the sum of `repetitions × loadKg` for resistance sets with an explicit load; `loadKg: 0` is a valid load and contributes zero volume, while a missing (`null`) load is excluded. `bodyweightRepetitions` sums repetitions for exercises in the `Bodyweight` category. `muscles` counts performed sets by each exercise's primary muscle over the selected period.
+
+`metrics` includes every exercise used in the selected period, sorted by exercise label (case-insensitive, then ordinal) and exercise ID. Each metric retains `label`, `exerciseId`, `weeklyBestKg`, and `weeklyBestRepetitions`; these arrays have one point per returned week, oldest first. Missing weekly records are `null`. `bestLoadKg` and `bestRepetitions` report the maximum in the entire selected period. Load records use explicit loads for resistance exercises only, including a real `0` kg value; bodyweight exercises have no load record. Repetition records apply to both resistance and bodyweight exercises. The selected period applies to all progress calculations, while `history` remains the caller's complete workout history so edits and deletions can be applied to any record. Each request recalculates these values from saved workouts, so edits and deletions appear on the next request.
+
+Workout history items include the optional `programVersionId` as well as `id`, `performedAtUtc`, and ordered `sets`. Clients editing a history entry should preserve this reference when sending the full replacement to `PUT /api/workouts/{workoutId}`.
+
+See the [hand-calculated metric fixtures](WBS-7.1-Progress-Metric-Fixtures.md) for expected values before and after editing or deleting a workout.
+
+For example, a 4-week response excerpt includes four points per metric series. The full response also contains `muscles` and `currentWeightKg`, and `history` contains every saved workout:
+
+```json
+{
+  "weeks": [
+    { "startDate": "2026-11-16", "sessions": 0, "volumeKg": 0, "bodyweightRepetitions": 0 },
+    { "startDate": "2026-11-23", "sessions": 1, "volumeKg": 0, "bodyweightRepetitions": 0 },
+    { "startDate": "2026-11-30", "sessions": 0, "volumeKg": 0, "bodyweightRepetitions": 0 },
+    { "startDate": "2026-12-07", "sessions": 0, "volumeKg": 0, "bodyweightRepetitions": 0 }
+  ],
+  "metrics": [
+    {
+      "label": "Barbell Bench Press",
+      "exerciseId": "barbell-bench-press",
+      "weeklyBestKg": [null, 0, null, null],
+      "weeklyBestRepetitions": [null, 10, null, null],
+      "bestLoadKg": 0,
+      "bestRepetitions": 10
+    }
+  ],
+  "history": [
+    {
+      "id": "616aef50-680d-468b-8052-715ed3f4954a",
+      "performedAtUtc": "2026-11-24T18:00:00+00:00",
+      "programVersionId": null,
+      "sets": [{ "exerciseId": "barbell-bench-press", "repetitions": 10, "loadKg": 0 }]
+    }
+  ]
+}
+```
 
 Valid poses are `Front`, `Back`, `Left Side`, and `Front Flexed`. Photo input has `takenAtUtc`, optional `weightKg`, `fatPercent`, `score`, and optional base64 `imageData`. Images must be JPEG or PNG and at most 1,000,000 decoded bytes. The backend stores images privately in PostgreSQL.
 
