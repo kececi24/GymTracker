@@ -102,6 +102,108 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     return null;
   }
 
+  Future<void> _showPrivacyPolicySheet(BuildContext context) async {
+    final colors = context.gym;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: colors.background,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.verified_user_outlined, color: colors.accent),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'PRIVACY POLICY & TERMS',
+                        style: GymTypography.display(
+                          fontSize: 20,
+                          color: colors.text,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(sheetContext),
+                      icon: Icon(Icons.close, color: colors.muted),
+                      tooltip: 'Close',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                _policyItem(
+                  colors,
+                  'Private by default',
+                  'Your profile, goals, workouts, and progress metrics are scoped strictly to your Firebase account.',
+                ),
+                _policyItem(
+                  colors,
+                  'No third-party ad tracking',
+                  'GymTracker does not sell your training data or track you across third-party apps.',
+                ),
+                _policyItem(
+                  colors,
+                  'Explicit sharing control',
+                  'Friend requests and workout summary shares are opt-in and revocable anytime from Profile > Privacy.',
+                ),
+                _policyItem(
+                  colors,
+                  'Local data & sign-out',
+                  'Offline drafts stay scoped to your account on this device and are cleared upon confirmed sign-out.',
+                ),
+                _policyItem(
+                  colors,
+                  'Not medical advice',
+                  'GymTracker is a fitness planning tool for users aged 16+ and does not provide medical or clinical advice.',
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () => Navigator.pop(sheetContext),
+                    child: const Text('GOT IT'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _policyItem(GymColors colors, String heading, String body) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          heading,
+          style: GymTypography.body(
+            color: colors.text,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          body,
+          style: GymTypography.body(
+            color: colors.muted,
+            fontSize: 12,
+            height: 1.4,
+          ),
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
@@ -172,6 +274,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                               AuthField(
                                 fieldKey: const ValueKey('auth-display-name'),
                                 label: 'Display name',
+                                hint: 'Your name',
                                 icon: Icons.person_outline,
                                 controller: _nameController,
                                 textCapitalization: TextCapitalization.words,
@@ -285,6 +388,47 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                               onPressed: authState.isBusy ? null : _submit,
                               scale: s,
                             ),
+                            if (_isRegistering) ...[
+                              SizedBox(height: 10 * s),
+                              Center(
+                                child: TextButton(
+                                  key: const ValueKey('auth-privacy-notice'),
+                                  onPressed: () =>
+                                      _showPrivacyPolicySheet(context),
+                                  style: TextButton.styleFrom(
+                                    minimumSize: const Size(48, 48),
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 8 * s,
+                                      vertical: 6 * s,
+                                    ),
+                                  ),
+                                  child: Text.rich(
+                                    TextSpan(
+                                      text:
+                                          'By creating an account, you agree to GymTracker\'s ',
+                                      style: GymTypography.body(
+                                        color: colors.muted,
+                                        fontSize: 11.5 * s,
+                                        height: 1.4,
+                                      ),
+                                      children: [
+                                        TextSpan(
+                                          text: 'Privacy Policy & Terms',
+                                          style: GymTypography.body(
+                                            color: colors.accent,
+                                            fontSize: 11.5 * s,
+                                            fontWeight: FontWeight.w700,
+                                            height: 1.4,
+                                          ),
+                                        ),
+                                        const TextSpan(text: '.'),
+                                      ],
+                                    ),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ),
+                              ),
+                            ],
                             AuthDivider(label: 'or', scale: s),
                             AuthSecondaryButton.google(
                               buttonKey: const ValueKey('auth-google'),

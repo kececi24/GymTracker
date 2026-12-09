@@ -1,10 +1,20 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
+import '../../core/media/avatar_webp_encoder.dart';
 import '../../core/theme/gym_theme.dart';
 import '../../core/theme/gym_typography.dart';
 import '../../core/widgets/gym_action_card.dart';
 import '../auth/auth_controller.dart';
+import '../goals_preferences/goals_preferences_models.dart';
+import '../goals_preferences/goals_preferences_repository.dart';
+import '../goals_preferences/goals_preferences_screen.dart';
+import '../goals_preferences/privacy_access_scene.dart';
 import '../history/progress_repository.dart';
 import '../onboarding/data/onboarding_options.dart';
 import '../workouts/workout_repository.dart';
@@ -29,6 +39,8 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
   ProgressData? _progress;
   Map<String, String> _exerciseNames = {};
   String? _notice;
+  bool _showOneTimeGymStory = false;
+  bool _gymStoryAcknowledgedThisSession = false;
 
   @override
   void initState() {
@@ -40,10 +52,28 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
     try {
       final profile = await ref.read(profileRepositoryProvider).load();
       if (mounted) {
+        final rawStory = (profile['gymStory'] as String? ?? '').trim();
+        final viewed = profile['gymStoryProfileViewed'] == true;
+        final shouldShowOnce =
+            rawStory.isNotEmpty && !viewed && !_gymStoryAcknowledgedThisSession;
         setState(() {
           _profile = profile;
           _notice = null;
+          if (shouldShowOnce) {
+            _showOneTimeGymStory = true;
+            _gymStoryAcknowledgedThisSession = true;
+          } else if (rawStory.isEmpty || viewed) {
+            _showOneTimeGymStory = false;
+          }
         });
+        if (shouldShowOnce) {
+          unawaited(
+            ref
+                .read(goalsPreferencesRepositoryProvider)
+                .acknowledgeGymStoryViewed()
+                .catchError((_) {}),
+          );
+        }
       }
     } catch (_) {
       if (mounted) {
@@ -81,30 +111,142 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
 
   Future<void> _selectTheme(ThemeMode mode) async {
     widget.onThemeChanged(mode);
-    final profile = _profile;
-    if (profile == null) return;
-    final displayName = (profile['displayName'] as String? ?? '').trim();
-    if (displayName.isEmpty) return;
     try {
-      final saved = await ref.read(profileRepositoryProvider).save({
-        'displayName': displayName,
-        'age': profile['age'],
-        'heightCm': profile['heightCm'],
-        'weightKg': profile['weightKg'],
-        'experienceLevel': profile['experienceLevel'],
-        'primaryGoal': profile['primaryGoal'],
-        'preferredTrainingStyles': profile['preferredTrainingStyles'],
-        'availableEquipment': profile['availableEquipment'],
+      await ref.read(goalsPreferencesRepositoryProvider).updatePreferences({
         'themePreference': themeModeToBackend(mode),
-        'workoutRemindersEnabled': profile['workoutRemindersEnabled'],
-        'defaultReminderLeadMinutes': profile['defaultReminderLeadMinutes'],
-        'displayTimezone': profile['displayTimezone'] ?? 'UTC',
       });
-      if (mounted) {
-        setState(() => _profile = saved);
+      if (mounted && _profile != null) {
+        setState(() {
+          _profile = {
+            ..._profile!,
+            'themePreference': themeModeToBackend(mode),
+          };
+        });
       }
     } catch (_) {
       // Theme stays active locally even if offline.
+    }
+  }
+
+  Uint8List? get _avatarBytes {
+    final raw = _profile?['avatarData'] as String?;
+    if (raw == null || raw.trim().isEmpty) return null;
+    try {
+      return base64Decode(raw);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String get _privacySummary {
+    final tracking = _profile?['allowTracking'] == true ? 'On' : 'Off';
+    final friends = _profile?['allowFriendRequests'] == false ? 'Off' : 'On';
+    final sharing = _profile?['allowWorkoutSharing'] == true ? 'On' : 'Off';
+    return 'Tracking: $tracking · Friends: $friends · Sharing: $sharing';
+  }
+
+  Future<void> _changeAvatar() async {
+    final picker = ImagePicker();
+    final hasAvatar = _avatarBytes != null;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: context.gym.background,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choose from gallery'),
+              onTap: () => Navigator.pop(ctx, 'gallery'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Take a photo'),
+              onTap: () => Navigator.pop(ctx, 'camera'),
+            ),
+            if (hasAvatar)
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: const Text('Remove photo'),
+                onTap: () => Navigator.pop(ctx, 'remove'),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (action == null) return;
+    if (action == 'remove') {
+      try {
+        await ref.read(goalsPreferencesRepositoryProvider).deleteAvatar();
+        if (mounted && _profile != null) {
+          setState(() => _profile = {..._profile!, 'avatarData': null});
+        }
+      } catch (_) {
+        if (mounted) {
+          setState(() => _notice = 'Could not remove photo. Try again.');
+        }
+      }
+      return;
+    }
+    try {
+      final picked = await picker.pickImage(
+        source: action == 'camera' ? ImageSource.camera : ImageSource.gallery,
+        maxWidth: 512,
+        maxHeight: 512,
+        imageQuality: 85,
+      );
+      if (picked == null) return;
+      final rawBytes = await picked.readAsBytes();
+      final webpBytes = await AvatarWebpEncoder.compressToWebp(rawBytes);
+      if (webpBytes.length > 1000000) {
+        if (mounted) {
+          setState(() => _notice = 'Please choose an image smaller than 1 MB.');
+        }
+        return;
+      }
+      final savedBase64 = await ref
+          .read(goalsPreferencesRepositoryProvider)
+          .uploadAvatar(base64Encode(webpBytes));
+      if (mounted && _profile != null) {
+        setState(() {
+          _profile = {..._profile!, 'avatarData': savedBase64};
+          _notice = null;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _notice = 'Could not update profile photo. Try again.');
+      }
+    }
+  }
+
+  Future<void> _openGoalsAndPreferences() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => const GoalsPreferencesScreen()),
+    );
+    await _load();
+  }
+
+  Future<void> _openPrivacyScene() async {
+    final updated = await Navigator.of(context).push<UserPreferences>(
+      MaterialPageRoute(
+        builder: (_) => PrivacyAccessScreen(
+          initialAllowTracking: _profile?['allowTracking'] == true,
+          initialAllowFriendRequests: _profile?['allowFriendRequests'] != false,
+          initialAllowWorkoutSharing: _profile?['allowWorkoutSharing'] == true,
+        ),
+      ),
+    );
+    if (updated != null && mounted && _profile != null) {
+      setState(() {
+        _profile = {
+          ..._profile!,
+          'allowTracking': updated.allowTracking,
+          'allowFriendRequests': updated.allowFriendRequests,
+          'allowWorkoutSharing': updated.allowWorkoutSharing,
+        };
+      });
     }
   }
 
@@ -220,31 +362,78 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         const SizedBox(height: 24),
-                        Container(
-                          width: 80,
-                          height: 80,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: dark
-                                ? colors.accent
-                                : colors.accent.withValues(alpha: 0.14),
-                            border: Border.all(color: colors.accent, width: 2),
-                            boxShadow: [
-                              BoxShadow(
-                                color: colors.accent.withValues(
-                                  alpha: dark ? 0.5 : 0.28,
+                        Semantics(
+                          button: true,
+                          label: 'Change profile photo',
+                          child: InkWell(
+                            key: const ValueKey('profile-avatar-button'),
+                            onTap: _profile == null ? null : _changeAvatar,
+                            customBorder: const CircleBorder(),
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                Container(
+                                  width: 80,
+                                  height: 80,
+                                  clipBehavior: Clip.antiAlias,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: dark
+                                        ? colors.accent
+                                        : colors.accent.withValues(alpha: 0.14),
+                                    border: Border.all(
+                                      color: colors.accent,
+                                      width: 2,
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: colors.accent.withValues(
+                                          alpha: dark ? 0.5 : 0.28,
+                                        ),
+                                        blurRadius: 28,
+                                      ),
+                                    ],
+                                  ),
+                                  child: _avatarBytes != null
+                                      ? Image.memory(
+                                          _avatarBytes!,
+                                          fit: BoxFit.cover,
+                                          width: 80,
+                                          height: 80,
+                                        )
+                                      : Text(
+                                          _initials,
+                                          style: GymTypography.display(
+                                            fontSize: 24,
+                                            fontWeight: FontWeight.w700,
+                                            color: dark
+                                                ? Colors.white
+                                                : colors.accent,
+                                          ),
+                                        ),
                                 ),
-                                blurRadius: 28,
-                              ),
-                            ],
-                          ),
-                          child: Text(
-                            _initials,
-                            style: GymTypography.display(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w700,
-                              color: dark ? Colors.white : colors.accent,
+                                Positioned(
+                                  right: -2,
+                                  bottom: -2,
+                                  child: Container(
+                                    width: 26,
+                                    height: 26,
+                                    decoration: BoxDecoration(
+                                      color: colors.card,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: colors.hairline,
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      Icons.photo_camera_outlined,
+                                      size: 14,
+                                      color: colors.accent,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -299,6 +488,67 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                 child: TextButton(onPressed: _load, child: Text(_notice!)),
+              ),
+            if (_showOneTimeGymStory &&
+                ((_profile?['gymStory'] as String? ?? '').trim().isNotEmpty))
+              Padding(
+                key: const Key('profile-gym-story-card'),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                child: _ProfileCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const _SectionHeading(
+                        title: 'Your Gym Story',
+                        trailing: 'Shown once',
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        (_profile!['gymStory'] as String).trim(),
+                        style: GymTypography.body(
+                          fontSize: 13.5,
+                          color: colors.text,
+                          height: 1.45,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.auto_awesome_outlined,
+                            size: 16,
+                            color: colors.accent,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'Used privately by AI Coach to personalize your progress.',
+                              style: GymTypography.body(
+                                fontSize: 11.5,
+                                color: colors.muted,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            key: const Key('profile-dismiss-gym-story'),
+                            onPressed: () {
+                              setState(() {
+                                _showOneTimeGymStory = false;
+                                if (_profile != null) {
+                                  _profile = {
+                                    ..._profile!,
+                                    'gymStoryProfileViewed': true,
+                                  };
+                                }
+                              });
+                            },
+                            child: const Text('Got it'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
               ),
             Padding(
               padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
@@ -380,16 +630,46 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
               ),
             ),
             Padding(
-              padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: _ProfileCard(
                 child: Column(
                   children: [
-                    const _SectionHeading(title: 'Training Goals'),
+                    const _SectionHeading(title: 'Goals & Preferences'),
                     const SizedBox(height: 12),
                     _GoalRow(
                       goal: _profile?['primaryGoal'] as String?,
                       loaded: _profile != null,
-                      onEdit: _profile == null ? null : _editProfile,
+                      onEdit: _profile == null
+                          ? null
+                          : _openGoalsAndPreferences,
+                    ),
+                    const SizedBox(height: 10),
+                    GymActionCard(
+                      actionKey: const ValueKey('profile-manage-goals-prefs'),
+                      title: 'GOALS & PREFERENCES',
+                      subtitle: 'Manage 3-type goals, equipment & reminders',
+                      icon: Icons.tune_outlined,
+                      onTap: _profile == null ? null : _openGoalsAndPreferences,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: _ProfileCard(
+                child: Column(
+                  children: [
+                    const _SectionHeading(title: 'Privacy & Access'),
+                    const SizedBox(height: 8),
+                    _profileValue('Access', _privacySummary),
+                    const SizedBox(height: 8),
+                    GymActionCard(
+                      actionKey: const ValueKey('profile-open-privacy'),
+                      title: 'PRIVACY SETTINGS',
+                      subtitle: 'Control tracking, friend requests & sharing',
+                      icon: Icons.verified_user_outlined,
+                      onTap: _profile == null ? null : _openPrivacyScene,
                     ),
                   ],
                 ),
@@ -493,267 +773,22 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
   Future<void> _editProfile() async {
     final profile = _profile;
     if (profile == null) return;
-    final name = TextEditingController(
-      text: profile['displayName'] as String? ?? '',
-    );
-    final age = TextEditingController(text: '${profile['age'] ?? ''}');
-    final height = TextEditingController(text: '${profile['heightCm'] ?? ''}');
-    final weight = TextEditingController(text: '${profile['weightKg'] ?? ''}');
-    final goal = TextEditingController(
-      text: profile['primaryGoal'] as String? ?? '',
-    );
-    final styles = TextEditingController(
-      text: profile['preferredTrainingStyles'] as String? ?? '',
-    );
-    final equipment = TextEditingController(
-      text: profile['availableEquipment'] as String? ?? '',
-    );
-    final timezone = TextEditingController(
-      text: profile['displayTimezone'] as String? ?? 'UTC',
-    );
-    String? experience = profile['experienceLevel'] as String?;
-    var remindersEnabled = profile['workoutRemindersEnabled'] as bool? ?? true;
-    final rawLead = (profile['defaultReminderLeadMinutes'] as num?)?.round();
-    var reminderLeadMinutes = const [15, 30, 60].contains(rawLead)
-        ? rawLead!
-        : 30;
-    String? error;
-    var saving = false;
-    await showModalBottomSheet<void>(
+    final saved = await showModalBottomSheet<Map<String, dynamic>>(
       context: context,
       isScrollControlled: true,
       backgroundColor: context.gym.background,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, update) => SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              18,
-              18,
-              18,
-              MediaQuery.viewInsetsOf(sheetContext).bottom + 18,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'EDIT PROFILE',
-                    style: GymTypography.display(
-                      fontSize: 22,
-                      color: sheetContext.gym.text,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: name,
-                    maxLength: 120,
-                    decoration: const InputDecoration(
-                      labelText: 'Display name',
-                    ),
-                  ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: age,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: 'Age'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          controller: height,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          decoration: const InputDecoration(
-                            labelText: 'Height cm',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  TextField(
-                    controller: weight,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: const InputDecoration(labelText: 'Weight kg'),
-                  ),
-                  DropdownButtonFormField<String>(
-                    initialValue: experience,
-                    decoration: const InputDecoration(labelText: 'Experience'),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'Beginner',
-                        child: Text('Beginner'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'Intermediate',
-                        child: Text('Intermediate'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'Advanced',
-                        child: Text('Advanced'),
-                      ),
-                    ],
-                    onChanged: (value) => update(() => experience = value),
-                  ),
-                  TextField(
-                    controller: goal,
-                    decoration: const InputDecoration(
-                      labelText: 'Primary goal',
-                    ),
-                  ),
-                  TextField(
-                    controller: styles,
-                    maxLength: 256,
-                    decoration: const InputDecoration(
-                      labelText: 'Preferred training styles',
-                    ),
-                  ),
-                  TextField(
-                    controller: equipment,
-                    decoration: const InputDecoration(
-                      labelText: 'Available equipment',
-                    ),
-                  ),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Workout reminders'),
-                    value: remindersEnabled,
-                    onChanged: (value) =>
-                        update(() => remindersEnabled = value),
-                  ),
-                  if (remindersEnabled)
-                    DropdownButtonFormField<int>(
-                      initialValue: reminderLeadMinutes,
-                      decoration: const InputDecoration(
-                        labelText: 'Remind me before',
-                      ),
-                      items: const [15, 30, 60]
-                          .map(
-                            (m) => DropdownMenuItem(
-                              value: m,
-                              child: Text('$m minutes'),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (value) {
-                        if (value != null) {
-                          update(() => reminderLeadMinutes = value);
-                        }
-                      },
-                    ),
-                  TextField(
-                    controller: timezone,
-                    maxLength: 64,
-                    decoration: const InputDecoration(
-                      labelText: 'Display timezone',
-                    ),
-                  ),
-                  if (error != null)
-                    Text(
-                      error!,
-                      style: GymTypography.body(color: sheetContext.gym.accent),
-                    ),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: saving
-                        ? null
-                        : () async {
-                            final parsedAge = age.text.trim().isEmpty
-                                ? null
-                                : int.tryParse(age.text.trim());
-                            final parsedHeight = height.text.trim().isEmpty
-                                ? null
-                                : double.tryParse(height.text.trim());
-                            final parsedWeight = weight.text.trim().isEmpty
-                                ? null
-                                : double.tryParse(weight.text.trim());
-                            if (name.text.trim().isEmpty ||
-                                (age.text.trim().isNotEmpty &&
-                                    (parsedAge == null ||
-                                        parsedAge < 16 ||
-                                        parsedAge > 120)) ||
-                                (height.text.trim().isNotEmpty &&
-                                    (parsedHeight == null ||
-                                        parsedHeight <= 0 ||
-                                        parsedHeight > 300)) ||
-                                (weight.text.trim().isNotEmpty &&
-                                    (parsedWeight == null ||
-                                        parsedWeight <= 0 ||
-                                        parsedWeight > 500))) {
-                              update(
-                                () => error =
-                                    'Check the name, age, height, and weight values.',
-                              );
-                              return;
-                            }
-                            update(() {
-                              saving = true;
-                              error = null;
-                            });
-                            try {
-                              final saved = await ref
-                                  .read(profileRepositoryProvider)
-                                  .save({
-                                    'displayName': name.text.trim(),
-                                    'age': parsedAge,
-                                    'heightCm': parsedHeight,
-                                    'weightKg': parsedWeight,
-                                    'experienceLevel': experience,
-                                    'primaryGoal': goal.text.trim(),
-                                    'preferredTrainingStyles': styles.text
-                                        .trim(),
-                                    'availableEquipment': equipment.text.trim(),
-                                    'themePreference': themeModeToBackend(
-                                      widget.themeMode,
-                                    ),
-                                    'workoutRemindersEnabled': remindersEnabled,
-                                    'defaultReminderLeadMinutes':
-                                        remindersEnabled
-                                        ? reminderLeadMinutes
-                                        : 0,
-                                    'displayTimezone':
-                                        timezone.text.trim().isEmpty
-                                        ? 'UTC'
-                                        : timezone.text.trim(),
-                                  });
-                              if (!sheetContext.mounted) return;
-                              Navigator.pop(sheetContext);
-                              if (mounted) {
-                                setState(() {
-                                  _profile = saved;
-                                  _notice = null;
-                                });
-                              }
-                            } catch (_) {
-                              update(() {
-                                saving = false;
-                                error = 'Could not save profile. Try again.';
-                              });
-                            }
-                          },
-                    child: Text(saving ? 'SAVING…' : 'SAVE PROFILE'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+      builder: (_) => _EditProfileSheet(
+        profile: profile,
+        themeMode: widget.themeMode,
+        onSave: (payload) => ref.read(profileRepositoryProvider).save(payload),
       ),
     );
-    name.dispose();
-    age.dispose();
-    height.dispose();
-    weight.dispose();
-    goal.dispose();
-    styles.dispose();
-    equipment.dispose();
-    timezone.dispose();
+    if (saved != null && mounted) {
+      setState(() {
+        _profile = saved;
+        _notice = null;
+      });
+    }
   }
 
   Future<void> _confirmSignOut() async {
@@ -1050,6 +1085,281 @@ class _GoalRow extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _EditProfileSheet extends StatefulWidget {
+  const _EditProfileSheet({
+    required this.profile,
+    required this.themeMode,
+    required this.onSave,
+  });
+
+  final Map<String, dynamic> profile;
+  final ThemeMode themeMode;
+  final Future<Map<String, dynamic>> Function(Map<String, Object?> payload)
+  onSave;
+
+  @override
+  State<_EditProfileSheet> createState() => _EditProfileSheetState();
+}
+
+class _EditProfileSheetState extends State<_EditProfileSheet> {
+  static const _experienceOptions = ['Beginner', 'Intermediate', 'Advanced'];
+
+  late final TextEditingController _name;
+  late final TextEditingController _age;
+  late final TextEditingController _height;
+  late final TextEditingController _weight;
+  late final TextEditingController _goal;
+  late final TextEditingController _styles;
+  late final TextEditingController _equipment;
+  late final TextEditingController _timezone;
+  String? _experience;
+  late bool _remindersEnabled;
+  late int _reminderLeadMinutes;
+  String? _error;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final profile = widget.profile;
+    _name = TextEditingController(
+      text: profile['displayName'] as String? ?? '',
+    );
+    _age = TextEditingController(text: '${profile['age'] ?? ''}');
+    _height = TextEditingController(text: '${profile['heightCm'] ?? ''}');
+    _weight = TextEditingController(text: '${profile['weightKg'] ?? ''}');
+    _goal = TextEditingController(
+      text: profile['primaryGoal'] as String? ?? '',
+    );
+    _styles = TextEditingController(
+      text: profile['preferredTrainingStyles'] as String? ?? '',
+    );
+    _equipment = TextEditingController(
+      text: profile['availableEquipment'] as String? ?? '',
+    );
+    _timezone = TextEditingController(
+      text: profile['displayTimezone'] as String? ?? 'UTC',
+    );
+    final rawExperience = profile['experienceLevel'] as String?;
+    _experience = _experienceOptions.contains(rawExperience)
+        ? rawExperience
+        : null;
+    _remindersEnabled = profile['workoutRemindersEnabled'] as bool? ?? true;
+    final rawLead = (profile['defaultReminderLeadMinutes'] as num?)?.round();
+    _reminderLeadMinutes = const [15, 30, 60].contains(rawLead) ? rawLead! : 30;
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _age.dispose();
+    _height.dispose();
+    _weight.dispose();
+    _goal.dispose();
+    _styles.dispose();
+    _equipment.dispose();
+    _timezone.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final parsedAge = _age.text.trim().isEmpty
+        ? null
+        : int.tryParse(_age.text.trim());
+    final parsedHeight = _height.text.trim().isEmpty
+        ? null
+        : double.tryParse(_height.text.trim());
+    final parsedWeight = _weight.text.trim().isEmpty
+        ? null
+        : double.tryParse(_weight.text.trim());
+    if (_name.text.trim().isEmpty ||
+        (_age.text.trim().isNotEmpty &&
+            (parsedAge == null || parsedAge < 16 || parsedAge > 120)) ||
+        (_height.text.trim().isNotEmpty &&
+            (parsedHeight == null ||
+                parsedHeight <= 0 ||
+                parsedHeight > 300)) ||
+        (_weight.text.trim().isNotEmpty &&
+            (parsedWeight == null ||
+                parsedWeight <= 0 ||
+                parsedWeight > 500))) {
+      setState(
+        () => _error = 'Check the name, age, height, and weight values.',
+      );
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final saved = await widget.onSave({
+        'displayName': _name.text.trim(),
+        'age': parsedAge,
+        'heightCm': parsedHeight,
+        'weightKg': parsedWeight,
+        'experienceLevel': _experience,
+        'primaryGoal': _goal.text.trim(),
+        'preferredTrainingStyles': _styles.text.trim(),
+        'availableEquipment': _equipment.text.trim(),
+        'themePreference': themeModeToBackend(widget.themeMode),
+        'workoutRemindersEnabled': _remindersEnabled,
+        'defaultReminderLeadMinutes': _remindersEnabled
+            ? _reminderLeadMinutes
+            : 0,
+        'displayTimezone': _timezone.text.trim().isEmpty
+            ? 'UTC'
+            : _timezone.text.trim(),
+      });
+      if (!mounted) return;
+      Navigator.pop(context, saved);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = 'Could not save profile. Try again.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.gym;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          18,
+          18,
+          18,
+          MediaQuery.viewInsetsOf(context).bottom + 18,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'EDIT PROFILE',
+                style: GymTypography.display(fontSize: 22, color: colors.text),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const ValueKey('edit-profile-name'),
+                controller: _name,
+                maxLength: 120,
+                decoration: const InputDecoration(labelText: 'Display name'),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      key: const ValueKey('edit-profile-age'),
+                      controller: _age,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Age'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      key: const ValueKey('edit-profile-height'),
+                      controller: _height,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: const InputDecoration(labelText: 'Height cm'),
+                    ),
+                  ),
+                ],
+              ),
+              TextField(
+                key: const ValueKey('edit-profile-weight'),
+                controller: _weight,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(labelText: 'Weight kg'),
+              ),
+              DropdownButtonFormField<String>(
+                initialValue: _experience,
+                decoration: const InputDecoration(labelText: 'Experience'),
+                items: _experienceOptions
+                    .map(
+                      (level) =>
+                          DropdownMenuItem(value: level, child: Text(level)),
+                    )
+                    .toList(),
+                onChanged: (value) => setState(() => _experience = value),
+              ),
+              TextField(
+                controller: _goal,
+                maxLength: 64,
+                decoration: const InputDecoration(labelText: 'Primary goal'),
+              ),
+              TextField(
+                controller: _styles,
+                maxLength: 256,
+                decoration: const InputDecoration(
+                  labelText: 'Preferred training styles',
+                ),
+              ),
+              TextField(
+                controller: _equipment,
+                maxLength: 512,
+                decoration: const InputDecoration(
+                  labelText: 'Available equipment',
+                ),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Workout reminders'),
+                value: _remindersEnabled,
+                onChanged: (value) => setState(() => _remindersEnabled = value),
+              ),
+              if (_remindersEnabled)
+                DropdownButtonFormField<int>(
+                  initialValue: _reminderLeadMinutes,
+                  decoration: const InputDecoration(
+                    labelText: 'Remind me before',
+                  ),
+                  items: const [15, 30, 60]
+                      .map(
+                        (m) => DropdownMenuItem(
+                          value: m,
+                          child: Text('$m minutes'),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) {
+                    if (value != null) {
+                      setState(() => _reminderLeadMinutes = value);
+                    }
+                  },
+                ),
+              TextField(
+                controller: _timezone,
+                maxLength: 64,
+                decoration: const InputDecoration(
+                  labelText: 'Display timezone',
+                ),
+              ),
+              if (_error != null)
+                Text(_error!, style: GymTypography.body(color: colors.accent)),
+              const SizedBox(height: 12),
+              FilledButton(
+                key: const ValueKey('edit-profile-save'),
+                onPressed: _saving ? null : _submit,
+                child: Text(_saving ? 'SAVING…' : 'SAVE PROFILE'),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -170,7 +170,11 @@ class ChoiceCard extends StatelessWidget {
                   : colors.fill,
               borderRadius: BorderRadius.circular(14 * scale),
             ),
-            child: Text(option.emoji, style: TextStyle(fontSize: 23 * scale)),
+            child: Icon(
+              option.icon,
+              color: selected ? colors.accent : colors.text,
+              size: 22 * scale,
+            ),
           ),
           SizedBox(width: 12 * scale),
           Expanded(

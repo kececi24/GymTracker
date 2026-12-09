@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/notifications/device_push_service.dart';
 import '../../core/storage/local_workout_repository.dart';
 import '../../core/sync/workout_sync_service.dart';
+import '../onboarding/data/onboarding_draft_store.dart';
 import 'auth_repository.dart';
 
 enum AuthStatus { unknown, signedOut, authenticating, signedIn }
@@ -111,6 +112,7 @@ class AuthController extends Notifier<AuthState> {
       await ref.read(devicePushServiceProvider).unregisterOnSignOut();
       if (uid != null) {
         await ref.read(localWorkoutRepositoryProvider).clearAccountData(uid);
+        await ref.read(onboardingDraftStoreProvider).clear(uid);
       }
       await ref.read(authRepositoryProvider).signOut();
       _lastSyncedUid = null;

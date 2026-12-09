@@ -61,13 +61,18 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
         return;
       }
       final savedTheme = profile['themePreference'] as String?;
+      final needsOnboarding =
+          isNewAccount ||
+          currentAuth.isNewAccount ||
+          profile['onboardingCompleted'] == false;
       setState(() {
         _loadedProfile = profile;
-        _requiresOnboarding =
-            isNewAccount ||
-            currentAuth.isNewAccount ||
-            profile['onboardingCompleted'] == false;
-        if (savedTheme != null && savedTheme.trim().isNotEmpty) {
+        _requiresOnboarding = needsOnboarding;
+        // Only apply server theme automatically for established accounts;
+        // new/onboarding accounts keep the active app theme until the user chooses one.
+        if (!needsOnboarding &&
+            savedTheme != null &&
+            savedTheme.trim().isNotEmpty) {
           _themeMode = themeModeFromBackend(savedTheme);
         }
         _loadingProfile = false;
@@ -143,6 +148,7 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
             : _requiresOnboarding
             ? OnboardingScreen(
                 key: const ValueKey('onboarding-flow'),
+                uid: authState.uid ?? '',
                 initialProfile: _loadedProfile ?? const {},
                 fallbackDisplayName: _fallbackDisplayName(authState),
                 currentTheme: _themeMode,
