@@ -1,8 +1,8 @@
 # WBS-10.4: Restore and scan regression
 
-**Date performed:** 2026-12-09  
-**Tested revision:** `a9a1a9033956dc1635a5908b35821579115fbbae` (`main`) with the WBS-10.4 scripts in this branch  
-**Result:** Restore **PASS** · Secrets **PASS** · Dependencies **PASS** · Image **PASS**
+- **Date performed:** 2026-12-09
+- **Tested revision:** `51a060a22ba211bd293ebcde3cd06332fda4e464` (`feat/wbs-10-4-restore-scan-regression`) on top of `main` `a9a1a9033956dc1635a5908b35821579115fbbae`
+- **Result:** Restore **PASS** · Secrets **PASS** · Dependencies **PASS** · Image **PASS**
 
 ## Environment
 
@@ -23,7 +23,7 @@ Procedure:
 1. Started a disposable PostgreSQL 17 source container.
 2. Applied all 11 EF Core migrations with `dotnet ef database update`.
 3. Loaded `seed.sql`, which covers accounts, programs and versions, workouts and sets, workout sync receipts, scheduled sessions, joint invitations, program import receipts, transformation photos, coach conversations and messages, and device tokens.
-4. Dumped the source with `pg_dump --format=custom` (49,361 bytes, SHA-256 `317d2d02bd370b8d5950aa3eae0af5af402d90d7af969ebc90c9107b431a70b5`).
+4. Dumped the source with `pg_dump --format=custom` (49,361 bytes, SHA-256 `65f346181bb8f41f9fdd4cd2e7d09b1022070f7ce19fa561121fb54937cf7449`).
 5. Started a second disposable PostgreSQL 17 container and restored with `pg_restore --exit-on-error`. It completed without errors.
 6. Compared every table by row count and by an MD5 digest of all rows (`row_to_json` ordered by JSON text), then checked sample records.
 
@@ -89,6 +89,6 @@ If the host clock is not synchronized, `apt-get update` can reject future-dated 
 
 ## Notes and follow-up
 
-- The WBS-10.4 run used `main` at `a9a1a90` plus the uncommitted WBS-10.4 changes, so the generated reports record `workingTreeDirty: true`. Re-run both scripts after the branch is committed to attach clean reports to the final commit.
+- Both scripts were re-run on the committed tree at `51a060a`, so the generated reports record `dirty: false`. The dump SHA-256 varies between runs because the archive embeds a timestamp; the byte size and every table digest are stable.
 - If WBS-9.1/9.2 (friends and private sharing) adds tables before release, re-run the restore rehearsal so the row-count and digest comparison covers the new tables. The procedure does not change.
-- The scan scripts scan tracked files only. New files added by this branch are included by the post-commit re-run.
+- The scan scripts scan tracked files only, so new files added by this branch were covered once they were committed.
