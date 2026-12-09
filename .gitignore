@@ -26,6 +26,9 @@ mobile/android/gradlew.bat
 mobile/android/gradle/wrapper/gradle-wrapper.jar
 mobile/android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
 
+# Generated verification artifacts
+artifacts/
+
 # Editors
 .idea/
 .vs/
