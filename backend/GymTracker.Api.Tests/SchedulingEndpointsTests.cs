@@ -2,7 +2,10 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using GymTracker.Api.Auth;
+using GymTracker.Api.Data;
 using GymTracker.Api.Endpoints;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace GymTracker.Api.Tests;
@@ -104,8 +107,20 @@ public sealed class SchedulingEndpointsTests(PostgresApiFactory factory)
     [Fact]
     public async Task Create_RejectsUnrecognizedDisplayTimezone()
     {
-        // Profile updates currently store the supplied timezone string as-is after trimming.
-        using var client = await CreateClientWithTimezoneAsync("Invalid/Timezone");
+        // Seed a legacy/corrupted unrecognized timezone directly in PostgreSQL to verify
+        // SchedulingEndpoints defense-in-depth even when profile validation rejects invalid timezones.
+        var uid = $"schedule-badtz-{Guid.NewGuid():N}";
+        using var client = factory.CreateAuthenticatedClient(uid);
+        using var init = await client.PostAsync("/api/auth/session", null);
+        Assert.Equal(HttpStatusCode.OK, init.StatusCode);
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<GymTrackerDbContext>();
+            await db.UserAccounts
+                .Where(u => u.FirebaseUid == uid)
+                .ExecuteUpdateAsync(s => s.SetProperty(u => u.DisplayTimezone, "Invalid/Timezone"));
+        }
 
         using var response = await client.PostAsJsonAsync(SessionsPath, new { localStart = ValidLocalStart });
 
