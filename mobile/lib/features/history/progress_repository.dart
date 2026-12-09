@@ -20,9 +20,10 @@ class ProgressRepository {
     return Options(headers: {'Authorization': 'Bearer $token'});
   }
 
-  Future<ProgressData> load() async {
+  Future<ProgressData> load({int weeks = 8}) async {
     final response = await client.get<Map<String, dynamic>>(
       '/api/progress',
+      queryParameters: {'weeks': weeks},
       options: await _auth(),
     );
     return ProgressData.fromJson(response.data!);
@@ -113,14 +114,20 @@ class ProgressData {
 }
 
 class ProgressWeek {
-  const ProgressWeek(this.sessions, this.volumeKg);
-  final int sessions;
-  final double volumeKg;
+  const ProgressWeek(this.sessions, this.volumeKg, {this.startDate});
+
+  final DateTime? startDate;
+  final int? sessions;
+  final double? volumeKg;
+
   factory ProgressWeek.fromJson(dynamic value) {
     final json = value as Map<String, dynamic>;
     return ProgressWeek(
-      json['sessions'] as int,
-      (json['volumeKg'] as num).toDouble(),
+      (json['sessions'] as num?)?.toInt(),
+      (json['volumeKg'] as num?)?.toDouble(),
+      startDate: json['startDate'] == null
+          ? null
+          : DateTime.parse(json['startDate'] as String),
     );
   }
 }
@@ -162,16 +169,36 @@ class BodyMapGroup {
 }
 
 class ExerciseMetric {
-  const ExerciseMetric(this.label, this.weeklyBestKg);
+  const ExerciseMetric(
+    this.label,
+    this.weeklyBestKg, {
+    this.exerciseId,
+    this.weeklyBestRepetitions = const [],
+    this.bestLoadKg,
+    this.bestRepetitions,
+  });
+
   final String label;
+  final String? exerciseId;
   final List<double?> weeklyBestKg;
+  final List<int?> weeklyBestRepetitions;
+  final double? bestLoadKg;
+  final int? bestRepetitions;
+
   factory ExerciseMetric.fromJson(dynamic value) {
     final json = value as Map<String, dynamic>;
     return ExerciseMetric(
       json['label'] as String,
-      (json['weeklyBestKg'] as List)
+      (json['weeklyBestKg'] as List? ?? const [])
           .map((x) => (x as num?)?.toDouble())
           .toList(),
+      exerciseId: json['exerciseId'] as String?,
+      weeklyBestRepetitions:
+          (json['weeklyBestRepetitions'] as List? ?? const [])
+              .map((x) => (x as num?)?.toInt())
+              .toList(),
+      bestLoadKg: (json['bestLoadKg'] as num?)?.toDouble(),
+      bestRepetitions: (json['bestRepetitions'] as num?)?.toInt(),
     );
   }
 }

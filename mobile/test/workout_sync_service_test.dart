@@ -136,7 +136,7 @@ class _DynamicProgressRepository extends ProgressRepository {
   final Future<ProgressData> Function() loadFn;
 
   @override
-  Future<ProgressData> load() => loadFn();
+  Future<ProgressData> load({int weeks = 8}) => loadFn();
 }
 
 void main() {

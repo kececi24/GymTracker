@@ -30,6 +30,9 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
   _Metric? _selectedMetric;
   WorkoutHistory? _selectedWorkout;
   ProgressData? _data;
+  int? _loadedWeeks;
+  int _selectedWeeks = 8;
+  int _refreshGeneration = 0;
   bool _loading = true;
   String? _error;
   String? _historyNotice;
@@ -41,31 +44,38 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
     refresh();
   }
 
-  Future<void> refresh() async {
+  Future<void> refresh({int? weeks}) async {
+    final nextWeeks = weeks ?? _selectedWeeks;
+    final requestGeneration = ++_refreshGeneration;
     setState(() {
       _loading = true;
       _error = null;
+      _selectedWeeks = nextWeeks;
     });
     try {
       final repository = ref.read(workoutRepositoryProvider);
       await repository.sync();
       final pending = await repository.pending();
-      if (mounted) setState(() => _pendingWorkouts = pending);
+      if (mounted && requestGeneration == _refreshGeneration) {
+        setState(() => _pendingWorkouts = pending);
+      }
     } catch (_) {
       /* Progress still offers its own retry state. */
     }
     try {
-      final data = await ref.read(progressRepositoryProvider).load();
-      if (mounted) {
+      final data = await ref
+          .read(progressRepositoryProvider)
+          .load(weeks: nextWeeks);
+      if (mounted && requestGeneration == _refreshGeneration) {
         setState(() {
           _data = data;
+          _loadedWeeks = nextWeeks;
           _loading = false;
         });
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && requestGeneration == _refreshGeneration) {
         setState(() {
-          _data = null;
           _loading = false;
           _error =
               'Could not load progress. Check your connection and try again.';
@@ -74,67 +84,63 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
     }
   }
 
-  List<_Metric> get _metrics => [
-    for (final (index, item)
-        in (_data?.metrics ??
-                const <ExerciseMetric>[
-                  ExerciseMetric('Bench Press', [
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                  ]),
-                  ExerciseMetric('Deadlift', [
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                  ]),
-                  ExerciseMetric('Squat', [
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null,
-                  ]),
-                ])
-            .indexed)
+  List<_Metric> get _metrics {
+    final data = _data;
+    if (data == null) return const [];
+    final labels = [
+      for (final (index, week) in data.weeks.indexed) _weekLabel(week, index),
+    ];
+    final periodWeeks = _loadedWeeks ?? _selectedWeeks;
+    return [
+      for (final item in data.metrics) ...[
+        _Metric(
+          item.label,
+          item.weeklyBestKg,
+          'kg',
+          null,
+          'Exercise weight record',
+          (c) => c.accent,
+          exerciseId: item.exerciseId,
+          kind: 'load',
+          currentRecord: item.bestLoadKg,
+          weekLabels: labels,
+          periodWeeks: periodWeeks,
+        ),
+        _Metric(
+          '${item.label} repetitions',
+          [for (final value in item.weeklyBestRepetitions) value?.toDouble()],
+          ' reps',
+          null,
+          'Exercise repetition record',
+          (c) => c.electric,
+          exerciseId: item.exerciseId,
+          kind: 'repetitions',
+          currentRecord: item.bestRepetitions?.toDouble(),
+          weekLabels: labels,
+          periodWeeks: periodWeeks,
+        ),
+      ],
       _Metric(
-        item.label,
-        item.weeklyBestKg,
+        'Body Weight',
+        [
+          for (var index = 0; index < periodWeeks; index++)
+            if (index == periodWeeks - 1) data.currentWeightKg else null,
+        ],
         'kg',
         null,
-        const [
-          'Chest strength',
-          'Posterior chain',
-          'Lower-body strength',
-        ][index],
-        [
-          (GymColors c) => c.accent,
-          (GymColors c) => c.electric,
-          (GymColors c) => c.purple,
-        ][index],
+        'Body composition',
+        (c) => c.green,
+        kind: 'bodyweight',
+        periodWeeks: periodWeeks,
       ),
-    _Metric(
-      'Body Weight',
-      [null, null, null, null, null, null, null, _data?.currentWeightKg],
-      'kg',
-      null,
-      'Body composition',
-      (c) => c.green,
-    ),
-  ];
+    ];
+  }
+
+  String _weekLabel(ProgressWeek week, int index) {
+    final date = week.startDate;
+    if (date == null) return 'W${index + 1}';
+    return '${date.month}/${date.day}';
+  }
 
   List<MuscleFocusValue> get _radarValues {
     const labels = ['Back', 'Chest', 'Shoulders', 'Arms', 'Core', 'Legs'];
@@ -189,7 +195,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
       return MuscleMapScreen(
         onBack: closeDetail,
         values: _radarValues,
-        periodLabel: 'LAST 8 WEEKS',
+        periodLabel: 'LAST $_selectedWeeks WEEKS',
         backLabel: 'Back to progress',
         showSummary: false,
         statusMessage: _loading ? 'Loading muscle data…' : _error,
@@ -197,7 +203,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
     }
     if (_selectedMetric case final metric?) {
       final currentMetric = _metrics.firstWhere(
-        (item) => item.label == metric.label,
+        (item) => item.identity == metric.identity,
         orElse: () => metric,
       );
       return _ProgressDetailView(
@@ -299,6 +305,8 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
 
   List<Widget> _progressContent() {
     final colors = context.gym;
+    final data = _data;
+    final periodData = _loadedWeeks == _selectedWeeks ? data : null;
     final radar = _radarValues;
     return [
       Row(
@@ -314,138 +322,198 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
               ),
             ),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: colors.accent.withValues(alpha: .15),
-              border: Border.all(color: colors.accent.withValues(alpha: .25)),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(
-              '8 weeks',
-              style: GymTypography.body(
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-                color: colors.accent,
-              ),
-            ),
+        ],
+      ),
+      const SizedBox(height: 12),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('PERIOD', style: _detailLabel(colors)),
+          const SizedBox(height: 3),
+          Wrap(
+            spacing: 7,
+            children: [
+              for (final weeks in const [4, 8, 12])
+                ChoiceChip(
+                  key: Key('progress-period-$weeks'),
+                  label: Text('$weeks weeks'),
+                  selected: _selectedWeeks == weeks,
+                  onSelected: (_) => refresh(weeks: weeks),
+                  visualDensity: VisualDensity.compact,
+                ),
+            ],
           ),
         ],
       ),
-      const SizedBox(height: 20),
+      const SizedBox(height: 12),
       if (_loading) const LinearProgressIndicator(),
       if (_error != null) ...[
-        Text(_error!, style: GymTypography.body(color: colors.muted)),
-        TextButton(onPressed: refresh, child: const Text('Retry')),
-      ],
-      Semantics(
-        button: true,
-        label: 'Open expanded muscle map',
-        child: InkWell(
-          key: const Key('progress-muscle-map-preview'),
-          onTap: () => setState(() => _showMuscleMap = true),
-          borderRadius: BorderRadius.circular(16),
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: colors.card,
-              border: Border.all(color: colors.hairline),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'MUSCLE GROUP VOLUME',
-                  style: GymTypography.display(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 1.2,
-                    color: colors.muted,
-                  ),
-                ),
-                Center(child: RadarChart(data: radar, size: 220)),
-                const SizedBox(height: 8),
-                ...List.generate(
-                  2,
-                  (row) => Padding(
-                    padding: const EdgeInsets.only(bottom: 5),
-                    child: Row(
-                      children: List.generate(3, (column) {
-                        final item = radar[row * 3 + column];
-                        final color = item.colorRole.resolve(colors);
-                        return Expanded(
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 8,
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  color: color,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: Text.rich(
-                                  TextSpan(
-                                    children: [
-                                      TextSpan(
-                                        text: '${item.label} ',
-                                        style: TextStyle(color: colors.text),
-                                      ),
-                                      TextSpan(
-                                        text: '${item.value}%',
-                                        style: TextStyle(color: color),
-                                      ),
-                                    ],
-                                  ),
-                                  maxLines: 1,
-                                  style: GymTypography.display(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      }),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: _detailCardDecoration(colors, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(_error!, style: GymTypography.body(color: colors.muted)),
+              TextButton(onPressed: refresh, child: const Text('Retry')),
+            ],
           ),
         ),
+      ],
+      _WeeklyChartCard(
+        key: const Key('progress-volume-chart'),
+        title: 'RESISTANCE VOLUME',
+        weeks: periodData?.weeks ?? const [],
+        valueOf: (week) => week.volumeKg,
+        unitLabel: 'kg·reps',
+        color: colors.accent,
+        isLoading: _loading,
+        errorMessage: _error,
+        hasWorkoutHistory: periodData?.history.isNotEmpty ?? false,
+        emptyMessage: 'Log a workout to see weekly resistance volume.',
+      ),
+      const SizedBox(height: 10),
+      _WeeklyChartCard(
+        key: const Key('progress-sessions-chart'),
+        title: 'SESSIONS PER WEEK',
+        weeks: periodData?.weeks ?? const [],
+        valueOf: (week) => week.sessions?.toDouble(),
+        unitLabel: 'sessions',
+        color: colors.electric,
+        bars: true,
+        isLoading: _loading,
+        errorMessage: _error,
+        hasWorkoutHistory: periodData?.history.isNotEmpty ?? false,
+        emptyMessage: 'Log a workout to see weekly session frequency.',
       ),
       const SizedBox(height: 16),
-      for (final metric in _metrics)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: _MetricCard(metric: metric, onTap: () => _openMetric(metric)),
-        ),
-      if (_data case final data?) ...[
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'SESSIONS  ${data.weeks.fold<int>(0, (n, w) => n + w.sessions)}',
-                    style: GymTypography.display(color: colors.text),
+      Text(
+        'EXERCISE RECORDS',
+        style: GymTypography.display(fontSize: 20, color: colors.text),
+      ),
+      const SizedBox(height: 8),
+      if (periodData == null && _error != null)
+        Text(
+          'Exercise records are unavailable.',
+          style: GymTypography.body(color: colors.muted),
+        )
+      else if (periodData case final loadedData?)
+        if (loadedData.metrics.isEmpty)
+          Text(
+            'No exercise records for this period.',
+            style: GymTypography.body(color: colors.muted),
+          )
+        else
+          for (final record in loadedData.metrics)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _ExerciseRecordCard(
+                record: record,
+                onLoadTap: () => _openMetric(
+                  _metrics.firstWhere(
+                    (metric) =>
+                        metric.identity == _recordIdentity(record, 'load'),
                   ),
                 ),
-                Text(
-                  'VOLUME  ${data.weeks.fold<double>(0, (n, w) => n + w.volumeKg).round()} kg·reps',
-                  style: GymTypography.display(color: colors.accent),
+                onRepetitionsTap: () => _openMetric(
+                  _metrics.firstWhere(
+                    (metric) =>
+                        metric.identity ==
+                        _recordIdentity(record, 'repetitions'),
+                  ),
                 ),
-              ],
+              ),
+            ),
+      if (data != null && data.currentWeightKg != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: _MetricCard(
+            metric: _metrics.last,
+            onTap: () => _openMetric(_metrics.last),
+          ),
+        ),
+      if (periodData != null)
+        Semantics(
+          button: true,
+          label: 'Open expanded muscle map',
+          child: InkWell(
+            key: const Key('progress-muscle-map-preview'),
+            onTap: () => setState(() => _showMuscleMap = true),
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: colors.card,
+                border: Border.all(color: colors.hairline),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'SETS BY MUSCLE GROUP',
+                    style: GymTypography.display(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 1.2,
+                      color: colors.muted,
+                    ),
+                  ),
+                  Center(child: RadarChart(data: radar, size: 220)),
+                  const SizedBox(height: 8),
+                  ...List.generate(
+                    2,
+                    (row) => Padding(
+                      padding: const EdgeInsets.only(bottom: 5),
+                      child: Row(
+                        children: List.generate(3, (column) {
+                          final item = radar[row * 3 + column];
+                          final color = item.colorRole.resolve(colors);
+                          return Expanded(
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    color: color,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text.rich(
+                                    TextSpan(
+                                      children: [
+                                        TextSpan(
+                                          text: '${item.label} ',
+                                          style: TextStyle(color: colors.text),
+                                        ),
+                                        TextSpan(
+                                          text: '${item.value}%',
+                                          style: TextStyle(color: color),
+                                        ),
+                                      ],
+                                    ),
+                                    maxLines: 1,
+                                    style: GymTypography.display(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
-      ],
       const SizedBox(height: 8),
       Text(
         'WORKOUT HISTORY',
@@ -469,9 +537,11 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
       const SizedBox(height: 10),
       if (_data?.history.isEmpty ?? true)
         Text(
-          _error == null
-              ? 'No completed workouts yet.'
-              : 'Workout history is unavailable.',
+          _error != null
+              ? 'Workout history is unavailable.'
+              : _loading
+              ? 'Loading workout history…'
+              : 'No completed workouts yet. Log a workout to start tracking progress.',
           style: GymTypography.body(color: colors.muted),
         ),
       for (final workout in _data?.history ?? const <WorkoutHistory>[])
@@ -907,7 +977,7 @@ class _ProgressDetailView extends StatelessWidget {
                           Row(
                             children: [
                               Text(
-                                '8-WEEK PROGRESS',
+                                '${metric.periodWeeks}-WEEK PROGRESS',
                                 style: _detailLabel(colors),
                               ),
                               const SizedBox(width: 8),
@@ -947,6 +1017,7 @@ class _ProgressDetailView extends StatelessWidget {
                       key: const Key('progress-detail-chart'),
                       painter: _DetailChartPainter(
                         values: metric.values,
+                        weekLabels: metric.weekLabels,
                         color: accent,
                         card: colors.card,
                         hairline: colors.hairline,
@@ -971,6 +1042,15 @@ class _ProgressDetailView extends StatelessWidget {
                             child: const Text('Retry'),
                           ),
                         ],
+                      ),
+                    )
+                  else if (metric.recorded.isEmpty && latest != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        'The period record is available, but no weekly trend values were returned.',
+                        textAlign: TextAlign.center,
+                        style: GymTypography.body(color: colors.muted),
                       ),
                     )
                   else if (latest == null)
@@ -1200,6 +1280,9 @@ TextStyle _detailLabel(GymColors colors) => GymTypography.display(
   color: colors.muted,
 );
 
+String _recordIdentity(ExerciseMetric record, String kind) =>
+    '${record.exerciseId ?? record.label}:$kind';
+
 class _DetailStat extends StatelessWidget {
   const _DetailStat({
     required this.label,
@@ -1236,9 +1319,395 @@ class _DetailStat extends StatelessWidget {
   }
 }
 
+class _WeeklyChartCard extends StatelessWidget {
+  const _WeeklyChartCard({
+    required this.title,
+    required this.weeks,
+    required this.valueOf,
+    required this.unitLabel,
+    required this.color,
+    required this.isLoading,
+    required this.errorMessage,
+    required this.hasWorkoutHistory,
+    required this.emptyMessage,
+    this.bars = false,
+    super.key,
+  });
+
+  final String title;
+  final List<ProgressWeek> weeks;
+  final double? Function(ProgressWeek) valueOf;
+  final String unitLabel;
+  final Color color;
+  final bool isLoading;
+  final String? errorMessage;
+  final bool hasWorkoutHistory;
+  final String emptyMessage;
+  final bool bars;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.gym;
+    final values = [for (final week in weeks) valueOf(week)];
+    final dates = [
+      for (final (index, week) in weeks.indexed)
+        week.startDate == null
+            ? 'W${index + 1}'
+            : '${week.startDate!.month}/${week.startDate!.day}',
+    ];
+    final latest = values.isEmpty ? null : values.last;
+    final latestLabel = errorMessage != null
+        ? 'Unavailable'
+        : latest == null
+        ? 'No current week data'
+        : bars
+        ? '${latest.toInt()} $unitLabel this week'
+        : '${latest.round()} $unitLabel this week';
+
+    String? message;
+    if (errorMessage != null) {
+      message = 'Chart data is unavailable. Retry to load progress.';
+    } else if (isLoading && weeks.isEmpty) {
+      message = 'Loading chart data…';
+    } else if (!hasWorkoutHistory) {
+      message = emptyMessage;
+    } else if (values.isEmpty || values.every((value) => value == null)) {
+      message = 'No weekly $unitLabel data was returned for this period.';
+    }
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+      decoration: _detailCardDecoration(colors, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(title, style: _detailLabel(colors))),
+              Text(
+                latestLabel,
+                style: GymTypography.display(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: colors.text,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (message != null)
+            SizedBox(
+              height: 154,
+              child: Center(
+                child: Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: GymTypography.body(color: colors.muted),
+                ),
+              ),
+            )
+          else ...[
+            SizedBox(
+              height: 154,
+              width: double.infinity,
+              child: Semantics(
+                label:
+                    '$title chart for the selected ${weeks.length}-week period',
+                child: CustomPaint(
+                  painter: _WeeklyTrendPainter(
+                    values: values,
+                    labels: dates,
+                    color: color,
+                    gridColor: colors.hairline,
+                    labelColor: colors.muted,
+                    bars: bars,
+                  ),
+                ),
+              ),
+            ),
+            if (values.any((value) => value == null))
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Text(
+                  'Gaps show weeks without a reported value.',
+                  style: GymTypography.body(fontSize: 10, color: colors.muted),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _WeeklyTrendPainter extends CustomPainter {
+  const _WeeklyTrendPainter({
+    required this.values,
+    required this.labels,
+    required this.color,
+    required this.gridColor,
+    required this.labelColor,
+    required this.bars,
+  });
+
+  final List<double?> values;
+  final List<String> labels;
+  final Color color;
+  final Color gridColor;
+  final Color labelColor;
+  final bool bars;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.width <= 48 || size.height <= 30 || values.isEmpty) return;
+    const left = 34.0;
+    const right = 8.0;
+    const top = 8.0;
+    const bottom = 26.0;
+    final chart = Rect.fromLTRB(
+      left,
+      top,
+      size.width - right,
+      size.height - bottom,
+    );
+    final points = values.whereType<double>().toList();
+    if (points.isEmpty) return;
+    final maximum = points.reduce(math.max);
+    final scaleMaximum = maximum <= 0 ? 1.0 : maximum;
+
+    for (var row = 0; row <= 2; row++) {
+      final fraction = row / 2;
+      final y = chart.bottom - chart.height * fraction;
+      canvas.drawLine(
+        Offset(chart.left, y),
+        Offset(chart.right, y),
+        Paint()
+          ..color = gridColor
+          ..strokeWidth = 1,
+      );
+      final axisLabel = maximum <= 0
+          ? '0'
+          : (scaleMaximum * fraction).round().toString();
+      final axis = TextPainter(
+        text: TextSpan(
+          text: axisLabel,
+          style: GymTypography.display(
+            fontSize: 8,
+            fontWeight: FontWeight.w500,
+            color: labelColor,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: left - 6);
+      axis.paint(canvas, Offset(0, y - axis.height / 2));
+    }
+
+    final denominator = math.max(values.length - 1, 1);
+    final slotWidth = chart.width / values.length;
+    final barWidth = math.min(20.0, slotWidth * .55);
+    final centers = <Offset?>[];
+    for (var index = 0; index < values.length; index++) {
+      final value = values[index];
+      if (value == null) {
+        centers.add(null);
+        continue;
+      }
+      final x = values.length == 1
+          ? chart.center.dx
+          : chart.left + chart.width * index / denominator;
+      final y = chart.bottom - chart.height * (value / scaleMaximum);
+      centers.add(Offset(x, y));
+      if (bars) {
+        final barTop = math.min(y, chart.bottom - 1);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTRB(
+              x - barWidth / 2,
+              barTop,
+              x + barWidth / 2,
+              chart.bottom,
+            ),
+            const Radius.circular(3),
+          ),
+          Paint()..color = color.withValues(alpha: .85),
+        );
+      }
+    }
+
+    if (!bars) {
+      for (var index = 1; index < centers.length; index++) {
+        final previous = centers[index - 1];
+        final current = centers[index];
+        if (previous == null || current == null) continue;
+        canvas.drawLine(
+          previous,
+          current,
+          Paint()
+            ..color = color
+            ..strokeWidth = 2.5
+            ..strokeCap = StrokeCap.round,
+        );
+      }
+      for (final point in centers.whereType<Offset>()) {
+        canvas.drawCircle(point, 3.5, Paint()..color = color);
+      }
+    }
+
+    for (var index = 0; index < values.length; index++) {
+      final label = TextPainter(
+        text: TextSpan(
+          text: index < labels.length ? labels[index] : 'W${index + 1}',
+          style: GymTypography.display(
+            fontSize: values.length > 9 ? 7 : 8,
+            fontWeight: FontWeight.w500,
+            color: labelColor,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: slotWidth);
+      final x = values.length == 1
+          ? chart.center.dx
+          : chart.left + chart.width * index / denominator;
+      label.paint(canvas, Offset(x - label.width / 2, chart.bottom + 7));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _WeeklyTrendPainter oldDelegate) =>
+      oldDelegate.values != values ||
+      oldDelegate.labels != labels ||
+      oldDelegate.color != color ||
+      oldDelegate.gridColor != gridColor ||
+      oldDelegate.labelColor != labelColor ||
+      oldDelegate.bars != bars;
+}
+
+class _ExerciseRecordCard extends StatelessWidget {
+  const _ExerciseRecordCard({
+    required this.record,
+    required this.onLoadTap,
+    required this.onRepetitionsTap,
+  });
+
+  final ExerciseMetric record;
+  final VoidCallback onLoadTap;
+  final VoidCallback onRepetitionsTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.gym;
+    final loadLabel = record.bestLoadKg == null
+        ? '—'
+        : '${_formatLoad(record.bestLoadKg!)} kg';
+    final repetitionsLabel = record.bestRepetitions == null
+        ? '—'
+        : '${record.bestRepetitions} reps';
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: _detailCardDecoration(colors, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            record.label,
+            style: GymTypography.display(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: colors.text,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _RecordValue(
+                  label: 'BEST LOAD',
+                  value: loadLabel,
+                  unavailableText: 'No weighted record',
+                  onTap: onLoadTap,
+                  accent: colors.accent,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _RecordValue(
+                  label: 'BEST REPS',
+                  value: repetitionsLabel,
+                  unavailableText: 'No repetition record',
+                  onTap: onRepetitionsTap,
+                  accent: colors.electric,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatLoad(double load) => load == load.roundToDouble()
+      ? load.toInt().toString()
+      : load.toStringAsFixed(1);
+}
+
+class _RecordValue extends StatelessWidget {
+  const _RecordValue({
+    required this.label,
+    required this.value,
+    required this.unavailableText,
+    required this.onTap,
+    required this.accent,
+  });
+
+  final String label;
+  final String value;
+  final String unavailableText;
+  final VoidCallback onTap;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.gym;
+    final isMissing = value == '—';
+    return Material(
+      color: colors.fill,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: _detailLabel(colors)),
+              const SizedBox(height: 4),
+              Text(
+                value,
+                style: GymTypography.display(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: isMissing ? colors.muted : accent,
+                ),
+              ),
+              Text(
+                isMissing ? unavailableText : 'In selected period',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GymTypography.body(fontSize: 9, color: colors.muted),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _DetailChartPainter extends CustomPainter {
   const _DetailChartPainter({
     required this.values,
+    required this.weekLabels,
     required this.color,
     required this.card,
     required this.hairline,
@@ -1246,6 +1715,7 @@ class _DetailChartPainter extends CustomPainter {
   });
 
   final List<double?> values;
+  final List<String> weekLabels;
   final Color color;
   final Color card;
   final Color hairline;
@@ -1270,12 +1740,12 @@ class _DetailChartPainter extends CustomPainter {
       final padding = math.max(4.0, (maximum - minimum) * .18);
       final chartMin = minimum - padding;
       final range = maximum + padding - chartMin;
-      final slots = math.max(8, values.length);
+      final slots = values.length;
       final points = <Offset?>[
         for (var index = 0; index < values.length; index++)
           if (values[index] case final value?)
             Offset(
-              12 + index / (slots - 1) * 296,
+              slots == 1 ? 160 : 12 + index / (slots - 1) * 296,
               12 + (1 - (value - chartMin) / range) * 168,
             )
           else
@@ -1325,10 +1795,10 @@ class _DetailChartPainter extends CustomPainter {
         );
       }
     }
-    for (var index = 0; index < math.max(8, values.length); index++) {
+    for (var index = 0; index < values.length; index++) {
       final label = TextPainter(
         text: TextSpan(
-          text: 'W${index + 1}',
+          text: index < weekLabels.length ? weekLabels[index] : 'W${index + 1}',
           style: GymTypography.display(
             fontSize: 8,
             fontWeight: FontWeight.w600,
@@ -1337,7 +1807,9 @@ class _DetailChartPainter extends CustomPainter {
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      final x = 12 + index / (math.max(8, values.length) - 1) * 296;
+      final x = values.length == 1
+          ? 160.0
+          : 12 + index / (values.length - 1) * 296;
       label.paint(canvas, Offset(x - label.width / 2, 192));
     }
     canvas.restore();
@@ -1346,6 +1818,7 @@ class _DetailChartPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _DetailChartPainter oldDelegate) =>
       oldDelegate.values != values ||
+      oldDelegate.weekLabels != weekLabels ||
       oldDelegate.color != color ||
       oldDelegate.card != card ||
       oldDelegate.hairline != hairline ||
@@ -1359,18 +1832,30 @@ class _Metric {
     this.unit,
     this.goal,
     this.context,
-    this.color,
-  );
+    this.color, {
+    this.exerciseId,
+    this.kind = 'value',
+    this.currentRecord,
+    this.weekLabels = const [],
+    this.periodWeeks = 8,
+  });
   final String label;
   final List<double?> values;
   final String unit;
   final int? goal;
   final String context;
   final Color Function(GymColors) color;
+  final String? exerciseId;
+  final String kind;
+  final double? currentRecord;
+  final List<String> weekLabels;
+  final int periodWeeks;
+
+  String get identity => '${exerciseId ?? label}:$kind';
 
   List<double> get recorded => values.whereType<double>().toList();
-  double? get first => recorded.isEmpty ? null : recorded.first;
-  double? get latest => recorded.isEmpty ? null : recorded.last;
+  double? get first => recorded.isEmpty ? currentRecord : recorded.first;
+  double? get latest => recorded.isEmpty ? currentRecord : recorded.last;
   double? get delta =>
       recorded.length < 2 ? null : recorded.last - recorded.first;
 }
@@ -1443,7 +1928,7 @@ class _MetricCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      '8-week window',
+                      '${metric.periodWeeks}-week window',
                       style: GymTypography.body(
                         fontSize: 10,
                         fontWeight: FontWeight.w500,
