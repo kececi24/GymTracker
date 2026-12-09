@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using GymTracker.Api.Auth;
 using GymTracker.Api.Data;
@@ -8,12 +9,6 @@ namespace GymTracker.Api.Endpoints;
 public static class ProgressEndpoints
 {
     private static readonly string[] Poses = ["Front", "Back", "Left Side", "Front Flexed"];
-    private static readonly (string Label, string Id)[] Featured =
-    [
-        ("Bench Press", "barbell-bench-press"),
-        ("Deadlift", "conventional-deadlift"),
-        ("Squat", "barbell-back-squat")
-    ];
     private static readonly string[] MuscleGroups = ["Back", "Chest", "Shoulders", "Arms", "Core", "Legs"];
 
     public static IEndpointRouteBuilder MapProgressEndpoints(this IEndpointRouteBuilder app)
@@ -375,59 +370,90 @@ public static class ProgressEndpoints
             pendingInvitations));
     }
 
-    private static async Task<IResult> GetProgressAsync(ClaimsPrincipal principal, GymTrackerDbContext db,
-        TimeProvider clock, CancellationToken cancellationToken)
+    private static async Task<IResult> GetProgressAsync(ClaimsPrincipal principal, int? weeks,
+        GymTrackerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
     {
+        var periodWeeks = weeks ?? 8;
+        if (periodWeeks is not (4 or 8 or 12))
+            return Results.BadRequest(new { error = "weeks must be 4, 8, or 12." });
+
         var uid = principal.GetFirebaseUid()!;
-        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        var account = await db.UserAccounts.AsNoTracking().Where(x => x.FirebaseUid == uid)
+            .Select(x => new { x.DisplayTimezone, x.WeightKg }).SingleOrDefaultAsync(cancellationToken);
+        var timezoneId = account?.DisplayTimezone ?? "UTC";
+        var timezone = TimeZoneInfo.TryFindSystemTimeZoneById(timezoneId, out var configured)
+            ? configured : TimeZoneInfo.Utc;
+        var nowUtc = clock.GetUtcNow();
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(nowUtc, timezone).Date);
         var thisWeek = today.AddDays(-((int)today.DayOfWeek + 6) % 7);
-        var firstWeek = thisWeek.AddDays(-49);
-        var from = new DateTimeOffset(firstWeek.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-        var workouts = await db.WorkoutRecords.AsNoTracking().Include(x => x.Sets)
-            .Where(x => x.OwnerUid == uid && x.PerformedAtUtc >= from)
+        var firstWeek = thisWeek.AddDays(-7 * (periodWeeks - 1));
+        var from = ToUtcStart(firstWeek.ToDateTime(TimeOnly.MinValue), timezone);
+        var until = ToUtcStart(thisWeek.AddDays(7).ToDateTime(TimeOnly.MinValue), timezone);
+        var historyRecords = await db.WorkoutRecords.AsNoTracking().Include(x => x.Sets)
+            .Where(x => x.OwnerUid == uid).OrderByDescending(x => x.PerformedAtUtc).ThenBy(x => x.Id)
             .ToListAsync(cancellationToken);
+        var workouts = historyRecords.Where(x => x.PerformedAtUtc >= from && x.PerformedAtUtc < until
+            && x.PerformedAtUtc <= nowUtc).ToList();
         var exercises = await db.Exercises.AsNoTracking().ToDictionaryAsync(x => x.Id, cancellationToken);
-        var weeks = Enumerable.Range(0, 8).Select(index =>
+
+        // Calculate calendar weeks in the profile timezone; UTC offsets can differ at DST boundaries.
+        var entriesByWeek = Enumerable.Range(0, periodWeeks).Select(_ => new List<WorkoutRecord>()).ToArray();
+        foreach (var workout in workouts)
+        {
+            var localDay = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(workout.PerformedAtUtc, timezone).Date);
+            var weekIndex = (localDay.DayNumber - firstWeek.DayNumber) / 7;
+            if (localDay >= firstWeek && weekIndex >= 0 && weekIndex < entriesByWeek.Length)
+                entriesByWeek[weekIndex].Add(workout);
+        }
+
+        var progressWeeks = Enumerable.Range(0, periodWeeks).Select(index =>
         {
             var start = firstWeek.AddDays(index * 7);
-            var end = start.AddDays(7);
-            var entries = workouts.Where(x => DateOnly.FromDateTime(x.PerformedAtUtc.UtcDateTime) is var day
-                && day >= start && day < end).ToList();
-            var volume = entries.SelectMany(x => x.Sets).Where(x => x.LoadKg.HasValue &&
-                exercises.TryGetValue(x.ExerciseId, out var exercise) && exercise.Category == "Resistance")
+            var entries = entriesByWeek[index];
+            var sets = entries.SelectMany(x => x.Sets).ToList();
+            var volume = sets.Where(x => x.LoadKg.HasValue &&
+                    exercises.TryGetValue(x.ExerciseId, out var exercise) && exercise.Category == "Resistance")
                 .Sum(x => x.Repetitions * x.LoadKg!.Value);
-            var bodyweightReps = entries.SelectMany(x => x.Sets).Where(x =>
-                exercises.TryGetValue(x.ExerciseId, out var exercise) && exercise.Category == "Bodyweight")
+            var bodyweightReps = sets.Where(x =>
+                    exercises.TryGetValue(x.ExerciseId, out var exercise) && exercise.Category == "Bodyweight")
                 .Sum(x => x.Repetitions);
-            return new ProgressWeek(start.ToString("yyyy-MM-dd"), entries.Count, volume, bodyweightReps);
+            return new ProgressWeek(start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                entries.Count, volume, bodyweightReps);
         }).ToList();
+
         var muscle = MuscleGroups.Select(group => new MuscleCount(group,
             workouts.SelectMany(x => x.Sets).Count(x => exercises.TryGetValue(x.ExerciseId, out var exercise)
                 && exercise.PrimaryMuscleGroup.Equals(group, StringComparison.OrdinalIgnoreCase))))
             .ToList();
-        var metrics = Featured.Select(feature =>
+
+        var exerciseIds = workouts.SelectMany(x => x.Sets).Select(x => x.ExerciseId)
+            .Distinct(StringComparer.Ordinal).Where(exercises.ContainsKey).ToList();
+        var exerciseSetsByWeek = entriesByWeek.Select(entries => entries.SelectMany(x => x.Sets)
+            .GroupBy(x => x.ExerciseId, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.ToList(), StringComparer.Ordinal)).ToList();
+        var metrics = exerciseIds.Select(exerciseId =>
         {
-            var points = Enumerable.Range(0, 8).Select(index =>
-            {
-                var start = firstWeek.AddDays(index * 7);
-                var end = start.AddDays(7);
-                return workouts.Where(x => DateOnly.FromDateTime(x.PerformedAtUtc.UtcDateTime) is var day
-                        && day >= start && day < end)
-                    .SelectMany(x => x.Sets).Where(x => x.ExerciseId == feature.Id).ToList();
-            }).ToList();
-            return new ExerciseMetric(feature.Label, feature.Id,
-                points.Select(sets => sets.Where(x => x.LoadKg.HasValue).Select(x => x.LoadKg).Max()).ToList(),
-                points.Select(sets => sets.Count == 0 ? (int?)null : sets.Max(x => x.Repetitions)).ToList());
-        }).ToList();
-        var historyRecords = await db.WorkoutRecords.AsNoTracking().Include(x => x.Sets)
-            .Where(x => x.OwnerUid == uid).OrderByDescending(x => x.PerformedAtUtc).ThenBy(x => x.Id)
-            .ToListAsync(cancellationToken);
-        var history = historyRecords.Select(x => new WorkoutHistory(x.Id, x.PerformedAtUtc,
+            var exercise = exercises[exerciseId];
+            var points = exerciseSetsByWeek.Select(weekSets => weekSets.TryGetValue(exerciseId, out var sets)
+                ? sets : new List<WorkoutSet>()).ToList();
+            var weeklyBestKg = points.Select(sets => exercise.Category == "Resistance"
+                ? sets.Where(x => x.LoadKg.HasValue).Select(x => x.LoadKg).Max()
+                : null).ToList();
+            var weeklyBestRepetitions = points.Select(sets => sets.Count == 0
+                ? (int?)null : sets.Max(x => x.Repetitions)).ToList();
+            var bestLoadKg = weeklyBestKg.Max();
+            var bestRepetitions = weeklyBestRepetitions.Max();
+            return new ExerciseMetric(exercise.Name, exerciseId, weeklyBestKg, weeklyBestRepetitions,
+                bestLoadKg, bestRepetitions);
+        }).OrderBy(x => x.Label, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(x => x.Label, StringComparer.Ordinal)
+            .ThenBy(x => x.ExerciseId, StringComparer.Ordinal)
+            .ToList();
+
+        var history = historyRecords.Select(x => new WorkoutHistory(x.Id, x.PerformedAtUtc, x.ProgramVersionId,
             x.Sets.OrderBy(s => s.DisplayOrder).Select(s => new HistorySet(s.ExerciseId,
                 s.Repetitions, s.LoadKg)).ToList())).ToList();
-        var weight = await db.UserAccounts.AsNoTracking().Where(x => x.FirebaseUid == uid)
-            .Select(x => x.WeightKg).SingleOrDefaultAsync(cancellationToken);
-        return Results.Ok(new ProgressResponse(weeks, muscle, metrics, history, weight));
+        return Results.Ok(new ProgressResponse(progressWeeks, muscle, metrics, history, account?.WeightKg));
     }
 
     private static async Task<IResult> ListPhotosAsync(ClaimsPrincipal principal, GymTrackerDbContext db,
@@ -514,9 +540,10 @@ public sealed record HomeSummaryResponse(BodyMapResponse BodyMap, HomeTodaySessi
     HomeWeeklySummary WeeklySummary, HomeConsistency Consistency,
     IReadOnlyList<HomePendingInvitation> PendingInvitations);
 public sealed record ExerciseMetric(string Label, string ExerciseId, IReadOnlyList<decimal?> WeeklyBestKg,
-    IReadOnlyList<int?> WeeklyBestRepetitions);
+    IReadOnlyList<int?> WeeklyBestRepetitions, decimal? BestLoadKg, int? BestRepetitions);
 public sealed record HistorySet(string ExerciseId, int Repetitions, decimal? LoadKg);
-public sealed record WorkoutHistory(Guid Id, DateTimeOffset PerformedAtUtc, IReadOnlyList<HistorySet> Sets);
+public sealed record WorkoutHistory(Guid Id, DateTimeOffset PerformedAtUtc, Guid? ProgramVersionId,
+    IReadOnlyList<HistorySet> Sets);
 public sealed record ProgressResponse(IReadOnlyList<ProgressWeek> Weeks, IReadOnlyList<MuscleCount> Muscles,
     IReadOnlyList<ExerciseMetric> Metrics, IReadOnlyList<WorkoutHistory> History, decimal? CurrentWeightKg);
 public sealed record PhotoInput(DateTimeOffset TakenAtUtc, decimal? WeightKg, decimal? FatPercent,

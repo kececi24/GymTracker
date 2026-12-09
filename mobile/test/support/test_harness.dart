@@ -207,7 +207,7 @@ class FakeProgressRepository extends ProgressRepository {
   }
 
   @override
-  Future<ProgressData> load() async {
+  Future<ProgressData> load({int weeks = 8}) async {
     if (failProgress) throw StateError('Progress unavailable');
     return progress;
   }

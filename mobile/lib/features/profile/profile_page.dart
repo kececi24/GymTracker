@@ -42,6 +42,19 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
   bool _showOneTimeGymStory = false;
   bool _gymStoryAcknowledgedThisSession = false;
 
+  String get _eightWeekVolume {
+    final weeks = _progress?.weeks;
+    if (weeks == null ||
+        weeks.isEmpty ||
+        weeks.any((week) => week.volumeKg == null)) {
+      return '—';
+    }
+    return weeks
+        .fold<double>(0, (total, week) => total + week.volumeKg!)
+        .round()
+        .toString();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -476,8 +489,7 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: _MetricChip(
-                      value:
-                          '${_progress?.weeks.fold<double>(0, (n, w) => n + w.volumeKg).round() ?? 0}',
+                      value: _eightWeekVolume,
                       label: 'Volume · 8w',
                     ),
                   ),
