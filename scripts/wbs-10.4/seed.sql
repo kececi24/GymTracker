@@ -229,6 +229,29 @@ INSERT INTO transformation_photos (
      64.10, 27.80, 58, decode('89504e470d0a1a0a0000000d49484452', 'hex'));
 
 -- ---------------------------------------------------------------------------
+-- Friendships and private workout summaries
+-- ---------------------------------------------------------------------------
+INSERT INTO friend_connections (
+    id, first_uid, second_uid, requested_by_first, status, requested_at_utc
+) VALUES
+    ('2a000000-0000-4000-8000-000000000001', 'wbs104-friend-elif',
+     'wbs104-owner-hamza', FALSE, 'Accepted',
+     TIMESTAMPTZ '2026-12-01 09:00:00+00'),
+    ('2a000000-0000-4000-8000-000000000002', 'wbs104-owner-hamza',
+     'wbs104-stranger-mert', TRUE, 'Pending',
+     TIMESTAMPTZ '2026-12-09 08:00:00+00');
+
+INSERT INTO workout_shares (
+    id, workout_id, friend_connection_id, recipient_uid, shared_at_utc, revoked_at_utc
+) VALUES
+    ('2b000000-0000-4000-8000-000000000001', 'c1000000-0000-4000-8000-000000000003',
+     '2a000000-0000-4000-8000-000000000001', 'wbs104-friend-elif',
+     TIMESTAMPTZ '2026-12-04 19:30:00+00', NULL),
+    ('2b000000-0000-4000-8000-000000000002', 'c1000000-0000-4000-8000-000000000001',
+     '2a000000-0000-4000-8000-000000000001', 'wbs104-friend-elif',
+     TIMESTAMPTZ '2026-12-02 19:30:00+00', TIMESTAMPTZ '2026-12-08 10:00:00+00');
+
+-- ---------------------------------------------------------------------------
 -- AI coach conversations
 -- ---------------------------------------------------------------------------
 INSERT INTO coach_conversations (

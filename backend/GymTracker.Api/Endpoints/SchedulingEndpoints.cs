@@ -50,7 +50,8 @@ public static class SchedulingEndpoints
         return Results.Ok(sessions.Select(ToResponse).ToList());
     }
 
-    private static async Task<Results<Created<ScheduledSessionResponse>, BadRequest<ApiErrorResponse>>> CreateAsync(
+    private static async Task<Results<Created<ScheduledSessionResponse>, BadRequest<ApiErrorResponse>,
+        ForbidHttpResult>> CreateAsync(
         ScheduleSessionRequest request, ClaimsPrincipal principal, GymTrackerDbContext db,
         TimeProvider timeProvider, CancellationToken cancellationToken)
     {
@@ -73,9 +74,16 @@ public static class SchedulingEndpoints
 
         if (request.ReminderLeadMinutes is < 0 or > 1440)
             return TypedResults.BadRequest(new ApiErrorResponse("Reminder lead must be between 0 and 1440 minutes."));
-        if (request.ProgramVersionId is Guid versionId && !await db.ProgramVersions
-                .AnyAsync(v => v.Id == versionId && v.Program!.OwnerUid == uid, cancellationToken))
-            return TypedResults.BadRequest(new ApiErrorResponse("Program version is not owned by the caller."));
+        if (request.ProgramVersionId is Guid versionId)
+        {
+            var versionOwner = await db.ProgramVersions.AsNoTracking()
+                .Where(v => v.Id == versionId).Select(v => v.Program!.OwnerUid)
+                .SingleOrDefaultAsync(cancellationToken);
+            if (versionOwner is null)
+                return TypedResults.BadRequest(new ApiErrorResponse("Program version not found."));
+            if (versionOwner != uid)
+                return TypedResults.Forbid();
+        }
 
         var effectiveReminderLeadMinutes = GoalsAndPreferencesValidator.ResolveEffectiveReminderLeadMinutes(
             request.ReminderLeadMinutes,
@@ -130,9 +138,16 @@ public static class SchedulingEndpoints
         }
         if (request.ReminderLeadMinutes is < 0 or > 1440)
             return TypedResults.BadRequest(new ApiErrorResponse("Reminder lead must be between 0 and 1440 minutes."));
-        if (request.ProgramVersionId is Guid versionId && !await db.ProgramVersions
-                .AnyAsync(v => v.Id == versionId && v.Program!.OwnerUid == session.OwnerUid, cancellationToken))
-            return TypedResults.BadRequest(new ApiErrorResponse("Program version is not owned by the caller."));
+        if (request.ProgramVersionId is Guid movedVersionId)
+        {
+            var versionOwner = await db.ProgramVersions.AsNoTracking()
+                .Where(v => v.Id == movedVersionId).Select(v => v.Program!.OwnerUid)
+                .SingleOrDefaultAsync(cancellationToken);
+            if (versionOwner is null)
+                return TypedResults.BadRequest(new ApiErrorResponse("Program version not found."));
+            if (versionOwner != session.OwnerUid)
+                return TypedResults.Forbid();
+        }
 
         var moved = await ActiveSession(db, session.Id, session.OwnerUid)
             .ExecuteUpdateAsync(s => s

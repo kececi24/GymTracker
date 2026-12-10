@@ -76,6 +76,10 @@ Recorded results on 2026-12-09:
 - Dependency scan **PASS**: 0 HIGH/CRITICAL findings.
 - Image scan **PASS**: 0 HIGH/CRITICAL findings after the runtime OS update; image smoke test returned HTTP 200 from `/health`.
 
+## Outcome
+
+Merged as PR #66 (`f6a9674`) on 2026-12-09. Restore and all three scans passed; the runtime Dockerfile change is in `main`. WBS-9.1/9.2 landed afterwards (PR #69, `b04f021`), so the restore comparison should be re-run once for the new tables as part of release evidence.
+
 ## Remaining Work
 
 - [x] Start Docker Desktop and run the restore regression script.
@@ -83,5 +87,5 @@ Recorded results on 2026-12-09:
 - [x] Fill the evidence document with the recorded results.
 - [x] Resolve the image scan finding with a runtime OS security update.
 - [x] Re-run both scripts on the committed tree and refresh the evidence metadata.
-- [ ] Commit the plan state and decide with the user whether to push and open a PR closing #42 (no push performed yet).
-- [ ] If WBS-9.1/9.2 lands before release, re-run the restore comparison and update the evidence.
+- [x] Commit, push and merge (PR #66).
+- [x] Re-run the restore comparison on the feature-complete tree that includes WBS-9.1/9.2 tables (2026-12-10, `PASS`, 20 tables / 19 seeded). The scan regression remains release evidence for WBS-11.7.

@@ -188,7 +188,10 @@ public static class AiStructuredOutputPipeline
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web)
     {
         PropertyNameCaseInsensitive = true,
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
+        // Provider output is untrusted: reject unknown members and numeric strings
+        // instead of silently coercing them into the proposal schema.
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        NumberHandling = JsonNumberHandling.Strict
     };
 
     public static AiProviderMetadata BuildMetadata(AiProviderOptions options, AiBudgetTracker tracker)
