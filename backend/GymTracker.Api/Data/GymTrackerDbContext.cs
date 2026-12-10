@@ -20,6 +20,8 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
     public DbSet<TransformationPhotoRecord> TransformationPhotos => Set<TransformationPhotoRecord>();
     public DbSet<ScheduledSession> ScheduledSessions => Set<ScheduledSession>();
     public DbSet<JointWorkoutInvitation> JointWorkoutInvitations => Set<JointWorkoutInvitation>();
+    public DbSet<FriendConnection> FriendConnections => Set<FriendConnection>();
+    public DbSet<WorkoutShare> WorkoutShares => Set<WorkoutShare>();
     public DbSet<CoachConversation> CoachConversations => Set<CoachConversation>();
     public DbSet<CoachMessage> CoachMessages => Set<CoachMessage>();
     public DbSet<DeviceToken> DeviceTokens => Set<DeviceToken>();
@@ -38,6 +40,8 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
         modelBuilder.ApplyConfiguration(new TransformationPhotoRecordConfiguration());
         modelBuilder.ApplyConfiguration(new ScheduledSessionConfiguration());
         modelBuilder.ApplyConfiguration(new JointWorkoutInvitationConfiguration());
+        modelBuilder.ApplyConfiguration(new FriendConnectionConfiguration());
+        modelBuilder.ApplyConfiguration(new WorkoutShareConfiguration());
         modelBuilder.ApplyConfiguration(new CoachConversationConfiguration());
         modelBuilder.ApplyConfiguration(new CoachMessageConfiguration());
         modelBuilder.ApplyConfiguration(new DeviceTokenConfiguration());
