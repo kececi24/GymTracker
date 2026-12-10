@@ -90,5 +90,5 @@ If the host clock is not synchronized, `apt-get update` can reject future-dated 
 ## Notes and follow-up
 
 - Both scripts were re-run on the committed tree at `51a060a`, so the generated reports record `dirty: false`. The dump SHA-256 varies between runs because the archive embeds a timestamp; the byte size and every table digest are stable.
-- If WBS-9.1/9.2 (friends and private sharing) adds tables before release, re-run the restore rehearsal so the row-count and digest comparison covers the new tables. The procedure does not change.
+- The restore rehearsal was re-run on 2026-12-10 after WBS-9.1/9.2 and WBS-8.4 landed. It applied the latest migration `20261210070242_FriendConnectionsAndWorkoutShares`, the seed now contains accepted/pending friend connections and active/revoked workout shares, and all 20 tables (19 with data) passed the row-count and digest comparison. The generated report is in `artifacts/wbs-10.4/` (gitignored); the scan results in this document remain from the `51a060a` run and should be repeated for final release evidence.
 - The scan scripts scan tracked files only, so new files added by this branch were covered once they were committed.

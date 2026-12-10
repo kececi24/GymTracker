@@ -2,11 +2,12 @@
 
 Read [AGENTS.md](AGENTS.md) and [PLANS.md](PLANS.md) before starting or resuming substantial work.
 
-## WBS-10.4 restore and scan regression
+## WBS-11.3 security and AI hardening
 
-ExecPlan: [wbs-10-4-restore-scan-regression.md](exec_plans/active/wbs-10-4-restore-scan-regression.md)
+ExecPlan: [wbs-11-3-security-ai-hardening.md](exec_plans/active/wbs-11-3-security-ai-hardening.md)
 
-- Added `scripts/wbs-10.4/` (disposable PostgreSQL restore rehearsal, realistic seed, Trivy scans) and `docs/evidence/WBS-10.4-restore-scan.md`.
-- Local commits on `feat/wbs-10-4-restore-scan-regression`: `6ea8a29` (runtime OS update), `51a060a` (scripts and evidence), `dbc4f06` (clean re-run evidence).
-- Final run on `51a060a`: restore PASS (17/17 tables by row count and full-table digest, 11 migrations), secrets/dependencies/image scans PASS (0 findings), image smoke test HTTP 200.
-- Next: user decision on push/PR for #42; no push performed yet.
+- Branch `feat/wbs-11-3-security-ai-hardening` from `main` `b04f021`.
+- Added `AuthorizationNegativeMatrixTests` (22 cases) and `AdversarialAiInputTests` (11 cases); fixed scheduling ownership statuses and strict AI number parsing.
+- `dotnet test GymTracker.slnx`: 233/233 passed; formatting check exit 0.
+- Evidence: `docs/evidence/WBS-11.3-security-ai-hardening.md`.
+- Next: review the diff with the user, then commit/push/open a PR closing #43 only after explicit approval. Remove the disposable PostgreSQL container afterwards.
