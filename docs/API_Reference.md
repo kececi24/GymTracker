@@ -1,6 +1,6 @@
 # GymTracker API Reference
 
-This reference describes the backend endpoints for health and schema discovery, identity and profiles, catalogue and templates, programs and versions, published-program sharing, workout records, and AI previews and planning. Paths are relative to the API host, for example `http://localhost:8080` with Docker Compose. The final section lists planned APIs.
+This reference describes the backend endpoints for health and schema discovery, identity and profiles, catalogue and templates, programs and versions, published-program sharing, workout records, friendships and private workout summaries, and AI previews and planning. Paths are relative to the API host, for example `http://localhost:8080` with Docker Compose. The final section lists planned APIs.
 
 ## Health and API discovery
 
@@ -566,7 +566,7 @@ Malformed JSON and type-binding errors are handled by ASP.NET Core, so clients s
 
 | Method and path | Purpose | Success response |
 | --- | --- | --- |
-| `GET /api/friends` | List the caller's accepted friendships and incoming and outgoing requests. | `200`: array of `{ id, userUid, displayName, status }`; status is `friend`, `incoming`, or `outgoing`. |
+| `GET /api/friends` | List the caller's accepted friendships and incoming and outgoing requests. | `200`: array of `{ id, userUid, displayName, status }` with status `friend`, `incoming`, or `outgoing`. |
 | `POST /api/friend-requests` | Send a request using `{ "friendCode": "<recipient UID>" }`. The recipient can copy this code from **Profile → Friends & Sharing**. | `200`: request sent or already pending in this direction. |
 | `PUT /api/friend-requests/{connectionId}/response` | Accept (`{ "accept": true }`) or reject (`false`) a request addressed to the caller. | `204`: response recorded. |
 | `DELETE /api/friends/{connectionId}` | Either friend can remove an accepted connection. The sender can cancel an outgoing pending request. | `204`: no body. |

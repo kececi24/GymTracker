@@ -14,6 +14,7 @@ import 'package:gymtracker/features/auth/auth_repository.dart';
 import 'package:gymtracker/features/history/progress_repository.dart';
 import 'package:gymtracker/features/onboarding/data/onboarding_draft_store.dart';
 import 'package:gymtracker/features/plan/plan_repository.dart';
+import 'package:gymtracker/features/profile/friend_sharing_repository.dart';
 import 'package:gymtracker/features/profile/profile_repository.dart';
 import 'package:gymtracker/features/workouts/workout_repository.dart';
 
@@ -356,6 +357,7 @@ Widget buildTestApp({
   ProgressRepository? progressRepository,
   ProfileRepository? profileRepository,
   PlanRepository? planRepository,
+  FriendSharingRepository? friendSharingRepository,
   ConnectivityMonitor? connectivityMonitor,
 }) {
   return ProviderScope(
@@ -372,6 +374,10 @@ Widget buildTestApp({
       planRepositoryProvider.overrideWithValue(
         planRepository ?? FakePlanRepository(),
       ),
+      if (friendSharingRepository != null)
+        friendSharingRepositoryProvider.overrideWithValue(
+          friendSharingRepository,
+        ),
       deviceIdStoreProvider.overrideWithValue(
         DeviceIdStore(
           readPersisted: () async => null,

@@ -18,6 +18,7 @@ import '../goals_preferences/privacy_access_scene.dart';
 import '../history/progress_repository.dart';
 import '../onboarding/data/onboarding_options.dart';
 import '../workouts/workout_repository.dart';
+import 'friends_screen.dart';
 import 'profile_repository.dart';
 
 class ProfilePage extends ConsumerStatefulWidget {
@@ -682,6 +683,21 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
                       subtitle: 'Control tracking, friend requests & sharing',
                       icon: Icons.verified_user_outlined,
                       onTap: _profile == null ? null : _openPrivacyScene,
+                    ),
+                    const SizedBox(height: 8),
+                    GymActionCard(
+                      actionKey: const ValueKey('profile-open-friends'),
+                      title: 'FRIENDS & SHARING',
+                      subtitle: 'Manage requests and view shared workouts',
+                      icon: Icons.people_outline,
+                      onTap: auth.uid == null
+                          ? null
+                          : () => Navigator.of(context).push<void>(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    FriendsScreen(friendCode: auth.uid!),
+                              ),
+                            ),
                     ),
                   ],
                 ),
