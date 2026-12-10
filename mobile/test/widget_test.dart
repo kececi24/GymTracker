@@ -60,7 +60,8 @@ void main() {
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
     final signOutCard = find.byKey(const ValueKey('profile-sign-out'));
-    await scrollProfileTo(tester, signOutCard);
+    await scrollProfileTo(tester, signOutCard.hitTestable());
+    await tester.pumpAndSettle();
     await tester.tap(signOutCard);
     await tester.pumpAndSettle();
 

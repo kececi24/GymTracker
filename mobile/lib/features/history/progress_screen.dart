@@ -14,6 +14,7 @@ import '../dashboard/presentation/widgets/dashboard_components.dart';
 import '../workouts/workout_repository.dart';
 import 'progress_repository.dart';
 import 'transformation_view.dart';
+import 'workout_sharing_dialog.dart';
 
 class ProgressScreen extends ConsumerStatefulWidget {
   const ProgressScreen({this.onOpenWorkouts, super.key});
@@ -1224,8 +1225,8 @@ class _WorkoutDetail extends StatelessWidget {
               style: GymTypography.body(color: colors.muted),
             ),
             const SizedBox(height: 16),
-            if (workout.id != null)
-              Row(
+            if (workout.id case final workoutId?)
+              Wrap(
                 children: [
                   TextButton.icon(
                     onPressed: onEdit,
@@ -1236,6 +1237,15 @@ class _WorkoutDetail extends StatelessWidget {
                     onPressed: onDelete,
                     icon: const Icon(Icons.delete_outline),
                     label: const Text('Delete'),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (_) =>
+                          WorkoutSharingDialog(workoutId: workoutId),
+                    ),
+                    icon: const Icon(Icons.share_outlined),
+                    label: const Text('Sharing'),
                   ),
                 ],
               ),

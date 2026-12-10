@@ -1,6 +1,6 @@
 # GymTracker API Reference
 
-This reference describes the backend endpoints for health and schema discovery, identity and profiles, catalogue and templates, programs and versions, published-program sharing, workout records, and AI previews and planning. Paths are relative to the API host, for example `http://localhost:8080` with Docker Compose. The final section lists planned APIs.
+This reference describes the backend endpoints for health and schema discovery, identity and profiles, catalogue and templates, programs and versions, published-program sharing, workout records, friendships and private workout summaries, and AI previews and planning. Paths are relative to the API host, for example `http://localhost:8080` with Docker Compose. The final section lists planned APIs.
 
 ## Health and API discovery
 
@@ -562,12 +562,31 @@ Malformed JSON and type-binding errors are handled by ASP.NET Core, so clients s
 7. To share a plan, publish its current version, browse with `GET /api/shared-programs`, and import it with a unique `Idempotency-Key`. Unpublish before publishing a later edit; imported programs remain independent copies.
 8. To train together, schedule a session, invite another local account, and have the invitee accept or decline. Either the owner or an accepted invitee can cancel the shared session; each participant continues to use their own workout history.
 
+## Friends and private workout summaries
+
+| Method and path | Purpose | Success response |
+| --- | --- | --- |
+| `GET /api/friends` | List the caller's accepted friendships and incoming and outgoing requests. | `200`: array of `{ id, userUid, displayName, status }` with status `friend`, `incoming`, or `outgoing`. |
+| `POST /api/friend-requests` | Send a request using `{ "friendCode": "<recipient UID>" }`. The recipient can copy this code from **Profile → Friends & Sharing**. | `200`: request sent or already pending in this direction. |
+| `PUT /api/friend-requests/{connectionId}/response` | Accept (`{ "accept": true }`) or reject (`false`) a request addressed to the caller. | `204`: response recorded. |
+| `DELETE /api/friends/{connectionId}` | Either friend can remove an accepted connection. The sender can cancel an outgoing pending request. | `204`: no body. |
+| `GET /api/workouts/{workoutId}/shares` | List the caller's active grants for an owned workout, including grants paused by the privacy setting. | `200`: `{ sharingEnabled, shares: [{ id, recipientUid, displayName }] }`. |
+| `POST /api/workouts/{workoutId}/shares` | Share an owned completed workout with the current friend selected by `{ "recipientUid": "…" }`. | `200`: `{ id, recipientUid, displayName }`. Repeating an active grant returns the same ID. |
+| `DELETE /api/workouts/{workoutId}/shares/{shareId}` | Revoke this grant as the workout owner. | `204`: no body. |
+| `GET /api/shared-workouts` | List the workout summaries currently shared with the caller. | `200`: shared summary array. |
+| `GET /api/shared-workouts/{shareId}` | Read a summary addressed to the caller after checking current access. | `200`: shared summary. |
+
+A shared summary includes `id`, `ownerName`, `performedAtUtc`, `sharedAtUtc`, `exerciseCount`, `setCount`, and `totalRepetitions`. Counts reflect the saved workout's current sets. The grant authorizes this summary only. Received summaries are served with `Cache-Control: no-store`.
+
+An unknown friend code or an account that blocks requests returns the same `404`. A crossed request or an existing friendship returns `409`. Only the original recipient can respond. A rejected request can be replaced by a new request with a new ID. Workout sharing requires an accepted friendship, the owner's `allowWorkoutSharing` setting, and a workout performed at or before the current time. Missing or inaccessible workout share resources return `404`. Deletes are idempotent and apply only to resources the caller can manage.
+
+Revocation and workout deletion remove access. Removing a friendship also removes all shares tied to that connection. Reconnecting or explicitly sharing again never restores an old share ID. Turning off private workout sharing pauses the owner's active grants while the setting is off, and those grants can still be revoked individually.
+
 ## Planned APIs
 
 The following project-plan areas do not currently have registered endpoints. Route names, request bodies, and response contracts are deferred until implementation:
 
 - Progress dashboard and personal-record APIs (partial progress exists; fixture-backed all-exercise PRs pending).
-- Friend connections and private workout-summary sharing/revocation.
 - Optional badges/quotes and group chat.
 
 This list describes planned scope, not working API capabilities. See the [project plan](Project_Plan.md) and [requirements specification](Requirements_Specification.md) for ownership and acceptance criteria.
@@ -582,6 +601,8 @@ This list describes planned scope, not working API capabilities. See the [projec
 - [Progress and body-map endpoint implementation](../backend/GymTracker.Api/Endpoints/ProgressEndpoints.cs)
 - [Scheduling endpoint implementation](../backend/GymTracker.Api/Endpoints/SchedulingEndpoints.cs)
 - [Joint-workout endpoint implementation](../backend/GymTracker.Api/Endpoints/JointWorkoutEndpoints.cs)
+- [Friend request endpoint implementation](../backend/GymTracker.Api/Endpoints/FriendEndpoints.cs)
+- [Private workout sharing endpoint implementation](../backend/GymTracker.Api/Endpoints/WorkoutShareEndpoints.cs)
 - [Workout schema and constraints](../backend/GymTracker.Api/Data/WorkoutRecord.cs)
 - [Joint-workout invitation schema](../backend/GymTracker.Api/Data/JointWorkoutInvitation.cs)
 - [AI endpoint implementation](../backend/GymTracker.Api/Endpoints/AiAdapterEndpoints.cs)
@@ -593,6 +614,7 @@ This list describes planned scope, not working API capabilities. See the [projec
 - [Progress and body-map integration tests](../backend/GymTracker.Api.Tests/ProgressEndpointsTests.cs)
 - [Scheduling integration tests](../backend/GymTracker.Api.Tests/SchedulingEndpointsTests.cs)
 - [Joint-workout integration tests](../backend/GymTracker.Api.Tests/JointWorkoutEndpointsTests.cs)
+- [Friend and private workout sharing integration tests](../backend/GymTracker.Api.Tests/FriendSharingEndpointsTests.cs)
 - [Health and OpenAPI tests](../backend/GymTracker.Api.Tests/FoundationTests.cs)
 - [AI adapter tests](../backend/GymTracker.Api.Tests/AiProviderAdapterTests.cs)
 

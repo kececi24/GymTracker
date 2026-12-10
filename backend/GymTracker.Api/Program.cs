@@ -70,6 +70,8 @@ app.MapWorkoutEndpoints();
 app.MapProgressEndpoints();
 app.MapSchedulingEndpoints();
 app.MapJointWorkoutEndpoints();
+app.MapFriendEndpoints();
+app.MapWorkoutShareEndpoints();
 app.MapAiAdapterEndpoints();
 app.MapCoachEndpoints();
 app.MapDeviceTokenEndpoints();
