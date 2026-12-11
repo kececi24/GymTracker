@@ -54,7 +54,7 @@ For a release web build, pass the reCAPTCHA v3 site key with `--dart-define=APP_
 
 ## Start the Android app
 
-Install Flutter **3.44.0**, JDK 17, Android SDK Platform 36, Android Build Tools 36.0.0, and Android NDK 28.2.13676358. Start an Android emulator.
+Install Flutter **3.47.x** (the version pinned by CI), JDK 17, Android SDK Platform 36, Android Build Tools 36.0.0, and Android NDK 28.2.13676358. Start an Android emulator.
 
 ### Firebase local setup (required one-time step after pulling)
 

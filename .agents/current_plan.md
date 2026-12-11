@@ -21,3 +21,15 @@ ExecPlan: [wbs-8-5-goal-program-insight-ui.md](exec_plans/active/wbs-8-5-goal-pr
 - Shared review sheet handles loading, cancel, retry, failure, and manual fallback.
 - `dart format` 0 changed, `flutter analyze` clean, `flutter test` 53/53 passed.
 - Next: review the uncommitted diff with the user; commit/push only after explicit approval.
+
+## WBS-11.5 accessibility review and setup validation
+
+ExecPlan: [wbs-11-5-accessibility-setup.md](exec_plans/active/wbs-11-5-accessibility-setup.md)
+
+- Added `mobile/test/accessibility_test.dart` (8 tests): WCAG contrast, 2x text scaling with rich data, semantics labels, 48 dp targets.
+- Fixed palette (dark muted, light accent/electric/green/amber/peach/purple, radar labels) and added `GymColors.onAccent` for accent-filled controls.
+- Fixed 2x overflows and 34–46 dp controls across nav, home, progress, workout, plan, profile, coach, library, transformation.
+- Local verification: format 0 changed, analyze clean, `flutter test` 62/62.
+- Clean-copy mobile setup reproduced: pub get --enforce-lockfile, format, analyze, 62/62 tests, debug APK built.
+- Backend clean-copy Compose validation passed on retry (health + OpenAPI ok, `down -v` clean); evidence recorded in `docs/evidence/WBS-11.5-accessibility-setup.md`.
+- Next: review uncommitted diff; move WBS-11.5 plan to closed after approval.
