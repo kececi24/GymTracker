@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/gym_theme.dart';
 import '../../core/theme/gym_typography.dart';
+import '../../core/widgets/ai_request_sheet.dart';
 import '../onboarding/data/onboarding_options.dart';
 import '../onboarding/presentation/widgets/onboarding_widgets.dart';
 import 'goals_preferences_models.dart';
@@ -125,13 +126,40 @@ class _GoalsPreferencesScreenState
     }
   }
 
-  Future<void> _openGoalEditor({UserGoal? existing}) async {
+  Future<void> _suggestGoalWithAi() async {
+    final suggestion = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: context.gym.background,
+      builder: (_) => AiRequestSheet(
+        key: const ValueKey('ai-goal-suggestion-sheet'),
+        title: 'AI GOAL SUGGESTION',
+        request: (cancelToken) => ref
+            .read(goalsPreferencesRepositoryProvider)
+            .suggestGoal(cancelToken: cancelToken),
+        acceptLabel: 'REVIEW & EDIT',
+        helperText:
+            'AI output is a proposal. Nothing is saved until you review and confirm it.',
+        manualFallbackMessage: 'You can still add or edit a manual goal.',
+      ),
+    );
+    if (!mounted || suggestion == null || suggestion.isEmpty) return;
+    await _openGoalEditor(initialTitle: suggestion, aiSuggestion: true);
+  }
+
+  Future<void> _openGoalEditor({
+    UserGoal? existing,
+    String? initialTitle,
+    bool aiSuggestion = false,
+  }) async {
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: context.gym.background,
       builder: (_) => _GoalEditorSheet(
         existing: existing,
+        initialTitle: initialTitle,
+        aiSuggestion: aiSuggestion,
         defaultPrimary: existing?.isPrimary ?? _goals.isEmpty,
         onSave:
             ({
@@ -277,6 +305,13 @@ class _GoalsPreferencesScreenState
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        OutlinedButton.icon(
+                          key: const ValueKey('suggest-goal-button'),
+                          onPressed: _suggestGoalWithAi,
+                          icon: const Icon(Icons.auto_awesome, size: 18),
+                          label: const Text('SUGGEST WITH AI'),
+                        ),
+                        const SizedBox(height: 10),
                         if (_goals.isEmpty)
                           Text(
                             'No manual goals yet. Add a Strength, Hypertrophy, or Endurance goal.',
@@ -571,9 +606,13 @@ class _GoalEditorSheet extends StatefulWidget {
     required this.existing,
     required this.defaultPrimary,
     required this.onSave,
+    this.initialTitle,
+    this.aiSuggestion = false,
   });
 
   final UserGoal? existing;
+  final String? initialTitle;
+  final bool aiSuggestion;
   final bool defaultPrimary;
   final Future<void> Function({
     required GoalType goalType,
@@ -592,13 +631,15 @@ class _GoalEditorSheetState extends State<_GoalEditorSheet> {
   late final TextEditingController _titleController = TextEditingController(
     text:
         widget.existing?.title ??
+        widget.initialTitle ??
         goalTypeOptionFor(_selectedType.apiValue).defaultTemplate,
   );
   late final TextEditingController _targetController = TextEditingController(
     text: widget.existing?.targetMetric ?? '',
   );
   late bool _isPrimary = widget.defaultPrimary;
-  late bool _userEditedTitle = widget.existing != null;
+  late bool _userEditedTitle =
+      widget.existing != null || widget.initialTitle != null;
   bool _saving = false;
   String? _formError;
 
@@ -656,11 +697,31 @@ class _GoalEditorSheetState extends State<_GoalEditorSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                widget.existing == null
-                    ? 'ADD MANUAL GOAL'
-                    : 'EDIT MANUAL GOAL',
+                widget.existing != null
+                    ? 'EDIT MANUAL GOAL'
+                    : widget.aiSuggestion
+                    ? 'REVIEW AI GOAL SUGGESTION'
+                    : 'ADD MANUAL GOAL',
                 style: GymTypography.display(fontSize: 22, color: colors.text),
               ),
+              if (widget.aiSuggestion) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: colors.fill,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: colors.accent),
+                  ),
+                  child: Text(
+                    'AI suggestion — edit anything below. It is saved only when you tap SAVE GOAL.',
+                    style: GymTypography.body(
+                      color: colors.muted,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               Text(
                 'Choose a goal type — the template text below can be edited freely.',

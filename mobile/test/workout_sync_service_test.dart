@@ -831,6 +831,7 @@ void main() {
 
       // Open the loaded workout while online, then lose connectivity before editing.
       await tester.scrollUntilVisible(find.text('1 sets'), 250);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('1 sets'));
       await tester.pumpAndSettle();
       expect(find.text('8 reps · 60.0 kg'), findsOneWidget);
@@ -882,6 +883,7 @@ void main() {
       expect(latestSet['loadKg'], 85.0);
 
       await tester.scrollUntilVisible(find.text('1 sets'), 250);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('1 sets'));
       await tester.pumpAndSettle();
       expect(find.text('10 reps · 85.0 kg'), findsOneWidget);
