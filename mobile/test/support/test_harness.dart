@@ -289,9 +289,15 @@ class FakeDevicePushGateway implements DevicePushGateway {
 }
 
 class FakeAuthRepository implements AuthRepository {
-  FakeAuthRepository({this.requireEmailVerification = false});
+  FakeAuthRepository({
+    this.requireEmailVerification = false,
+    this.sendVerificationError,
+    this.passwordResetError,
+  });
 
   final bool requireEmailVerification;
+  AuthFailure? sendVerificationError;
+  AuthFailure? passwordResetError;
   AuthUser? _currentUser;
   int verificationEmailsSent = 0;
   final List<String> passwordResetEmailsSent = [];
@@ -353,6 +359,9 @@ class FakeAuthRepository implements AuthRepository {
     if (_currentUser == null) {
       throw const AuthFailure('Please sign in to verify your email.');
     }
+    if (sendVerificationError != null) {
+      throw sendVerificationError!;
+    }
     verificationEmailsSent += 1;
   }
 
@@ -361,6 +370,9 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   Future<void> sendPasswordResetEmail({required String email}) async {
+    if (passwordResetError != null) {
+      throw passwordResetError!;
+    }
     passwordResetEmailsSent.add(email.trim());
   }
 

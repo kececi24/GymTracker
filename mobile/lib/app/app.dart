@@ -114,7 +114,10 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      unawaited(ref.read(workoutSyncServiceProvider).onAppResumed());
+      final authState = ref.read(authControllerProvider);
+      if (authState.status == AuthStatus.signedIn && authState.emailVerified) {
+        unawaited(ref.read(workoutSyncServiceProvider).onAppResumed());
+      }
     }
   }
 
