@@ -9,6 +9,7 @@
 **/key.properties
 *.jks
 *.keystore
+**/firebase-messaging-sw.js
 
 # .NET
 [Bb]in/
