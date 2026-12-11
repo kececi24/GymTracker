@@ -11,6 +11,8 @@ import 'package:gymtracker/core/storage/local_workout_repository.dart';
 import 'package:gymtracker/core/storage/workout_database.dart';
 import 'package:gymtracker/core/sync/connectivity_monitor.dart';
 import 'package:gymtracker/features/auth/auth_repository.dart';
+import 'package:gymtracker/features/auth/password_reset_controller.dart';
+import 'package:gymtracker/features/auth/password_reset_cooldown_store.dart';
 import 'package:gymtracker/features/history/progress_repository.dart';
 import 'package:gymtracker/features/onboarding/data/onboarding_draft_store.dart';
 import 'package:gymtracker/features/plan/plan_repository.dart';
@@ -293,11 +295,15 @@ class FakeAuthRepository implements AuthRepository {
     this.requireEmailVerification = false,
     this.sendVerificationError,
     this.passwordResetError,
-  });
+    this.passwordResetCooldown = const Duration(seconds: 60),
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now;
 
   final bool requireEmailVerification;
   AuthFailure? sendVerificationError;
   AuthFailure? passwordResetError;
+  Duration passwordResetCooldown;
+  final DateTime Function() _now;
   AuthUser? _currentUser;
   int verificationEmailsSent = 0;
   final List<String> passwordResetEmailsSent = [];
@@ -369,11 +375,12 @@ class FakeAuthRepository implements AuthRepository {
   Future<AuthUser?> reloadCurrentUser() async => _currentUser;
 
   @override
-  Future<void> sendPasswordResetEmail({required String email}) async {
+  Future<DateTime> sendPasswordResetEmail({required String email}) async {
     if (passwordResetError != null) {
       throw passwordResetError!;
     }
     passwordResetEmailsSent.add(email.trim());
+    return _now().add(passwordResetCooldown);
   }
 
   void markEmailVerified() {
@@ -408,6 +415,8 @@ dynamic inMemoryWorkoutDatabaseOverride() =>
 
 Widget buildTestApp({
   AuthRepository? repository,
+  PasswordResetCooldownStore? passwordResetCooldownStore,
+  DateTime Function()? passwordResetClock,
   ProgressRepository? progressRepository,
   ProfileRepository? profileRepository,
   PlanRepository? planRepository,
@@ -419,6 +428,11 @@ Widget buildTestApp({
       authRepositoryProvider.overrideWithValue(
         repository ?? FakeAuthRepository(),
       ),
+      passwordResetCooldownStoreProvider.overrideWithValue(
+        passwordResetCooldownStore ?? PasswordResetCooldownStore.inMemory(),
+      ),
+      if (passwordResetClock != null)
+        passwordResetClockProvider.overrideWithValue(passwordResetClock),
       progressRepositoryProvider.overrideWithValue(
         progressRepository ?? FakeProgressRepository(),
       ),

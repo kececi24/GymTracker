@@ -135,7 +135,7 @@ class AuthController extends Notifier<AuthState> {
     return ref.read(authRepositoryProvider).sendEmailVerification();
   }
 
-  Future<void> sendPasswordResetEmail({required String email}) {
+  Future<DateTime> sendPasswordResetEmail({required String email}) {
     return ref
         .read(authRepositoryProvider)
         .sendPasswordResetEmail(email: email);

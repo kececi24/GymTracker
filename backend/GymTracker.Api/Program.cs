@@ -11,6 +11,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpClient();
 builder.Services.AddHostedService<FcmReminderService>();
+builder.Services.AddHostedService<AuthEmailRateLimitCleanupService>();
 builder.Services.AddOpenApi();
 builder.Services.AddCors(options =>
 {
@@ -24,7 +25,13 @@ builder.Services.AddDbContext<GymTrackerDbContext>(options =>
 
 builder.Services.Configure<FirebaseAuthOptions>(
     builder.Configuration.GetSection(FirebaseAuthOptions.SectionName));
+builder.Services.Configure<AuthEmailOptions>(
+    builder.Configuration.GetSection(AuthEmailOptions.SectionName));
 builder.Services.AddSingleton<IFirebaseTokenVerifier, FirebaseTokenVerifier>();
+builder.Services.AddSingleton<IFirebaseAppCheckVerifier, FirebaseAppCheckVerifier>();
+builder.Services.AddSingleton<IFirebaseAuthEmailAdminClient, FirebaseAdminAuthEmailClient>();
+builder.Services.AddHttpClient<IAuthEmailSender, ResendAuthEmailSender>();
+builder.Services.AddScoped<AuthEmailRateLimitStore>();
 builder.Services.AddAuthentication(FirebaseAuthConstants.SchemeName)
     .AddScheme<FirebaseAuthOptions, FirebaseAuthenticationHandler>(
         FirebaseAuthConstants.SchemeName,
@@ -63,6 +70,7 @@ app.MapGet("/health", () => TypedResults.Ok(new HealthResponse("ok")))
     .WithSummary("Check whether the API process is running");
 
 app.MapIdentityAndProfileEndpoints();
+app.MapAuthEmailEndpoints();
 app.MapGoalsAndPreferencesEndpoints();
 app.MapProgramEndpoints();
 app.MapProgramSharingEndpoints();

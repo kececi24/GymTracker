@@ -212,7 +212,8 @@ class _SwitchableAuthRepository implements AuthRepository {
   Future<AuthUser?> reloadCurrentUser() async => _currentUser;
 
   @override
-  Future<void> sendPasswordResetEmail({required String email}) async {}
+  Future<DateTime> sendPasswordResetEmail({required String email}) async =>
+      DateTime.now().add(const Duration(seconds: 60));
 
   @override
   Future<void> signOut() async => emitUser(null);
