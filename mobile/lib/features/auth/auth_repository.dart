@@ -11,12 +11,14 @@ class AuthUser {
     this.email,
     this.displayName,
     this.isNewUser = false,
+    this.emailVerified = true,
   });
 
   final String uid;
   final String? email;
   final String? displayName;
   final bool isNewUser;
+  final bool emailVerified;
 }
 
 /// A user-facing authentication error.
@@ -51,6 +53,12 @@ abstract interface class AuthRepository {
   });
 
   Future<AuthUser> signInWithGoogle();
+
+  Future<void> sendEmailVerification();
+
+  Future<AuthUser?> reloadCurrentUser();
+
+  Future<void> sendPasswordResetEmail({required String email});
 
   Future<void> signOut();
 }
@@ -109,11 +117,20 @@ class FirebaseAuthRepository implements AuthRepository {
         }
       }
 
+      if (!user.emailVerified) {
+        try {
+          await user.sendEmailVerification();
+        } on FirebaseAuthException {
+          // The user lands on the verification screen and can resend the email.
+        }
+      }
+
       return AuthUser(
         uid: user.uid,
         email: user.email,
         displayName: name.isEmpty ? _displayNameFromEmail(user.email) : name,
         isNewUser: true,
+        emailVerified: user.emailVerified,
       );
     } on FirebaseAuthException catch (error) {
       throw AuthFailure(_messageForFirebaseError(error));
@@ -164,6 +181,42 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<void> sendEmailVerification() async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw const AuthFailure('Please sign in to verify your email.');
+    }
+    try {
+      await user.sendEmailVerification();
+    } on FirebaseAuthException catch (error) {
+      throw AuthFailure(_messageForFirebaseError(error));
+    }
+  }
+
+  @override
+  Future<AuthUser?> reloadCurrentUser() async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      return null;
+    }
+    try {
+      await user.reload();
+      return _toAuthUser(_auth.currentUser);
+    } on FirebaseAuthException catch (error) {
+      throw AuthFailure(_messageForFirebaseError(error));
+    }
+  }
+
+  @override
+  Future<void> sendPasswordResetEmail({required String email}) async {
+    try {
+      await _auth.sendPasswordResetEmail(email: email.trim());
+    } on FirebaseAuthException catch (error) {
+      throw AuthFailure(_messageForFirebaseError(error));
+    }
+  }
+
+  @override
   Future<void> signOut() async {
     try {
       await (_googleInitialization ??= GoogleSignIn.instance.initialize());
@@ -196,6 +249,9 @@ class FirebaseAuthRepository implements AuthRepository {
     }
 
     final name = user.displayName?.trim();
+    final isPasswordOnly =
+        user.providerData.isEmpty ||
+        user.providerData.every((info) => info.providerId == 'password');
     return AuthUser(
       uid: user.uid,
       email: user.email,
@@ -203,6 +259,7 @@ class FirebaseAuthRepository implements AuthRepository {
           ? _displayNameFromEmail(user.email)
           : name,
       isNewUser: isNewUser,
+      emailVerified: user.emailVerified || !isPasswordOnly,
     );
   }
 

@@ -206,6 +206,15 @@ class _SwitchableAuthRepository implements AuthRepository {
   Future<AuthUser> signInWithGoogle() async => _currentUser!;
 
   @override
+  Future<void> sendEmailVerification() async {}
+
+  @override
+  Future<AuthUser?> reloadCurrentUser() async => _currentUser;
+
+  @override
+  Future<void> sendPasswordResetEmail({required String email}) async {}
+
+  @override
   Future<void> signOut() async => emitUser(null);
 }
 

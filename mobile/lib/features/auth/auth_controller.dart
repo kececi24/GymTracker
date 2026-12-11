@@ -19,6 +19,7 @@ class AuthState {
     this.email,
     this.displayName,
     this.isNewAccount = false,
+    this.emailVerified = true,
     this.errorMessage,
   });
 
@@ -27,11 +28,13 @@ class AuthState {
   final String? email;
   final String? displayName;
   final bool isNewAccount;
+  final bool emailVerified;
   final String? errorMessage;
 
   bool get isSignedIn => status == AuthStatus.signedIn;
   bool get isBusy => status == AuthStatus.authenticating;
   bool get isInitializing => status == AuthStatus.unknown;
+  bool get requiresEmailVerification => isSignedIn && !emailVerified;
 }
 
 class AuthController extends Notifier<AuthState> {
@@ -63,11 +66,12 @@ class AuthController extends Notifier<AuthState> {
   }
 
   void _handleUserSession(AuthUser? user) {
-    unawaited(ref.read(workoutSyncServiceProvider).setActiveUser(user?.uid));
-    if (user == null) {
+    if (user == null || !user.emailVerified) {
+      unawaited(ref.read(workoutSyncServiceProvider).setActiveUser(null));
       _lastSyncedUid = null;
       return;
     }
+    unawaited(ref.read(workoutSyncServiceProvider).setActiveUser(user.uid));
     if (_lastSyncedUid == user.uid) {
       return;
     }
@@ -103,6 +107,40 @@ class AuthController extends Notifier<AuthState> {
     return _run(() => ref.read(authRepositoryProvider).signInWithGoogle());
   }
 
+  Future<bool> checkEmailVerified() async {
+    final reloaded = await ref.read(authRepositoryProvider).reloadCurrentUser();
+    if (reloaded == null) {
+      _lastSyncedUid = null;
+      state = const AuthState();
+      return false;
+    }
+
+    if (reloaded.emailVerified) {
+      final updatedUser = AuthUser(
+        uid: reloaded.uid,
+        email: reloaded.email,
+        displayName: reloaded.displayName,
+        isNewUser: state.isNewAccount,
+        emailVerified: true,
+      );
+      state = _stateFor(updatedUser);
+      _handleUserSession(updatedUser);
+      return true;
+    }
+
+    return false;
+  }
+
+  Future<void> resendEmailVerification() {
+    return ref.read(authRepositoryProvider).sendEmailVerification();
+  }
+
+  Future<void> sendPasswordResetEmail({required String email}) {
+    return ref
+        .read(authRepositoryProvider)
+        .sendPasswordResetEmail(email: email);
+  }
+
   Future<bool> signOut() async {
     final previous = state;
     try {
@@ -124,6 +162,8 @@ class AuthController extends Notifier<AuthState> {
         uid: previous.uid,
         email: previous.email,
         displayName: previous.displayName,
+        isNewAccount: previous.isNewAccount,
+        emailVerified: previous.emailVerified,
         errorMessage: 'Sign-out failed. Please try again.',
       );
       return false;
@@ -140,6 +180,7 @@ class AuthController extends Notifier<AuthState> {
       email: state.email,
       displayName: state.displayName,
       isNewAccount: false,
+      emailVerified: state.emailVerified,
       errorMessage: state.errorMessage,
     );
   }
@@ -182,6 +223,7 @@ class AuthController extends Notifier<AuthState> {
       email: user.email,
       displayName: user.displayName,
       isNewAccount: user.isNewUser,
+      emailVerified: user.emailVerified,
     );
   }
 }

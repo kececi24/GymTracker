@@ -289,7 +289,12 @@ class FakeDevicePushGateway implements DevicePushGateway {
 }
 
 class FakeAuthRepository implements AuthRepository {
+  FakeAuthRepository({this.requireEmailVerification = false});
+
+  final bool requireEmailVerification;
   AuthUser? _currentUser;
+  int verificationEmailsSent = 0;
+  final List<String> passwordResetEmailsSent = [];
 
   @override
   AuthUser? get currentUser => _currentUser;
@@ -303,7 +308,12 @@ class FakeAuthRepository implements AuthRepository {
     required String password,
   }) async {
     return _setUser(
-      AuthUser(uid: 'test-uid', email: email.trim(), displayName: 'Ahmet'),
+      AuthUser(
+        uid: 'test-uid',
+        email: email.trim(),
+        displayName: 'Ahmet',
+        emailVerified: !requireEmailVerification,
+      ),
     );
   }
 
@@ -313,12 +323,16 @@ class FakeAuthRepository implements AuthRepository {
     required String email,
     required String password,
   }) async {
+    if (requireEmailVerification) {
+      verificationEmailsSent += 1;
+    }
     return _setUser(
       AuthUser(
         uid: 'test-uid',
         email: email.trim(),
         displayName: displayName.trim(),
         isNewUser: true,
+        emailVerified: !requireEmailVerification,
       ),
     );
   }
@@ -331,6 +345,34 @@ class FakeAuthRepository implements AuthRepository {
         email: 'google@example.com',
         displayName: 'Google Athlete',
       ),
+    );
+  }
+
+  @override
+  Future<void> sendEmailVerification() async {
+    if (_currentUser == null) {
+      throw const AuthFailure('Please sign in to verify your email.');
+    }
+    verificationEmailsSent += 1;
+  }
+
+  @override
+  Future<AuthUser?> reloadCurrentUser() async => _currentUser;
+
+  @override
+  Future<void> sendPasswordResetEmail({required String email}) async {
+    passwordResetEmailsSent.add(email.trim());
+  }
+
+  void markEmailVerified() {
+    final user = _currentUser;
+    if (user == null) return;
+    _currentUser = AuthUser(
+      uid: user.uid,
+      email: user.email,
+      displayName: user.displayName,
+      isNewUser: user.isNewUser,
+      emailVerified: true,
     );
   }
 
