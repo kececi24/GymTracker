@@ -1,4 +1,4 @@
-Drift browser assets from https://github.com/simolus3/drift/releases/tag/drift-2.35.4
+Drift browser assets based on https://github.com/simolus3/drift/releases/tag/drift-2.35.4
 
 Drift
 

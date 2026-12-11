@@ -77,8 +77,7 @@ class _GoalsPreferencesScreenState
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error =
-            'Could not load goals and preferences. Check your connection and retry.';
+        _error = 'Could not load goals and preferences. Check your connection and retry.';
       });
     }
   }
@@ -301,9 +300,8 @@ class _GoalsPreferencesScreenState
                             child: Row(
                               children: [
                                 Icon(
-                                  goalTypeOptionFor(
-                                    goal.goalType.apiValue,
-                                  ).icon,
+                                  goalTypeOptionFor(goal.goalType.apiValue)
+                                      .icon,
                                   color: goal.isPrimary
                                       ? colors.accent
                                       : colors.text,
@@ -733,9 +731,8 @@ class _GoalEditorSheetState extends State<_GoalEditorSheet> {
                 maxLength: 120,
                 decoration: InputDecoration(
                   labelText: 'Target (optional)',
-                  hintText: goalTypeOptionFor(
-                    _selectedType.apiValue,
-                  ).targetHint,
+                  hintText: goalTypeOptionFor(_selectedType.apiValue)
+                      .targetHint,
                 ),
               ),
               SwitchListTile(

@@ -404,8 +404,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                   ),
                                   child: Text.rich(
                                     TextSpan(
-                                      text:
-                                          'By creating an account, you agree to GymTracker\'s ',
+                                      text: 'By creating an account, you agree to GymTracker\'s ',
                                       style: GymTypography.body(
                                         color: colors.muted,
                                         fontSize: 11.5 * s,
