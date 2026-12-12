@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/gym_theme.dart';
 import '../../core/theme/gym_typography.dart';
 import 'auth_controller.dart';
+import 'auth_repository.dart';
 import 'widgets/auth_widgets.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
@@ -71,6 +72,173 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   Future<void> _signInWithGoogle() async {
     FocusScope.of(context).unfocus();
     await ref.read(authControllerProvider.notifier).signInWithGoogle();
+  }
+
+  Future<void> _showForgotPasswordSheet(BuildContext context) async {
+    final colors = context.gym;
+    final colorScheme = Theme.of(context).colorScheme;
+    final resetEmailController = TextEditingController(
+      text: _emailController.text.trim(),
+    );
+    final resetFormKey = GlobalKey<FormState>();
+    var isSending = false;
+    String? feedbackMessage;
+    var isError = false;
+    var sent = false;
+
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: colors.background,
+        builder: (sheetContext) => StatefulBuilder(
+          builder: (sheetContext, setSheetState) {
+            Future<void> submitReset() async {
+              if (!(resetFormKey.currentState?.validate() ?? false) ||
+                  isSending) {
+                return;
+              }
+              setSheetState(() {
+                isSending = true;
+                feedbackMessage = null;
+                isError = false;
+              });
+              final targetEmail = resetEmailController.text.trim();
+              try {
+                await ref
+                    .read(authControllerProvider.notifier)
+                    .sendPasswordResetEmail(email: targetEmail);
+                if (!sheetContext.mounted) return;
+                setSheetState(() {
+                  isSending = false;
+                  sent = true;
+                  isError = false;
+                  feedbackMessage =
+                      'If an account exists for $targetEmail, a password reset link has been sent. Check your inbox.';
+                });
+              } on AuthFailure catch (error) {
+                if (!sheetContext.mounted) return;
+                setSheetState(() {
+                  isSending = false;
+                  isError = true;
+                  feedbackMessage = error.message;
+                });
+              } catch (_) {
+                if (!sheetContext.mounted) return;
+                setSheetState(() {
+                  isSending = false;
+                  isError = true;
+                  feedbackMessage =
+                      'Could not send password reset email. Please try again.';
+                });
+              }
+            }
+
+            return SafeArea(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  20,
+                  20,
+                  24 + MediaQuery.viewInsetsOf(sheetContext).bottom,
+                ),
+                child: Form(
+                  key: resetFormKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.lock_reset_outlined, color: colors.accent),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'RESET PASSWORD',
+                              style: GymTypography.display(
+                                fontSize: 20,
+                                color: colors.text,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => Navigator.pop(sheetContext),
+                            icon: Icon(Icons.close, color: colors.muted),
+                            tooltip: 'Close',
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Enter your account email and we will send you a link to choose a new password.',
+                        style: GymTypography.body(
+                          color: colors.muted,
+                          fontSize: 13,
+                          height: 1.45,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      AuthField(
+                        fieldKey: const ValueKey('forgot-password-email'),
+                        label: 'Email',
+                        hint: 'you@example.com',
+                        icon: Icons.mail_outline,
+                        controller: resetEmailController,
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.done,
+                        autocorrect: false,
+                        autofillHints: const [AutofillHints.email],
+                        onFieldSubmitted: (_) => submitReset(),
+                        validator: _validateEmail,
+                      ),
+                      if (feedbackMessage != null) ...[
+                        const SizedBox(height: 14),
+                        Container(
+                          key: const ValueKey('forgot-password-feedback'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          decoration: BoxDecoration(
+                            color: (isError ? colorScheme.error : colors.green)
+                                .withValues(alpha: .1),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color:
+                                  (isError ? colorScheme.error : colors.green)
+                                      .withValues(alpha: .35),
+                            ),
+                          ),
+                          child: Text(
+                            feedbackMessage!,
+                            style: GymTypography.body(
+                              color: isError ? colorScheme.error : colors.text,
+                              fontSize: 12.5,
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 18),
+                      AuthPrimaryButton(
+                        buttonKey: const ValueKey('forgot-password-submit'),
+                        label: sent ? 'Done' : 'Send reset link',
+                        isLoading: isSending,
+                        onPressed: sent
+                            ? () => Navigator.pop(sheetContext)
+                            : submitReset,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      );
+    } finally {
+      resetEmailController.dispose();
+    }
   }
 
   String? _validateName(String? value) {
@@ -337,6 +505,32 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                 ),
                               ),
                             ),
+                            if (!_isRegistering) ...[
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton(
+                                  key: const ValueKey('auth-forgot-password'),
+                                  onPressed: authState.isBusy
+                                      ? null
+                                      : () => _showForgotPasswordSheet(context),
+                                  style: TextButton.styleFrom(
+                                    minimumSize: const Size(48, 44),
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 4 * s,
+                                      vertical: 6 * s,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'Forgot password?',
+                                    style: GymTypography.body(
+                                      color: colors.accent,
+                                      fontSize: 12.5 * s,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                             if (authState.errorMessage != null) ...[
                               SizedBox(height: 14 * s),
                               Container(
