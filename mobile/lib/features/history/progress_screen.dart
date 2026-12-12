@@ -8,6 +8,7 @@ import '../../core/storage/local_workout_repository.dart';
 import '../../core/sync/workout_sync_service.dart';
 import '../../core/theme/gym_theme.dart';
 import '../../core/theme/gym_typography.dart';
+import '../../core/widgets/ai_request_sheet.dart';
 import '../dashboard/domain/home_models.dart';
 import '../dashboard/presentation/muscle_map_screen.dart';
 import '../dashboard/presentation/widgets/dashboard_components.dart';
@@ -169,6 +170,27 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
           colorRole: roles[index],
         ),
     ];
+  }
+
+  Future<void> _openAiInsight() async {
+    await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: context.gym.background,
+      builder: (_) => AiRequestSheet(
+        key: const Key('ai-progress-insight-sheet'),
+        title: 'AI PROGRESS INSIGHT',
+        request: (cancelToken) => ref
+            .read(progressRepositoryProvider)
+            .insight(cancelToken: cancelToken),
+        editable: false,
+        acceptLabel: 'CLOSE',
+        helperText:
+            'Generated from your recent computed metrics only. It is not stored as a workout or metric.',
+        manualFallbackMessage:
+            'Your charts remain available while AI is unavailable.',
+      ),
+    );
   }
 
   void closeDetail() {
@@ -345,6 +367,13 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
             ],
           ),
         ],
+      ),
+      const SizedBox(height: 10),
+      OutlinedButton.icon(
+        key: const Key('progress-ai-insight-button'),
+        onPressed: _openAiInsight,
+        icon: const Icon(Icons.auto_awesome, size: 18),
+        label: const Text('EXPLAIN MY PROGRESS'),
       ),
       const SizedBox(height: 12),
       if (_loading) const LinearProgressIndicator(),
