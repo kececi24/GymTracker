@@ -219,41 +219,38 @@ class _SwitchableAuthRepository implements AuthRepository {
 }
 
 void main() {
-  test(
-    'BodyMapVisual maps statuses to expected colors and leaves decorative paths unmapped',
-    () {
-      final startingColors = BodyMapVisual.colors(_sampleStartingMap);
-      expect(startingColors['chest'], BodyMapVisual.red);
-      expect(startingColors['quadriceps'], BodyMapVisual.red);
-      expect(startingColors['upper-back'], BodyMapVisual.red);
+  test('BodyMapVisual maps statuses to expected colors and leaves decorative paths unmapped', () {
+    final startingColors = BodyMapVisual.colors(_sampleStartingMap);
+    expect(startingColors['chest'], BodyMapVisual.red);
+    expect(startingColors['quadriceps'], BodyMapVisual.red);
+    expect(startingColors['upper-back'], BodyMapVisual.red);
 
-      final restingColors = BodyMapVisual.colors(_sampleRestingMap);
-      expect(restingColors['chest'], BodyMapVisual.rest);
-      expect(restingColors['abs'], BodyMapVisual.rest);
+    final restingColors = BodyMapVisual.colors(_sampleRestingMap);
+    expect(restingColors['chest'], BodyMapVisual.rest);
+    expect(restingColors['abs'], BodyMapVisual.rest);
 
-      final activeColors = BodyMapVisual.colors(_sampleActiveMap);
-      expect(activeColors['trapezius'], BodyMapVisual.rest);
-      expect(activeColors['chest'], BodyMapVisual.red);
-      expect(activeColors['deltoids'], BodyMapVisual.yellow);
-      expect(activeColors['biceps'], BodyMapVisual.green);
-      expect(activeColors['triceps'], BodyMapVisual.green);
-      expect(activeColors['forearm'], BodyMapVisual.green);
-      expect(activeColors['abs'], BodyMapVisual.rest);
-      expect(activeColors['quadriceps'], BodyMapVisual.yellow);
+    final activeColors = BodyMapVisual.colors(_sampleActiveMap);
+    expect(activeColors['trapezius'], BodyMapVisual.rest);
+    expect(activeColors['chest'], BodyMapVisual.red);
+    expect(activeColors['deltoids'], BodyMapVisual.yellow);
+    expect(activeColors['biceps'], BodyMapVisual.green);
+    expect(activeColors['triceps'], BodyMapVisual.green);
+    expect(activeColors['forearm'], BodyMapVisual.green);
+    expect(activeColors['abs'], BodyMapVisual.rest);
+    expect(activeColors['quadriceps'], BodyMapVisual.yellow);
 
-      for (final decorative in const [
-        'head',
-        'hair',
-        'neck',
-        'knees',
-        'hands',
-        'ankles',
-        'feet',
-      ]) {
-        expect(activeColors.containsKey(decorative), isFalse);
-      }
-    },
-  );
+    for (final decorative in const [
+      'head',
+      'hair',
+      'neck',
+      'knees',
+      'hands',
+      'ankles',
+      'feet',
+    ]) {
+      expect(activeColors.containsKey(decorative), isFalse);
+    }
+  });
 
   test('muscleFocusNudge reports untouched groups and balanced training', () {
     expect(
@@ -614,9 +611,8 @@ Future<void> _pumpHome(
           : ThemeMode.light,
       home: Builder(
         builder: (context) => MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(padding: EdgeInsets.only(top: topInset)),
+          data: MediaQuery.of(context)
+              .copyWith(padding: EdgeInsets.only(top: topInset)),
           child: Scaffold(
             body: HomeTab(
               onOpenMuscleMap: onOpenMuscleMap ?? () {},

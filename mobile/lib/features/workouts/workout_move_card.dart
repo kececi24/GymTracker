@@ -349,8 +349,7 @@ Future<WorkoutSetEditResult?> showWorkoutSetEditor(
                                 l > 1000 ||
                                 (l * 100).roundToDouble() != l * 100))) {
                       update(
-                        () => error =
-                            'Use 1–500 reps and 0–1000 kg with up to two decimals.',
+                        () => error = 'Use 1–500 reps and 0–1000 kg with up to two decimals.',
                       );
                       return;
                     }
