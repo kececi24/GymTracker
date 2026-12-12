@@ -108,8 +108,7 @@ class EmailSentScreen extends ConsumerWidget {
                                 ),
                               ),
                               const TextSpan(
-                                text:
-                                    ', we sent a password reset link. Open it to choose a new password.',
+                                text: ', we sent a password reset link. Open it to choose a new password.',
                               ),
                             ],
                           ),

@@ -307,10 +307,7 @@ class FirebaseAuthRepository implements AuthRepository {
       401 => 'Authentication failed. Please sign in again.',
       412 => 'Email verification is unavailable for this account.',
       429 => 'Too many attempts. Please try again later.',
-      503 =>
-        hasServerMessage
-            ? serverMessage
-            : 'Email service is temporarily unavailable. Please try again later.',
+      503 => hasServerMessage ? serverMessage : 'Email service is temporarily unavailable. Please try again later.',
       _ =>
         hasServerMessage
             ? serverMessage

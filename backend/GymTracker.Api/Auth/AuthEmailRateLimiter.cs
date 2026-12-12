@@ -260,7 +260,7 @@ public sealed class AuthEmailRateLimitCleanupService(
                     var removed = await AuthEmailRateLimitStore.PruneExpiredAsync(db, clock.GetUtcNow(), stoppingToken);
                     if (removed > 0)
                     {
-                        logger.LogInformation("Pruned {Count} expired auth email rate-limit record(s).", removed);
+                        logger.LogInformation("Pruned expired auth email rate-limit records.");
                     }
                 }
             }
