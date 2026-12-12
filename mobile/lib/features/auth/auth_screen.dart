@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/gym_theme.dart';
 import '../../core/theme/gym_typography.dart';
 import 'auth_controller.dart';
+import 'forgot_password_screen.dart';
 import 'widgets/auth_widgets.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
@@ -71,6 +72,16 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   Future<void> _signInWithGoogle() async {
     FocusScope.of(context).unfocus();
     await ref.read(authControllerProvider.notifier).signInWithGoogle();
+  }
+
+  Future<void> _openForgotPassword(BuildContext context) async {
+    FocusScope.of(context).unfocus();
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            ForgotPasswordScreen(initialEmail: _emailController.text.trim()),
+      ),
+    );
   }
 
   String? _validateName(String? value) {
@@ -337,6 +348,32 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                 ),
                               ),
                             ),
+                            if (!_isRegistering) ...[
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton(
+                                  key: const ValueKey('auth-forgot-password'),
+                                  onPressed: authState.isBusy
+                                      ? null
+                                      : () => _openForgotPassword(context),
+                                  style: TextButton.styleFrom(
+                                    minimumSize: const Size(48, 44),
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 4 * s,
+                                      vertical: 6 * s,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'Forgot password?',
+                                    style: GymTypography.body(
+                                      color: colors.accent,
+                                      fontSize: 12.5 * s,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                             if (authState.errorMessage != null) ...[
                               SizedBox(height: 14 * s),
                               Container(
@@ -404,8 +441,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                   ),
                                   child: Text.rich(
                                     TextSpan(
-                                      text:
-                                          'By creating an account, you agree to GymTracker\'s ',
+                                      text: 'By creating an account, you agree to GymTracker\'s ',
                                       style: GymTypography.body(
                                         color: colors.muted,
                                         fontSize: 11.5 * s,

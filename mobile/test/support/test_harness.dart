@@ -11,6 +11,8 @@ import 'package:gymtracker/core/storage/local_workout_repository.dart';
 import 'package:gymtracker/core/storage/workout_database.dart';
 import 'package:gymtracker/core/sync/connectivity_monitor.dart';
 import 'package:gymtracker/features/auth/auth_repository.dart';
+import 'package:gymtracker/features/auth/password_reset_controller.dart';
+import 'package:gymtracker/features/auth/password_reset_cooldown_store.dart';
 import 'package:gymtracker/features/history/progress_repository.dart';
 import 'package:gymtracker/features/onboarding/data/onboarding_draft_store.dart';
 import 'package:gymtracker/features/plan/plan_repository.dart';
@@ -289,7 +291,22 @@ class FakeDevicePushGateway implements DevicePushGateway {
 }
 
 class FakeAuthRepository implements AuthRepository {
+  FakeAuthRepository({
+    this.requireEmailVerification = false,
+    this.sendVerificationError,
+    this.passwordResetError,
+    this.passwordResetCooldown = const Duration(seconds: 60),
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now;
+
+  final bool requireEmailVerification;
+  AuthFailure? sendVerificationError;
+  AuthFailure? passwordResetError;
+  Duration passwordResetCooldown;
+  final DateTime Function() _now;
   AuthUser? _currentUser;
+  int verificationEmailsSent = 0;
+  final List<String> passwordResetEmailsSent = [];
 
   @override
   AuthUser? get currentUser => _currentUser;
@@ -303,7 +320,12 @@ class FakeAuthRepository implements AuthRepository {
     required String password,
   }) async {
     return _setUser(
-      AuthUser(uid: 'test-uid', email: email.trim(), displayName: 'Ahmet'),
+      AuthUser(
+        uid: 'test-uid',
+        email: email.trim(),
+        displayName: 'Ahmet',
+        emailVerified: !requireEmailVerification,
+      ),
     );
   }
 
@@ -313,12 +335,16 @@ class FakeAuthRepository implements AuthRepository {
     required String email,
     required String password,
   }) async {
+    if (requireEmailVerification) {
+      verificationEmailsSent += 1;
+    }
     return _setUser(
       AuthUser(
         uid: 'test-uid',
         email: email.trim(),
         displayName: displayName.trim(),
         isNewUser: true,
+        emailVerified: !requireEmailVerification,
       ),
     );
   }
@@ -331,6 +357,41 @@ class FakeAuthRepository implements AuthRepository {
         email: 'google@example.com',
         displayName: 'Google Athlete',
       ),
+    );
+  }
+
+  @override
+  Future<void> sendEmailVerification() async {
+    if (_currentUser == null) {
+      throw const AuthFailure('Please sign in to verify your email.');
+    }
+    if (sendVerificationError != null) {
+      throw sendVerificationError!;
+    }
+    verificationEmailsSent += 1;
+  }
+
+  @override
+  Future<AuthUser?> reloadCurrentUser() async => _currentUser;
+
+  @override
+  Future<DateTime> sendPasswordResetEmail({required String email}) async {
+    if (passwordResetError != null) {
+      throw passwordResetError!;
+    }
+    passwordResetEmailsSent.add(email.trim());
+    return _now().add(passwordResetCooldown);
+  }
+
+  void markEmailVerified() {
+    final user = _currentUser;
+    if (user == null) return;
+    _currentUser = AuthUser(
+      uid: user.uid,
+      email: user.email,
+      displayName: user.displayName,
+      isNewUser: user.isNewUser,
+      emailVerified: true,
     );
   }
 
@@ -354,6 +415,8 @@ dynamic inMemoryWorkoutDatabaseOverride() =>
 
 Widget buildTestApp({
   AuthRepository? repository,
+  PasswordResetCooldownStore? passwordResetCooldownStore,
+  DateTime Function()? passwordResetClock,
   ProgressRepository? progressRepository,
   ProfileRepository? profileRepository,
   PlanRepository? planRepository,
@@ -366,6 +429,11 @@ Widget buildTestApp({
       authRepositoryProvider.overrideWithValue(
         repository ?? FakeAuthRepository(),
       ),
+      passwordResetCooldownStoreProvider.overrideWithValue(
+        passwordResetCooldownStore ?? PasswordResetCooldownStore.inMemory(),
+      ),
+      if (passwordResetClock != null)
+        passwordResetClockProvider.overrideWithValue(passwordResetClock),
       progressRepositoryProvider.overrideWithValue(
         progressRepository ?? FakeProgressRepository(),
       ),

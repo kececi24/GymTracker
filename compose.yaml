@@ -23,6 +23,10 @@ services:
       ConnectionStrings__GymTracker: "Host=db;Database=gymtracker;Username=gymtracker;Password=${POSTGRES_PASSWORD}"
       Database__MigrateOnStartup: "true"
       Fcm__ServiceAccountJson: "${FCM_SERVICE_ACCOUNT_JSON:-}"
+      AuthEmail__ResendApiKey: "${RESEND_API_KEY:-}"
+      AuthEmail__PasswordResetHmacKey: "${PASSWORD_RESET_HMAC_KEY:-}"
+      AuthEmail__EnforceAppCheck: "${AUTH_EMAIL_ENFORCE_APP_CHECK:-false}"
+      AuthEmail__FirebaseProjectNumber: "${FIREBASE_PROJECT_NUMBER:-}"
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:

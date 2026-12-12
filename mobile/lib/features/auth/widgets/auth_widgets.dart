@@ -131,6 +131,7 @@ class AuthField extends StatelessWidget {
     this.autocorrect = true,
     this.obscureText = false,
     this.autofillHints,
+    this.onChanged,
     this.onFieldSubmitted,
     this.validator,
     this.suffix,
@@ -149,6 +150,7 @@ class AuthField extends StatelessWidget {
   final bool autocorrect;
   final bool obscureText;
   final Iterable<String>? autofillHints;
+  final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onFieldSubmitted;
   final FormFieldValidator<String>? validator;
   final Widget? suffix;
@@ -182,6 +184,7 @@ class AuthField extends StatelessWidget {
           autocorrect: autocorrect,
           obscureText: obscureText,
           autofillHints: autofillHints,
+          onChanged: onChanged,
           onFieldSubmitted: onFieldSubmitted,
           validator: validator,
           cursorColor: colors.accent,

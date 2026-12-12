@@ -36,6 +36,10 @@ Add `GEMINI_API_KEY=your-key` to the gitignored `.env` file in the repository ro
 
 From the repository root, run `docker compose up -d` after adding or rotating the key. This applies the updated environment to the API container. Use `docker compose up --build -d` when you also need to rebuild the API after a code change. If the key is empty, the API still starts and AI Coach remains unavailable.
 
+## Flutter SDK
+
+Use Flutter **3.47.9**, the version pinned in `mobile/.fvmrc`. The locked dependencies require Flutter 3.47 or later and Dart 3.13 or later. Run `flutter --version` in your terminal to check which SDK it uses. If you manage Flutter with FVM, run `fvm flutter` from `mobile/`.
+
 ## Run the app in Chrome
 
 The Flutter client can be run in Chrome for quick UI development and debugging. From the repository root, use:
@@ -54,7 +58,7 @@ For a release web build, pass the reCAPTCHA v3 site key with `--dart-define=APP_
 
 ## Start the Android app
 
-Install Flutter **3.47.x** (the version pinned by CI), JDK 17, Android SDK Platform 36, Android Build Tools 36.0.0, and Android NDK 28.2.13676358. Start an Android emulator.
+Use the [project Flutter SDK](#flutter-sdk) with JDK 17, Android SDK Platform 36, Android Build Tools 36.0.0, and Android NDK 28.2.13676358. Start an Android emulator.
 
 ### Firebase local setup (required one-time step after pulling)
 

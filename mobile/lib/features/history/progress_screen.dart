@@ -755,9 +755,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
                               if (mounted) {
                                 setState(() {
                                   _pendingWorkouts = pending;
-                                  _historyNotice = pending.isEmpty
-                                      ? null
-                                      : 'Edit saved locally. Will sync when reconnected.';
+                                  _historyNotice = pending.isEmpty ? null : 'Edit saved locally. Will sync when reconnected.';
                                 });
                               }
                               closeDetail();

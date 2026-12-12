@@ -142,157 +142,148 @@ void main() {
     expect(await reloaded.getOrCreate(), first);
   });
 
-  test(
-    'registerReminders uses PUT /api/devices/{deviceId} with platform and token',
-    () async {
-      final adapter = _FakeHttpAdapter();
-      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:8080'))
-        ..httpClientAdapter = adapter;
-      final gateway = _FakePushGateway(tokenOnRegister: 'fcm-abc-123');
-      addTearDown(gateway.close);
+  test('registerReminders uses PUT /api/devices/{deviceId} with platform and token', () async {
+    final adapter = _FakeHttpAdapter();
+    final dio = Dio(BaseOptions(baseUrl: 'http://localhost:8080'))
+      ..httpClientAdapter = adapter;
+    final gateway = _FakePushGateway(tokenOnRegister: 'fcm-abc-123');
+    addTearDown(gateway.close);
 
-      const deviceId = '11111111-2222-4333-8444-555555555555';
-      final store = DeviceIdStore(
-        readPersisted: () async => deviceId,
-        writePersisted: (_) async {},
-      );
-      final service = DevicePushService(
-        client: dio,
-        deviceIdStore: store,
-        gateway: gateway,
-        getAuthToken: () async => 'firebase-jwt',
-        platform: 'android',
-      );
-      addTearDown(service.dispose);
+    const deviceId = '11111111-2222-4333-8444-555555555555';
+    final store = DeviceIdStore(
+      readPersisted: () async => deviceId,
+      writePersisted: (_) async {},
+    );
+    final service = DevicePushService(
+      client: dio,
+      deviceIdStore: store,
+      gateway: gateway,
+      getAuthToken: () async => 'firebase-jwt',
+      platform: 'android',
+    );
+    addTearDown(service.dispose);
 
-      final registered = await service.registerReminders();
-      expect(registered, isTrue);
-      expect(gateway.requestPermissionCalls, 1);
+    final registered = await service.registerReminders();
+    expect(registered, isTrue);
+    expect(gateway.requestPermissionCalls, 1);
 
-      final putRequests = adapter.requests
-          .where((r) => r.method == 'PUT')
-          .toList();
-      expect(putRequests, isNotEmpty);
-      expect(putRequests.first.path, '/api/devices/$deviceId');
-      expect(putRequests.first.data, {
-        'token': 'fcm-abc-123',
-        'platform': 'android',
-      });
-      expect(putRequests.first.headers['Authorization'], 'Bearer firebase-jwt');
+    final putRequests = adapter.requests
+        .where((r) => r.method == 'PUT')
+        .toList();
+    expect(putRequests, isNotEmpty);
+    expect(putRequests.first.path, '/api/devices/$deviceId');
+    expect(putRequests.first.data, {
+      'token': 'fcm-abc-123',
+      'platform': 'android',
+    });
+    expect(putRequests.first.headers['Authorization'], 'Bearer firebase-jwt');
 
-      final deniedGateway = _FakePushGateway(
-        supported: true,
-        requestedPermissionStatus: AuthorizationStatus.denied,
-      );
-      addTearDown(deniedGateway.close);
-      final deniedService = DevicePushService(
-        client: dio,
-        deviceIdStore: store,
-        gateway: deniedGateway,
-        getAuthToken: () async => 'firebase-jwt',
-        platform: 'android',
-      );
-      addTearDown(deniedService.dispose);
-      expect(await deniedService.registerReminders(), isFalse);
+    final deniedGateway = _FakePushGateway(
+      supported: true,
+      requestedPermissionStatus: AuthorizationStatus.denied,
+    );
+    addTearDown(deniedGateway.close);
+    final deniedService = DevicePushService(
+      client: dio,
+      deviceIdStore: store,
+      gateway: deniedGateway,
+      getAuthToken: () async => 'firebase-jwt',
+      platform: 'android',
+    );
+    addTearDown(deniedService.dispose);
+    expect(await deniedService.registerReminders(), isFalse);
 
-      final unsupportedGateway = _FakePushGateway(supported: false);
-      addTearDown(unsupportedGateway.close);
-      final unsupportedService = DevicePushService(
-        client: dio,
-        deviceIdStore: store,
-        gateway: unsupportedGateway,
-        getAuthToken: () async => 'firebase-jwt',
-        platform: 'android',
-      );
-      addTearDown(unsupportedService.dispose);
-      expect(await unsupportedService.registerReminders(), isFalse);
-    },
-  );
+    final unsupportedGateway = _FakePushGateway(supported: false);
+    addTearDown(unsupportedGateway.close);
+    final unsupportedService = DevicePushService(
+      client: dio,
+      deviceIdStore: store,
+      gateway: unsupportedGateway,
+      getAuthToken: () async => 'firebase-jwt',
+      platform: 'android',
+    );
+    addTearDown(unsupportedService.dispose);
+    expect(await unsupportedService.registerReminders(), isFalse);
+  });
 
-  test(
-    'syncIfAuthorized does not prompt when unauthorized and syncs rotations when authorized',
-    () async {
-      final adapter = _FakeHttpAdapter();
-      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:8080'))
-        ..httpClientAdapter = adapter;
-      final gateway = _FakePushGateway(
-        authorizationStatus: AuthorizationStatus.notDetermined,
-        tokenOnRegister: 'fcm-launch-token',
-      );
-      addTearDown(gateway.close);
+  test('syncIfAuthorized does not prompt when unauthorized and syncs rotations when authorized', () async {
+    final adapter = _FakeHttpAdapter();
+    final dio = Dio(BaseOptions(baseUrl: 'http://localhost:8080'))
+      ..httpClientAdapter = adapter;
+    final gateway = _FakePushGateway(
+      authorizationStatus: AuthorizationStatus.notDetermined,
+      tokenOnRegister: 'fcm-launch-token',
+    );
+    addTearDown(gateway.close);
 
-      const deviceId = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
-      final store = DeviceIdStore(
-        readPersisted: () async => deviceId,
-        writePersisted: (_) async {},
-      );
-      final service = DevicePushService(
-        client: dio,
-        deviceIdStore: store,
-        gateway: gateway,
-        getAuthToken: () async => 'firebase-jwt',
-        platform: 'android',
-      );
-      addTearDown(service.dispose);
+    const deviceId = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+    final store = DeviceIdStore(
+      readPersisted: () async => deviceId,
+      writePersisted: (_) async {},
+    );
+    final service = DevicePushService(
+      client: dio,
+      deviceIdStore: store,
+      gateway: gateway,
+      getAuthToken: () async => 'firebase-jwt',
+      platform: 'android',
+    );
+    addTearDown(service.dispose);
 
-      // Not yet authorized -> should neither prompt nor call PUT.
-      await service.syncIfAuthorized();
-      expect(gateway.requestPermissionCalls, 0);
-      expect(gateway.registerCalls, 0);
-      expect(adapter.requests.where((r) => r.method == 'PUT'), isEmpty);
+    // Not yet authorized -> should neither prompt nor call PUT.
+    await service.syncIfAuthorized();
+    expect(gateway.requestPermissionCalls, 0);
+    expect(gateway.registerCalls, 0);
+    expect(adapter.requests.where((r) => r.method == 'PUT'), isEmpty);
 
-      // Already authorized -> syncs on launch and on subsequent token rotations.
-      gateway.authorizationStatus = AuthorizationStatus.authorized;
-      await service.syncIfAuthorized();
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-      gateway.emitToken('fcm-rotated-token');
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+    // Already authorized -> syncs on launch and on subsequent token rotations.
+    gateway.authorizationStatus = AuthorizationStatus.authorized;
+    await service.syncIfAuthorized();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    gateway.emitToken('fcm-rotated-token');
+    await Future<void>.delayed(const Duration(milliseconds: 20));
 
-      expect(gateway.requestPermissionCalls, 0);
-      final putTokens = adapter.requests
-          .where((r) => r.method == 'PUT')
-          .map((r) => (r.data as Map<String, dynamic>)['token'])
-          .toList();
-      expect(putTokens, containsAll(['fcm-launch-token', 'fcm-rotated-token']));
-    },
-  );
+    expect(gateway.requestPermissionCalls, 0);
+    final putTokens = adapter.requests
+        .where((r) => r.method == 'PUT')
+        .map((r) => (r.data as Map<String, dynamic>)['token'])
+        .toList();
+    expect(putTokens, containsAll(['fcm-launch-token', 'fcm-rotated-token']));
+  });
 
-  test(
-    'unregisterOnSignOut calls DELETE /api/devices/{deviceId} with no body and never blocks offline',
-    () async {
-      final adapter = _FakeHttpAdapter();
-      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:8080'))
-        ..httpClientAdapter = adapter;
-      final gateway = _FakePushGateway();
-      addTearDown(gateway.close);
+  test('unregisterOnSignOut calls DELETE /api/devices/{deviceId} with no body and never blocks offline', () async {
+    final adapter = _FakeHttpAdapter();
+    final dio = Dio(BaseOptions(baseUrl: 'http://localhost:8080'))
+      ..httpClientAdapter = adapter;
+    final gateway = _FakePushGateway();
+    addTearDown(gateway.close);
 
-      const deviceId = '99999999-8888-4777-8666-555555555555';
-      final store = DeviceIdStore(
-        readPersisted: () async => deviceId,
-        writePersisted: (_) async {},
-      );
-      final service = DevicePushService(
-        client: dio,
-        deviceIdStore: store,
-        gateway: gateway,
-        getAuthToken: () async => 'firebase-jwt',
-        platform: 'android',
-      );
-      addTearDown(service.dispose);
+    const deviceId = '99999999-8888-4777-8666-555555555555';
+    final store = DeviceIdStore(
+      readPersisted: () async => deviceId,
+      writePersisted: (_) async {},
+    );
+    final service = DevicePushService(
+      client: dio,
+      deviceIdStore: store,
+      gateway: gateway,
+      getAuthToken: () async => 'firebase-jwt',
+      platform: 'android',
+    );
+    addTearDown(service.dispose);
 
-      await service.unregisterOnSignOut();
-      final deleteRequests = adapter.requests
-          .where((r) => r.method == 'DELETE')
-          .toList();
-      expect(deleteRequests, hasLength(1));
-      expect(deleteRequests.single.path, '/api/devices/$deviceId');
-      expect(deleteRequests.single.data, isNull);
-      expect(gateway.unregisterCalls, 1);
+    await service.unregisterOnSignOut();
+    final deleteRequests = adapter.requests
+        .where((r) => r.method == 'DELETE')
+        .toList();
+    expect(deleteRequests, hasLength(1));
+    expect(deleteRequests.single.path, '/api/devices/$deviceId');
+    expect(deleteRequests.single.data, isNull);
+    expect(gateway.unregisterCalls, 1);
 
-      // Offline failure must not throw or block sign-out.
-      adapter.failDelete = true;
-      await expectLater(service.unregisterOnSignOut(), completes);
-      expect(gateway.unregisterCalls, 2);
-    },
-  );
+    // Offline failure must not throw or block sign-out.
+    adapter.failDelete = true;
+    await expectLater(service.unregisterOnSignOut(), completes);
+    expect(gateway.unregisterCalls, 2);
+  });
 }

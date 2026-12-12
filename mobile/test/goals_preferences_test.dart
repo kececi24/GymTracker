@@ -398,9 +398,8 @@ void main() {
           child: MaterialApp(
             theme: buildGymTheme(Brightness.dark),
             builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(
-                context,
-              ).copyWith(textScaler: const TextScaler.linear(2.0)),
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const TextScaler.linear(2.0)),
               child: child!,
             ),
             home: const GoalsPreferencesScreen(),

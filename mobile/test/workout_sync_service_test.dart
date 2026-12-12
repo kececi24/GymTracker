@@ -140,313 +140,299 @@ class _DynamicProgressRepository extends ProgressRepository {
 }
 
 void main() {
-  test(
-    'replays queued operations in strict FIFO order automatically after reconnect',
-    () async {
-      final db = WorkoutDatabase(NativeDatabase.memory());
-      addTearDown(db.close);
-      final local = LocalWorkoutRepository(db);
-      final monitor = FakeConnectivityMonitor(initialOnline: false);
-      addTearDown(monitor.dispose);
-      final adapter = _FakeWorkoutApiAdapter();
-      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:8080'))
-        ..httpClientAdapter = adapter;
+  test('replays queued operations in strict FIFO order automatically after reconnect', () async {
+    final db = WorkoutDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final local = LocalWorkoutRepository(db);
+    final monitor = FakeConnectivityMonitor(initialOnline: false);
+    addTearDown(monitor.dispose);
+    final adapter = _FakeWorkoutApiAdapter();
+    final dio = Dio(BaseOptions(baseUrl: 'http://localhost:8080'))
+      ..httpClientAdapter = adapter;
 
-      final service = WorkoutSyncService(
-        client: dio,
-        local: local,
-        connectivityMonitor: monitor,
-        retryDelays: const [Duration(milliseconds: 10)],
-        getAuthToken: ({bool forceRefresh = false}) async => 'jwt-token',
-        getCurrentUid: () => 'user-1',
-      );
-      addTearDown(service.dispose);
-      await service.setActiveUser('user-1');
+    final service = WorkoutSyncService(
+      client: dio,
+      local: local,
+      connectivityMonitor: monitor,
+      retryDelays: const [Duration(milliseconds: 10)],
+      getAuthToken: ({bool forceRefresh = false}) async => 'jwt-token',
+      getCurrentUid: () => 'user-1',
+    );
+    addTearDown(service.dispose);
+    await service.setActiveUser('user-1');
 
-      final op1 = await local.enqueueWrite(
-        ownerUid: 'user-1',
-        method: 'POST',
-        payload: _workoutPayload(loadKg: 40),
-      );
-      final op2 = await local.enqueueWrite(
-        ownerUid: 'user-1',
-        method: 'PUT',
-        workoutId: 'existing-1',
-        payload: _workoutPayload(loadKg: 55),
-      );
-      final op3 = await local.enqueueWrite(
-        ownerUid: 'user-1',
-        method: 'POST',
-        payload: _workoutPayload(loadKg: 60),
-      );
+    final op1 = await local.enqueueWrite(
+      ownerUid: 'user-1',
+      method: 'POST',
+      payload: _workoutPayload(loadKg: 40),
+    );
+    final op2 = await local.enqueueWrite(
+      ownerUid: 'user-1',
+      method: 'PUT',
+      workoutId: 'existing-1',
+      payload: _workoutPayload(loadKg: 55),
+    );
+    final op3 = await local.enqueueWrite(
+      ownerUid: 'user-1',
+      method: 'POST',
+      payload: _workoutPayload(loadKg: 60),
+    );
 
-      final offlineResult = await service.sync(ownerUid: 'user-1');
-      expect(offlineResult.skippedOffline, isTrue);
-      expect(offlineResult.remaining, 3);
-      expect(adapter.requests, isEmpty);
-      expect(service.state.status, WorkoutSyncStatus.offline);
+    final offlineResult = await service.sync(ownerUid: 'user-1');
+    expect(offlineResult.skippedOffline, isTrue);
+    expect(offlineResult.remaining, 3);
+    expect(adapter.requests, isEmpty);
+    expect(service.state.status, WorkoutSyncStatus.offline);
 
-      final pendingWhileOffline = await local.pendingWritesFor('user-1');
-      expect(pendingWhileOffline.every((op) => op.attemptCount == 0), isTrue);
+    final pendingWhileOffline = await local.pendingWritesFor('user-1');
+    expect(pendingWhileOffline.every((op) => op.attemptCount == 0), isTrue);
 
-      final syncedFuture = service.stateStream.firstWhere(
-        (state) => state.syncedRevision > 0 && state.pendingCount == 0,
-      );
-      monitor.setOnline(true);
-      final syncedState = await syncedFuture.timeout(
-        const Duration(seconds: 2),
-      );
+    final syncedFuture = service.stateStream.firstWhere(
+      (state) => state.syncedRevision > 0 && state.pendingCount == 0,
+    );
+    monitor.setOnline(true);
+    final syncedState = await syncedFuture.timeout(const Duration(seconds: 2));
 
-      expect(syncedState.status, WorkoutSyncStatus.idle);
-      expect(syncedState.pendingCount, 0);
-      expect(adapter.requests.map((r) => r.payload['operationId']).toList(), [
-        op1,
-        op2,
-        op3,
-      ]);
-      expect(adapter.requests.map((r) => '${r.method} ${r.path}').toList(), [
-        'POST /api/workouts',
-        'PUT /api/workouts/existing-1',
-        'POST /api/workouts',
-      ]);
-      expect(await local.pendingWritesFor('user-1'), isEmpty);
-    },
-  );
+    expect(syncedState.status, WorkoutSyncStatus.idle);
+    expect(syncedState.pendingCount, 0);
+    expect(adapter.requests.map((r) => r.payload['operationId']).toList(), [
+      op1,
+      op2,
+      op3,
+    ]);
+    expect(adapter.requests.map((r) => '${r.method} ${r.path}').toList(), [
+      'POST /api/workouts',
+      'PUT /api/workouts/existing-1',
+      'POST /api/workouts',
+    ]);
+    expect(await local.pendingWritesFor('user-1'), isEmpty);
+  });
 
-  test(
-    'offline edits replay in order and the latest offline edit becomes the server copy',
-    () async {
-      final db = WorkoutDatabase(NativeDatabase.memory());
-      addTearDown(db.close);
-      final local = LocalWorkoutRepository(db);
-      final monitor = FakeConnectivityMonitor(initialOnline: false);
-      addTearDown(monitor.dispose);
-      final adapter = _FakeWorkoutApiAdapter();
-      adapter.workouts['workout-42'] = {
-        'id': 'workout-42',
-        'performedAtUtc': '2026-12-07T08:00:00Z',
-        'programVersionId': null,
-        'sets': [
-          {'exerciseId': 'barbell-back-squat', 'repetitions': 8, 'loadKg': 60},
-        ],
-      };
-      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:8080'))
-        ..httpClientAdapter = adapter;
+  test('offline edits replay in order and the latest offline edit becomes the server copy', () async {
+    final db = WorkoutDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final local = LocalWorkoutRepository(db);
+    final monitor = FakeConnectivityMonitor(initialOnline: false);
+    addTearDown(monitor.dispose);
+    final adapter = _FakeWorkoutApiAdapter();
+    adapter.workouts['workout-42'] = {
+      'id': 'workout-42',
+      'performedAtUtc': '2026-12-07T08:00:00Z',
+      'programVersionId': null,
+      'sets': [
+        {'exerciseId': 'barbell-back-squat', 'repetitions': 8, 'loadKg': 60},
+      ],
+    };
+    final dio = Dio(BaseOptions(baseUrl: 'http://localhost:8080'))
+      ..httpClientAdapter = adapter;
 
-      final service = WorkoutSyncService(
-        client: dio,
-        local: local,
-        connectivityMonitor: monitor,
-        retryDelays: const [Duration(milliseconds: 10)],
-        getAuthToken: ({bool forceRefresh = false}) async => 'jwt-token',
-        getCurrentUid: () => 'user-1',
-      );
-      addTearDown(service.dispose);
-      await service.setActiveUser('user-1');
+    final service = WorkoutSyncService(
+      client: dio,
+      local: local,
+      connectivityMonitor: monitor,
+      retryDelays: const [Duration(milliseconds: 10)],
+      getAuthToken: ({bool forceRefresh = false}) async => 'jwt-token',
+      getCurrentUid: () => 'user-1',
+    );
+    addTearDown(service.dispose);
+    await service.setActiveUser('user-1');
 
-      final repo = WorkoutRepository(
-        dio,
-        local,
-        syncService: service,
-        getUid: () => 'user-1',
-        getAuthToken: ({bool forceRefresh = false}) async => 'jwt-token',
-      );
+    final repo = WorkoutRepository(
+      dio,
+      local,
+      syncService: service,
+      getUid: () => 'user-1',
+      getAuthToken: ({bool forceRefresh = false}) async => 'jwt-token',
+    );
 
-      await repo.finish(
-        draftId: 'edit-1',
-        workoutId: 'workout-42',
-        body: _workoutPayload(loadKg: 75, reps: 10),
-      );
-      await repo.finish(
-        draftId: 'edit-2',
-        workoutId: 'workout-42',
-        body: _workoutPayload(loadKg: 82.5, reps: 12),
-      );
+    await repo.finish(
+      draftId: 'edit-1',
+      workoutId: 'workout-42',
+      body: _workoutPayload(loadKg: 75, reps: 10),
+    );
+    await repo.finish(
+      draftId: 'edit-2',
+      workoutId: 'workout-42',
+      body: _workoutPayload(loadKg: 82.5, reps: 12),
+    );
 
-      // Still offline: server retains original copy while both edits are queued.
-      expect(
-        ((adapter.workouts['workout-42']!['sets'] as List).first
-            as Map)['loadKg'],
-        60,
-      );
-      expect(await local.pendingWritesFor('user-1'), hasLength(2));
+    // Still offline: server retains original copy while both edits are queued.
+    expect(
+      ((adapter.workouts['workout-42']!['sets'] as List).first
+          as Map)['loadKg'],
+      60,
+    );
+    expect(await local.pendingWritesFor('user-1'), hasLength(2));
 
-      // Reconnect: queued edits replay in order and latest write overwrites server.
-      final syncedFuture = service.stateStream.firstWhere(
-        (state) => state.pendingCount == 0 && state.syncedRevision > 0,
-      );
-      monitor.setOnline(true);
-      await syncedFuture.timeout(const Duration(seconds: 2));
+    // Reconnect: queued edits replay in order and latest write overwrites server.
+    final syncedFuture = service.stateStream.firstWhere(
+      (state) => state.pendingCount == 0 && state.syncedRevision > 0,
+    );
+    monitor.setOnline(true);
+    await syncedFuture.timeout(const Duration(seconds: 2));
 
-      expect(adapter.requests, hasLength(2));
-      expect(
-        adapter.requests.map(
-          (r) => ((r.payload['sets'] as List).first as Map)['loadKg'],
-        ),
-        [75, 82.5],
-      );
-      final latestSet =
-          (adapter.workouts['workout-42']!['sets'] as List).first as Map;
-      expect(latestSet['loadKg'], 82.5);
-      expect(latestSet['repetitions'], 12);
-    },
-  );
+    expect(adapter.requests, hasLength(2));
+    expect(
+      adapter.requests.map(
+        (r) => ((r.payload['sets'] as List).first as Map)['loadKg'],
+      ),
+      [75, 82.5],
+    );
+    final latestSet =
+        (adapter.workouts['workout-42']!['sets'] as List).first as Map;
+    expect(latestSet['loadKg'], 82.5);
+    expect(latestSet['repetitions'], 12);
+  });
 
-  test(
-    'bounded retries stop at maxAutoRetries without overtaking later operations and recover on reconnect',
-    () async {
-      final db = WorkoutDatabase(NativeDatabase.memory());
-      addTearDown(db.close);
-      final local = LocalWorkoutRepository(db);
-      final monitor = FakeConnectivityMonitor(initialOnline: true);
-      addTearDown(monitor.dispose);
-      final adapter = _FakeWorkoutApiAdapter();
-      var serverDown = true;
-      adapter.onFetch = (options, _) async {
-        if (serverDown) {
-          return ResponseBody.fromString('{"error":"unavailable"}', 503);
-        }
-        return null;
-      };
-      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:8080'))
-        ..httpClientAdapter = adapter;
+  test('bounded retries stop at maxAutoRetries without overtaking later operations and recover on reconnect', () async {
+    final db = WorkoutDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final local = LocalWorkoutRepository(db);
+    final monitor = FakeConnectivityMonitor(initialOnline: true);
+    addTearDown(monitor.dispose);
+    final adapter = _FakeWorkoutApiAdapter();
+    var serverDown = true;
+    adapter.onFetch = (options, _) async {
+      if (serverDown) {
+        return ResponseBody.fromString('{"error":"unavailable"}', 503);
+      }
+      return null;
+    };
+    final dio = Dio(BaseOptions(baseUrl: 'http://localhost:8080'))
+      ..httpClientAdapter = adapter;
 
-      final service = WorkoutSyncService(
-        client: dio,
-        local: local,
-        connectivityMonitor: monitor,
-        maxAutoRetries: 3,
-        retryDelays: const [
-          Duration(milliseconds: 15),
-          Duration(milliseconds: 15),
-        ],
-        getAuthToken: ({bool forceRefresh = false}) async => 'jwt-token',
-        getCurrentUid: () => 'user-1',
-      );
-      addTearDown(service.dispose);
-      await service.setActiveUser('user-1');
+    final service = WorkoutSyncService(
+      client: dio,
+      local: local,
+      connectivityMonitor: monitor,
+      maxAutoRetries: 3,
+      retryDelays: const [
+        Duration(milliseconds: 15),
+        Duration(milliseconds: 15),
+      ],
+      getAuthToken: ({bool forceRefresh = false}) async => 'jwt-token',
+      getCurrentUid: () => 'user-1',
+    );
+    addTearDown(service.dispose);
+    await service.setActiveUser('user-1');
 
-      final op1 = await local.enqueueWrite(
-        ownerUid: 'user-1',
-        method: 'POST',
-        payload: _workoutPayload(loadKg: 50),
-      );
-      final op2 = await local.enqueueWrite(
-        ownerUid: 'user-1',
-        method: 'PUT',
-        workoutId: 'workout-99',
-        payload: _workoutPayload(loadKg: 65),
-      );
+    final op1 = await local.enqueueWrite(
+      ownerUid: 'user-1',
+      method: 'POST',
+      payload: _workoutPayload(loadKg: 50),
+    );
+    final op2 = await local.enqueueWrite(
+      ownerUid: 'user-1',
+      method: 'PUT',
+      workoutId: 'workout-99',
+      payload: _workoutPayload(loadKg: 65),
+    );
 
-      final exhaustedFuture = service.stateStream.firstWhere(
-        (state) => state.retryExhaustedCount == 1,
-      );
-      await service.sync(ownerUid: 'user-1');
-      await exhaustedFuture.timeout(const Duration(seconds: 2));
+    final exhaustedFuture = service.stateStream.firstWhere(
+      (state) => state.retryExhaustedCount == 1,
+    );
+    await service.sync(ownerUid: 'user-1');
+    await exhaustedFuture.timeout(const Duration(seconds: 2));
 
-      // Wait briefly to confirm no further automatic retries fire beyond cap.
-      await Future<void>.delayed(const Duration(milliseconds: 80));
+    // Wait briefly to confirm no further automatic retries fire beyond cap.
+    await Future<void>.delayed(const Duration(milliseconds: 80));
 
-      expect(adapter.requests, hasLength(3));
-      expect(
-        adapter.requests.every((r) => r.payload['operationId'] == op1),
-        isTrue,
-      );
-      expect(
-        adapter.requests.where((r) => r.payload['operationId'] == op2),
-        isEmpty,
-      );
+    expect(adapter.requests, hasLength(3));
+    expect(
+      adapter.requests.every((r) => r.payload['operationId'] == op1),
+      isTrue,
+    );
+    expect(
+      adapter.requests.where((r) => r.payload['operationId'] == op2),
+      isEmpty,
+    );
 
-      // Additional automatic sync stays bounded and sends zero requests.
-      final cappedResult = await service.sync(ownerUid: 'user-1');
-      expect(cappedResult.attempted, 0);
-      expect(cappedResult.retryExhausted, isTrue);
-      expect(adapter.requests, hasLength(3));
+    // Additional automatic sync stays bounded and sends zero requests.
+    final cappedResult = await service.sync(ownerUid: 'user-1');
+    expect(cappedResult.attempted, 0);
+    expect(cappedResult.retryExhausted, isTrue);
+    expect(adapter.requests, hasLength(3));
 
-      // Server recovers and connectivity drops then reconnects -> fresh replay.
-      serverDown = false;
-      monitor.setOnline(false);
-      await Future<void>.delayed(const Duration(milliseconds: 10));
+    // Server recovers and connectivity drops then reconnects -> fresh replay.
+    serverDown = false;
+    monitor.setOnline(false);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
 
-      final recoveredFuture = service.stateStream.firstWhere(
-        (state) => state.pendingCount == 0 && state.syncedRevision > 0,
-      );
-      monitor.setOnline(true);
-      await recoveredFuture.timeout(const Duration(seconds: 2));
+    final recoveredFuture = service.stateStream.firstWhere(
+      (state) => state.pendingCount == 0 && state.syncedRevision > 0,
+    );
+    monitor.setOnline(true);
+    await recoveredFuture.timeout(const Duration(seconds: 2));
 
-      expect(adapter.requests, hasLength(5));
-      expect(adapter.requests.sublist(3).map((r) => r.payload['operationId']), [
-        op1,
-        op2,
-      ]);
-      expect(await local.pendingWritesFor('user-1'), isEmpty);
-    },
-  );
+    expect(adapter.requests, hasLength(5));
+    expect(adapter.requests.sublist(3).map((r) => r.payload['operationId']), [
+      op1,
+      op2,
+    ]);
+    expect(await local.pendingWritesFor('user-1'), isEmpty);
+  });
 
-  test(
-    'idempotent retry after lost response sends identical operationId and creates one server record',
-    () async {
-      final db = WorkoutDatabase(NativeDatabase.memory());
-      addTearDown(db.close);
-      final local = LocalWorkoutRepository(db);
-      final monitor = FakeConnectivityMonitor(initialOnline: true);
-      addTearDown(monitor.dispose);
-      final adapter = _FakeWorkoutApiAdapter();
-      var dropFirstResponse = true;
-      adapter.onFetch = (options, _) async {
-        if (dropFirstResponse) {
-          dropFirstResponse = false;
-          // Server already committed the write before the response was lost.
-          final payload = Map<String, dynamic>.from(options.data as Map);
-          final opId = payload['operationId'] as String;
-          final record = <String, dynamic>{
-            'id': 'server-workout-1',
-            'performedAtUtc': payload['performedAtUtc'],
-            'programVersionId': payload['programVersionId'],
-            'sets': payload['sets'],
-          };
-          adapter.workouts['server-workout-1'] = record;
-          adapter.receipts[opId] = (201, record);
-          throw DioException.connectionError(
-            requestOptions: options,
-            reason: 'Connection reset before response',
-          );
-        }
-        return null;
-      };
+  test('idempotent retry after lost response sends identical operationId and creates one server record', () async {
+    final db = WorkoutDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final local = LocalWorkoutRepository(db);
+    final monitor = FakeConnectivityMonitor(initialOnline: true);
+    addTearDown(monitor.dispose);
+    final adapter = _FakeWorkoutApiAdapter();
+    var dropFirstResponse = true;
+    adapter.onFetch = (options, _) async {
+      if (dropFirstResponse) {
+        dropFirstResponse = false;
+        // Server already committed the write before the response was lost.
+        final payload = Map<String, dynamic>.from(options.data as Map);
+        final opId = payload['operationId'] as String;
+        final record = <String, dynamic>{
+          'id': 'server-workout-1',
+          'performedAtUtc': payload['performedAtUtc'],
+          'programVersionId': payload['programVersionId'],
+          'sets': payload['sets'],
+        };
+        adapter.workouts['server-workout-1'] = record;
+        adapter.receipts[opId] = (201, record);
+        throw DioException.connectionError(
+          requestOptions: options,
+          reason: 'Connection reset before response',
+        );
+      }
+      return null;
+    };
 
-      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:8080'))
-        ..httpClientAdapter = adapter;
-      final service = WorkoutSyncService(
-        client: dio,
-        local: local,
-        connectivityMonitor: monitor,
-        retryDelays: const [Duration(milliseconds: 15)],
-        getAuthToken: ({bool forceRefresh = false}) async => 'jwt-token',
-        getCurrentUid: () => 'user-1',
-      );
-      addTearDown(service.dispose);
-      await service.setActiveUser('user-1');
+    final dio = Dio(BaseOptions(baseUrl: 'http://localhost:8080'))
+      ..httpClientAdapter = adapter;
+    final service = WorkoutSyncService(
+      client: dio,
+      local: local,
+      connectivityMonitor: monitor,
+      retryDelays: const [Duration(milliseconds: 15)],
+      getAuthToken: ({bool forceRefresh = false}) async => 'jwt-token',
+      getCurrentUid: () => 'user-1',
+    );
+    addTearDown(service.dispose);
+    await service.setActiveUser('user-1');
 
-      final opId = await local.enqueueWrite(
-        ownerUid: 'user-1',
-        method: 'POST',
-        payload: _workoutPayload(loadKg: 100),
-      );
+    final opId = await local.enqueueWrite(
+      ownerUid: 'user-1',
+      method: 'POST',
+      payload: _workoutPayload(loadKg: 100),
+    );
 
-      final syncedFuture = service.stateStream.firstWhere(
-        (state) => state.pendingCount == 0 && state.syncedRevision > 0,
-      );
-      await service.sync(ownerUid: 'user-1');
-      await syncedFuture.timeout(const Duration(seconds: 2));
+    final syncedFuture = service.stateStream.firstWhere(
+      (state) => state.pendingCount == 0 && state.syncedRevision > 0,
+    );
+    await service.sync(ownerUid: 'user-1');
+    await syncedFuture.timeout(const Duration(seconds: 2));
 
-      expect(adapter.requests, hasLength(2));
-      expect(adapter.requests[0].payload['operationId'], opId);
-      expect(adapter.requests[1].payload['operationId'], opId);
-      expect(adapter.workouts, hasLength(1));
-      expect(await local.pendingWritesFor('user-1'), isEmpty);
-    },
-  );
+    expect(adapter.requests, hasLength(2));
+    expect(adapter.requests[0].payload['operationId'], opId);
+    expect(adapter.requests[1].payload['operationId'], opId);
+    expect(adapter.workouts, hasLength(1));
+    expect(await local.pendingWritesFor('user-1'), isEmpty);
+  });
 
   test(
     'permanent 4xx errors halt automatic retries until explicit manual retry',

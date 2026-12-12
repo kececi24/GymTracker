@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#080810">
+  <title>Account action · GymVia</title>
+  <script>
+    (() => {
+      try {
+        const theme = localStorage.getItem("gymvia-color-mode") === "light" ? "light" : "dark";
+        document.documentElement.dataset.theme = theme;
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", theme === "light" ? "#F3F3F7" : "#080810");
+      } catch {
+        document.documentElement.dataset.theme = "dark";
+      }
+    })();
+  </script>
+  <style>
+    :root, :root[data-theme="dark"] {
+      color-scheme: dark;
+      font-family: Arial, Helvetica, sans-serif;
+      --bg: #080810;
+      --card: #13131f;
+      --line: rgba(255, 255, 255, 0.16);
+      --brand: #ff3d00;
+      --brand-fill: #ff3d0020;
+      --brand-line: #ff3d0048;
+      --ink: #f0f0f8;
+      --copy: #b7b7ce;
+      --btn-ink: #080810;
+      --err: #ffb8aa;
+      --shadow: 0 20px 60px rgba(0, 0, 0, .27);
+    }
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --bg: #f3f3f7;
+      --card: #ffffff;
+      --line: rgba(20, 20, 36, 0.2);
+      --brand: #e63600;
+      --brand-fill: #e6360016;
+      --brand-line: #e6360040;
+      --ink: #14141c;
+      --copy: #515166;
+      --btn-ink: #080810;
+      --err: #b91c1c;
+      --shadow: 0 20px 60px rgba(20, 20, 36, .12);
+    }
+    * { box-sizing: border-box; }
+    body { min-height: 100vh; margin: 0; padding: 28px 16px; display: grid; place-items: center; background: var(--bg); color: var(--ink); transition: background .25s ease, color .25s ease; }
+    main { width: min(100%, 440px); padding: 36px 30px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); box-shadow: var(--shadow); transition: background .25s ease, border-color .25s ease, box-shadow .25s ease; }
+    .header-row { margin: 0 0 40px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { margin: 0; color: var(--brand); font-size: 25px; font-weight: 800; letter-spacing: .18em; }
+    .theme-toggle { position: relative; width: 54px; height: 30px; flex: 0 0 auto; padding: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); cursor: pointer; transition: border-color .25s ease, background .25s ease; }
+    .theme-toggle:hover { border-color: var(--brand); background: var(--brand-fill); }
+    .theme-toggle-thumb { display: block; width: 22px; height: 22px; border-radius: 50%; background: var(--brand); box-shadow: 0 2px 6px rgba(0, 0, 0, .28); translate: 0 0; transition: translate .25s ease, background .25s ease; }
+    :root[data-theme="light"] .theme-toggle { border-color: var(--brand-line); background: var(--brand-fill); }
+    :root[data-theme="light"] .theme-toggle-thumb { translate: 24px 0; }
+    h1 { margin: 0 0 12px; font-size: 27px; font-weight: 700; line-height: 1.2; color: var(--ink); }
+    p { color: var(--copy); line-height: 1.6; }
+    label { display: block; margin: 22px 0 8px; color: var(--ink); font-weight: 700; }
+    input { width: 100%; padding: 14px 15px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); font: inherit; }
+    input:focus { outline: 2px solid var(--brand); outline-offset: 2px; }
+    .action, .home { display: inline-block; width: 100%; margin-top: 24px; padding: 15px 20px; border: 0; border-radius: 10px; background: var(--brand); color: var(--btn-ink); font: inherit; font-weight: 800; text-align: center; text-decoration: none; cursor: pointer; }
+    .action:disabled { opacity: .6; cursor: wait; }
+    .message { min-height: 24px; margin-top: 18px; }
+    .error { color: var(--err); }
+    .small { font-size: 13px; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="header-row">
+      <div class="brand">GYMVIA</div>
+      <button id="theme-toggle" class="theme-toggle" type="button" role="switch" aria-checked="false" aria-label="Switch color theme" title="Switch color theme">
+        <span class="theme-toggle-thumb" aria-hidden="true"></span>
+      </button>
+    </div>
+    <h1 id="title">Checking your link…</h1>
+    <p id="description">Please wait a moment.</p>
+    <button id="verify" class="action" type="button" hidden>Verify my email</button>
+    <form id="reset" hidden>
+      <label for="password">New password</label>
+      <input id="password" type="password" autocomplete="new-password" minlength="6" required>
+      <label for="confirm">Confirm new password</label>
+      <input id="confirm" type="password" autocomplete="new-password" minlength="6" required>
+      <button id="submit" class="action" type="submit">Save new password</button>
+    </form>
+    <p id="message" class="message" role="status" aria-live="polite"></p>
+    <a id="home" class="home" href="https://gymvia.app" hidden>Back to GymVia</a>
+    <p class="small">If the link has expired, request a new email from the GymVia app.</p>
+  </main>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
+    import { getAuth, checkActionCode, applyActionCode, verifyPasswordResetCode, confirmPasswordReset } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
+
+    const themeToggle = document.getElementById("theme-toggle");
+    function syncToggle() {
+      const isLight = document.documentElement.dataset.theme === "light";
+      themeToggle.setAttribute("aria-checked", String(isLight));
+      const label = `Switch to ${isLight ? "dark" : "light"} mode`;
+      themeToggle.setAttribute("aria-label", label);
+      themeToggle.setAttribute("title", label);
+    }
+    syncToggle();
+    themeToggle.addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+      document.documentElement.dataset.theme = next;
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", next === "light" ? "#F3F3F7" : "#080810");
+      try { localStorage.setItem("gymvia-color-mode", next); } catch {}
+      syncToggle();
+    });
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBtphFNbvbgJFLEe5KwhxPKMmUw-DVftxU",
+      authDomain: "gymtracker-dd0d6.firebaseapp.com",
+      projectId: "gymtracker-dd0d6",
+      appId: "1:671038346556:web:1c2cfd2ce61321859d3a39",
+      messagingSenderId: "671038346556"
+    };
+    const auth = getAuth(initializeApp(firebaseConfig));
+    const params = new URLSearchParams(location.search);
+    const mode = params.get("mode");
+    const code = params.get("oobCode");
+    // Keep the one-time code out of browser history and referrer headers.
+    history.replaceState(null, "", location.pathname);
+
+    const title = document.getElementById("title");
+    const description = document.getElementById("description");
+    const message = document.getElementById("message");
+    const verify = document.getElementById("verify");
+    const reset = document.getElementById("reset");
+    const home = document.getElementById("home");
+    const submit = document.getElementById("submit");
+    const password = document.getElementById("password");
+    const confirm = document.getElementById("confirm");
+
+    function invalidLink() {
+      title.textContent = "This link is invalid or expired";
+      description.textContent = "Please request a new email in the GymVia app.";
+      verify.hidden = true;
+      reset.hidden = true;
+      home.hidden = false;
+    }
+
+    function success(heading, detail) {
+      title.textContent = heading;
+      description.textContent = detail;
+      message.textContent = "";
+      verify.hidden = true;
+      reset.hidden = true;
+      home.hidden = false;
+    }
+
+    async function start() {
+      if (!code || (mode !== "verifyEmail" && mode !== "resetPassword")) {
+        invalidLink();
+        return;
+      }
+      try {
+        if (mode === "verifyEmail") {
+          await checkActionCode(auth, code);
+          title.textContent = "Verify your email";
+          description.textContent = "Confirm to finish setting up your GymVia account.";
+          verify.hidden = false;
+          verify.addEventListener("click", async () => {
+            verify.disabled = true;
+            message.textContent = "Verifying…";
+            try {
+              await applyActionCode(auth, code);
+              success("Email verified", "You can return to the GymVia app. It will detect your verified account shortly.");
+            } catch {
+              invalidLink();
+            }
+          }, { once: true });
+        } else {
+          await verifyPasswordResetCode(auth, code);
+          title.textContent = "Reset your password";
+          description.textContent = "Choose a new password for your GymVia account.";
+          reset.hidden = false;
+          reset.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            message.classList.remove("error");
+            if (password.value !== confirm.value) {
+              message.textContent = "The passwords do not match.";
+              message.classList.add("error");
+              return;
+            }
+            submit.disabled = true;
+            message.textContent = "Saving…";
+            try {
+              await confirmPasswordReset(auth, code, password.value);
+              password.value = "";
+              confirm.value = "";
+              success("Password changed", "You can now sign in to the GymVia app with your new password.");
+            } catch (error) {
+              if (error?.code === "auth/weak-password") {
+                message.textContent = "Choose a stronger password and try again.";
+                message.classList.add("error");
+                submit.disabled = false;
+              } else {
+                invalidLink();
+              }
+            }
+          });
+        }
+      } catch {
+        invalidLink();
+      }
+    }
+    start();
+  </script>
+</body>
+</html>

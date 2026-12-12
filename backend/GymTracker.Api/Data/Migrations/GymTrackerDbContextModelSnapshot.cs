@@ -22,6 +22,39 @@ namespace GymTracker.Api.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("GymTracker.Api.Data.AuthEmailRateLimit", b =>
+                {
+                    b.Property<string>("LimitKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("limit_key");
+
+                    b.Property<DateTimeOffset>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at_utc");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("RequestMsJson")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("request_ms_json");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("LimitKey");
+
+                    b.HasIndex("ExpiresAtUtc");
+
+                    b.ToTable("auth_email_rate_limits", (string)null);
+                });
+
             modelBuilder.Entity("GymTracker.Api.Data.CoachConversation", b =>
                 {
                     b.Property<Guid>("Id")
