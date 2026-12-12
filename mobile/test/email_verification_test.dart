@@ -217,37 +217,72 @@ void main() {
     expect(find.byKey(const ValueKey('app-shell')), findsOneWidget);
   });
 
-  testWidgets('forgot password sends a password reset email from sign-in', (
-    tester,
-  ) async {
-    final authRepository = FakeAuthRepository();
+  testWidgets(
+    'forgot password navigates to ForgotPasswordScreen -> EmailSentScreen with cooldown and resend',
+    (tester) async {
+      var now = DateTime(2026, 12, 11, 12, 0, 0);
+      final authRepository = FakeAuthRepository(
+        passwordResetCooldown: const Duration(seconds: 2),
+        now: () => now,
+      );
 
-    await tester.pumpWidget(buildTestApp(repository: authRepository));
-    await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpWidget(
+        buildTestApp(repository: authRepository, passwordResetClock: () => now),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.byKey(const ValueKey('entry-sign-in')));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('entry-sign-in')));
+      await tester.pumpAndSettle();
 
-    await tester.enterText(
-      find.byKey(const ValueKey('auth-email')),
-      'efe@example.com',
-    );
+      await tester.enterText(
+        find.byKey(const ValueKey('auth-email')),
+        'efe@example.com',
+      );
 
-    final forgotButton = find.byKey(const ValueKey('auth-forgot-password'));
-    await tester.ensureVisible(forgotButton);
-    await tester.tap(forgotButton);
-    await tester.pumpAndSettle();
+      final forgotButton = find.byKey(const ValueKey('auth-forgot-password'));
+      await tester.ensureVisible(forgotButton);
+      await tester.tap(forgotButton);
+      await tester.pumpAndSettle();
 
-    expect(find.text('RESET PASSWORD'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('forgot-password-submit')));
-    await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('forgot-password-screen')),
+        findsOneWidget,
+      );
+      expect(find.text('Reset your password'), findsOneWidget);
 
-    expect(authRepository.passwordResetEmailsSent, ['efe@example.com']);
-    expect(
-      find.byKey(const ValueKey('forgot-password-feedback')),
-      findsOneWidget,
-    );
-  });
+      await tester.tap(find.byKey(const ValueKey('forgot-password-submit')));
+      await tester.pumpAndSettle();
+
+      expect(authRepository.passwordResetEmailsSent, ['efe@example.com']);
+      expect(find.byKey(const ValueKey('email-sent-screen')), findsOneWidget);
+      expect(find.text('Check your email'), findsOneWidget);
+      expect(find.textContaining('e**@example.com'), findsOneWidget);
+
+      // Cooldown disables immediate resend.
+      final resendButton = find.byKey(const ValueKey('email-sent-resend'));
+      await tester.ensureVisible(resendButton);
+      await tester.tap(resendButton);
+      await tester.pump();
+      expect(authRepository.passwordResetEmailsSent, hasLength(1));
+
+      // Advance clock past the 2-second cooldown and resend from EmailSentScreen.
+      now = now.add(const Duration(seconds: 3));
+      await tester.pump(const Duration(seconds: 3));
+      await tester.tap(resendButton);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(authRepository.passwordResetEmailsSent, [
+        'efe@example.com',
+        'efe@example.com',
+      ]);
+      expect(find.text('Reset link sent again'), findsOneWidget);
+
+      // Drain the 3-second resent banner timer cleanly before test teardown.
+      now = now.add(const Duration(seconds: 4));
+      await tester.pump(const Duration(seconds: 4));
+    },
+  );
 
   testWidgets('forgot password surfaces errors when sending reset fails', (
     tester,
@@ -274,10 +309,17 @@ void main() {
     await tester.tap(forgotButton);
     await tester.pumpAndSettle();
 
+    expect(
+      find.byKey(const ValueKey('forgot-password-screen')),
+      findsOneWidget,
+    );
+
     await tester.tap(find.byKey(const ValueKey('forgot-password-submit')));
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const ValueKey('forgot-password-error')), findsOneWidget);
     expect(find.text('Check your connection and try again.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('email-sent-screen')), findsNothing);
     expect(authRepository.passwordResetEmailsSent, isEmpty);
   });
 }

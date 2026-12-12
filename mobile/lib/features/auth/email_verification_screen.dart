@@ -18,6 +18,8 @@ class EmailVerificationScreen extends ConsumerStatefulWidget {
       _EmailVerificationScreenState();
 }
 
+enum _StatusTone { success, warning, error }
+
 class _EmailVerificationScreenState
     extends ConsumerState<EmailVerificationScreen>
     with WidgetsBindingObserver {
@@ -26,7 +28,7 @@ class _EmailVerificationScreenState
   bool _resending = false;
   bool _signingOut = false;
   String? _statusMessage;
-  bool _isError = false;
+  _StatusTone _statusTone = _StatusTone.success;
 
   @override
   void initState() {
@@ -61,7 +63,7 @@ class _EmailVerificationScreenState
       setState(() {
         _checking = true;
         _statusMessage = null;
-        _isError = false;
+        _statusTone = _StatusTone.success;
       });
     } else {
       _checking = true;
@@ -77,21 +79,21 @@ class _EmailVerificationScreenState
       if (!verified && manual) {
         setState(() {
           _statusMessage = 'Your email is not verified yet. Open the link in your inbox and try again.';
-          _isError = false;
+          _statusTone = _StatusTone.warning;
         });
       }
     } on AuthFailure catch (error) {
       if (mounted && manual) {
         setState(() {
           _statusMessage = error.message;
-          _isError = true;
+          _statusTone = _StatusTone.error;
         });
       }
     } catch (_) {
       if (mounted && manual) {
         setState(() {
           _statusMessage = 'Could not check verification status. Try again.';
-          _isError = true;
+          _statusTone = _StatusTone.error;
         });
       }
     } finally {
@@ -112,7 +114,7 @@ class _EmailVerificationScreenState
     setState(() {
       _resending = true;
       _statusMessage = null;
-      _isError = false;
+      _statusTone = _StatusTone.success;
     });
 
     try {
@@ -123,7 +125,7 @@ class _EmailVerificationScreenState
       setState(() {
         _statusMessage =
             'Verification email sent. Check your inbox and spam folder.';
-        _isError = false;
+        _statusTone = _StatusTone.success;
       });
     } on AuthFailure catch (error) {
       if (!mounted) {
@@ -131,7 +133,7 @@ class _EmailVerificationScreenState
       }
       setState(() {
         _statusMessage = error.message;
-        _isError = true;
+        _statusTone = _StatusTone.error;
       });
     } catch (_) {
       if (!mounted) {
@@ -139,7 +141,7 @@ class _EmailVerificationScreenState
       }
       setState(() {
         _statusMessage = 'Could not send verification email. Try again later.';
-        _isError = true;
+        _statusTone = _StatusTone.error;
       });
     } finally {
       if (mounted) {
@@ -155,7 +157,7 @@ class _EmailVerificationScreenState
     setState(() {
       _signingOut = true;
       _statusMessage = null;
-      _isError = false;
+      _statusTone = _StatusTone.success;
     });
     await ref.read(authControllerProvider.notifier).signOut();
     if (mounted) {
@@ -235,52 +237,59 @@ class _EmailVerificationScreenState
                         ),
                         if (_statusMessage != null) ...[
                           SizedBox(height: 18 * s),
-                          Container(
-                            key: const ValueKey('verify-status-message'),
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 14 * s,
-                              vertical: 12 * s,
-                            ),
-                            decoration: BoxDecoration(
-                              color:
-                                  (_isError ? colorScheme.error : colors.green)
-                                      .withValues(alpha: .1),
-                              borderRadius: BorderRadius.circular(14 * s),
-                              border: Border.all(
-                                color:
-                                    (_isError
-                                            ? colorScheme.error
-                                            : colors.green)
-                                        .withValues(alpha: .35),
-                              ),
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Icon(
-                                  _isError
-                                      ? Icons.error_outline
-                                      : Icons.mark_email_read_outlined,
-                                  size: 18 * s,
-                                  color: _isError
-                                      ? colorScheme.error
-                                      : colors.green,
+                          Builder(
+                            builder: (context) {
+                              final toneColor = switch (_statusTone) {
+                                _StatusTone.success => colors.green,
+                                _StatusTone.warning => colors.amber,
+                                _StatusTone.error => colorScheme.error,
+                              };
+                              final toneIcon = switch (_statusTone) {
+                                _StatusTone.success =>
+                                  Icons.mark_email_read_outlined,
+                                _StatusTone.warning =>
+                                  Icons.mark_email_unread_outlined,
+                                _StatusTone.error => Icons.error_outline,
+                              };
+                              return Container(
+                                key: const ValueKey('verify-status-message'),
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 14 * s,
+                                  vertical: 12 * s,
                                 ),
-                                SizedBox(width: 8 * s),
-                                Expanded(
-                                  child: Text(
-                                    _statusMessage!,
-                                    style: GymTypography.body(
-                                      color: _isError
-                                          ? colorScheme.error
-                                          : colors.text,
-                                      fontSize: 12.5 * s,
-                                      height: 1.4,
-                                    ),
+                                decoration: BoxDecoration(
+                                  color: toneColor.withValues(alpha: .1),
+                                  borderRadius: BorderRadius.circular(14 * s),
+                                  border: Border.all(
+                                    color: toneColor.withValues(alpha: .35),
                                   ),
                                 ),
-                              ],
-                            ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Icon(
+                                      toneIcon,
+                                      size: 18 * s,
+                                      color: toneColor,
+                                    ),
+                                    SizedBox(width: 8 * s),
+                                    Expanded(
+                                      child: Text(
+                                        _statusMessage!,
+                                        style: GymTypography.body(
+                                          color:
+                                              _statusTone == _StatusTone.error
+                                              ? colorScheme.error
+                                              : colors.text,
+                                          fontSize: 12.5 * s,
+                                          height: 1.4,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
                           ),
                         ],
                         SizedBox(height: 24 * s),
