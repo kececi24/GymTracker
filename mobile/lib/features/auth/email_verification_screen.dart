@@ -76,8 +76,7 @@ class _EmailVerificationScreenState
       }
       if (!verified && manual) {
         setState(() {
-          _statusMessage =
-              'Your email is not verified yet. Open the link in your inbox and try again.';
+          _statusMessage = 'Your email is not verified yet. Open the link in your inbox and try again.';
           _isError = false;
         });
       }
