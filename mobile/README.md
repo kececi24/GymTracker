@@ -2,6 +2,17 @@
 
 Flutter client for GymTracker.
 
+## Browser database assets
+
+Flutter serves `web/drift_worker.js` and `web/sqlite3.wasm` from the app's own
+origin so the browser can open the local workout database. Keep both files
+in sync with the Drift version in `pubspec.lock` when updating the package.
+The current pair is based on the
+[Drift 2.35.4 release](https://github.com/simolus3/drift/releases/tag/drift-2.35.4).
+GymTracker patches the worker's Firefox and Safari stack-trace matcher to
+avoid exponential backtracking. The matcher uses a single optional
+parenthesized span because that span can also contain parentheses.
+
 ## Firebase configuration (required locally)
 
 `android/app/google-services.json` and `lib/firebase_options.dart` are gitignored and intentionally not tracked in Git so live Firebase API keys are never committed.
