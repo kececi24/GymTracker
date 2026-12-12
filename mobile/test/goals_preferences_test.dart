@@ -81,6 +81,9 @@ class FakeGoalsPreferencesRepository extends GoalsPreferencesRepository {
   final List<Map<String, Object?>> preferenceUpdates = [];
   final List<String?> reviewedStories = [];
   int acknowledgedStoryCount = 0;
+  String goalSuggestion = 'Complete 15 consecutive push-ups';
+  bool failGoalSuggestion = false;
+  int goalSuggestionRequests = 0;
 
   @override
   Future<UserPreferences> loadPreferences() async {
@@ -136,6 +139,15 @@ class FakeGoalsPreferencesRepository extends GoalsPreferencesRepository {
   @override
   Future<void> deleteGoal(String goalId) async {
     goals.removeWhere((g) => g.id == goalId);
+  }
+
+  @override
+  Future<String> suggestGoal({CancelToken? cancelToken}) async {
+    goalSuggestionRequests++;
+    if (failGoalSuggestion) {
+      throw StateError('AI unavailable');
+    }
+    return goalSuggestion;
   }
 
   @override
@@ -431,6 +443,103 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'AI goal suggestion is editable and saved only after explicit confirmation',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final fakeRepo = FakeGoalsPreferencesRepository();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            goalsPreferencesRepositoryProvider.overrideWithValue(fakeRepo),
+          ],
+          child: MaterialApp(
+            theme: buildGymTheme(Brightness.dark),
+            home: const GoalsPreferencesScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('suggest-goal-button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('AI GOAL SUGGESTION'), findsOneWidget);
+      final proposalInput = find.byKey(const Key('ai-request-input'));
+      expect(proposalInput, findsOneWidget);
+      expect(find.text(fakeRepo.goalSuggestion), findsOneWidget);
+
+      await tester.enterText(proposalInput, 'Run 5 km without stopping');
+      await tester.tap(find.byKey(const Key('ai-request-accept')));
+      await tester.pumpAndSettle();
+
+      // The proposal is not persisted by the AI request itself.
+      expect(fakeRepo.goals, isEmpty);
+      expect(find.text('REVIEW AI GOAL SUGGESTION'), findsOneWidget);
+      final goalInput = find.byKey(const ValueKey('goal-title-input'));
+      expect(goalInput, findsOneWidget);
+      expect(find.text('Run 5 km without stopping'), findsOneWidget);
+
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('goal-save-button')),
+      );
+      await tester.tap(find.byKey(const ValueKey('goal-save-button')));
+      await tester.pumpAndSettle();
+
+      expect(fakeRepo.goalSuggestionRequests, 1);
+      expect(fakeRepo.goals, hasLength(1));
+      expect(fakeRepo.goals.single.title, 'Run 5 km without stopping');
+      expect(find.text('Run 5 km without stopping'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('AI goal failure keeps the manual goal workflow available', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final fakeRepo = FakeGoalsPreferencesRepository()
+      ..failGoalSuggestion = true;
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          goalsPreferencesRepositoryProvider.overrideWithValue(fakeRepo),
+        ],
+        child: MaterialApp(
+          theme: buildGymTheme(Brightness.dark),
+          home: const GoalsPreferencesScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('suggest-goal-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('ai-request-error')), findsOneWidget);
+    expect(
+      find.text('You can still add or edit a manual goal.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('ai-request-close')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('add-goal-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('ADD MANUAL GOAL'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'onboarding caches progress per user and resumes from saved step after restart',

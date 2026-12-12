@@ -347,19 +347,25 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
       padding: const EdgeInsets.fromLTRB(18, 25, 18, 12),
       child: Row(
         children: [
-          InkWell(
-            key: const Key('chat-back'),
-            onTap: () => Navigator.of(context).pop(),
-            customBorder: const CircleBorder(),
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: colors.card,
-                border: Border.all(color: colors.text.withValues(alpha: .12)),
+          Semantics(
+            button: true,
+            container: true,
+            excludeSemantics: true,
+            label: 'Back to workout',
+            child: InkWell(
+              key: const Key('chat-back'),
+              onTap: () => Navigator.of(context).pop(),
+              customBorder: const CircleBorder(),
+              child: Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: colors.card,
+                  border: Border.all(color: colors.text.withValues(alpha: .12)),
+                ),
+                child: Icon(Icons.chevron_left, size: 23, color: colors.text),
               ),
-              child: Icon(Icons.chevron_left, size: 23, color: colors.text),
             ),
           ),
           Expanded(
@@ -373,7 +379,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
               ),
             ),
           ),
-          const SizedBox(width: 44),
+          const SizedBox(width: 48),
         ],
       ),
     );
@@ -472,7 +478,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
       onTap: _available && !_sending ? () => _send(prompt) : null,
       borderRadius: BorderRadius.circular(99),
       child: Container(
-        height: 46,
+        height: 48,
         padding: const EdgeInsets.symmetric(horizontal: 17),
         decoration: BoxDecoration(
           color: colors.card,
@@ -639,7 +645,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
                 style: GymTypography.body(
                   fontSize: 12,
                   height: 1.55,
-                  color: isUser ? Colors.white : colors.text,
+                  color: isUser ? colors.onAccent : colors.text,
                 ),
               ),
             ],
@@ -787,7 +793,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
                   icon: const Icon(Icons.send_outlined, size: 18),
                   style: IconButton.styleFrom(
                     backgroundColor: colors.accent,
-                    foregroundColor: Colors.white,
+                    foregroundColor: colors.onAccent,
                   ),
                 ),
               ],

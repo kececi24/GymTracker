@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme/gym_theme.dart';
@@ -119,7 +121,10 @@ class WorkoutMoveCard extends StatelessWidget {
           ),
           Divider(height: 1, color: colors.track),
           SizedBox(
-            height: 105,
+            height:
+                105 +
+                math.max(0.0, MediaQuery.textScalerOf(context).scale(1) - 1) *
+                    150,
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.fromLTRB(13, 13, 13, 14),
@@ -409,7 +414,7 @@ class _EditorActionButton extends StatelessWidget {
             fontSize: filled ? 13 : 11,
             fontWeight: FontWeight.w700,
             letterSpacing: 1,
-            color: filled ? Colors.white : colors.accent,
+            color: filled ? colors.onAccent : colors.accent,
           ),
         ),
       ),
@@ -501,7 +506,7 @@ class _SetChip extends StatelessWidget {
     final colors = context.gym;
     final completed = set.completed;
     final foreground = completed
-        ? Colors.white
+        ? colors.onAccent
         : active
         ? colors.accent
         : colors.text;
@@ -562,7 +567,7 @@ class _SetChip extends StatelessWidget {
               '×${set.reps}',
               style: GymTypography.display(
                 fontSize: 10,
-                color: completed ? Colors.white : colors.muted,
+                color: completed ? colors.onAccent : colors.muted,
               ),
             ),
           ],

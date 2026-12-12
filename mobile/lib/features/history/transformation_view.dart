@@ -243,7 +243,7 @@ class _TransformationViewState extends State<TransformationView> {
         ),
         const SizedBox(height: 17),
         SizedBox(
-          height: 44,
+          height: 48,
           child: ListView(
             scrollDirection: Axis.horizontal,
             children: [
@@ -267,7 +267,7 @@ class _TransformationViewState extends State<TransformationView> {
           children: [
             Expanded(
               child: Container(
-                height: 40,
+                height: 48,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 decoration: BoxDecoration(
                   color: c.card,
@@ -448,10 +448,10 @@ class _TransformationViewState extends State<TransformationView> {
                     ),
                     child: Text(
                       _compare ? '−' : '→',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                        color: c.onAccent,
                       ),
                     ),
                   ),
@@ -570,12 +570,12 @@ class _TransformationViewState extends State<TransformationView> {
           Padding(
             padding: const EdgeInsets.only(top: 9),
             child: SizedBox(
-              height: 42,
+              height: 48,
               child: FilledButton(
                 onPressed: _exportCollage,
                 style: FilledButton.styleFrom(
                   backgroundColor: c.accent,
-                  foregroundColor: Colors.white,
+                  foregroundColor: c.onAccent,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(11),
                   ),
@@ -628,7 +628,7 @@ class _TransformationViewState extends State<TransformationView> {
       onTap: onTap,
       borderRadius: BorderRadius.circular(11),
       child: Container(
-        height: 40,
+        height: 48,
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
@@ -641,7 +641,7 @@ class _TransformationViewState extends State<TransformationView> {
             fontSize: 10,
             fontWeight: FontWeight.w600,
             letterSpacing: .4,
-            color: active ? Colors.white : c.muted,
+            color: active ? c.onAccent : c.muted,
           ),
         ),
       ),
@@ -654,7 +654,7 @@ class _TransformationViewState extends State<TransformationView> {
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
       child: Container(
-        height: 34,
+        height: 48,
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
@@ -666,7 +666,7 @@ class _TransformationViewState extends State<TransformationView> {
           style: GymTypography.display(
             fontSize: 9,
             fontWeight: FontWeight.w600,
-            color: active ? Colors.white : c.muted,
+            color: active ? c.onAccent : c.muted,
           ),
         ),
       ),
@@ -811,8 +811,8 @@ class _TransformationViewState extends State<TransformationView> {
               onTap: () => setState(() => _editor = index),
               borderRadius: BorderRadius.circular(30),
               child: Container(
-                width: 38,
-                height: 38,
+                width: 48,
+                height: 48,
                 decoration: BoxDecoration(
                   color: const Color(0xDB080810),
                   shape: BoxShape.circle,
@@ -1032,7 +1032,7 @@ class _TransformationViewState extends State<TransformationView> {
           const SizedBox(height: 5),
           SizedBox(
             width: double.infinity,
-            height: 40,
+            height: 48,
             child: OutlinedButton.icon(
               onPressed: () => _pickImage(index),
               icon: Icon(
@@ -1133,7 +1133,7 @@ class _TransformationViewState extends State<TransformationView> {
   Widget _numberInput(int index, String field, double value, double max) {
     final c = context.gym;
     return SizedBox(
-      height: 40,
+      height: 48,
       child: TextFormField(
         key: ValueKey('$_activePose-$index-$field'),
         initialValue: value == 0 ? '' : _number(value),

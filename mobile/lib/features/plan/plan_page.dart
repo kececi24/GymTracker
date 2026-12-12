@@ -354,19 +354,19 @@ class PlanPageState extends ConsumerState<PlanPage> {
               if (_calendar) ...[
                 _calendarCard(),
               ] else
-                SizedBox(
-                  height: 91,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: 7,
-                    separatorBuilder: (_, _) => const SizedBox(width: 8),
-                    itemBuilder: (context, i) {
-                      final monday = _selected.subtract(
-                        Duration(days: _selected.weekday - 1),
-                      );
-                      return _day(monday.add(Duration(days: i)));
-                    },
-                  ),
+                Row(
+                  children: [
+                    for (var i = 0; i < 7; i++) ...[
+                      if (i > 0) const SizedBox(width: 8),
+                      Expanded(
+                        child: _day(
+                          _selected
+                              .subtract(Duration(days: _selected.weekday - 1))
+                              .add(Duration(days: i)),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               if (!_calendar) ...[
                 const SizedBox(height: 18),
@@ -492,7 +492,6 @@ class PlanPageState extends ConsumerState<PlanPage> {
       onTap: () => setState(() => _selected = date),
       borderRadius: BorderRadius.circular(14),
       child: Container(
-        width: compact ? null : 52,
         margin: EdgeInsets.only(
           top: selected ? 0 : 2,
           bottom: selected ? 4 : 2,
@@ -517,7 +516,7 @@ class PlanPageState extends ConsumerState<PlanPage> {
                 style: planBody(
                   context,
                   9,
-                  color: selected ? Colors.white : colors.muted,
+                  color: selected ? colors.onAccent : colors.muted,
                   weight: FontWeight.w500,
                 ),
               ),
@@ -527,7 +526,7 @@ class PlanPageState extends ConsumerState<PlanPage> {
               style: planDisplay(
                 context,
                 compact ? 15 : 18,
-                color: selected ? Colors.white : colors.text,
+                color: selected ? colors.onAccent : colors.text,
               ),
             ),
             if (!compact) const SizedBox(height: 6),
@@ -550,7 +549,7 @@ class PlanPageState extends ConsumerState<PlanPage> {
                 style: planBody(
                   context,
                   9,
-                  color: selected ? Colors.white : colors.muted,
+                  color: selected ? colors.onAccent : colors.muted,
                   weight: FontWeight.w500,
                 ),
               ),
@@ -594,7 +593,6 @@ class PlanPageState extends ConsumerState<PlanPage> {
                 },
                 key: const Key('calendar-previous-month'),
                 tooltip: 'Previous month',
-                size: 38,
               ),
               Expanded(
                 child: Center(
@@ -613,7 +611,6 @@ class PlanPageState extends ConsumerState<PlanPage> {
                 },
                 key: const Key('calendar-next-month'),
                 tooltip: 'Next month',
-                size: 38,
               ),
             ],
           ),
@@ -626,7 +623,7 @@ class PlanPageState extends ConsumerState<PlanPage> {
               crossAxisCount: 7,
               mainAxisSpacing: 4,
               crossAxisSpacing: 4,
-              mainAxisExtent: 38,
+              mainAxisExtent: 48,
             ),
             itemBuilder: (context, index) {
               if (index < 7) {
@@ -698,13 +695,21 @@ class PlanPageState extends ConsumerState<PlanPage> {
                   _selected = DateUtils.dateOnly(DateTime.now());
                   _reload();
                 },
-                child: Text(
-                  'Today',
-                  style: planBody(
-                    context,
-                    9,
-                    color: colors.accent,
-                    weight: FontWeight.w600,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
+                  child: Center(
+                    child: Text(
+                      'Today',
+                      style: planBody(
+                        context,
+                        9,
+                        color: colors.accent,
+                        weight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -908,8 +913,11 @@ class PlanPageState extends ConsumerState<PlanPage> {
                         onTap: () => _startWorkout(focus),
                         borderRadius: BorderRadius.circular(30),
                         child: Container(
-                          height: 41,
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          constraints: const BoxConstraints(minHeight: 48),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
                           decoration: BoxDecoration(
                             color: colors.accent,
                             borderRadius: BorderRadius.circular(30),
@@ -917,20 +925,22 @@ class PlanPageState extends ConsumerState<PlanPage> {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                'START WORKOUT',
-                                style: planDisplay(
-                                  context,
-                                  10,
-                                  color: Colors.white,
-                                  weight: FontWeight.w700,
+                              Flexible(
+                                child: Text(
+                                  'START WORKOUT',
+                                  style: planDisplay(
+                                    context,
+                                    10,
+                                    color: colors.onAccent,
+                                    weight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 7),
-                              const Icon(
+                              Icon(
                                 Icons.arrow_forward,
                                 size: 16,
-                                color: Colors.white,
+                                color: colors.onAccent,
                               ),
                             ],
                           ),
@@ -1108,11 +1118,7 @@ class PlanPageState extends ConsumerState<PlanPage> {
               color: colors.accent,
               borderRadius: BorderRadius.circular(13),
             ),
-            child: const Icon(
-              Icons.format_quote,
-              size: 20,
-              color: Colors.white,
-            ),
+            child: Icon(Icons.format_quote, size: 20, color: colors.onAccent),
           ),
           const SizedBox(width: 13),
           Expanded(
@@ -1273,8 +1279,8 @@ class PlanPageState extends ConsumerState<PlanPage> {
         onTap: () => _edit(),
         borderRadius: BorderRadius.circular(30),
         child: Container(
-          height: 41,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
             color: colors.accent,
             borderRadius: BorderRadius.circular(30),
@@ -1282,15 +1288,17 @@ class PlanPageState extends ConsumerState<PlanPage> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.add, size: 16, color: Colors.white),
+              Icon(Icons.add, size: 16, color: colors.onAccent),
               const SizedBox(width: 7),
-              Text(
-                'SCHEDULE WORKOUT',
-                style: planDisplay(
-                  context,
-                  10,
-                  color: Colors.white,
-                  weight: FontWeight.w700,
+              Flexible(
+                child: Text(
+                  'SCHEDULE WORKOUT',
+                  style: planDisplay(
+                    context,
+                    10,
+                    color: colors.onAccent,
+                    weight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
@@ -1431,7 +1439,7 @@ class PlanPageState extends ConsumerState<PlanPage> {
                         style: planBody(
                           context,
                           9,
-                          color: Colors.white,
+                          color: colors.onAccent,
                           weight: FontWeight.w600,
                         ),
                       ),

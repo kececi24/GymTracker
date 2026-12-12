@@ -11,6 +11,17 @@ import 'support/test_harness.dart';
 class LoadedProgressRepository extends ProgressRepository {
   LoadedProgressRepository() : super(Dio());
   final requestedPeriods = <int>[];
+  String insightText =
+      'Session frequency is stable and resistance volume increased.';
+  bool failInsight = false;
+  int insightRequests = 0;
+
+  @override
+  Future<String> insight({CancelToken? cancelToken}) async {
+    insightRequests++;
+    if (failInsight) throw StateError('AI unavailable');
+    return insightText;
+  }
 
   @override
   Future<ProgressData> load({int weeks = 8}) async {
@@ -197,6 +208,51 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'AI progress insight is displayed read-only and generated from metrics',
+    (tester) async {
+      final repository = LoadedProgressRepository();
+      await pump(tester, repository);
+
+      await tester.tap(find.byKey(const Key('progress-ai-insight-button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('AI PROGRESS INSIGHT'), findsOneWidget);
+      expect(find.byKey(const Key('ai-request-output')), findsOneWidget);
+      expect(find.text(repository.insightText), findsOneWidget);
+      expect(repository.insightRequests, 1);
+      expect(find.byKey(const Key('ai-request-input')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('ai-request-accept')));
+      await tester.pumpAndSettle();
+
+      // The charts remain after closing the read-only insight.
+      expect(find.byKey(const Key('progress-volume-chart')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('AI progress failure keeps the charts and manual retry visible', (
+    tester,
+  ) async {
+    final repository = LoadedProgressRepository()..failInsight = true;
+    await pump(tester, repository);
+
+    await tester.tap(find.byKey(const Key('progress-ai-insight-button')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('ai-request-error')), findsOneWidget);
+    expect(
+      find.text('Your charts remain available while AI is unavailable.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('ai-request-close')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('progress-volume-chart')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('period selection requests a new server-computed range', (
     tester,
   ) async {
@@ -239,6 +295,7 @@ void main() {
   testWidgets('live metrics open their detail view', (tester) async {
     await pump(tester, LoadedProgressRepository());
     await tester.scrollUntilVisible(find.text('80 kg'), 250);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('80 kg'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('progress-detail-screen')), findsOneWidget);

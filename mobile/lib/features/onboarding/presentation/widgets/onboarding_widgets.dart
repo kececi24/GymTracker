@@ -316,7 +316,7 @@ class InlineUnitToggle extends StatelessWidget {
               child: Text(
                 value.toUpperCase(),
                 style: GymTypography.display(
-                  color: active ? Colors.white : colors.muted,
+                  color: active ? colors.onAccent : colors.muted,
                   fontSize: 10 * scale,
                   fontWeight: FontWeight.w700,
                   letterSpacing: .6 * scale,

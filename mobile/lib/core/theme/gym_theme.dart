@@ -12,6 +12,7 @@ class GymColors extends ThemeExtension<GymColors> {
     required this.text,
     required this.muted,
     required this.accent,
+    required this.onAccent,
     required this.electric,
     required this.purple,
     required this.green,
@@ -33,6 +34,7 @@ class GymColors extends ThemeExtension<GymColors> {
   final Color text;
   final Color muted;
   final Color accent;
+  final Color onAccent;
   final Color electric;
   final Color purple;
   final Color green;
@@ -52,8 +54,9 @@ class GymColors extends ThemeExtension<GymColors> {
     surface: Color(0xFF10101E),
     card: Color(0xFF13131F),
     text: Color(0xFFF0F0F8),
-    muted: Color(0xFF6B6B88),
+    muted: Color(0xFF8080A0),
     accent: Color(0xFFFF3D00),
+    onAccent: Color(0xFF080810),
     electric: Color(0xFF00E5FF),
     purple: Color(0xFFA855F7),
     green: Color(0xFF22C55E),
@@ -63,7 +66,7 @@ class GymColors extends ThemeExtension<GymColors> {
     fill: Color(0x0AFFFFFF),
     chip: Color(0x8C0C0C14),
     track: Color(0x0DFFFFFF),
-    radarLabel: Color(0x4DFFFFFF),
+    radarLabel: Color(0xB3FFFFFF),
   );
 
   static const light = GymColors(
@@ -74,18 +77,19 @@ class GymColors extends ThemeExtension<GymColors> {
     surface: Color(0xFFFFFFFF),
     card: Color(0xFFFFFFFF),
     text: Color(0xFF14141C),
-    muted: Color(0xFF6B6B80),
-    accent: Color(0xFFE63600),
-    electric: Color(0xFF0B8494),
-    purple: Color(0xFF7C3AED),
-    green: Color(0xFF15803D),
-    amber: Color(0xFFC2410C),
-    peach: Color(0xFFE06A2C),
+    muted: Color(0xFF606078),
+    accent: Color(0xFFBE2B00),
+    onAccent: Color(0xFFFFFFFF),
+    electric: Color(0xFF0A6B78),
+    purple: Color(0xFF7433DE),
+    green: Color(0xFF127236),
+    amber: Color(0xFFAA3807),
+    peach: Color(0xFFA8430F),
     hairline: Color(0x1A141424),
     fill: Color(0x0A141424),
     chip: Color(0xE0FFFFFF),
     track: Color(0x14141424),
-    radarLabel: Color(0x61141424),
+    radarLabel: Color(0xB3141424),
   );
 
   @override
@@ -99,6 +103,7 @@ class GymColors extends ThemeExtension<GymColors> {
     Color? text,
     Color? muted,
     Color? accent,
+    Color? onAccent,
     Color? electric,
     Color? purple,
     Color? green,
@@ -119,6 +124,7 @@ class GymColors extends ThemeExtension<GymColors> {
     text: text ?? this.text,
     muted: muted ?? this.muted,
     accent: accent ?? this.accent,
+    onAccent: onAccent ?? this.onAccent,
     electric: electric ?? this.electric,
     purple: purple ?? this.purple,
     green: green ?? this.green,
@@ -144,6 +150,7 @@ class GymColors extends ThemeExtension<GymColors> {
       text: Color.lerp(text, other.text, t)!,
       muted: Color.lerp(muted, other.muted, t)!,
       accent: Color.lerp(accent, other.accent, t)!,
+      onAccent: Color.lerp(onAccent, other.onAccent, t)!,
       electric: Color.lerp(electric, other.electric, t)!,
       purple: Color.lerp(purple, other.purple, t)!,
       green: Color.lerp(green, other.green, t)!,
@@ -170,15 +177,29 @@ ThemeData buildGymTheme(Brightness brightness) {
     seedColor: colors.accent,
     brightness: brightness,
     primary: colors.accent,
+    onPrimary: colors.onAccent,
     surface: colors.surface,
     onSurface: colors.text,
   );
   final base = ThemeData(brightness: brightness, useMaterial3: true);
+  const minTarget = Size(48, 48);
   return base.copyWith(
     colorScheme: scheme,
     scaffoldBackgroundColor: colors.page,
     cardColor: colors.card,
     dividerColor: colors.hairline,
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(minimumSize: minTarget),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(minimumSize: minTarget),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(minimumSize: minTarget),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(minimumSize: minTarget),
+    ),
     extensions: [colors],
     textTheme: base.textTheme.apply(
       fontFamily: 'Inter',

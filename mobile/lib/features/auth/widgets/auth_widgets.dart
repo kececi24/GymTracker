@@ -287,24 +287,24 @@ class AuthPrimaryButton extends StatelessWidget {
         style: FilledButton.styleFrom(
           backgroundColor: colors.accent,
           disabledBackgroundColor: colors.accent.withValues(alpha: .25),
-          foregroundColor: Colors.white,
+          foregroundColor: colors.onAccent,
           shape: const StadiumBorder(),
           elevation: 0,
           shadowColor: colors.accent,
         ),
         child: isLoading
-            ? const SizedBox(
+            ? SizedBox(
                 width: 20,
                 height: 20,
                 child: CircularProgressIndicator(
                   strokeWidth: 2.5,
-                  color: Colors.white,
+                  color: colors.onAccent,
                 ),
               )
             : Text(
                 label,
                 style: GymTypography.display(
-                  color: Colors.white,
+                  color: colors.onAccent,
                   fontSize: 15 * scale,
                   fontWeight: FontWeight.w700,
                   letterSpacing: .85 * scale,

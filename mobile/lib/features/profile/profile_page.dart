@@ -352,7 +352,13 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
           padding: const EdgeInsets.only(bottom: 28),
           children: [
             SizedBox(
-              height: 200,
+              height:
+                  200 +
+                  (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(
+                        0.0,
+                        1.0,
+                      ) *
+                      40,
               child: Stack(
                 children: [
                   Positioned.fill(
@@ -422,7 +428,7 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
                                             fontSize: 24,
                                             fontWeight: FontWeight.w700,
                                             color: dark
-                                                ? Colors.white
+                                                ? colors.onAccent
                                                 : colors.accent,
                                           ),
                                         ),
@@ -1038,19 +1044,22 @@ class _ThemeButton extends StatelessWidget {
       onTap: () => onTap(mode),
       borderRadius: BorderRadius.circular(12),
       child: Container(
-        height: 44,
+        constraints: const BoxConstraints(minHeight: 44),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
         decoration: BoxDecoration(
           color: selected ? colors.accent.withValues(alpha: 0.10) : colors.fill,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: selected ? colors.accent : colors.hairline),
         ),
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(icon, size: 16, color: foreground),
-            const SizedBox(width: 8),
+            const SizedBox(height: 4),
             Text(
               label,
+              textAlign: TextAlign.center,
               style: GymTypography.display(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,

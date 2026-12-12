@@ -53,6 +53,31 @@ class ProgressRepository {
     return HomeSummaryData.fromJson(response.data!);
   }
 
+  /// Requests a read-only explanation of the caller's computed progress.
+  /// The response is never persisted as a workout or metric.
+  Future<String> insight({CancelToken? cancelToken}) async {
+    final response = await client.post<Map<String, dynamic>>(
+      '/api/ai/progress-insight',
+      options: await _auth(),
+      cancelToken: cancelToken,
+    );
+    final body = response.data;
+    if (body == null || body['persisted'] == true) {
+      throw StateError('The AI progress insight cannot be persisted.');
+    }
+    final proposal = body['proposal'];
+    if (proposal is! Map) {
+      throw StateError(
+        'The AI progress insight response is missing its proposal.',
+      );
+    }
+    final explanation = proposal['explanation'];
+    if (explanation is! String || explanation.trim().isEmpty) {
+      throw StateError('The AI progress insight response is empty.');
+    }
+    return explanation.trim();
+  }
+
   Future<void> respondToInvitation(String invitationId, String decision) async {
     await client.put<void>(
       '/api/joint-workout-invitations/${Uri.encodeComponent(invitationId)}/response',

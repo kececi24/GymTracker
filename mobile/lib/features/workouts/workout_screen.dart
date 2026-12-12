@@ -918,7 +918,11 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
                 children: [
                   Text(
                     'WORKOUT',
@@ -928,7 +932,6 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                       color: colors.text,
                     ),
                   ),
-                  const Spacer(),
                   OutlinedButton.icon(
                     key: const Key('workout-library-launcher'),
                     onPressed: () => setState(() => _libraryOpen = true),
@@ -949,24 +952,29 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    Text(
-                      'CURRENT WORKOUT  ',
-                      style: GymTypography.display(
-                        fontSize: 10,
-                        color: colors.muted,
-                        letterSpacing: .6,
-                      ),
-                    ),
-                    Flexible(
-                      child: Text(
-                        _nameController.text,
-                        key: const Key('workout-name'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GymTypography.display(
-                          fontSize: 13,
-                          color: colors.text,
-                        ),
+                    Expanded(
+                      child: Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            'CURRENT WORKOUT  ',
+                            style: GymTypography.display(
+                              fontSize: 10,
+                              color: colors.muted,
+                              letterSpacing: .6,
+                            ),
+                          ),
+                          Text(
+                            _nameController.text,
+                            key: const Key('workout-name'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GymTypography.display(
+                              fontSize: 13,
+                              color: colors.text,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     IconButton(
@@ -1271,10 +1279,10 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                     ),
                   ],
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.chat_bubble_outline,
                   size: 23,
-                  color: Colors.white,
+                  color: colors.onAccent,
                 ),
               ),
             ),
@@ -1297,7 +1305,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                   style: GymTypography.display(
                     fontSize: 7,
                     fontWeight: FontWeight.w700,
-                    color: Colors.white,
+                    color: colors.onAccent,
                     letterSpacing: .35,
                   ),
                 ),
@@ -1355,7 +1363,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
             icon,
             size: accent ? 17 : 20,
             color: filled
-                ? Colors.white
+                ? colors.onAccent
                 : accent
                 ? colors.accent
                 : colors.text,
@@ -1406,7 +1414,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
             color: onTap == null
                 ? colors.muted
                 : filled
-                ? Colors.white
+                ? colors.onAccent
                 : colors.accent,
           ),
         ),

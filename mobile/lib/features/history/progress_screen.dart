@@ -8,6 +8,7 @@ import '../../core/storage/local_workout_repository.dart';
 import '../../core/sync/workout_sync_service.dart';
 import '../../core/theme/gym_theme.dart';
 import '../../core/theme/gym_typography.dart';
+import '../../core/widgets/ai_request_sheet.dart';
 import '../dashboard/domain/home_models.dart';
 import '../dashboard/presentation/muscle_map_screen.dart';
 import '../dashboard/presentation/widgets/dashboard_components.dart';
@@ -171,6 +172,27 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
     ];
   }
 
+  Future<void> _openAiInsight() async {
+    await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: context.gym.background,
+      builder: (_) => AiRequestSheet(
+        key: const Key('ai-progress-insight-sheet'),
+        title: 'AI PROGRESS INSIGHT',
+        request: (cancelToken) => ref
+            .read(progressRepositoryProvider)
+            .insight(cancelToken: cancelToken),
+        editable: false,
+        acceptLabel: 'CLOSE',
+        helperText:
+            'Generated from your recent computed metrics only. It is not stored as a workout or metric.',
+        manualFallbackMessage:
+            'Your charts remain available while AI is unavailable.',
+      ),
+    );
+  }
+
   void closeDetail() {
     if (_selectedMetric != null || _selectedWorkout != null || _showMuscleMap) {
       setState(() {
@@ -274,7 +296,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
           onTap: onTap,
           borderRadius: BorderRadius.circular(11),
           child: Container(
-            height: 42,
+            height: 48,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: active ? colors.accent : Colors.transparent,
@@ -295,7 +317,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 letterSpacing: .8,
-                color: active ? Colors.white : colors.muted,
+                color: active ? colors.onAccent : colors.muted,
               ),
             ),
           ),
@@ -340,11 +362,17 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
                   label: Text('$weeks weeks'),
                   selected: _selectedWeeks == weeks,
                   onSelected: (_) => refresh(weeks: weeks),
-                  visualDensity: VisualDensity.compact,
                 ),
             ],
           ),
         ],
+      ),
+      const SizedBox(height: 10),
+      OutlinedButton.icon(
+        key: const Key('progress-ai-insight-button'),
+        onPressed: _openAiInsight,
+        icon: const Icon(Icons.auto_awesome, size: 18),
+        label: const Text('EXPLAIN MY PROGRESS'),
       ),
       const SizedBox(height: 12),
       if (_loading) const LinearProgressIndicator(),
@@ -885,23 +913,29 @@ class _ProgressDetailView extends StatelessWidget {
           children: [
             Row(
               children: [
-                Material(
-                  color: colors.fill,
-                  shape: RoundedRectangleBorder(
-                    side: BorderSide(color: colors.hairline),
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: InkWell(
-                    key: const Key('progress-detail-back'),
-                    onTap: onBack,
-                    borderRadius: BorderRadius.circular(13),
-                    child: SizedBox(
-                      width: 40,
-                      height: 40,
-                      child: Icon(
-                        Icons.chevron_left,
-                        size: 22,
-                        color: colors.text,
+                Semantics(
+                  button: true,
+                  container: true,
+                  excludeSemantics: true,
+                  label: 'Back to progress',
+                  child: Material(
+                    color: colors.fill,
+                    shape: RoundedRectangleBorder(
+                      side: BorderSide(color: colors.hairline),
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: InkWell(
+                      key: const Key('progress-detail-back'),
+                      onTap: onBack,
+                      borderRadius: BorderRadius.circular(13),
+                      child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Icon(
+                          Icons.chevron_left,
+                          size: 22,
+                          color: colors.text,
+                        ),
                       ),
                     ),
                   ),
@@ -1390,14 +1424,19 @@ class _WeeklyChartCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(child: Text(title, style: _detailLabel(colors))),
-              Text(
-                latestLabel,
-                style: GymTypography.display(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: colors.text,
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  latestLabel,
+                  textAlign: TextAlign.end,
+                  style: GymTypography.display(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: colors.text,
+                  ),
                 ),
               ),
             ],

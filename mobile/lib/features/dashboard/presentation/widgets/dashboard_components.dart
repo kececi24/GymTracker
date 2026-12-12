@@ -415,7 +415,7 @@ class WorkoutTile extends StatelessWidget {
             child: Icon(
               completed ? Icons.check_rounded : Icons.circle,
               size: completed ? 18 : 5,
-              color: completed ? Colors.white : colors.muted,
+              color: completed ? colors.onAccent : colors.muted,
             ),
           ),
           const SizedBox(width: 12),
