@@ -1,0 +1,103 @@
+# WBS-11.7 performance and release-candidate evidence
+
+| Field | Value |
+| --- | --- |
+| Date | 2026-12-14 |
+| WBS activity | WBS-11.7 |
+| Branch | `feat/wbs-10-3-11-4-11-7-release-readiness` (stacked on WBS-11.3) |
+| Requirement | NFR-04 (non-AI p95 ≤ 1 s with 10 concurrent users over five minutes), FR-25, NFR-12 |
+| Host | Windows 10.0.26300, 16 logical CPUs, Docker 28.4.0 |
+| API image | `gymtracker-api:local`, `sha256:fd21d75ed1a487c1c2750048299bf15b47a659077ffc4ffe43d9ad06724332bd` |
+| Database | Compose PostgreSQL 17 with 100 seeded users and 10,000 seeded workout sets |
+| Client | `scripts/wbs-11.7/load-client`, .NET 10.0.10, deployed build |
+
+## Measurement setup
+
+The measurement follows the NFR-04 setup: 100 seeded users, 10,000 seeded workout sets, ten concurrent simulated users, and a five-minute measurement window after a 20-second warm-up.
+
+- Seeding goes through the public API, not SQL, so programs, sessions, workouts, and progress are created by the real write path. Each of the 100 users receives one program, two upcoming scheduled sessions, and 50 workouts with two sets (10,000 sets total).
+- The measurement runs against a dedicated `gymtracker-api:local` container on `127.0.0.1:8081` with `FirebaseAuth__AllowDevelopmentTokens=true`. The Compose API on `127.0.0.1:8080` keeps development tokens disabled.
+- Each simulated user sends the endpoint mix below with 200 ms think time between requests. AI, sign-in, and App Check endpoints are excluded, matching NFR-04.
+- p95 uses the nearest-rank method over all recorded requests; the run fails if p95 exceeds 1,000 ms or the error rate exceeds 0.5%.
+
+Seeded row counts after the run:
+
+| Table | Rows |
+| --- | ---: |
+| `user_accounts` | 100 |
+| `training_programs` | 100 |
+| `scheduled_sessions` | 200 |
+| `workout_records` | 5,000 |
+| `workout_sets` | 10,000 |
+
+Endpoint mix: progress, home summary, current-week muscles, workout list, programs, scheduled sessions, preferences, profile, friends, and shared workouts.
+
+## Results
+
+Run on 2026-12-14 at 12:28:55 UTC. Full output: `artifacts/wbs-11.7/load-report.md` and `load-results.json` (gitignored).
+
+| Metric | Value |
+| --- | ---: |
+| Requests | 13,914 |
+| Errors | 0 (0.00%) |
+| Throughput | 46.4 req/s |
+| p50 / p95 / p99 | 4 / 11 / 23 ms |
+| Maximum | 103 ms |
+| Target p95 | 1,000 ms |
+| Result | **PASS** |
+
+| Endpoint | Samples | Errors | p50 ms | p95 ms | p99 ms | max ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `progress` | 1,983 | 0 | 5 | 11 | 30 | 103 |
+| `home-summary` | 1,987 | 0 | 7 | 17 | 32 | 103 |
+| `current-week-muscles` | 995 | 0 | 4 | 10 | 19 | 45 |
+| `workouts` | 2,988 | 0 | 4 | 10 | 23 | 48 |
+| `programs` | 995 | 0 | 3 | 8 | 17 | 26 |
+| `scheduled-sessions` | 995 | 0 | 3 | 8 | 16 | 24 |
+| `preferences` | 994 | 0 | 4 | 8 | 14 | 62 |
+| `profile` | 992 | 0 | 4 | 9 | 20 | 45 |
+| `friends` | 993 | 0 | 3 | 8 | 14 | 30 |
+| `shared-workouts` | 992 | 0 | 4 | 9 | 17 | 45 |
+
+All endpoints stay well below the one-second target, and the heaviest endpoint (`progress`) has a p95 of 11 ms.
+
+## Clean install of the release candidate
+
+| Check | Result |
+| --- | --- |
+| Release APK built from this branch | PASS — `mobile/build/app/outputs/flutter-apk/app-release.apk`, 68,428,807 bytes, SHA-256 `7e2eb7e41fded382785067d3084f8e9c4909781647c2ed72ff733abb45f314fd` (clean-install rehearsal build) |
+| Signed with | Android Debug certificate (`CN=Android Debug`), SHA-256 `97a33b5d90e8dde0dcdfbb790094b66ab6102d78b8371c23cddb1368c9f80c44` |
+| Clean install on `Medium_Phone` AVD (Android 16, `sdk_gphone64_x86_64`) | PASS — `adb uninstall` then `adb install` returned `Success` |
+| Launch | PASS — `am start -W` returned `Status: ok`, `LaunchState: COLD`, `TotalTime: 2,947 ms`, `WaitTime: 2,978 ms` |
+| Screens | PASS — entry screen and auth screen render, `artifacts/wbs-11.7/clean-install.png` and `artifacts/wbs-11.4/auth.png` (gitignored) |
+| Fatal exceptions | None in logcat; the process remained alive and focused |
+
+The APK is a rehearsal build: without `mobile/android/key.properties` it is signed with the local debug key and is not store-distributable. `docs/Release_Checklist.md` documents the release-keystore requirement.
+
+The packaging rehearsal rebuilds the APK from the tagged commit, so its SHA-256 differs from the clean-install build above (Gradle timestamps and signing metadata). The packaged artifact hash is recorded in `artifacts/release/<tag>/release-manifest.json`.
+
+## Cached primary-screen target
+
+NFR-04 also requires cached primary screens to load in at most two seconds on the test device. The emulator cold start above (2.9 s) includes process creation, engine start, and Firebase initialization, so it is not that measurement. A physical-device check of warmed Home/Progress/Workout navigation is the remaining item; until it is recorded, the owner should treat the cached-screen target as pending rather than passed.
+
+Recorded acceptance decision (provisional): the non-AI API target passes with a wide margin; the cached-screen target is deferred to the release owner's physical-device run and is a release-acceptance blocker if it exceeds two seconds.
+
+## Final scans
+
+The final secret, dependency, and image scans are repeated on the release commit with [`scripts/wbs-10.4/scan-regression.ps1`](../../scripts/wbs-10.4/scan-regression.ps1) after the release tag is created. Results are recorded in the release evidence commit; the earlier WBS-10.4 baseline is in [`WBS-10.4-restore-scan.md`](WBS-10.4-restore-scan.md).
+
+## Limitations
+
+- The measurement runs on a desktop-class Windows host with a local PostgreSQL container. Absolute latencies are lower than a small cloud instance; the margin is large enough that the target does not depend on host speed alone.
+- The dedicated measurement container uses development tokens. The public Compose API keeps them disabled, and the tokens are accepted only because `FirebaseAuth__AllowDevelopmentTokens=true` is set for that container.
+- The APK is debug-signed and was installed on an emulator, not a physical phone.
+- AI and sign-in latency are intentionally excluded by NFR-04.
+
+## Reproduce
+
+```powershell
+docker compose up --build -d
+powershell -ExecutionPolicy Bypass -File scripts/wbs-11.7/run-performance.ps1
+```
+
+The script seeds idempotently, measures, writes the results, and exits non-zero when the target is missed. `-SkipComposeBuild` and `-SkipSeed` reuse an existing stack and seed.

@@ -149,6 +149,28 @@ base64 -w0 mobile/android/app/google-services.json
 
 Store the outputs as `FIREBASE_OPTIONS_DART_B64` and `GOOGLE_SERVICES_JSON_B64`. The workflow uses them when present and falls back to the placeholders otherwise.
 
+## Build a release package
+
+[`docs/Release_Checklist.md`](docs/Release_Checklist.md) is the human-executable release procedure. The packaging script rebuilds an accepted tag from a clean checkout, runs the backend and mobile checks, exports the source archive, builds the APK, and writes checksums and a manifest:
+
+```powershell
+git checkout <tag>
+powershell -ExecutionPolicy Bypass -File scripts/release/package-release.ps1 -Tag <tag>
+```
+
+Outputs go to `artifacts/release/<tag>/` (gitignored). The script prefers the Flutter SDK pinned in `mobile/.fvm/fvm_config.json`, so the build does not depend on the globally installed Flutter version.
+
+## Measure performance
+
+[`scripts/wbs-11.7/run-performance.ps1`](scripts/wbs-11.7/run-performance.ps1) starts the Compose stack, seeds 100 users and 10,000 workout sets through the API, and measures ten concurrent simulated users over five minutes on the non-AI endpoints:
+
+```powershell
+docker compose up --build -d
+powershell -ExecutionPolicy Bypass -File scripts/wbs-11.7/run-performance.ps1
+```
+
+The measurement uses a dedicated container on `127.0.0.1:8081` with `FirebaseAuth__AllowDevelopmentTokens` enabled; the public Compose API on `8080` keeps development tokens disabled. Results and the threshold check are written to `artifacts/wbs-11.7/`.
+
 ## Feature work
 
 The scaffold includes the initial account schema, a public health endpoint, Firebase email/password and Google authentication, and the Home, Workouts, History, and Profile navigation shell. App Check, FCM, Drift storage, and the application workflows are implementation tasks tracked in the project plan. Flutter dependencies for those integrations are declared. WBS-1.4 owns Firebase project configuration; the provisional Android application ID `com.gymtracker.app` is registered in the `gymtracker-dd0d6` project and must be confirmed before Play Store publication, because it cannot change afterwards. WBS-8.1 owns AI provider selection.
