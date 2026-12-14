@@ -24,27 +24,59 @@ public static class ProgressEndpoints
         return app;
     }
 
+    public static TimeZoneInfo ResolveTimezone(string? timezoneId)
+    {
+        if (string.IsNullOrWhiteSpace(timezoneId))
+            return TimeZoneInfo.Utc;
+        return TimeZoneInfo.TryFindSystemTimeZoneById(timezoneId.Trim(), out var configured)
+            ? configured
+            : TimeZoneInfo.Utc;
+    }
+
+    public static DateTimeOffset ToUtcStart(DateTime localDate, TimeZoneInfo timezone)
+    {
+        var unspecified = DateTime.SpecifyKind(localDate.Date, DateTimeKind.Unspecified);
+        if (timezone.IsInvalidTime(unspecified))
+        {
+            var candidate = unspecified;
+            for (var minute = 0; minute < 24 * 60 && timezone.IsInvalidTime(candidate); minute++)
+                candidate = candidate.AddMinutes(1);
+            return new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(candidate, timezone), TimeSpan.Zero);
+        }
+
+        if (timezone.IsAmbiguousTime(unspecified))
+        {
+            var earliestOffset = timezone.GetAmbiguousTimeOffsets(unspecified).Max();
+            return new DateTimeOffset(unspecified, earliestOffset).ToUniversalTime();
+        }
+
+        return new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(unspecified, timezone), TimeSpan.Zero);
+    }
+
     private static async Task<IResult> GetCurrentWeekMusclesAsync(ClaimsPrincipal principal,
         GymTrackerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
     {
         var uid = principal.GetFirebaseUid()!;
         var timezoneId = await db.UserAccounts.AsNoTracking().Where(x => x.FirebaseUid == uid)
-            .Select(x => x.DisplayTimezone).SingleOrDefaultAsync(cancellationToken) ?? "UTC";
-        var timezone = TimeZoneInfo.TryFindSystemTimeZoneById(timezoneId, out var configured)
-            ? configured : TimeZoneInfo.Utc;
-        var localNow = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), timezone).Date;
-        var monday = localNow.AddDays(-((int)localNow.DayOfWeek + 6) % 7);
-        var start = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(monday, timezone));
-        var end = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(monday.AddDays(7), timezone));
+            .Select(x => x.DisplayTimezone).SingleOrDefaultAsync(cancellationToken);
+        var timezone = ResolveTimezone(timezoneId);
+        var nowUtc = clock.GetUtcNow();
+        var localNow = TimeZoneInfo.ConvertTime(nowUtc, timezone).Date;
+        var monday = localNow.AddDays(-(((int)localNow.DayOfWeek + 6) % 7));
+        var start = ToUtcStart(monday, timezone);
+        var end = ToUtcStart(monday.AddDays(7), timezone);
         var counts = await (from workout in db.WorkoutRecords.AsNoTracking()
-                            where workout.OwnerUid == uid && workout.PerformedAtUtc >= start && workout.PerformedAtUtc < end
+                            where workout.OwnerUid == uid
+                                && workout.PerformedAtUtc >= start
+                                && workout.PerformedAtUtc < end
+                                && workout.PerformedAtUtc <= nowUtc
                             from set in workout.Sets
                             join exercise in db.Exercises on set.ExerciseId equals exercise.Id
                             group set by exercise.PrimaryMuscleGroup into muscle
                             select new { Label = muscle.Key, Sets = muscle.Count() })
             .ToListAsync(cancellationToken);
         return Results.Ok(MuscleGroups.Select(label => new MuscleCount(label,
-            counts.FirstOrDefault(x => x.Label.ToLower() == label.ToLower())?.Sets ?? 0)).ToList());
+            counts.FirstOrDefault(x => x.Label.Equals(label, StringComparison.OrdinalIgnoreCase))?.Sets ?? 0)).ToList());
     }
 
     private static async Task<IResult> GetCurrentWeekBodyMapAsync(ClaimsPrincipal principal,
@@ -52,17 +84,20 @@ public static class ProgressEndpoints
     {
         var uid = principal.GetFirebaseUid()!;
         var timezoneId = await db.UserAccounts.AsNoTracking().Where(x => x.FirebaseUid == uid)
-            .Select(x => x.DisplayTimezone).SingleOrDefaultAsync(cancellationToken) ?? "UTC";
-        var timezone = TimeZoneInfo.TryFindSystemTimeZoneById(timezoneId, out var configured)
-            ? configured : TimeZoneInfo.Utc;
-        var localNow = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), timezone).Date;
-        var monday = localNow.AddDays(-((int)localNow.DayOfWeek + 6) % 7);
-        var start = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(monday, timezone));
-        var end = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(monday.AddDays(7), timezone));
+            .Select(x => x.DisplayTimezone).SingleOrDefaultAsync(cancellationToken);
+        var timezone = ResolveTimezone(timezoneId);
+        var nowUtc = clock.GetUtcNow();
+        var localNow = TimeZoneInfo.ConvertTime(nowUtc, timezone).Date;
+        var monday = localNow.AddDays(-(((int)localNow.DayOfWeek + 6) % 7));
+        var start = ToUtcStart(monday, timezone);
+        var end = ToUtcStart(monday.AddDays(7), timezone);
         var hasWorkoutHistory = await db.WorkoutRecords.AsNoTracking()
-            .AnyAsync(x => x.OwnerUid == uid, cancellationToken);
+            .AnyAsync(x => x.OwnerUid == uid && x.PerformedAtUtc <= nowUtc, cancellationToken);
         var counts = await (from workout in db.WorkoutRecords.AsNoTracking()
-                            where workout.OwnerUid == uid && workout.PerformedAtUtc >= start && workout.PerformedAtUtc < end
+                            where workout.OwnerUid == uid
+                                && workout.PerformedAtUtc >= start
+                                && workout.PerformedAtUtc < end
+                                && workout.PerformedAtUtc <= nowUtc
                             from set in workout.Sets
                             join exercise in db.Exercises on set.ExerciseId equals exercise.Id
                             group set by exercise.PrimaryMuscleGroup into muscle
@@ -78,31 +113,23 @@ public static class ProgressEndpoints
         return Results.Ok(new BodyMapResponse(hasWorkoutHistory, groups));
     }
 
-    private static DateTimeOffset ToUtcStart(DateTime localDate, TimeZoneInfo timezone)
-    {
-        var unspecified = DateTime.SpecifyKind(localDate.Date, DateTimeKind.Unspecified);
-        if (timezone.IsInvalidTime(unspecified))
-            unspecified = unspecified.AddHours(1);
-        return new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(unspecified, timezone));
-    }
-
     private static async Task<IResult> GetHomeSummaryAsync(ClaimsPrincipal principal,
         GymTrackerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
     {
         var uid = principal.GetFirebaseUid()!;
         var timezoneId = await db.UserAccounts.AsNoTracking().Where(x => x.FirebaseUid == uid)
-            .Select(x => x.DisplayTimezone).SingleOrDefaultAsync(cancellationToken) ?? "UTC";
-        var timezone = TimeZoneInfo.TryFindSystemTimeZoneById(timezoneId, out var configured)
-            ? configured : TimeZoneInfo.Utc;
+            .Select(x => x.DisplayTimezone).SingleOrDefaultAsync(cancellationToken);
+        var timezone = ResolveTimezone(timezoneId);
 
-        var localNow = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), timezone).Date;
+        var nowUtc = clock.GetUtcNow();
+        var localNow = TimeZoneInfo.ConvertTime(nowUtc, timezone).Date;
         var todayDate = DateOnly.FromDateTime(localNow);
         var thisMondayDate = todayDate.AddDays(-(((int)todayDate.DayOfWeek + 6) % 7));
         var prevMondayDate = thisMondayDate.AddDays(-7);
         var firstTrendMonday = thisMondayDate.AddDays(-49);
 
         var workouts = await db.WorkoutRecords.AsNoTracking().Include(x => x.Sets)
-            .Where(x => x.OwnerUid == uid)
+            .Where(x => x.OwnerUid == uid && x.PerformedAtUtc <= nowUtc)
             .OrderByDescending(x => x.PerformedAtUtc)
             .ThenBy(x => x.Id)
             .ToListAsync(cancellationToken);
@@ -380,9 +407,7 @@ public static class ProgressEndpoints
         var uid = principal.GetFirebaseUid()!;
         var account = await db.UserAccounts.AsNoTracking().Where(x => x.FirebaseUid == uid)
             .Select(x => new { x.DisplayTimezone, x.WeightKg }).SingleOrDefaultAsync(cancellationToken);
-        var timezoneId = account?.DisplayTimezone ?? "UTC";
-        var timezone = TimeZoneInfo.TryFindSystemTimeZoneById(timezoneId, out var configured)
-            ? configured : TimeZoneInfo.Utc;
+        var timezone = ResolveTimezone(account?.DisplayTimezone);
         var nowUtc = clock.GetUtcNow();
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(nowUtc, timezone).Date);
         var thisWeek = today.AddDays(-((int)today.DayOfWeek + 6) % 7);

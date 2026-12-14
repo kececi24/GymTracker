@@ -816,11 +816,11 @@ void main() {
       await tester.pumpAndSettle();
 
       // Open the loaded workout while online, then lose connectivity before editing.
-      await tester.scrollUntilVisible(find.text('1 sets'), 250);
+      await tester.scrollUntilVisible(find.text('1 set'), 250);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('1 sets'));
+      await tester.tap(find.text('1 set'));
       await tester.pumpAndSettle();
-      expect(find.text('8 reps · 60.0 kg'), findsOneWidget);
+      expect(find.text('8 reps · 60 kg'), findsOneWidget);
 
       serverReachable = false;
       monitor.setOnline(false);
@@ -831,7 +831,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('EDIT WORKOUT'), findsOneWidget);
 
-      await tester.tap(find.text('barbell-bench-press'));
+      await tester.tap(find.text('Barbell Bench Press'));
       await tester.pumpAndSettle();
       final textFields = find.byType(TextField);
       await tester.enterText(textFields.at(0), '10');
@@ -868,11 +868,11 @@ void main() {
       expect(latestSet['repetitions'], 10);
       expect(latestSet['loadKg'], 85.0);
 
-      await tester.scrollUntilVisible(find.text('1 sets'), 250);
+      await tester.scrollUntilVisible(find.text('1 set'), 250);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('1 sets'));
+      await tester.tap(find.text('1 set'));
       await tester.pumpAndSettle();
-      expect(find.text('10 reps · 85.0 kg'), findsOneWidget);
+      expect(find.text('10 reps · 85 kg'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
