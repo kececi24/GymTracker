@@ -8,6 +8,8 @@ namespace GymTracker.Api.Endpoints;
 
 public static class ProgramEndpoints
 {
+    private const int MaxCatalogueKeyLength = 64;
+
     public static IEndpointRouteBuilder MapProgramEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api")
@@ -15,11 +17,23 @@ public static class ProgramEndpoints
 
         group.MapGet("/exercises", ListExercisesAsync)
             .WithName("ListExercises")
-            .WithSummary("Browse reviewed catalogue exercises with optional primary muscle group filter");
+            .WithSummary("Browse reviewed catalogue exercises with optional primary muscle group filter")
+            .Produces<ApiErrorResponse>(StatusCodes.Status401Unauthorized);
+
+        group.MapGet("/exercises/{exerciseId}", GetExerciseByIdAsync)
+            .WithName("GetExercise")
+            .WithSummary("Get a reviewed catalogue exercise by its ID")
+            .Produces<ApiErrorResponse>(StatusCodes.Status401Unauthorized);
 
         group.MapGet("/program-templates", ListTemplatesAsync)
             .WithName("ListProgramTemplates")
-            .WithSummary("List predefined training program templates");
+            .WithSummary("List predefined training program templates")
+            .Produces<ApiErrorResponse>(StatusCodes.Status401Unauthorized);
+
+        group.MapGet("/program-templates/{templateId}", GetTemplateByIdAsync)
+            .WithName("GetProgramTemplate")
+            .WithSummary("Get a predefined training program template with ordered exercise prescriptions")
+            .Produces<ApiErrorResponse>(StatusCodes.Status401Unauthorized);
 
         group.MapGet("/programs", ListOwnedProgramsAsync)
             .WithName("ListPrograms")
@@ -52,6 +66,27 @@ public static class ProgramEndpoints
         return app;
     }
 
+    internal static string? NormalizeMuscleGroupFilter(string? muscleGroup) =>
+        string.IsNullOrWhiteSpace(muscleGroup) ? null : muscleGroup.Trim().ToLowerInvariant();
+
+    private static bool TryNormalizeCatalogueKey(string? rawId, out string normalizedId)
+    {
+        normalizedId = string.Empty;
+        if (string.IsNullOrWhiteSpace(rawId) || rawId.Contains('\0'))
+        {
+            return false;
+        }
+
+        var trimmed = rawId.Trim();
+        if (trimmed.Length > MaxCatalogueKeyLength)
+        {
+            return false;
+        }
+
+        normalizedId = trimmed;
+        return true;
+    }
+
     private static async Task<Ok<IReadOnlyList<ExerciseDto>>> ListExercisesAsync(
         string? muscleGroup,
         GymTrackerDbContext db,
@@ -60,13 +95,24 @@ public static class ProgramEndpoints
         var query = db.Exercises.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(muscleGroup))
         {
-            var normalized = muscleGroup.Trim();
-            query = query.Where(e => e.PrimaryMuscleGroup.ToLower() == normalized.ToLower());
+            if (muscleGroup.Contains('\0') || muscleGroup.Trim().Length > MaxCatalogueKeyLength)
+            {
+                return TypedResults.Ok<IReadOnlyList<ExerciseDto>>([]);
+            }
+
+            var normalized = NormalizeMuscleGroupFilter(muscleGroup)!;
+            if (normalized.Length > MaxCatalogueKeyLength)
+            {
+                return TypedResults.Ok<IReadOnlyList<ExerciseDto>>([]);
+            }
+
+            query = query.Where(e => e.PrimaryMuscleGroup.ToLower() == normalized);
         }
 
         var items = await query
             .OrderBy(e => e.PrimaryMuscleGroup)
             .ThenBy(e => e.Name)
+            .ThenBy(e => e.Id)
             .Select(e => new ExerciseDto(
                 e.Id,
                 e.Name,
@@ -77,6 +123,33 @@ public static class ProgramEndpoints
             .ToListAsync(cancellationToken);
 
         return TypedResults.Ok<IReadOnlyList<ExerciseDto>>(items);
+    }
+
+    private static async Task<Results<Ok<ExerciseDto>, NotFound<ApiErrorResponse>>> GetExerciseByIdAsync(
+        string exerciseId,
+        GymTrackerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (!TryNormalizeCatalogueKey(exerciseId, out var normalizedId))
+        {
+            return TypedResults.NotFound(new ApiErrorResponse("Exercise not found."));
+        }
+
+        var exercise = await db.Exercises
+            .AsNoTracking()
+            .Where(e => e.Id == normalizedId)
+            .Select(e => new ExerciseDto(
+                e.Id,
+                e.Name,
+                e.PrimaryMuscleGroup,
+                e.Category,
+                e.DefaultEquipment,
+                e.Description))
+            .SingleOrDefaultAsync(cancellationToken);
+
+        return exercise is null
+            ? TypedResults.NotFound(new ApiErrorResponse("Exercise not found."))
+            : TypedResults.Ok(exercise);
     }
 
     private static async Task<Ok<IReadOnlyList<ProgramTemplateDto>>> ListTemplatesAsync(
@@ -90,13 +163,41 @@ public static class ProgramEndpoints
             .OrderBy(t => t.Id)
             .ToListAsync(cancellationToken);
 
-        var response = templates.Select(t => new ProgramTemplateDto(
-            t.Id,
-            t.Name,
-            t.Description,
-            t.RecommendedExperienceLevel,
-            t.Exercises
+        var response = templates.Select(ToProgramTemplateDto).ToList();
+
+        return TypedResults.Ok<IReadOnlyList<ProgramTemplateDto>>(response);
+    }
+
+    private static async Task<Results<Ok<ProgramTemplateDto>, NotFound<ApiErrorResponse>>> GetTemplateByIdAsync(
+        string templateId,
+        GymTrackerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (!TryNormalizeCatalogueKey(templateId, out var normalizedId))
+        {
+            return TypedResults.NotFound(new ApiErrorResponse("Program template not found."));
+        }
+
+        var template = await db.ProgramTemplates
+            .AsNoTracking()
+            .Include(t => t.Exercises)
+            .ThenInclude(te => te.Exercise)
+            .SingleOrDefaultAsync(t => t.Id == normalizedId, cancellationToken);
+
+        return template is null
+            ? TypedResults.NotFound(new ApiErrorResponse("Program template not found."))
+            : TypedResults.Ok(ToProgramTemplateDto(template));
+    }
+
+    private static ProgramTemplateDto ToProgramTemplateDto(ProgramTemplate template) =>
+        new(
+            template.Id,
+            template.Name,
+            template.Description,
+            template.RecommendedExperienceLevel,
+            template.Exercises
                 .OrderBy(e => e.DisplayOrder)
+                .ThenBy(e => e.ExerciseId, StringComparer.Ordinal)
                 .Select(e => new ProgramExerciseSnapshotDto(
                     e.ExerciseId,
                     e.Exercise?.Name ?? e.ExerciseId,
@@ -107,10 +208,7 @@ public static class ProgramEndpoints
                     e.TargetReps,
                     e.TargetLoadKg,
                     e.RestSeconds))
-                .ToList())).ToList();
-
-        return TypedResults.Ok<IReadOnlyList<ProgramTemplateDto>>(response);
-    }
+                .ToList());
 
     private static async Task<Ok<IReadOnlyList<ProgramSummaryResponse>>> ListOwnedProgramsAsync(
         ClaimsPrincipal principal,
