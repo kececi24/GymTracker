@@ -603,6 +603,7 @@ This list describes planned scope, not working API capabilities. See the [projec
 - [Friend request endpoint implementation](../backend/GymTracker.Api/Endpoints/FriendEndpoints.cs)
 - [Private workout sharing endpoint implementation](../backend/GymTracker.Api/Endpoints/WorkoutShareEndpoints.cs)
 - [Workout schema and constraints](../backend/GymTracker.Api/Data/WorkoutRecord.cs)
+- [WBS-3.1 domain data model and reviewed catalogue evidence](evidence/WBS-3.1-catalogue-and-data-model-review.md)
 - [Joint-workout invitation schema](../backend/GymTracker.Api/Data/JointWorkoutInvitation.cs)
 - [AI endpoint implementation](../backend/GymTracker.Api/Endpoints/AiAdapterEndpoints.cs)
 - [AI adapter configuration and contracts](../backend/GymTracker.Api/Ai/AiProviderAdapter.cs)
