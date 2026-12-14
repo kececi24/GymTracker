@@ -109,7 +109,7 @@ Live secrets and local Firebase files are intentionally excluded.
 
 ## 5. Known limitations
 
-- The repository has no release signing configuration. Without `key.properties`, Flutter signs the release APK with the local debug key; such an APK is not store-distributable. Record the certificate in `release-manifest.json`.
+- A store-distributable build requires `mobile/android/key.properties` and the matching keystore. Without them, the release APK is signed with the local debug key; record the certificate in `release-manifest.json` and do not distribute that artifact.
 - The source archive is byte-reproducible; the APK is not, because Gradle embeds build timestamps and the signer certificate block.
 - When Firebase files are absent, the build uses the inert CI placeholders and cannot authenticate against the live Firebase project.
 - `artifacts/` is gitignored. Attach the generated artifacts to the release record or archive them outside Git.

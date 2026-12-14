@@ -74,7 +74,7 @@ All endpoints stay well below the one-second target, and the heaviest endpoint (
 
 The APK is a rehearsal build: without `mobile/android/key.properties` it is signed with the local debug key and is not store-distributable. `docs/Release_Checklist.md` documents the release-keystore requirement.
 
-The packaging rehearsal rebuilds the APK from the tagged commit, so its SHA-256 differs from the clean-install build above (Gradle timestamps and signing metadata). The packaged artifact hash is recorded in `artifacts/release/<tag>/release-manifest.json`.
+The WBS-10.3 packaging run on `v0.1.0-rc.1` produced an APK with the same SHA-256, so the artifact installed above is byte-identical to the packaged release candidate.
 
 ## Cached primary-screen target
 
@@ -84,7 +84,18 @@ Recorded acceptance decision (provisional): the non-AI API target passes with a 
 
 ## Final scans
 
-The final secret, dependency, and image scans are repeated on the release commit with [`scripts/wbs-10.4/scan-regression.ps1`](../../scripts/wbs-10.4/scan-regression.ps1) after the release tag is created. Results are recorded in the release evidence commit; the earlier WBS-10.4 baseline is in [`WBS-10.4-restore-scan.md`](WBS-10.4-restore-scan.md).
+The final secret, dependency, and image scans were repeated on the tagged release commit with [`scripts/wbs-10.4/scan-regression.ps1`](../../scripts/wbs-10.4/scan-regression.ps1).
+
+| Field | Value |
+| --- | --- |
+| Commit | `00e35102a4a0fe571a3067111c3db7a51b9c7d3b` (`v0.1.0-rc.1`) |
+| Tracked working tree | Clean |
+| Scanner | `aquasec/trivy:0.69.3` |
+| Repository secrets | 0 findings — PASS |
+| Dependency HIGH/CRITICAL | 0 findings — PASS |
+| API image HIGH/CRITICAL | 0 findings — PASS |
+
+Output: `artifacts/wbs-11.7/scans/` (gitignored). The earlier WBS-10.4 baseline is in [`WBS-10.4-restore-scan.md`](WBS-10.4-restore-scan.md).
 
 ## Limitations
 

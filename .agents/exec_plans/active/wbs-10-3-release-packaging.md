@@ -48,6 +48,8 @@ powershell -ExecutionPolicy Bypass -File scripts/release/package-release.ps1 -Ta
 
 - [x] Write the packaging script and release checklist.
 - [x] Add a release signing configuration (key.properties, debug-key rehearsal fallback).
-- [ ] Run the rehearsal against a local release-candidate tag.
-- [ ] Record checksums, APK details, and limitations in evidence.
-- [ ] Commit the packaging work and create the local annotated tag.
+- [x] Run the rehearsal against a local release-candidate tag `v0.1.0-rc.1`.
+- [x] Record checksums, APK details, and limitations in evidence.
+- [x] Commit the packaging work and create the local annotated tag.
+- [x] Repeat the Trivy scans on the tagged commit (0 findings).
+- [ ] Provide the release keystore for a store-distributable build (owner).

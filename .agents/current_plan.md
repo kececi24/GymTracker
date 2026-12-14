@@ -16,7 +16,9 @@ ExecPlan: [wbs-10-3-release-packaging.md](exec_plans/active/wbs-10-3-release-pac
 
 - `scripts/release/package-release.ps1` and `docs/Release_Checklist.md` are written.
 - Release signing now uses `key.properties` when present and falls back to the local debug key for rehearsal builds.
-- Next: after approval, commit, tag `v0.1.0-rc.1`, run the packaging script on the clean tag, and record checksums.
+- Commit `00e3510` tagged `v0.1.0-rc.1`; package built with all six checks passing and a byte-reproducible source archive.
+- APK SHA-256 `7e2eb7e4…14fd`, archive SHA-256 `2f7752cc…aa87`; evidence: [WBS-10.3-release-packaging.md](../docs/evidence/WBS-10.3-release-packaging.md).
+- Next: provide the release keystore for a distributable build; push/tag remotely only on approval.
 
 ## WBS-11.4 whole-product integration
 
@@ -31,5 +33,6 @@ ExecPlan: [wbs-11-4-whole-product-integration.md](exec_plans/active/wbs-11-4-who
 ExecPlan: [wbs-11-7-performance-release-candidate.md](exec_plans/active/wbs-11-7-performance-release-candidate.md)
 
 - Seed/load harness written; run PASS with 100 users, 10,000 sets, 10 users, 5 minutes, p95 11 ms, 0 errors.
-- Clean install and cold launch PASS on the emulator (`TotalTime` 2,947 ms).
-- Next: repeat Trivy scans on the release tag and finalize evidence; cached-screen timing remains a device hand-off.
+- Clean install and cold launch PASS on the emulator (`TotalTime` 2,947 ms); installed APK is byte-identical to the packaged RC artifact.
+- Final Trivy scans on `v0.1.0-rc.1` PASS with 0 secret, dependency, and image findings; evidence finalized in [WBS-11.7-performance-release-candidate.md](../docs/evidence/WBS-11.7-performance-release-candidate.md).
+- Next: record the cached-screen timing on a physical device (owner hand-off).
