@@ -69,6 +69,11 @@ public static class ProgramEndpoints
     internal static string? NormalizeMuscleGroupFilter(string? muscleGroup) =>
         string.IsNullOrWhiteSpace(muscleGroup) ? null : muscleGroup.Trim().ToLowerInvariant();
 
+    internal static IQueryable<Exercise> FilterExercisesByNormalizedMuscleGroup(
+        IQueryable<Exercise> query,
+        string normalized) =>
+        query.Where(e => EF.Functions.Collate(e.PrimaryMuscleGroup, "C").ToLower() == normalized);
+
     private static bool TryNormalizeCatalogueKey(string? rawId, out string normalizedId)
     {
         normalizedId = string.Empty;
@@ -95,18 +100,19 @@ public static class ProgramEndpoints
         var query = db.Exercises.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(muscleGroup))
         {
-            if (muscleGroup.Contains('\0') || muscleGroup.Trim().Length > MaxCatalogueKeyLength)
+            var trimmed = muscleGroup.Trim();
+            if (muscleGroup.Contains('\0') || trimmed.Length > MaxCatalogueKeyLength)
             {
                 return TypedResults.Ok<IReadOnlyList<ExerciseDto>>([]);
             }
 
-            var normalized = NormalizeMuscleGroupFilter(muscleGroup)!;
+            var normalized = NormalizeMuscleGroupFilter(trimmed)!;
             if (normalized.Length > MaxCatalogueKeyLength)
             {
                 return TypedResults.Ok<IReadOnlyList<ExerciseDto>>([]);
             }
 
-            query = query.Where(e => e.PrimaryMuscleGroup.ToLower() == normalized);
+            query = FilterExercisesByNormalizedMuscleGroup(query, normalized);
         }
 
         var items = await query

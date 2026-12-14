@@ -7,6 +7,8 @@ using GymTracker.Api.Auth;
 using GymTracker.Api.Data;
 using GymTracker.Api.Endpoints;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace GymTracker.Api.Tests;
@@ -334,6 +336,26 @@ public sealed class ProgramEndpointsTests(PostgresApiFactory factory)
             CultureInfo.CurrentCulture = originalCulture;
             CultureInfo.CurrentUICulture = originalUiCulture;
         }
+    }
+
+    [Fact]
+    public async Task FilterExercisesByNormalizedMuscleGroup_UsesPosixCCollationInGeneratedSql()
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<GymTrackerDbContext>();
+
+        var sql = ProgramEndpoints
+            .FilterExercisesByNormalizedMuscleGroup(db.Exercises.AsNoTracking(), "isometric-core")
+            .ToQueryString();
+
+        Assert.Contains("COLLATE \"C\"", sql, StringComparison.Ordinal);
+        Assert.Contains("lower(", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("LIKE", sql, StringComparison.OrdinalIgnoreCase);
+
+        var matchesAsciiI = await db.Database
+            .SqlQueryRaw<bool>("SELECT lower('ISOMETRIC-CORE' COLLATE \"C\") = 'isometric-core' AS \"Value\"")
+            .SingleAsync();
+        Assert.True(matchesAsciiI);
     }
 
     [Theory]
