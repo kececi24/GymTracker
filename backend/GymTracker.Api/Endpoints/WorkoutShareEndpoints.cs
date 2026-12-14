@@ -81,7 +81,7 @@ public static class WorkoutShareEndpoints
         }
         if (!await db.UserAccounts.AnyAsync(x => x.FirebaseUid == uid && x.AllowWorkoutSharing, cancellationToken))
         {
-            return TypedResults.Conflict(new ApiErrorResponse("Turn on private workout sharing in Profile > Privacy Settings."));
+            return TypedResults.Conflict(new ApiErrorResponse("Workout sharing is currently off. Enable sharing to share a workout summary."));
         }
 
         var (first, second) = FriendConnection.OrderPair(uid, recipientUid);

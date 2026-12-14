@@ -38,6 +38,7 @@ class StepTitle extends StatelessWidget {
     required this.subtitle,
     this.centered = false,
     this.scale = 1.0,
+    this.eyebrowFontSize = 11,
     super.key,
   });
 
@@ -46,6 +47,7 @@ class StepTitle extends StatelessWidget {
   final String subtitle;
   final bool centered;
   final double scale;
+  final double eyebrowFontSize;
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +62,7 @@ class StepTitle extends StatelessWidget {
           textAlign: centered ? TextAlign.center : null,
           style: GymTypography.display(
             color: colors.accent,
-            fontSize: 11 * scale,
+            fontSize: eyebrowFontSize * scale,
             fontWeight: FontWeight.w700,
             letterSpacing: 2.1 * scale,
           ),
@@ -353,25 +355,28 @@ class StepperValue extends StatelessWidget {
       children: [
         _roundButton(context, Icons.remove, onMinus, scale),
         Expanded(
-          child: Text.rich(
-            TextSpan(
-              text: value,
-              children: [
-                TextSpan(
-                  text: ' $unit',
-                  style: GymTypography.body(
-                    color: colors.muted,
-                    fontSize: 14 * scale,
-                    fontWeight: FontWeight.w700,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text.rich(
+              TextSpan(
+                text: value,
+                children: [
+                  TextSpan(
+                    text: ' $unit',
+                    style: GymTypography.body(
+                      color: colors.muted,
+                      fontSize: 14 * scale,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-              ],
-            ),
-            textAlign: TextAlign.center,
-            style: GymTypography.display(
-              color: colors.accent,
-              fontSize: 37 * scale,
-              fontWeight: FontWeight.w700,
+                ],
+              ),
+              textAlign: TextAlign.center,
+              style: GymTypography.display(
+                color: colors.accent,
+                fontSize: 37 * scale,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ),
@@ -539,6 +544,51 @@ class SummaryPanel extends StatelessWidget {
           SizedBox(height: 9 * scale),
           child,
         ],
+      ),
+    );
+  }
+}
+
+/// Stadium-shaped outlined CTA matching `AuthPrimaryButton` height for the
+/// empty/skip state of optional onboarding steps.
+class OnboardingOutlineButton extends StatelessWidget {
+  const OnboardingOutlineButton({
+    required this.label,
+    required this.onPressed,
+    this.buttonKey,
+    this.scale = 1.0,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final Key? buttonKey;
+  final double scale;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.gym;
+    return SizedBox(
+      width: double.infinity,
+      height: 52 * scale,
+      child: OutlinedButton(
+        key: buttonKey,
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: colors.text,
+          side: BorderSide(color: colors.hairline, width: 1.2),
+          backgroundColor: colors.fill,
+          shape: const StadiumBorder(),
+        ),
+        child: Text(
+          label,
+          style: GymTypography.display(
+            color: colors.muted,
+            fontSize: 15 * scale,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1.3 * scale,
+          ),
+        ),
       ),
     );
   }

@@ -22,6 +22,131 @@ namespace GymTracker.Api.Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("GymTracker.Api.Data.AccountDeletionAuditLog", b =>
+                {
+                    b.Property<Guid>("DeletionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("deletion_id");
+
+                    b.Property<string>("ActorType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("actor_type");
+
+                    b.Property<string>("AuthProvider")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("auth_provider");
+
+                    b.Property<DateTimeOffset?>("CompletedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at_utc");
+
+                    b.Property<DateTimeOffset?>("DbErasedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("db_erased_at_utc");
+
+                    b.Property<string>("EmailHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("email_hash");
+
+                    b.Property<string>("ErasureManifestJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("erasure_manifest_json");
+
+                    b.Property<string>("FailureCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("failure_code");
+
+                    b.Property<DateTimeOffset?>("FirebaseDeletedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("firebase_deleted_at_utc");
+
+                    b.Property<string>("LegalBasis")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("legal_basis");
+
+                    b.Property<string>("PolicyVersion")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("policy_version");
+
+                    b.Property<string>("PrevRecordHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("prev_record_hash");
+
+                    b.Property<DateTimeOffset?>("ReauthenticatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reauthenticated_at_utc");
+
+                    b.Property<string>("RecordHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("record_hash");
+
+                    b.Property<string>("RequestChannel")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("request_channel");
+
+                    b.Property<DateTimeOffset>("RequestedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at_utc");
+
+                    b.Property<DateTimeOffset>("RetentionExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("retention_expires_at_utc");
+
+                    b.Property<long>("SequenceNumber")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("sequence_number");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("SequenceNumber"));
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("SubjectUidHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("subject_uid_hash");
+
+                    b.HasKey("DeletionId");
+
+                    b.HasIndex("EmailHash");
+
+                    b.HasIndex("RequestedAtUtc");
+
+                    b.HasIndex("RetentionExpiresAtUtc");
+
+                    b.HasIndex("SequenceNumber")
+                        .IsUnique();
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("SubjectUidHash");
+
+                    b.ToTable("account_deletion_audit_logs", (string)null);
+                });
+
             modelBuilder.Entity("GymTracker.Api.Data.AuthEmailRateLimit", b =>
                 {
                     b.Property<string>("LimitKey")
@@ -124,6 +249,28 @@ namespace GymTracker.Api.Data.Migrations
                     b.HasIndex("ConversationId", "CreatedAtUtc");
 
                     b.ToTable("coach_messages", (string)null);
+                });
+
+            modelBuilder.Entity("GymTracker.Api.Data.DeletedAccountTombstone", b =>
+                {
+                    b.Property<string>("SubjectUidHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("subject_uid_hash");
+
+                    b.Property<DateTimeOffset>("DeletedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at_utc");
+
+                    b.Property<DateTimeOffset>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at_utc");
+
+                    b.HasKey("SubjectUidHash");
+
+                    b.HasIndex("ExpiresAtUtc");
+
+                    b.ToTable("deleted_account_tombstones", (string)null);
                 });
 
             modelBuilder.Entity("GymTracker.Api.Data.DeviceToken", b =>
@@ -490,6 +637,43 @@ namespace GymTracker.Api.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_joint_workout_invitations_status", "status IN ('pending', 'accepted', 'declined')");
                         });
+                });
+
+            modelBuilder.Entity("GymTracker.Api.Data.PendingFirebaseDeletion", b =>
+                {
+                    b.Property<Guid>("DeletionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("deletion_id");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempt_count");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("FirebaseUid")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("firebase_uid");
+
+                    b.Property<string>("LastErrorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("last_error_code");
+
+                    b.Property<DateTimeOffset>("NextAttemptAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at_utc");
+
+                    b.HasKey("DeletionId");
+
+                    b.HasIndex("NextAttemptAtUtc");
+
+                    b.ToTable("pending_firebase_deletions", (string)null);
                 });
 
             modelBuilder.Entity("GymTracker.Api.Data.ProgramImportOperation", b =>
@@ -1034,13 +1218,8 @@ namespace GymTracker.Api.Data.Migrations
 
                     b.Property<bool>("AllowFriendRequests")
                         .HasColumnType("boolean")
-                        .HasDefaultValue(true)
-                        .HasColumnName("allow_friend_requests");
-
-                    b.Property<bool>("AllowTracking")
-                        .HasColumnType("boolean")
                         .HasDefaultValue(false)
-                        .HasColumnName("allow_tracking");
+                        .HasColumnName("allow_friend_requests");
 
                     b.Property<bool>("AllowWorkoutSharing")
                         .HasColumnType("boolean")
@@ -1099,6 +1278,11 @@ namespace GymTracker.Api.Data.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("experience_level");
 
+                    b.Property<bool>("FriendRequestsPromptAnswered")
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("friend_requests_prompt_answered");
+
                     b.Property<string>("GymStory")
                         .HasMaxLength(1500)
                         .HasColumnType("character varying(1500)")
@@ -1130,6 +1314,11 @@ namespace GymTracker.Api.Data.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("primary_goal");
 
+                    b.Property<string>("Sex")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("sex");
+
                     b.Property<string>("ThemePreference")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -1151,6 +1340,11 @@ namespace GymTracker.Api.Data.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true)
                         .HasColumnName("workout_reminders_enabled");
+
+                    b.Property<bool>("WorkoutSharingPromptDismissed")
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("workout_sharing_prompt_dismissed");
 
                     b.HasKey("FirebaseUid");
 
@@ -1223,7 +1417,7 @@ namespace GymTracker.Api.Data.Migrations
 
                     b.ToTable("user_goals", null, t =>
                         {
-                            t.HasCheckConstraint("chk_user_goals_goal_type", "goal_type IN ('Strength', 'Hypertrophy', 'Endurance')");
+                            t.HasCheckConstraint("chk_user_goals_goal_type", "goal_type IN ('Strength', 'Hypertrophy', 'Endurance', 'FatLoss', 'OverallFitness')");
                         });
                 });
 

@@ -209,10 +209,14 @@ class PlanPageState extends ConsumerState<PlanPage> {
       if (reminder > 0) {
         try {
           final enabled = await repo.registerReminders();
-          if (!enabled && mounted) {
+          if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Workout reminders are unavailable.'),
+              SnackBar(
+                content: Text(
+                  enabled
+                      ? 'Workout scheduled · Reminder set for $reminder min before.'
+                      : 'Workout reminders are unavailable.',
+                ),
               ),
             );
           }

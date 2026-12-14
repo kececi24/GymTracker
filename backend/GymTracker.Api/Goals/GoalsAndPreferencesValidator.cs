@@ -16,7 +16,9 @@ public static class GoalsAndPreferencesValidator
     [
         "Strength",
         "Hypertrophy",
-        "Endurance"
+        "Endurance",
+        "FatLoss",
+        "OverallFitness"
     ];
 
     public static readonly IReadOnlyList<string> CanonicalExperienceLevels =
@@ -31,6 +33,12 @@ public static class GoalsAndPreferencesValidator
         "dark",
         "light",
         "system"
+    ];
+
+    public static readonly IReadOnlyList<string> CanonicalSexValues =
+    [
+        "male",
+        "female"
     ];
 
     public static string? NormalizeGoalType(string? value)
@@ -69,6 +77,18 @@ public static class GoalsAndPreferencesValidator
             theme => string.Equals(theme, trimmed, StringComparison.OrdinalIgnoreCase));
     }
 
+    public static string? NormalizeSex(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var trimmed = value.Trim();
+        return CanonicalSexValues.FirstOrDefault(
+            sex => string.Equals(sex, trimmed, StringComparison.OrdinalIgnoreCase));
+    }
+
     public static (string? Error, string? GoalType, string? Title, string? TargetMetric) ValidateGoal(
         string? goalType,
         string? title,
@@ -77,7 +97,7 @@ public static class GoalsAndPreferencesValidator
         var normalizedType = NormalizeGoalType(goalType);
         if (normalizedType is null)
         {
-            return ("Goal type must be Strength, Hypertrophy, or Endurance.", null, null, null);
+            return ("Goal type must be Strength, Hypertrophy, Endurance, FatLoss, or OverallFitness.", null, null, null);
         }
 
         if (string.IsNullOrWhiteSpace(title))
@@ -170,11 +190,17 @@ public static class GoalsAndPreferencesValidator
         string? preferredTrainingStyles,
         string? themePreference,
         int? defaultReminderLeadMinutes,
-        string? displayTimezone)
+        string? displayTimezone,
+        string? sex = null)
     {
         if (!string.IsNullOrWhiteSpace(experienceLevel) && NormalizeExperienceLevel(experienceLevel) is null)
         {
             return "Experience level must be Beginner, Intermediate, or Advanced.";
+        }
+
+        if (!string.IsNullOrWhiteSpace(sex) && NormalizeSex(sex) is null)
+        {
+            return "Sex must be male or female.";
         }
 
         var textError = ValidateProfileTextLimits(null, availableEquipment, preferredTrainingStyles);

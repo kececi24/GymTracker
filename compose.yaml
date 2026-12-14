@@ -27,6 +27,13 @@ services:
       AuthEmail__PasswordResetHmacKey: "${PASSWORD_RESET_HMAC_KEY:-}"
       AuthEmail__EnforceAppCheck: "${AUTH_EMAIL_ENFORCE_APP_CHECK:-false}"
       AuthEmail__FirebaseProjectNumber: "${FIREBASE_PROJECT_NUMBER:-}"
+      FirebaseAuth__AllowDevelopmentTokens: "${FIREBASE_AUTH_ALLOW_DEVELOPMENT_TOKENS:-true}"
+      FirebaseAuth__VerifySignatureAndRevocation: "${FIREBASE_AUTH_VERIFY_SIGNATURE_AND_REVOCATION:-false}"
+      AccountDeletion__AllowLocalStubFirebaseDeletion: "${ACCOUNT_DELETION_ALLOW_LOCAL_STUB_FIREBASE_DELETION:-true}"
+      AccountDeletion__AuditHmacKey: "${ACCOUNT_DELETION_AUDIT_HMAC_KEY:-}"
+      AccountDeletion__ComplianceApiKey: "${ACCOUNT_DELETION_COMPLIANCE_API_KEY:-}"
+      AccountDeletion__PolicyVersion: "${ACCOUNT_DELETION_POLICY_VERSION:-2026-12}"
+      AccountDeletion__PrivacyPolicyUrl: "${ACCOUNT_DELETION_PRIVACY_POLICY_URL:-}"
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:

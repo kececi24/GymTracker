@@ -1,17 +1,22 @@
 import 'package:flutter/foundation.dart';
 
 enum GoalType {
-  strength('Strength'),
-  hypertrophy('Hypertrophy'),
-  endurance('Endurance');
+  strength('Strength', 'Strength'),
+  hypertrophy('Hypertrophy', 'Hypertrophy'),
+  endurance('Endurance', 'Endurance'),
+  fatLoss('FatLoss', 'Fat Loss'),
+  overallFitness('OverallFitness', 'Overall Fitness');
 
-  const GoalType(this.apiValue);
+  const GoalType(this.apiValue, this.displayLabel);
   final String apiValue;
+  final String displayLabel;
 
   static GoalType fromApi(String? value) =>
       switch (value?.trim().toLowerCase()) {
         'hypertrophy' => GoalType.hypertrophy,
         'endurance' => GoalType.endurance,
+        'fatloss' => GoalType.fatLoss,
+        'overallfitness' => GoalType.overallFitness,
         _ => GoalType.strength,
       };
 }
@@ -57,9 +62,11 @@ class UserPreferences {
     this.displayTimezone = 'UTC',
     this.workoutRemindersEnabled = true,
     this.defaultReminderLeadMinutes = 30,
-    this.allowTracking = false,
-    this.allowFriendRequests = true,
+    this.allowFriendRequests = false,
     this.allowWorkoutSharing = false,
+    this.friendRequestsPromptAnswered = false,
+    this.workoutSharingPromptDismissed = false,
+    this.sex,
   });
 
   final String? experienceLevel;
@@ -69,9 +76,11 @@ class UserPreferences {
   final String displayTimezone;
   final bool workoutRemindersEnabled;
   final int defaultReminderLeadMinutes;
-  final bool allowTracking;
   final bool allowFriendRequests;
   final bool allowWorkoutSharing;
+  final bool friendRequestsPromptAnswered;
+  final bool workoutSharingPromptDismissed;
+  final String? sex;
 
   factory UserPreferences.fromJson(Map<String, dynamic> json) =>
       UserPreferences(
@@ -84,9 +93,13 @@ class UserPreferences {
             json['workoutRemindersEnabled'] as bool? ?? true,
         defaultReminderLeadMinutes:
             (json['defaultReminderLeadMinutes'] as num?)?.round() ?? 30,
-        allowTracking: json['allowTracking'] as bool? ?? false,
-        allowFriendRequests: json['allowFriendRequests'] as bool? ?? true,
+        allowFriendRequests: json['allowFriendRequests'] as bool? ?? false,
         allowWorkoutSharing: json['allowWorkoutSharing'] as bool? ?? false,
+        friendRequestsPromptAnswered:
+            json['friendRequestsPromptAnswered'] as bool? ?? false,
+        workoutSharingPromptDismissed:
+            json['workoutSharingPromptDismissed'] as bool? ?? false,
+        sex: json['sex'] as String?,
       );
 
   UserPreferences copyWith({
@@ -97,9 +110,11 @@ class UserPreferences {
     String? displayTimezone,
     bool? workoutRemindersEnabled,
     int? defaultReminderLeadMinutes,
-    bool? allowTracking,
     bool? allowFriendRequests,
     bool? allowWorkoutSharing,
+    bool? friendRequestsPromptAnswered,
+    bool? workoutSharingPromptDismissed,
+    String? sex,
   }) => UserPreferences(
     experienceLevel: experienceLevel ?? this.experienceLevel,
     availableEquipment: availableEquipment ?? this.availableEquipment,
@@ -111,8 +126,12 @@ class UserPreferences {
         workoutRemindersEnabled ?? this.workoutRemindersEnabled,
     defaultReminderLeadMinutes:
         defaultReminderLeadMinutes ?? this.defaultReminderLeadMinutes,
-    allowTracking: allowTracking ?? this.allowTracking,
     allowFriendRequests: allowFriendRequests ?? this.allowFriendRequests,
     allowWorkoutSharing: allowWorkoutSharing ?? this.allowWorkoutSharing,
+    friendRequestsPromptAnswered:
+        friendRequestsPromptAnswered ?? this.friendRequestsPromptAnswered,
+    workoutSharingPromptDismissed:
+        workoutSharingPromptDismissed ?? this.workoutSharingPromptDismissed,
+    sex: sex ?? this.sex,
   );
 }

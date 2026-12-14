@@ -29,8 +29,8 @@ Program, version, workout, and scheduled session IDs are UUIDs. Exercise and tem
 | `POST /api/auth/session` | Verify the supplied Firebase token and initialize or load the caller's account. No request body is required. | `200`: user profile. |
 | `GET /api/users/{uid}/profile` | Load the caller's profile; initialize a default account if it does not exist. | `200`: user profile. |
 | `PUT /api/users/{uid}/profile` | Replace editable profile fields. | `200`: updated user profile. |
-| `PUT /api/users/{uid}/onboarding` | Save profile fields, optional avatar/privacy/reminder preferences, optional structured primary goal (`primaryGoalType`), and set `onboardingCompleted` to `true`. | `200`: updated user profile. |
-| `GET /api/users/{uid}/preferences` | Load the caller's training, notification, appearance, and privacy preferences. | `200`: user preferences. |
+| `PUT /api/users/{uid}/onboarding` | Save profile fields, optional avatar/reminder preferences, optional structured primary goal (`primaryGoalType`), and set `onboardingCompleted` to `true`. Saves no social consent (friend requests and workout sharing remain off by default). | `200`: updated user profile. |
+| `GET /api/users/{uid}/preferences` | Load the caller's training, notification, appearance, social-access, and prompt-state preferences. | `200`: user preferences. |
 | `PUT /api/users/{uid}/preferences` | Partial-category update of preferences (`UC-02 A2`) without modifying demographics or untouched fields. | `200`: updated user preferences. |
 | `GET /api/users/{uid}/goals` | List the caller's manual fitness goals (primary first, then active, then most recently updated). | `200`: goal array. |
 | `POST /api/users/{uid}/goals` | Create a manual fitness goal (`Strength`, `Hypertrophy`, or `Endurance`); mirrors the primary goal title into `user_accounts.primary_goal`. | `201`: goal; `Location: /api/users/{uid}/goals/{goalId}`. |
@@ -61,6 +61,7 @@ Both profile write routes accept this shape:
 | --- | --- |
 | `displayName` | Required; trimmed value must be at most 120 characters. |
 | `age` | `null` or an integer from 16 to 120. |
+| `sex` | Optional `male` or `female` (compared without case, normalized to lowercase in responses). Drives the default Home dual muscle map view; also accepted by `PUT /api/users/{uid}/preferences`. |
 | `heightCm` | `null` or a number greater than 0 and at most 300. |
 | `weightKg` | `null` or a number greater than 0 and at most 500. |
 | `experienceLevel` | Optional for profile updates and onboarding (when omitted on onboarding, preserves any saved level or defaults to `Beginner`). Allowed values: `Beginner`, `Intermediate`, `Advanced`, compared without case and normalized in responses. |
@@ -70,17 +71,18 @@ Both profile write routes accept this shape:
 | `themePreference` | Optional `dark`, `light`, or `system` (default `dark`). |
 | `workoutRemindersEnabled` | Optional boolean (default `true`). When `false`, new scheduled sessions without an explicit lead time default to `0` and FCM reminder dispatch is suppressed. |
 | `defaultReminderLeadMinutes` | Optional integer from `0` to `1440` (default `30`). Used as the default lead time for newly scheduled sessions when `reminderLeadMinutes` is omitted. |
-| `allowTracking` | Optional boolean (default `false`). |
-| `allowFriendRequests` | Optional boolean (default `true`). |
-| `allowWorkoutSharing` | Optional boolean (default `false`). |
+| `allowFriendRequests` | Optional boolean (default `false`; existing accounts migrated to `false` while preserving existing friendships and pending requests). Updated via `PUT /api/users/{uid}/preferences` (or `PUT /api/users/{uid}/profile`); not accepted by onboarding. |
+| `allowWorkoutSharing` | Optional boolean (default `false`). Server-side sharing gate; turning it off pauses existing grants without revoking them, and turning it back on restores visibility for unrevoked grants. |
+| `friendRequestsPromptAnswered` | Optional boolean (default `false`). Account-scoped flag recording whether the user answered the first-visit **Friends & Sharing** friend-request explanation; kept independent of `allowFriendRequests`. Updated via `PUT /api/users/{uid}/preferences`. |
+| `workoutSharingPromptDismissed` | Optional boolean (default `false`). Account-scoped flag recording whether the user chose "Don't show this explanation again" on the workout-sharing explanation; hides only the explanation and never creates or auto-approves shares. Updated via `PUT /api/users/{uid}/preferences`. |
 | `gymStory` | Optional voluntary gym history text (trimmed, up to 1500 characters). Displayed once on Profile (`gymStoryProfileViewed`) and reviewed privately by `/api/ai/review-gym-story`. |
 | `displayTimezone` | Blank or omitted values default to `UTC`; otherwise trimmed, at most 64 characters, and validated against `TimeZoneInfo.TryFindSystemTimeZoneById`. |
 
-Profile updates replace the core profile fields (`displayName`, `age`, `heightCm`, `weightKg`, `experienceLevel`, `primaryGoal`, `availableEquipment`, `displayTimezone`) while optional preference/privacy/avatar/story fields only change when provided; use `PUT /api/users/{uid}/preferences` for partial-category updates without resending demographics. Profile responses include `firebaseUid`, `email`, `authProvider`, demographics, `experienceLevel`, `primaryGoal`, `preferredTrainingStyles`, `availableEquipment`, `themePreference`, `workoutRemindersEnabled`, `defaultReminderLeadMinutes`, `allowTracking`, `allowFriendRequests`, `allowWorkoutSharing`, `avatarData` (base64 WebP/JPEG/PNG or `null`), `gymStory`, `gymStoryProfileViewed`, `displayTimezone`, `onboardingCompleted`, `createdAtUtc`, and `updatedAtUtc`. The internal AI coaching note (`ai_internal_review`) is strictly server-side and is never returned in any user-facing response.
+Profile updates replace the core profile fields (`displayName`, `age`, `heightCm`, `weightKg`, `experienceLevel`, `primaryGoal`, `availableEquipment`, `displayTimezone`) while optional preference/avatar/story fields only change when provided; use `PUT /api/users/{uid}/preferences` for partial-category updates without resending demographics. Profile responses include `firebaseUid`, `email`, `authProvider`, demographics (including `sex`), `experienceLevel`, `primaryGoal`, `preferredTrainingStyles`, `availableEquipment`, `themePreference`, `workoutRemindersEnabled`, `defaultReminderLeadMinutes`, `allowFriendRequests`, `allowWorkoutSharing`, `friendRequestsPromptAnswered`, `workoutSharingPromptDismissed`, `avatarData` (base64 WebP/JPEG/PNG or `null`), `gymStory`, `gymStoryProfileViewed`, `displayTimezone`, `onboardingCompleted`, `createdAtUtc`, and `updatedAtUtc`. The internal AI coaching note (`ai_internal_review`) is strictly server-side and is never returned in any user-facing response.
 
 ### Manual goals (`user_goals`)
 
-Each manual goal has `goalType` (`Strength`, `Hypertrophy`, or `Endurance`), editable `title` (1–64 characters), optional `targetMetric` (at most 120 characters), optional `targetDate` (`YYYY-MM-DD`), `isPrimary`, and `isActive`. PostgreSQL enforces at most one primary goal per owner (`IX_user_goals_owner_primary`), and primary goal changes transactionally mirror `title` into `user_accounts.primary_goal` for AI planning compatibility.
+Each manual goal has `goalType` (`Strength`, `Hypertrophy`, `Endurance`, `FatLoss`, or `OverallFitness`), editable `title` (1–64 characters), optional `targetMetric` (at most 120 characters), optional `targetDate` (`YYYY-MM-DD`), `isPrimary`, and `isActive`. PostgreSQL enforces at most one primary goal per owner (`IX_user_goals_owner_primary`), and primary goal changes transactionally mirror `title` into `user_accounts.primary_goal` for AI planning compatibility.
 
 Invalid profile/onboarding fields return `400`. A path UID different from the authenticated UID returns `403`, even if no account exists for that path UID.
 
@@ -585,9 +587,23 @@ Malformed JSON and type-binding errors are handled by ASP.NET Core, so clients s
 
 A shared summary includes `id`, `ownerName`, `performedAtUtc`, `sharedAtUtc`, `exerciseCount`, `setCount`, and `totalRepetitions`. Counts reflect the saved workout's current sets. The grant authorizes this summary only. Received summaries are served with `Cache-Control: no-store`.
 
-An unknown friend code or an account that blocks requests returns the same `404`. A crossed request or an existing friendship returns `409`. Only the original recipient can respond. A rejected request can be replaced by a new request with a new ID. Workout sharing requires an accepted friendship, the owner's `allowWorkoutSharing` setting, and a workout performed at or before the current time. Missing or inaccessible workout share resources return `404`. Deletes are idempotent and apply only to resources the caller can manage.
+An unknown friend code or an account with `allowFriendRequests = false` returns the same `404`. Incoming friend requests start off (`false`) until enabled from **Profile → Friends & Sharing**; disabling incoming requests blocks only new requests while preserving existing friendships, pending requests, outgoing requests, and access to shared summaries. A crossed request or an existing friendship returns `409`. Only the original recipient can respond. A rejected request can be replaced by a new request with a new ID.
 
-Revocation and workout deletion remove access. Removing a friendship also removes all shares tied to that connection. Reconnecting or explicitly sharing again never restores an old share ID. Turning off private workout sharing pauses the owner's active grants while the setting is off, and those grants can still be revoked individually.
+Friendship alone never grants workout visibility; full workout records remain owner-only. Workout sharing requires an accepted friendship, the owner's `allowWorkoutSharing` gate, a completed server-synced workout performed at or before the current time, and an explicit share targeting one selected friend. Offline locally saved workouts remain private until synchronized and never queue automatic shares. Missing or inaccessible workout share resources return `404`. Deletes are idempotent and apply only to resources the caller can manage.
+
+Revocation and workout deletion remove access. Removing a friendship also removes all shares tied to that connection. Reconnecting or explicitly sharing again never restores an old share ID. Turning off `allowWorkoutSharing` pauses the owner's active grants while the setting is off (hiding them from recipients), and those grants can still be revoked individually; resuming restores visibility to remaining unrevoked grants after explicit owner confirmation.
+
+## Account deletion and legal compliance audit logs
+
+| Method and path | Auth | Purpose | Success response |
+| --- | --- | --- | --- |
+| `DELETE /api/users/{uid}` | `FirebaseBearer` (owner + recent `auth_time`) | Permanently erase all user-owned PostgreSQL data (17 tables), revoke/delete Firebase Auth credentials, and record a zero-PII legal deletion audit log. | `200`: `{ deletionId, status, requestedAtUtc, completedAtUtc, legalLogRetentionDays, erasedSummary }`. |
+| `GET /api/admin/account-deletions` | `X-Compliance-Api-Key` | List non-PII legal deletion audit records (`status`, `fromUtc`, `toUtc`, `limit` query filters). Disabled (`404`) when `AccountDeletion:ComplianceApiKey` is unset. | `200`: `{ totalCount, items: [...] }`. |
+| `GET /api/admin/account-deletions/{deletionId}` | `X-Compliance-Api-Key` | Retrieve a single legal deletion audit record by its receipt UUID. | `200`: deletion audit record JSON (`404` if unknown). |
+| `POST /api/admin/account-deletions/verify` | `X-Compliance-Api-Key` | Verify whether a given `{ "uid": "..." }` or `{ "email": "..." }` was erased using in-memory keyed HMAC lookup (never logs the query input). | `200`: `{ deleted, matchCount, records: [...] }`. |
+| `GET /api/admin/account-deletions/integrity-check` | `X-Compliance-Api-Key` | Verify the SHA-256 hash chain across all finalized legal deletion audit logs. | `200`: `{ valid, checkedRecordCount, brokenAtDeletionId }`. |
+
+`DELETE /api/users/{uid}` requires recent re-authentication (`auth_time` within `AccountDeletion:ReauthMaxAgeSeconds`, default `300` seconds). A stale session returns `403` with `{ "error": "...", "code": "reauthentication_required" }`. Once deleted, a short-lived HMAC-keyed tombstone (`deleted_account_tombstones`, default 2-hour TTL) causes any replayed token for that UID to fail with `401` so `user_accounts` can never be auto-provisioned again. See [Account Deletion & Release Checklist](Account_Deletion_And_Release_Checklist.md) for testing vs. production launch configuration.
 
 ## Planned APIs
 
@@ -601,6 +617,7 @@ This list describes planned scope, not working API capabilities. See the [projec
 
 - [Application route registration and health endpoint](../backend/GymTracker.Api/Program.cs)
 - [Identity and profile endpoint implementation](../backend/GymTracker.Api/Endpoints/IdentityAndProfileEndpoints.cs)
+- [Account deletion and compliance endpoint implementation](../backend/GymTracker.Api/Endpoints/AccountDeletionEndpoints.cs)
 - [Program endpoint implementation](../backend/GymTracker.Api/Endpoints/ProgramEndpoints.cs)
 - [Program sharing endpoint implementation](../backend/GymTracker.Api/Endpoints/ProgramSharingEndpoints.cs)
 - [Workout endpoint implementation](../backend/GymTracker.Api/Endpoints/WorkoutEndpoints.cs)

@@ -40,9 +40,12 @@ public sealed class FriendSharingEndpointsTests(PostgresApiFactory factory)
 
         Assert.Equal(HttpStatusCode.BadRequest, await SendAsync(alice, sender));
         Assert.Equal(HttpStatusCode.NotFound, await SendAsync(alice, NewUid()));
-        await SetPreferencesAsync(bob, recipient, new { allowFriendRequests = false });
+        // New accounts start with incoming friend requests off by default.
         Assert.Equal(HttpStatusCode.NotFound, await SendAsync(alice, recipient));
-        await SetPreferencesAsync(bob, recipient, new { allowFriendRequests = true });
+        Assert.Equal(HttpStatusCode.NotFound, await SendAsync(bob, sender));
+
+        await SetPreferencesAsync(alice, sender, new { allowFriendRequests = true, friendRequestsPromptAnswered = true });
+        await SetPreferencesAsync(bob, recipient, new { allowFriendRequests = true, friendRequestsPromptAnswered = true });
 
         var raced = await Task.WhenAll(SendAsync(alice, recipient), SendAsync(bob, sender));
         Assert.Contains(HttpStatusCode.OK, raced);
@@ -83,6 +86,52 @@ public sealed class FriendSharingEndpointsTests(PostgresApiFactory factory)
     }
 
     [Fact]
+    public async Task TurningOffFriendRequestsBlocksNewRequestsButPreservesExistingConnectionsPendingRequestsAndShares()
+    {
+        var aliceUid = NewUid();
+        var bobUid = NewUid();
+        var carolUid = NewUid();
+        var daveUid = NewUid();
+        var erinUid = NewUid();
+        using var alice = await AccountAsync(aliceUid, "Alice");
+        using var bob = await AccountAsync(bobUid, "Bob");
+        using var carol = await AccountAsync(carolUid, "Carol");
+        using var dave = await AccountAsync(daveUid, "Dave");
+        using var erin = await AccountAsync(erinUid, "Erin");
+
+        // Bob enables requests temporarily to accept Alice and receive Carol's pending request.
+        await SetPreferencesAsync(bob, bobUid, new { allowFriendRequests = true });
+        await SetPreferencesAsync(erin, erinUid, new { allowFriendRequests = true });
+        await ConnectAsync(alice, bob, bobUid);
+        Assert.Equal(HttpStatusCode.OK, await SendAsync(carol, bobUid));
+
+        // Alice explicitly shares a completed workout with Bob.
+        var workout = await WorkoutAsync(alice, DateTimeOffset.UtcNow.AddHours(-2));
+        await SetPreferencesAsync(alice, aliceUid, new { allowWorkoutSharing = true });
+        var share = await ReadShareAsync(await ShareAsync(alice, $"/api/workouts/{workout.Id}/shares", bobUid));
+
+        // Bob turns incoming friend requests off.
+        await SetPreferencesAsync(bob, bobUid, new { allowFriendRequests = false });
+
+        // New incoming requests to Bob are blocked.
+        Assert.Equal(HttpStatusCode.NotFound, await SendAsync(dave, bobUid));
+
+        // Existing friend (Alice) and pending incoming request (Carol) remain accessible to Bob.
+        var bobsConnections = await FriendsAsync(bob);
+        Assert.Contains(bobsConnections, c => c.UserUid == aliceUid && c.Status == "friend");
+        var pendingFromCarol = Assert.Single(bobsConnections, c => c.UserUid == carolUid && c.Status == "incoming");
+
+        // Bob can still accept Carol's existing pending request and send an outgoing request to Erin.
+        Assert.Equal(HttpStatusCode.NoContent, await RespondAsync(bob, pendingFromCarol.Id, true));
+        Assert.Equal(HttpStatusCode.OK, await SendAsync(bob, erinUid));
+        Assert.Contains(await FriendsAsync(bob), c => c.UserUid == carolUid && c.Status == "friend");
+        Assert.Contains(await FriendsAsync(bob), c => c.UserUid == erinUid && c.Status == "outgoing");
+
+        // Bob can still read the workout summary Alice shared with him.
+        await ExpectStatusAsync(await bob.GetAsync($"/api/shared-workouts/{share.Id}"), HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task WorkoutSummaryRequiresExplicitActiveGrantAndCurrentFriendship()
     {
         var ownerUid = NewUid();
@@ -93,7 +142,12 @@ public sealed class FriendSharingEndpointsTests(PostgresApiFactory factory)
         using var third = await AccountAsync(thirdUid, "Other friend");
         var workout = await WorkoutAsync(owner, DateTimeOffset.UtcNow.AddDays(-1));
         var sharesPath = $"/api/workouts/{workout.Id}/shares";
+        await SetPreferencesAsync(recipient, recipientUid, new { allowFriendRequests = true });
+        await SetPreferencesAsync(third, thirdUid, new { allowFriendRequests = true });
         var connection = await ConnectAsync(owner, recipient, recipientUid);
+        // Friendship alone grants no workout or summary visibility.
+        Assert.Empty((await recipient.GetFromJsonAsync<List<ReceivedWorkoutResponse>>("/api/shared-workouts"))!);
+        await ExpectStatusAsync(await recipient.GetAsync($"/api/workouts/{workout.Id}"), HttpStatusCode.Forbidden);
         await ExpectStatusAsync(await ShareAsync(owner, sharesPath, recipientUid), HttpStatusCode.Conflict);
         await SetPreferencesAsync(owner, ownerUid, new { allowWorkoutSharing = true });
         await ExpectStatusAsync(await ShareAsync(owner, sharesPath, thirdUid), HttpStatusCode.Conflict);
@@ -132,6 +186,11 @@ public sealed class FriendSharingEndpointsTests(PostgresApiFactory factory)
 
         await SetPreferencesAsync(owner, ownerUid, new { allowWorkoutSharing = false });
         await ExpectStatusAsync(await recipient.GetAsync(readPath), HttpStatusCode.NotFound);
+        Assert.Empty((await recipient.GetFromJsonAsync<List<ReceivedWorkoutResponse>>("/api/shared-workouts"))!);
+        var pausedOwned = await owner.GetFromJsonAsync<WorkoutSharingResponse>(sharesPath);
+        Assert.NotNull(pausedOwned);
+        Assert.False(pausedOwned.SharingEnabled);
+        Assert.Equal(share.Id, Assert.Single(pausedOwned.Shares).Id);
         await SetPreferencesAsync(owner, ownerUid, new { allowWorkoutSharing = true });
         await ExpectStatusAsync(await recipient.GetAsync(readPath), HttpStatusCode.OK);
         Assert.Equal(share.Id, Assert.Single((await recipient.GetFromJsonAsync<List<ReceivedWorkoutResponse>>(
