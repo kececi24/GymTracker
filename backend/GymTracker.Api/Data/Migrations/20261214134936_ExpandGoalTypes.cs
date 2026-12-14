@@ -27,6 +27,9 @@ namespace GymTracker.Api.Data.Migrations
                 name: "chk_user_goals_goal_type",
                 table: "user_goals");
 
+            migrationBuilder.Sql(
+                "UPDATE user_goals SET goal_type = 'Endurance' WHERE goal_type NOT IN ('Strength', 'Hypertrophy', 'Endurance');");
+
             migrationBuilder.AddCheckConstraint(
                 name: "chk_user_goals_goal_type",
                 table: "user_goals",
