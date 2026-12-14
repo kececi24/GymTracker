@@ -54,5 +54,6 @@ Evidence: [docs/evidence/WBS-11.3-security-ai-hardening.md](../../../docs/eviden
 - [x] Fix any failing endpoint.
 - [x] Run the full backend suite and formatting check.
 - [x] Write evidence and update plan state; commit only after approval.
-- [ ] Review the diff, then commit/push/open a PR closing #43 once the user approves.
-- [ ] Remove the disposable PostgreSQL container after the campaign.
+- [x] Review the diff, then commit and push `4e0eb58` to `origin/feat/wbs-11-3-security-ai-hardening`.
+- [x] Remove the disposable PostgreSQL container after the campaign.
+- [x] Merged into `main` via PR #70 (`4e2143d`).

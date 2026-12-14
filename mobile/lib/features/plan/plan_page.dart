@@ -122,12 +122,16 @@ class PlanPageState extends ConsumerState<PlanPage> {
             children: [
               DropdownButtonFormField<String>(
                 initialValue: versionId,
+                isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Program'),
                 items: _programs
                     .map(
                       (p) => DropdownMenuItem(
                         value: p['currentVersionId'] as String,
-                        child: Text(p['name'] as String),
+                        child: Text(
+                          p['name'] as String,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     )
                     .toList(),
@@ -1092,7 +1096,7 @@ class PlanPageState extends ConsumerState<PlanPage> {
   Widget _quoteCard() {
     final colors = context.gym;
     return Container(
-      height: 82,
+      constraints: const BoxConstraints(minHeight: 82),
       padding: const EdgeInsets.all(14),
       decoration: planCard(
         context,

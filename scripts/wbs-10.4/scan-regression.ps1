@@ -42,6 +42,8 @@ if ([string]::IsNullOrWhiteSpace($ArtifactDirectory)) {
     $ArtifactDirectory = Join-Path $repoRoot 'artifacts\wbs-10.4'
 }
 New-Item -ItemType Directory -Force -Path $ArtifactDirectory | Out-Null
+# Docker rejects relative bind-mount sources, so always scan from an absolute path.
+$ArtifactDirectory = (Resolve-Path -LiteralPath $ArtifactDirectory).Path
 
 $snapshotDirectory = Join-Path $ArtifactDirectory 'snapshot'
 $snapshotTar = Join-Path $ArtifactDirectory 'snapshot.tar'
