@@ -170,10 +170,6 @@ public static class IdentityAndProfileEndpoints
         {
             account.DefaultReminderLeadMinutes = request.DefaultReminderLeadMinutes.Value;
         }
-        if (request.AllowTracking.HasValue)
-        {
-            account.AllowTracking = request.AllowTracking.Value;
-        }
         if (request.AllowFriendRequests.HasValue)
         {
             account.AllowFriendRequests = request.AllowFriendRequests.Value;
@@ -305,18 +301,6 @@ public static class IdentityAndProfileEndpoints
         if (request.DefaultReminderLeadMinutes.HasValue)
         {
             account.DefaultReminderLeadMinutes = request.DefaultReminderLeadMinutes.Value;
-        }
-        if (request.AllowTracking.HasValue)
-        {
-            account.AllowTracking = request.AllowTracking.Value;
-        }
-        if (request.AllowFriendRequests.HasValue)
-        {
-            account.AllowFriendRequests = request.AllowFriendRequests.Value;
-        }
-        if (request.AllowWorkoutSharing.HasValue)
-        {
-            account.AllowWorkoutSharing = request.AllowWorkoutSharing.Value;
         }
         if (request.AvatarData is not null)
         {
@@ -493,13 +477,14 @@ public static class IdentityAndProfileEndpoints
             account.ThemePreference,
             account.WorkoutRemindersEnabled,
             account.DefaultReminderLeadMinutes,
-            account.AllowTracking,
             account.AllowFriendRequests,
             account.AllowWorkoutSharing,
             account.AvatarBytes is null ? null : Convert.ToBase64String(account.AvatarBytes),
             account.GymStory,
             account.GymStoryProfileViewed,
-            account.Sex);
+            account.Sex,
+            account.FriendRequestsPromptAnswered,
+            account.WorkoutSharingPromptDismissed);
 }
 
 public sealed record UpdateProfileRequest(
@@ -515,7 +500,6 @@ public sealed record UpdateProfileRequest(
     string? ThemePreference = null,
     bool? WorkoutRemindersEnabled = null,
     int? DefaultReminderLeadMinutes = null,
-    bool? AllowTracking = null,
     bool? AllowFriendRequests = null,
     bool? AllowWorkoutSharing = null,
     string? AvatarData = null,
@@ -537,9 +521,6 @@ public sealed record CompleteOnboardingRequest(
     int? DefaultReminderLeadMinutes = null,
     string? PrimaryGoalType = null,
     string? PrimaryGoalTargetMetric = null,
-    bool? AllowTracking = null,
-    bool? AllowFriendRequests = null,
-    bool? AllowWorkoutSharing = null,
     string? AvatarData = null,
     string? GymStory = null,
     string? Sex = null);
@@ -563,10 +544,11 @@ public sealed record UserProfileResponse(
     string ThemePreference = "dark",
     bool WorkoutRemindersEnabled = true,
     int DefaultReminderLeadMinutes = 30,
-    bool AllowTracking = false,
-    bool AllowFriendRequests = true,
+    bool AllowFriendRequests = false,
     bool AllowWorkoutSharing = false,
     string? AvatarData = null,
     string? GymStory = null,
     bool GymStoryProfileViewed = false,
-    string? Sex = null);
+    string? Sex = null,
+    bool FriendRequestsPromptAnswered = false,
+    bool WorkoutSharingPromptDismissed = false);

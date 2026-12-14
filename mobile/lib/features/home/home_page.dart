@@ -58,12 +58,14 @@ class HomePage extends ConsumerStatefulWidget {
   ConsumerState<HomePage> createState() => HomePageState();
 }
 
-class HomePageState extends ConsumerState<HomePage> {
+class HomePageState extends ConsumerState<HomePage>
+    with WidgetsBindingObserver {
   HomeSummaryData? _summary;
   bool _summaryUnavailable = false;
   BodyMapData? _bodyMap;
   bool _bodyMapUnavailable = false;
   BodyGender _bodyGender = BodyGender.male;
+  bool _bodyGenderOverridden = false;
   String? _profileName;
   int? _streak;
   int _pendingSyncCount = 0;
@@ -71,31 +73,53 @@ class HomePageState extends ConsumerState<HomePage> {
   String? _respondingInvitationId;
   int _refreshGeneration = 0;
   Timer? _dateTimer;
+  DateTime _renderedDate = _localCalendarDay(DateTime.now());
+
+  static DateTime _localCalendarDay(DateTime value) {
+    final local = value.toLocal();
+    return DateTime(local.year, local.month, local.day);
+  }
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     refresh();
     _scheduleDateRefresh();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _dateTimer?.cancel();
     super.dispose();
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !mounted) return;
+    final today = _localCalendarDay(DateTime.now());
+    if (today != _renderedDate) {
+      setState(() => _renderedDate = today);
+      _scheduleDateRefresh();
+      refresh();
+    }
+  }
+
   void _scheduleDateRefresh() {
+    _dateTimer?.cancel();
     final now = DateTime.now();
     final midnight = DateTime(now.year, now.month, now.day + 1);
-    _dateTimer = Timer(
-      midnight.difference(now) + const Duration(seconds: 1),
-      () {
-        if (!mounted) return;
-        refresh();
-        _scheduleDateRefresh();
-      },
-    );
+    final remaining = midnight.difference(now);
+    final delay =
+        (remaining.isNegative ? Duration.zero : remaining) +
+        const Duration(seconds: 1);
+    _dateTimer = Timer(delay, () {
+      if (!mounted) return;
+      setState(() => _renderedDate = _localCalendarDay(DateTime.now()));
+      refresh();
+      _scheduleDateRefresh();
+    });
   }
 
   Future<void> refresh() async {
@@ -181,7 +205,7 @@ class HomePageState extends ConsumerState<HomePage> {
       final savedSex = sexIdFromBackend(profile['sex'] as String?);
       setState(() {
         _profileName = profile['displayName'] as String?;
-        if (savedSex.isNotEmpty) {
+        if (savedSex.isNotEmpty && !_bodyGenderOverridden) {
           _bodyGender = bodyGenderFromBackend(savedSex);
         }
       });
@@ -193,7 +217,10 @@ class HomePageState extends ConsumerState<HomePage> {
 
   void _updateBodyGender(BodyGender gender) {
     if (_bodyGender == gender) return;
-    setState(() => _bodyGender = gender);
+    setState(() {
+      _bodyGender = gender;
+      _bodyGenderOverridden = true;
+    });
     unawaited(
       ref
           .read(goalsPreferencesRepositoryProvider)
@@ -341,6 +368,7 @@ class HomePageState extends ConsumerState<HomePage> {
         _bodyMap = null;
         _bodyMapUnavailable = false;
         _bodyGender = BodyGender.male;
+        _bodyGenderOverridden = false;
         _profileName = null;
         _streak = null;
         _pendingSyncCount = 0;

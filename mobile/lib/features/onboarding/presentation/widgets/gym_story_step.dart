@@ -227,7 +227,6 @@ class _PromptCard extends StatelessWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
             constraints: const BoxConstraints(minHeight: 48),
-            alignment: Alignment.center,
             padding: EdgeInsets.symmetric(horizontal: 14 * s, vertical: 8 * s),
             decoration: BoxDecoration(
               color: added ? colors.accent.withValues(alpha: .13) : colors.card,
@@ -236,15 +235,19 @@ class _PromptCard extends StatelessWidget {
                 color: added ? colors.accent : colors.hairline,
               ),
             ),
-            child: Text(
-              gymStoryPromptChips[index].$1,
-              maxLines: 1,
-              softWrap: false,
-              overflow: TextOverflow.ellipsis,
-              style: GymTypography.body(
-                color: added ? colors.accent : colors.text,
-                fontSize: 12 * s,
-                fontWeight: FontWeight.w700,
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Text(
+                gymStoryPromptChips[index].$1,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: GymTypography.body(
+                  color: added ? colors.accent : colors.text,
+                  fontSize: 12 * s,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),

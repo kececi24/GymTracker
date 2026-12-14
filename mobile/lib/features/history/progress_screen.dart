@@ -654,6 +654,16 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
                   : 'Workout edit pending',
             ),
             subtitle: Text(_pendingSubtitle(pending)),
+            trailing: pending.method == 'POST'
+                ? Text(
+                    'Sync to share',
+                    key: Key('pending-sync-to-share-${pending.operationId}'),
+                    style: GymTypography.body(
+                      fontSize: 12,
+                      color: colors.muted,
+                    ),
+                  )
+                : null,
             onTap: _retryPending,
           ),
         ),
@@ -1612,16 +1622,46 @@ class _WorkoutDetail extends StatelessWidget {
                     label: const Text('Delete'),
                   ),
                   TextButton.icon(
-                    onPressed: () => showDialog<void>(
-                      context: context,
-                      builder: (_) =>
-                          WorkoutSharingDialog(workoutId: workoutId),
-                    ),
+                    key: const Key('workout-share-button'),
+                    onPressed:
+                        workout.performedAtUtc.toUtc().isAfter(
+                          DateTime.now().toUtc(),
+                        )
+                        ? null
+                        : () => showDialog<void>(
+                            context: context,
+                            builder: (_) =>
+                                WorkoutSharingDialog(workoutId: workoutId),
+                          ),
                     style: TextButton.styleFrom(
                       minimumSize: const Size(48, 48),
                     ),
                     icon: const Icon(Icons.share_outlined),
-                    label: const Text('Sharing'),
+                    label: const Text('Share'),
+                  ),
+                ],
+              )
+            else
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  TextButton.icon(
+                    key: const Key('workout-sync-to-share'),
+                    onPressed: null,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    icon: const Icon(Icons.cloud_upload_outlined),
+                    label: const Text('Sync to share'),
+                  ),
+                  Text(
+                    'Saved locally and private until synced.',
+                    style: GymTypography.body(
+                      fontSize: 12,
+                      color: colors.muted,
+                    ),
                   ),
                 ],
               ),

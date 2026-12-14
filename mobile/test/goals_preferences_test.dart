@@ -12,7 +12,6 @@ import 'package:gymtracker/features/auth/auth_screen.dart';
 import 'package:gymtracker/features/goals_preferences/goals_preferences_models.dart';
 import 'package:gymtracker/features/goals_preferences/goals_preferences_repository.dart';
 import 'package:gymtracker/features/goals_preferences/goals_preferences_screen.dart';
-import 'package:gymtracker/features/goals_preferences/privacy_access_scene.dart';
 import 'package:gymtracker/features/onboarding/data/onboarding_draft_store.dart';
 import 'package:gymtracker/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:gymtracker/features/profile/profile_page.dart';
@@ -74,8 +73,7 @@ class FakeGoalsPreferencesRepository extends GoalsPreferencesRepository {
     displayTimezone: 'Europe/Istanbul',
     workoutRemindersEnabled: true,
     defaultReminderLeadMinutes: 30,
-    allowTracking: false,
-    allowFriendRequests: true,
+    allowFriendRequests: false,
     allowWorkoutSharing: false,
   );
   final List<UserGoal> goals = [];
@@ -103,9 +101,12 @@ class FakeGoalsPreferencesRepository extends GoalsPreferencesRepository {
       displayTimezone: patch['displayTimezone'] as String?,
       workoutRemindersEnabled: patch['workoutRemindersEnabled'] as bool?,
       defaultReminderLeadMinutes: patch['defaultReminderLeadMinutes'] as int?,
-      allowTracking: patch['allowTracking'] as bool?,
       allowFriendRequests: patch['allowFriendRequests'] as bool?,
       allowWorkoutSharing: patch['allowWorkoutSharing'] as bool?,
+      friendRequestsPromptAnswered:
+          patch['friendRequestsPromptAnswered'] as bool?,
+      workoutSharingPromptDismissed:
+          patch['workoutSharingPromptDismissed'] as bool?,
     );
     return preferences;
   }
@@ -202,12 +203,13 @@ void main() {
 
       expect(find.text('PRIVACY POLICY & TERMS'), findsOneWidget);
       expect(find.text('No third-party ad tracking'), findsOneWidget);
+      expect(find.textContaining('Profile > Privacy'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
 
   testWidgets(
-    'onboarding follows 9-step order (Goal -> Sex & Body -> Level -> Story -> Age -> Equipment -> Styles -> Privacy -> Summary) with atomic final save',
+    'onboarding follows 8-step order (Goal -> Sex & Body -> Level -> Story -> Age -> Equipment -> Styles -> Summary) with no privacy step or premature save',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -364,7 +366,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
       await tester.pumpAndSettle();
 
-      // Step 7: Preferred Styles (dynamic SKIP FOR NOW -> CONTINUE)
+      // Step 7: Preferred Styles (dynamic SKIP FOR NOW -> CONTINUE) leads directly to Summary
       expect(find.text('PREFERRED STYLES'), findsWidgets);
       expect(find.text('SKIP FOR NOW'), findsOneWidget);
       await tester.tap(
@@ -375,21 +377,18 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
       await tester.pumpAndSettle();
 
-      // Step 8: Privacy & Access BEFORE Summary (Back button available, no premature API save)
-      expect(find.text('YOUR PRIVACY, YOUR CONTROL'), findsOneWidget);
-      expect(find.byKey(const ValueKey('onboarding-back')), findsOneWidget);
-      expect(fakeProfileRepo.lastOnboardingPayload, isNull);
-      await tester.tap(
+      // No Privacy & Access step, no Keep All Private button, and no premature API save before FINISH SETUP!
+      expect(find.text('YOUR PRIVACY, YOUR CONTROL'), findsNothing);
+      expect(
         find.byKey(const ValueKey('onboarding-keep-all-private')),
+        findsNothing,
       );
-      await tester.pumpAndSettle();
-
-      // Still no premature API commit before FINISH SETUP!
       expect(fakeProfileRepo.lastOnboardingPayload, isNull);
       expect(fakePrefsRepo.preferenceUpdates, isEmpty);
 
-      // Step 9: Review & Finish (honest headline, editable reminder lead time, single atomic commit)
+      // Step 8: Review & Finish (no Privacy & access summary panel, single atomic commit)
       expect(find.text("YOU'RE ALL SET"), findsOneWidget);
+      expect(find.text('Privacy & access'), findsNothing);
       expect(find.text('Build muscle and training volume'), findsOneWidget);
       expect(find.text('Bodybuilding'), findsOneWidget);
       expect(find.text('AI review enabled'), findsOneWidget);
@@ -427,14 +426,21 @@ void main() {
         fakeProfileRepo.lastOnboardingPayload!['gymStory'],
         'Trained 3x/week for 1 year, focusing on shoulder-friendly lifts.',
       );
-      expect(fakeProfileRepo.lastOnboardingPayload!['allowTracking'], false);
       expect(
-        fakeProfileRepo.lastOnboardingPayload!['allowFriendRequests'],
-        false,
+        fakeProfileRepo.lastOnboardingPayload!.containsKey('allowTracking'),
+        isFalse,
       );
       expect(
-        fakeProfileRepo.lastOnboardingPayload!['allowWorkoutSharing'],
-        false,
+        fakeProfileRepo.lastOnboardingPayload!.containsKey(
+          'allowFriendRequests',
+        ),
+        isFalse,
+      );
+      expect(
+        fakeProfileRepo.lastOnboardingPayload!.containsKey(
+          'allowWorkoutSharing',
+        ),
+        isFalse,
       );
       expect(
         fakeProfileRepo.lastOnboardingPayload!['defaultReminderLeadMinutes'],
@@ -584,9 +590,7 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
         await tester.pumpAndSettle();
 
-        // Skip styles, accept privacy, finish
-        await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
-        await tester.pumpAndSettle();
+        // Skip styles -> lands directly on summary -> finish
         await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('onboarding-finish')));
@@ -653,18 +657,12 @@ void main() {
 
       expect(find.text('Bench 100 kg'), findsOneWidget);
 
-      // Navigate to standalone native PrivacyAccessScreen
-      final privacyTile = find.byKey(const ValueKey('open-privacy-scene-tile'));
-      await tester.scrollUntilVisible(
-        privacyTile,
-        300,
-        scrollable: find.byType(Scrollable).first,
+      // Standalone Privacy & Access tile and tracking setting are completely removed.
+      expect(
+        find.byKey(const ValueKey('open-privacy-scene-tile')),
+        findsNothing,
       );
-      await tester.ensureVisible(privacyTile);
-      await tester.pumpAndSettle();
-      await tester.tap(privacyTile);
-      await tester.pumpAndSettle();
-      expect(find.byType(PrivacyAccessScreen), findsOneWidget);
+      expect(find.text('PRIVACY & ACCESS'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
@@ -824,9 +822,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('onboarding-story-open-editor')),
+      final openEditor = find.byKey(
+        const ValueKey('onboarding-story-open-editor'),
       );
+      await tester.ensureVisible(openEditor);
+      await tester.pumpAndSettle();
+      await tester.tap(openEditor);
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('onboarding-gym-story')),
@@ -847,14 +848,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
       await tester.pumpAndSettle();
-      // Preferred Styles (skip)
+      // Preferred Styles (skip) -> directly to Summary
       expect(find.text('PREFERRED STYLES'), findsWidgets);
       await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
       await tester.pumpAndSettle();
-      // Privacy
-      expect(find.text('YOUR PRIVACY, YOUR CONTROL'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
-      await tester.pumpAndSettle();
+      expect(find.text("YOU'RE ALL SET"), findsOneWidget);
       expect(find.text('Get stronger on main lifts'), findsOneWidget);
 
       // Simulate app termination (unmount entire tree).
@@ -864,6 +862,7 @@ void main() {
       // Reopen as User A -> resumes directly on Summary with cached story, level & goal!
       await tester.pumpWidget(buildOnboardingFor('user-a'));
       await tester.pumpAndSettle();
+      expect(find.text("YOU'RE ALL SET"), findsOneWidget);
       expect(find.text('Get stronger on main lifts'), findsOneWidget);
       expect(
         find.text('Two years of barbell strength training.'),
@@ -871,10 +870,10 @@ void main() {
       );
       expect(find.text('Advanced'), findsOneWidget);
 
-      // Go back one step -> lands on Privacy (Back always works before FINISH SETUP).
+      // Go back one step -> lands on Preferred Styles (no privacy step).
       await tester.tap(find.byKey(const ValueKey('onboarding-back')));
       await tester.pumpAndSettle();
-      expect(find.text('YOUR PRIVACY, YOUR CONTROL'), findsOneWidget);
+      expect(find.text('PREFERRED STYLES'), findsWidgets);
 
       // Reopen as User B -> isolated, starts cleanly on Step 1 (Goal)!
       await tester.pumpWidget(const SizedBox.shrink());
@@ -883,6 +882,60 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('CHOOSE YOUR MAIN GOAL'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'old saved onboarding drafts at former privacy (7) or summary (8) index resume at the new summary step',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      for (final legacyIndex in const [7, 8]) {
+        final storage = <String, String>{
+          'onboarding_draft_legacy-$legacyIndex.json':
+              '{"stepIndex":$legacyIndex,"goalType":"Strength","goalTitle":"Get stronger on main lifts","experienceLevel":"Intermediate","sex":"male","equipment":["full-gym"],"allowTracking":true,"allowFriendRequests":true,"allowWorkoutSharing":true}',
+        };
+        final draftStore = OnboardingDraftStore(
+          readRaw: (k) async => storage[k],
+          writeRaw: (k, v) async => storage[k] = v,
+          deleteRaw: (k) async => storage.remove(k),
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              onboardingDraftStoreProvider.overrideWithValue(draftStore),
+              profileRepositoryProvider.overrideWithValue(
+                FakeProfileRepository(),
+              ),
+              goalsPreferencesRepositoryProvider.overrideWithValue(
+                FakeGoalsPreferencesRepository(),
+              ),
+            ],
+            child: MaterialApp(
+              theme: buildGymTheme(Brightness.dark),
+              home: OnboardingScreen(
+                key: ValueKey('legacy-$legacyIndex'),
+                uid: 'legacy-$legacyIndex',
+                initialProfile: const {},
+                fallbackDisplayName: 'Selim',
+                currentTheme: ThemeMode.dark,
+                onThemePreview: (_) {},
+                onComplete: (_) {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text("YOU'RE ALL SET"), findsOneWidget);
+        expect(find.text('Get stronger on main lifts'), findsOneWidget);
+        expect(find.text('Privacy & access'), findsNothing);
+        expect(tester.takeException(), isNull);
+      }
     },
   );
 
@@ -1035,6 +1088,16 @@ void main() {
       await tester.pumpWidget(buildProfile());
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('profile-gym-story-card')), findsNothing);
+      // Standalone Privacy & Access card is removed from Profile; Friends & Sharing remains.
+      expect(find.byKey(const ValueKey('profile-open-privacy')), findsNothing);
+      final friendsLink = find.byKey(const ValueKey('profile-open-friends'));
+      await tester.scrollUntilVisible(
+        friendsLink,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(friendsLink, findsOneWidget);
+      expect(find.byKey(const ValueKey('profile-open-privacy')), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );

@@ -1218,13 +1218,8 @@ namespace GymTracker.Api.Data.Migrations
 
                     b.Property<bool>("AllowFriendRequests")
                         .HasColumnType("boolean")
-                        .HasDefaultValue(true)
-                        .HasColumnName("allow_friend_requests");
-
-                    b.Property<bool>("AllowTracking")
-                        .HasColumnType("boolean")
                         .HasDefaultValue(false)
-                        .HasColumnName("allow_tracking");
+                        .HasColumnName("allow_friend_requests");
 
                     b.Property<bool>("AllowWorkoutSharing")
                         .HasColumnType("boolean")
@@ -1283,6 +1278,11 @@ namespace GymTracker.Api.Data.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("experience_level");
 
+                    b.Property<bool>("FriendRequestsPromptAnswered")
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("friend_requests_prompt_answered");
+
                     b.Property<string>("GymStory")
                         .HasMaxLength(1500)
                         .HasColumnType("character varying(1500)")
@@ -1340,6 +1340,11 @@ namespace GymTracker.Api.Data.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true)
                         .HasColumnName("workout_reminders_enabled");
+
+                    b.Property<bool>("WorkoutSharingPromptDismissed")
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("workout_sharing_prompt_dismissed");
 
                     b.HasKey("FirebaseUid");
 

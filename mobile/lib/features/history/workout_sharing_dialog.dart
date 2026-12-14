@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/auth_controller.dart';
+import '../goals_preferences/goals_preferences_models.dart';
+import '../goals_preferences/goals_preferences_repository.dart';
 import '../profile/friend_sharing_repository.dart';
 
 class WorkoutSharingDialog extends ConsumerStatefulWidget {
@@ -16,15 +18,27 @@ class WorkoutSharingDialog extends ConsumerStatefulWidget {
 
 class _WorkoutSharingDialogState extends ConsumerState<WorkoutSharingDialog> {
   WorkoutSharing? _sharing;
+  UserPreferences? _preferences;
   List<FriendConnection> _friends = const [];
   String? _recipient;
   String? _error;
   bool _loading = true;
   bool _saving = false;
+  bool _explanationDismissedThisOpen = false;
+  bool _dontShowAgain = false;
   late final String? _ownerUid;
 
   FriendSharingRepository get _repository =>
       ref.read(friendSharingRepositoryProvider);
+
+  GoalsPreferencesRepository get _preferencesRepository =>
+      ref.read(goalsPreferencesRepositoryProvider);
+
+  bool get _showingExplanation =>
+      _sharing != null &&
+      _preferences != null &&
+      !_preferences!.workoutSharingPromptDismissed &&
+      !_explanationDismissedThisOpen;
 
   @override
   void initState() {
@@ -39,20 +53,22 @@ class _WorkoutSharingDialogState extends ConsumerState<WorkoutSharingDialog> {
       _error = null;
     });
     try {
-      final (sharing, connections) = await (
+      final (sharing, connections, prefs) = await (
         _repository.workoutSharing(widget.workoutId),
         _repository.friends(),
+        _preferencesRepository.loadPreferences(),
       ).wait;
-      if (!mounted) return;
+      if (!mounted || !_isSameAccount()) return;
       setState(() {
         _sharing = sharing;
+        _preferences = prefs;
         _friends = connections
             .where((x) => x.status == FriendStatus.friend)
             .toList();
         _recipient = null;
       });
     } catch (error) {
-      if (mounted) {
+      if (mounted && _isSameAccount()) {
         setState(() {
           _sharing = null;
           _error = friendSharingError(
@@ -74,9 +90,9 @@ class _WorkoutSharingDialogState extends ConsumerState<WorkoutSharingDialog> {
     });
     try {
       await action();
-      if (mounted) await _load();
+      if (mounted && _isSameAccount()) await _load();
     } catch (error) {
-      if (mounted) {
+      if (mounted && _isSameAccount()) {
         setState(
           () => _error = friendSharingError(
             error,
@@ -87,6 +103,114 @@ class _WorkoutSharingDialogState extends ConsumerState<WorkoutSharingDialog> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  Future<bool> _confirmResumeExistingGrants() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Resume workout sharing?'),
+        content: const Text(
+          'Resuming restores access for friends who still have unrevoked workout summary shares. You can still revoke any individual share below.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Keep paused'),
+          ),
+          FilledButton(
+            key: const Key('confirm-resume-sharing'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Resume sharing'),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
+  Future<void> _keepPrivate() async {
+    if (_saving) return;
+    if (_dontShowAgain && _isSameAccount()) {
+      setState(() {
+        _saving = true;
+        _error = null;
+      });
+      try {
+        await _preferencesRepository.updatePreferences({
+          'workoutSharingPromptDismissed': true,
+        });
+      } catch (_) {
+        // Keep workout private even if dismissing the hint fails to save.
+      } finally {
+        if (mounted) setState(() => _saving = false);
+      }
+    }
+    if (mounted) Navigator.pop(context);
+  }
+
+  Future<void> _continueToSharing() async {
+    if (_saving) return;
+    final sharing = _sharing;
+    if (sharing == null || !_isSameAccount()) return;
+
+    if (!sharing.enabled && sharing.shares.isNotEmpty) {
+      final confirmed = await _confirmResumeExistingGrants();
+      if (!confirmed || !mounted || !_isSameAccount()) return;
+    }
+
+    final patch = <String, Object?>{
+      if (_dontShowAgain) 'workoutSharingPromptDismissed': true,
+      if (!sharing.enabled) 'allowWorkoutSharing': true,
+    };
+
+    if (patch.isEmpty) {
+      setState(() => _explanationDismissedThisOpen = true);
+      return;
+    }
+
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final updated = await _preferencesRepository.updatePreferences(patch);
+      if (!mounted || !_isSameAccount()) return;
+      final refreshedSharing = await _repository.workoutSharing(
+        widget.workoutId,
+      );
+      if (!mounted || !_isSameAccount()) return;
+      setState(() {
+        _preferences = updated;
+        _sharing = refreshedSharing;
+        _explanationDismissedThisOpen = true;
+      });
+    } catch (error) {
+      if (mounted && _isSameAccount()) {
+        setState(
+          () => _error = friendSharingError(
+            error,
+            'Could not save your sharing preference. This workout remains private.',
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _resumeFromPausedDialog() async {
+    if (_saving || !_isSameAccount()) return;
+    final confirmed = await _confirmResumeExistingGrants();
+    if (!confirmed || !mounted || !_isSameAccount()) return;
+    await _save(() async {
+      final updated = await _preferencesRepository.updatePreferences({
+        'allowWorkoutSharing': true,
+      });
+      if (mounted && _isSameAccount()) {
+        setState(() => _preferences = updated);
+      }
+    });
   }
 
   Future<void> _revoke(WorkoutShareRecipient share) async {
@@ -109,12 +233,12 @@ class _WorkoutSharingDialogState extends ConsumerState<WorkoutSharingDialog> {
         ],
       ),
     );
-    if (confirmed == true &&
-        mounted &&
-        ref.read(authControllerProvider).uid == _ownerUid) {
+    if (confirmed == true && mounted && _isSameAccount()) {
       await _save(() => _repository.revokeShare(widget.workoutId, share.id));
     }
   }
+
+  bool _isSameAccount() => ref.read(authControllerProvider).uid == _ownerUid;
 
   @override
   Widget build(BuildContext context) {
@@ -130,9 +254,70 @@ class _WorkoutSharingDialogState extends ConsumerState<WorkoutSharingDialog> {
         ],
       );
     }
+
     final sharing = _sharing;
-    final recipient = _recipient;
     final available = !_loading && !_saving;
+
+    if (!_loading && _showingExplanation) {
+      return AlertDialog(
+        title: const Text('Share a workout summary?'),
+        scrollable: true,
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!available) const LinearProgressIndicator(),
+            if (_error case final error?) ...[
+              Text(error),
+              const SizedBox(height: 10),
+            ],
+            const Text(
+              'Sharing sends only a limited summary of this completed workout (date, exercise count, set count, and total reps) to the specific friend you choose next.',
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'Your full workout record remains private, becoming friends never shares workouts automatically, and you can revoke access anytime.',
+            ),
+            if (sharing != null &&
+                !sharing.enabled &&
+                sharing.shares.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              const Text(
+                'Workout sharing is currently paused. Continuing will ask to resume access to previously unrevoked shares.',
+              ),
+            ],
+            const SizedBox(height: 8),
+            CheckboxListTile(
+              key: const Key('sharing-dont-show-again'),
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _dontShowAgain,
+              onChanged: available
+                  ? (value) => setState(() => _dontShowAgain = value ?? false)
+                  : null,
+              title: const Text("Don't show this explanation again"),
+              subtitle: const Text(
+                'Hides this message only — you will still choose a friend and confirm every share.',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            key: const Key('sharing-keep-private'),
+            onPressed: available ? _keepPrivate : null,
+            child: const Text('Keep this workout private'),
+          ),
+          FilledButton(
+            key: const Key('sharing-continue'),
+            onPressed: available ? _continueToSharing : null,
+            child: const Text('Continue to sharing'),
+          ),
+        ],
+      );
+    }
+
+    final recipient = _recipient;
     final candidates = _friends
         .where(
           (friend) =>
@@ -142,6 +327,7 @@ class _WorkoutSharingDialogState extends ConsumerState<WorkoutSharingDialog> {
                   false),
         )
         .toList();
+
     return AlertDialog(
       title: const Text('Share workout summary'),
       scrollable: true,
@@ -154,11 +340,17 @@ class _WorkoutSharingDialogState extends ConsumerState<WorkoutSharingDialog> {
           if (sharing == null && available)
             TextButton(onPressed: _load, child: const Text('Retry')),
           if (sharing != null && !_loading) ...[
-            if (!sharing.enabled)
+            if (!sharing.enabled) ...[
               const Text(
-                'Private workout sharing is off. Turn it on in Profile > Privacy Settings. Existing shares are paused and can still be revoked.',
-              )
-            else if (_friends.isEmpty)
+                'Workout sharing is paused. Existing unrevoked shares are hidden until you resume, and can still be revoked individually below.',
+              ),
+              const SizedBox(height: 8),
+              FilledButton(
+                key: const Key('workout-sharing-resume'),
+                onPressed: available ? _resumeFromPausedDialog : null,
+                child: const Text('Resume sharing'),
+              ),
+            ] else if (_friends.isEmpty)
               const Text('Add a friend from Profile > Friends & Sharing first.')
             else if (candidates.isEmpty)
               const Text('Already shared with all of your friends.')

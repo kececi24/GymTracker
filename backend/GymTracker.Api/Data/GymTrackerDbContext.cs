@@ -78,9 +78,10 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
             account.Property(user => user.ThemePreference).HasColumnName("theme_preference").HasMaxLength(16).HasDefaultValue("dark");
             account.Property(user => user.WorkoutRemindersEnabled).HasColumnName("workout_reminders_enabled").HasDefaultValue(true).ValueGeneratedNever();
             account.Property(user => user.DefaultReminderLeadMinutes).HasColumnName("default_reminder_lead_minutes").HasDefaultValue(30).ValueGeneratedNever();
-            account.Property(user => user.AllowTracking).HasColumnName("allow_tracking").HasDefaultValue(false).ValueGeneratedNever();
-            account.Property(user => user.AllowFriendRequests).HasColumnName("allow_friend_requests").HasDefaultValue(true).ValueGeneratedNever();
+            account.Property(user => user.AllowFriendRequests).HasColumnName("allow_friend_requests").HasDefaultValue(false).ValueGeneratedNever();
             account.Property(user => user.AllowWorkoutSharing).HasColumnName("allow_workout_sharing").HasDefaultValue(false).ValueGeneratedNever();
+            account.Property(user => user.FriendRequestsPromptAnswered).HasColumnName("friend_requests_prompt_answered").HasDefaultValue(false).ValueGeneratedNever();
+            account.Property(user => user.WorkoutSharingPromptDismissed).HasColumnName("workout_sharing_prompt_dismissed").HasDefaultValue(false).ValueGeneratedNever();
             account.Property(user => user.AvatarBytes).HasColumnName("avatar_bytes");
             account.Property(user => user.GymStory).HasColumnName("gym_story").HasMaxLength(1500);
             account.Property(user => user.GymStoryProfileViewed).HasColumnName("gym_story_profile_viewed").HasDefaultValue(false).ValueGeneratedNever();
@@ -258,9 +259,10 @@ public sealed class UserAccount
     public string ThemePreference { get; set; } = "dark";
     public bool WorkoutRemindersEnabled { get; set; } = true;
     public int DefaultReminderLeadMinutes { get; set; } = 30;
-    public bool AllowTracking { get; set; }
-    public bool AllowFriendRequests { get; set; } = true;
+    public bool AllowFriendRequests { get; set; }
     public bool AllowWorkoutSharing { get; set; }
+    public bool FriendRequestsPromptAnswered { get; set; }
+    public bool WorkoutSharingPromptDismissed { get; set; }
     public byte[]? AvatarBytes { get; set; }
     public string? GymStory { get; set; }
     public bool GymStoryProfileViewed { get; set; }

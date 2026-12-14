@@ -14,6 +14,8 @@ import 'package:gymtracker/features/auth/auth_controller.dart';
 import 'package:gymtracker/features/auth/auth_repository.dart';
 import 'package:gymtracker/features/auth/password_reset_controller.dart';
 import 'package:gymtracker/features/auth/password_reset_cooldown_store.dart';
+import 'package:gymtracker/features/goals_preferences/goals_preferences_models.dart';
+import 'package:gymtracker/features/goals_preferences/goals_preferences_repository.dart';
 import 'package:gymtracker/features/history/progress_repository.dart';
 import 'package:gymtracker/features/onboarding/data/onboarding_draft_store.dart';
 import 'package:gymtracker/features/plan/plan_repository.dart';
@@ -468,6 +470,46 @@ dynamic inMemoryWorkoutDatabaseOverride() =>
       return database;
     });
 
+class FakeHarnessGoalsPreferencesRepository extends GoalsPreferencesRepository {
+  FakeHarnessGoalsPreferencesRepository({UserPreferences? initial})
+    : preferences = initial ?? const UserPreferences(),
+      super(Dio());
+
+  UserPreferences preferences;
+  bool failLoad = false;
+  bool failUpdate = false;
+  final List<Map<String, Object?>> updates = [];
+
+  @override
+  Future<UserPreferences> loadPreferences() async {
+    if (failLoad) throw StateError('preferences load failed');
+    return preferences;
+  }
+
+  @override
+  Future<UserPreferences> updatePreferences(Map<String, Object?> patch) async {
+    if (failUpdate) throw StateError('preferences save failed');
+    updates.add(Map<String, Object?>.from(patch));
+    preferences = preferences.copyWith(
+      experienceLevel: patch['experienceLevel'] as String?,
+      availableEquipment: patch['availableEquipment'] as String?,
+      preferredTrainingStyles: patch['preferredTrainingStyles'] as String?,
+      themePreference: patch['themePreference'] as String?,
+      displayTimezone: patch['displayTimezone'] as String?,
+      workoutRemindersEnabled: patch['workoutRemindersEnabled'] as bool?,
+      defaultReminderLeadMinutes: patch['defaultReminderLeadMinutes'] as int?,
+      allowFriendRequests: patch['allowFriendRequests'] as bool?,
+      allowWorkoutSharing: patch['allowWorkoutSharing'] as bool?,
+      friendRequestsPromptAnswered:
+          patch['friendRequestsPromptAnswered'] as bool?,
+      workoutSharingPromptDismissed:
+          patch['workoutSharingPromptDismissed'] as bool?,
+      sex: patch['sex'] as String?,
+    );
+    return preferences;
+  }
+}
+
 Widget buildTestApp({
   AuthRepository? repository,
   PasswordResetCooldownStore? passwordResetCooldownStore,
@@ -476,6 +518,7 @@ Widget buildTestApp({
   ProfileRepository? profileRepository,
   PlanRepository? planRepository,
   FriendSharingRepository? friendSharingRepository,
+  GoalsPreferencesRepository? goalsPreferencesRepository,
   ConnectivityMonitor? connectivityMonitor,
 }) {
   return ProviderScope(
@@ -501,6 +544,9 @@ Widget buildTestApp({
         friendSharingRepositoryProvider.overrideWithValue(
           friendSharingRepository,
         ),
+      goalsPreferencesRepositoryProvider.overrideWithValue(
+        goalsPreferencesRepository ?? FakeHarnessGoalsPreferencesRepository(),
+      ),
       deviceIdStoreProvider.overrideWithValue(
         DeviceIdStore(
           readPersisted: () async => null,

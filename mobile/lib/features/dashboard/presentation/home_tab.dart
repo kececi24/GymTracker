@@ -184,13 +184,13 @@ class _HomeHeroState extends State<_HomeHero> {
   String get _dateLabel {
     final today = (widget.now ?? DateTime.now()).toLocal();
     const weekdays = [
-      'Monday,',
-      'Tuesday,',
-      'Wednesday,',
-      'Thursday,',
-      'Friday,',
-      'Saturday,',
-      'Sunday,',
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
     ];
     const months = [
       'January',
@@ -206,7 +206,7 @@ class _HomeHeroState extends State<_HomeHero> {
       'November',
       'December',
     ];
-    return '${weekdays[today.weekday - 1]} ${months[today.month - 1]} ${today.day}';
+    return '${weekdays[today.weekday - 1]}, ${months[today.month - 1]} ${today.day}';
   }
 
   Widget _buildDualMuscleMap({
@@ -315,6 +315,7 @@ class _HomeHeroState extends State<_HomeHero> {
                                 const SizedBox(height: 2),
                                 Text(
                                   _dateLabel,
+                                  key: const Key('home-date-label'),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: GymTypography.body(

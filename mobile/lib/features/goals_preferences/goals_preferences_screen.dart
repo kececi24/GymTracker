@@ -8,7 +8,6 @@ import '../onboarding/data/onboarding_options.dart';
 import '../onboarding/presentation/widgets/onboarding_widgets.dart';
 import 'goals_preferences_models.dart';
 import 'goals_preferences_repository.dart';
-import 'privacy_access_scene.dart';
 
 class GoalsPreferencesScreen extends ConsumerStatefulWidget {
   const GoalsPreferencesScreen({super.key});
@@ -20,7 +19,6 @@ class GoalsPreferencesScreen extends ConsumerStatefulWidget {
 
 class _GoalsPreferencesScreenState
     extends ConsumerState<GoalsPreferencesScreen> {
-  UserPreferences? _preferences;
   List<UserGoal> _goals = const [];
   bool _loading = true;
   bool _savingPrefs = false;
@@ -61,7 +59,6 @@ class _GoalsPreferencesScreenState
       final goals = results[1] as List<UserGoal>;
       if (!mounted) return;
       setState(() {
-        _preferences = prefs;
         _goals = goals;
         _experienceId = experienceIdFromBackend(prefs.experienceLevel);
         _equipmentIds = equipmentIdsFromBackend(prefs.availableEquipment);
@@ -96,22 +93,19 @@ class _GoalsPreferencesScreenState
       _notice = null;
     });
     try {
-      final saved = await ref
-          .read(goalsPreferencesRepositoryProvider)
-          .updatePreferences({
-            if (_experienceId.isNotEmpty)
-              'experienceLevel': experienceLevelForId(_experienceId),
-            'availableEquipment': equipmentBackendValue(_equipmentIds),
-            'preferredTrainingStyles': trainingStylesBackendValue(_styleIds),
-            'workoutRemindersEnabled': _remindersEnabled,
-            'defaultReminderLeadMinutes': _remindersEnabled
-                ? _reminderLeadMinutes
-                : 0,
-            'displayTimezone': timezone.isEmpty ? 'UTC' : timezone,
-          });
+      await ref.read(goalsPreferencesRepositoryProvider).updatePreferences({
+        if (_experienceId.isNotEmpty)
+          'experienceLevel': experienceLevelForId(_experienceId),
+        'availableEquipment': equipmentBackendValue(_equipmentIds),
+        'preferredTrainingStyles': trainingStylesBackendValue(_styleIds),
+        'workoutRemindersEnabled': _remindersEnabled,
+        'defaultReminderLeadMinutes': _remindersEnabled
+            ? _reminderLeadMinutes
+            : 0,
+        'displayTimezone': timezone.isEmpty ? 'UTC' : timezone,
+      });
       if (!mounted) return;
       setState(() {
-        _preferences = saved;
         _savingPrefs = false;
         _notice = 'Preferences saved.';
       });
@@ -218,25 +212,6 @@ class _GoalsPreferencesScreenState
       if (mounted) {
         setState(() => _notice = 'Could not delete goal. Please try again.');
       }
-    }
-  }
-
-  Future<void> _openPrivacyScene() async {
-    final prefs = _preferences;
-    final updated = await Navigator.of(context).push<UserPreferences>(
-      MaterialPageRoute(
-        builder: (_) => PrivacyAccessScreen(
-          initialAllowTracking: prefs?.allowTracking ?? false,
-          initialAllowFriendRequests: prefs?.allowFriendRequests ?? true,
-          initialAllowWorkoutSharing: prefs?.allowWorkoutSharing ?? false,
-        ),
-      ),
-    );
-    if (updated != null && mounted) {
-      setState(() {
-        _preferences = updated;
-        _notice = 'Privacy preferences updated.';
-      });
     }
   }
 
@@ -522,26 +497,6 @@ class _GoalsPreferencesScreenState
                           ),
                         ),
                       ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _SectionCard(
-                    title: 'PRIVACY & ACCESS',
-                    child: ListTile(
-                      key: const ValueKey('open-privacy-scene-tile'),
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(
-                        Icons.verified_user_outlined,
-                        color: colors.accent,
-                      ),
-                      title: const Text('Manage privacy & tracking choices'),
-                      subtitle: Text(
-                        'Tracking: ${_preferences?.allowTracking == true ? 'Allowed' : 'Off'} · '
-                        'Friend requests: ${_preferences?.allowFriendRequests == false ? 'Off' : 'On'} · '
-                        'Sharing: ${_preferences?.allowWorkoutSharing == true ? 'On' : 'Off'}',
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: _openPrivacyScene,
                     ),
                   ),
                 ],

@@ -77,7 +77,7 @@ public sealed class GoalsAndPreferencesEndpointsTests(PostgresApiFactory factory
         Assert.NotNull(goal);
 
         Assert.Equal(HttpStatusCode.Forbidden, (await intruder.GetAsync($"/api/users/{ownerUid}/preferences")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await intruder.PutAsJsonAsync($"/api/users/{ownerUid}/preferences", new UpdatePreferencesRequest(AllowTracking: true))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await intruder.PutAsJsonAsync($"/api/users/{ownerUid}/preferences", new { allowFriendRequests = true })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await intruder.GetAsync($"/api/users/{ownerUid}/goals")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await intruder.PostAsJsonAsync($"/api/users/{ownerUid}/goals", new UpsertGoalRequest("Endurance", "Hijack"))).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await intruder.PutAsJsonAsync($"/api/users/{ownerUid}/goals/{goal.Id}", new UpsertGoalRequest("Endurance", "Hijack"))).StatusCode);
@@ -156,31 +156,39 @@ public sealed class GoalsAndPreferencesEndpointsTests(PostgresApiFactory factory
         var uid = $"prefs-{Guid.NewGuid():N}";
         using var client = factory.CreateAuthenticatedClient(uid);
 
-        // Complete onboarding with structured primary goal + avatar + initial privacy defaults.
+        // Complete onboarding with structured primary goal + avatar; onboarding saves no social consent.
         using var onboard = await client.PutAsJsonAsync(
             $"/api/users/{uid}/onboarding",
-            new CompleteOnboardingRequest(
-                DisplayName: "Selim Efe",
-                Age: 23,
-                HeightCm: 182m,
-                WeightKg: 81m,
-                ExperienceLevel: "Intermediate",
-                PrimaryGoal: "Get stronger on main lifts",
-                AvailableEquipment: "Full Gym",
-                DisplayTimezone: "Europe/Istanbul",
-                PreferredTrainingStyles: "Strength training",
-                ThemePreference: "dark",
-                WorkoutRemindersEnabled: true,
-                DefaultReminderLeadMinutes: 15,
-                PrimaryGoalType: "Strength",
-                PrimaryGoalTargetMetric: "Squat 140 kg",
-                AllowTracking: false,
-                AllowFriendRequests: true,
-                AllowWorkoutSharing: false,
-                AvatarData: SamplePngBase64,
-                Sex: "Female"));
+            new
+            {
+                displayName = "Selim Efe",
+                age = 23,
+                heightCm = 182m,
+                weightKg = 81m,
+                experienceLevel = "Intermediate",
+                primaryGoal = "Get stronger on main lifts",
+                availableEquipment = "Full Gym",
+                displayTimezone = "Europe/Istanbul",
+                preferredTrainingStyles = "Strength training",
+                themePreference = "dark",
+                workoutRemindersEnabled = true,
+                defaultReminderLeadMinutes = 15,
+                primaryGoalType = "Strength",
+                primaryGoalTargetMetric = "Squat 140 kg",
+                avatarData = SamplePngBase64,
+                sex = "Female"
+            });
         Assert.Equal(HttpStatusCode.OK, onboard.StatusCode);
-        var onboardedProfile = await onboard.Content.ReadFromJsonAsync<UserProfileResponse>();
+        var onboardRaw = await onboard.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("allowTracking", onboardRaw, StringComparison.OrdinalIgnoreCase);
+        using (var onboardJson = JsonDocument.Parse(onboardRaw))
+        {
+            Assert.False(onboardJson.RootElement.GetProperty("allowFriendRequests").GetBoolean());
+            Assert.False(onboardJson.RootElement.GetProperty("allowWorkoutSharing").GetBoolean());
+            Assert.False(onboardJson.RootElement.GetProperty("friendRequestsPromptAnswered").GetBoolean());
+            Assert.False(onboardJson.RootElement.GetProperty("workoutSharingPromptDismissed").GetBoolean());
+        }
+        var onboardedProfile = JsonSerializer.Deserialize<UserProfileResponse>(onboardRaw, JsonSerializerOptions.Web);
         Assert.Equal("female", onboardedProfile?.Sex);
 
         var goalsAfterOnboarding = await client.GetFromJsonAsync<List<UserGoalResponse>>($"/api/users/{uid}/goals");
@@ -205,17 +213,45 @@ public sealed class GoalsAndPreferencesEndpointsTests(PostgresApiFactory factory
         var overallGoal = await overallResp.Content.ReadFromJsonAsync<UserGoalResponse>();
         Assert.Equal("OverallFitness", overallGoal?.GoalType);
 
-        // UC-02 A2: Update ONLY privacy preferences -> demographics, equipment, reminders stay intact.
+        // Prompt flags persist independently of friend-request and workout-sharing gates.
+        using var promptOnlyUpdate = await client.PutAsJsonAsync(
+            $"/api/users/{uid}/preferences",
+            new
+            {
+                friendRequestsPromptAnswered = true,
+                workoutSharingPromptDismissed = true
+            });
+        Assert.Equal(HttpStatusCode.OK, promptOnlyUpdate.StatusCode);
+        var promptOnlyRaw = await promptOnlyUpdate.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("allowTracking", promptOnlyRaw, StringComparison.OrdinalIgnoreCase);
+        using (var promptJson = JsonDocument.Parse(promptOnlyRaw))
+        {
+            Assert.False(promptJson.RootElement.GetProperty("allowFriendRequests").GetBoolean());
+            Assert.False(promptJson.RootElement.GetProperty("allowWorkoutSharing").GetBoolean());
+            Assert.True(promptJson.RootElement.GetProperty("friendRequestsPromptAnswered").GetBoolean());
+            Assert.True(promptJson.RootElement.GetProperty("workoutSharingPromptDismissed").GetBoolean());
+        }
+
+        // UC-02 A2: Update ONLY privacy preferences -> demographics, equipment, reminders, and prompt flags stay intact.
         using var privacyUpdate = await client.PutAsJsonAsync(
             $"/api/users/{uid}/preferences",
-            new UpdatePreferencesRequest(
-                AllowTracking: false,
-                AllowFriendRequests: false,
-                AllowWorkoutSharing: true));
+            new
+            {
+                allowFriendRequests = false,
+                allowWorkoutSharing = true
+            });
         Assert.Equal(HttpStatusCode.OK, privacyUpdate.StatusCode);
-        var prefs = await privacyUpdate.Content.ReadFromJsonAsync<UserPreferencesResponse>();
+        var privacyRaw = await privacyUpdate.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("allowTracking", privacyRaw, StringComparison.OrdinalIgnoreCase);
+        using (var privacyJson = JsonDocument.Parse(privacyRaw))
+        {
+            Assert.False(privacyJson.RootElement.GetProperty("allowFriendRequests").GetBoolean());
+            Assert.True(privacyJson.RootElement.GetProperty("allowWorkoutSharing").GetBoolean());
+            Assert.True(privacyJson.RootElement.GetProperty("friendRequestsPromptAnswered").GetBoolean());
+            Assert.True(privacyJson.RootElement.GetProperty("workoutSharingPromptDismissed").GetBoolean());
+        }
+        var prefs = JsonSerializer.Deserialize<UserPreferencesResponse>(privacyRaw, JsonSerializerOptions.Web);
         Assert.NotNull(prefs);
-        Assert.False(prefs.AllowTracking);
         Assert.False(prefs.AllowFriendRequests);
         Assert.True(prefs.AllowWorkoutSharing);
         Assert.Equal("Intermediate", prefs.ExperienceLevel);

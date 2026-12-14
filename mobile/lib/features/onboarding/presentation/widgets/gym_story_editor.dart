@@ -51,12 +51,15 @@ class _GymStoryEditorState extends State<GymStoryEditor> {
                         icon: const Icon(Icons.arrow_back_rounded),
                       ),
                       const SizedBox(width: 12),
-                      Text(
-                        'YOUR TRAINING STORY',
-                        style: GymTypography.display(
-                          color: colors.text,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
+                      Expanded(
+                        child: Text(
+                          'YOUR TRAINING STORY',
+                          overflow: TextOverflow.ellipsis,
+                          style: GymTypography.display(
+                            color: colors.text,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ],

@@ -10,7 +10,6 @@ enum OnboardingStep {
   age,
   equipment,
   trainingStyles,
-  privacy,
   summary,
 }
 

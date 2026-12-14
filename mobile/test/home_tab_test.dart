@@ -322,7 +322,8 @@ void main() {
 
       expect(find.text('GYMTRACKER'), findsOneWidget);
       expect(find.text('AHMET'), findsOneWidget);
-      expect(find.text('DAY 3 · Sun Dec 6'), findsOneWidget);
+      expect(find.text('Sunday, December 6'), findsOneWidget);
+      expect(find.text('DAY 3 · Sun Dec 6'), findsNothing);
       expect(find.byType(MuscleMap), findsNWidgets(2));
       final frontMap = tester.widget<MuscleMap>(
         find.byKey(const Key('home-muscle-map-front')),
@@ -417,7 +418,8 @@ void main() {
         now: DateTime(2026, 12, 6, 12, 0),
       );
 
-      expect(find.text('TODAY · Sun Dec 6'), findsOneWidget);
+      expect(find.text('Sunday, December 6'), findsOneWidget);
+      expect(find.text('TODAY · Sun Dec 6'), findsNothing);
       expect(find.text('Muscle map unavailable'), findsOneWidget);
       final maps = tester
           .widgetList<MuscleMap>(find.byType(MuscleMap))
@@ -428,6 +430,28 @@ void main() {
         expect(map.colorsBySlug, isEmpty);
         expect(map.setsBySlug, isEmpty);
       }
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'home date label formats full weekday and month accurately across weekdays and long month names',
+    (tester) async {
+      await _pumpHome(
+        tester,
+        now: DateTime(2026, 12, 14, 12, 0),
+        summary: _sampleHomeSummary,
+      );
+      expect(find.byKey(const Key('home-date-label')), findsOneWidget);
+      expect(find.text('Monday, December 14'), findsOneWidget);
+
+      await _pumpHome(
+        tester,
+        size: const Size(320, 568),
+        now: DateTime(2026, 9, 30, 12, 0),
+        summary: _sampleHomeSummary,
+      );
+      expect(find.text('Wednesday, September 30'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

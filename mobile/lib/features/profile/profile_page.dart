@@ -12,10 +12,8 @@ import '../../core/theme/gym_typography.dart';
 import '../../core/widgets/gym_action_card.dart';
 import '../auth/auth_controller.dart';
 import '../auth/widgets/auth_widgets.dart';
-import '../goals_preferences/goals_preferences_models.dart';
 import '../goals_preferences/goals_preferences_repository.dart';
 import '../goals_preferences/goals_preferences_screen.dart';
-import '../goals_preferences/privacy_access_scene.dart';
 import '../history/progress_repository.dart';
 import '../onboarding/data/onboarding_options.dart';
 import '../workouts/workout_repository.dart';
@@ -154,13 +152,6 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
     }
   }
 
-  String get _privacySummary {
-    final tracking = _profile?['allowTracking'] == true ? 'On' : 'Off';
-    final friends = _profile?['allowFriendRequests'] == false ? 'Off' : 'On';
-    final sharing = _profile?['allowWorkoutSharing'] == true ? 'On' : 'Off';
-    return 'Tracking: $tracking · Friends: $friends · Sharing: $sharing';
-  }
-
   Future<void> _changeAvatar() async {
     final picker = ImagePicker();
     final hasAvatar = _avatarBytes != null;
@@ -242,28 +233,6 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
       MaterialPageRoute(builder: (_) => const GoalsPreferencesScreen()),
     );
     await _load();
-  }
-
-  Future<void> _openPrivacyScene() async {
-    final updated = await Navigator.of(context).push<UserPreferences>(
-      MaterialPageRoute(
-        builder: (_) => PrivacyAccessScreen(
-          initialAllowTracking: _profile?['allowTracking'] == true,
-          initialAllowFriendRequests: _profile?['allowFriendRequests'] != false,
-          initialAllowWorkoutSharing: _profile?['allowWorkoutSharing'] == true,
-        ),
-      ),
-    );
-    if (updated != null && mounted && _profile != null) {
-      setState(() {
-        _profile = {
-          ..._profile!,
-          'allowTracking': updated.allowTracking,
-          'allowFriendRequests': updated.allowFriendRequests,
-          'allowWorkoutSharing': updated.allowWorkoutSharing,
-        };
-      });
-    }
   }
 
   String get _remindersSummary {
@@ -756,22 +725,12 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
               child: _ProfileCard(
                 child: Column(
                   children: [
-                    const _SectionHeading(title: 'Privacy & Access'),
-                    const SizedBox(height: 8),
-                    _profileValue('Access', _privacySummary),
-                    const SizedBox(height: 8),
-                    GymActionCard(
-                      actionKey: const ValueKey('profile-open-privacy'),
-                      title: 'PRIVACY SETTINGS',
-                      subtitle: 'Control tracking, friend requests & sharing',
-                      icon: Icons.verified_user_outlined,
-                      onTap: _profile == null ? null : _openPrivacyScene,
-                    ),
+                    const _SectionHeading(title: 'Friends & Sharing'),
                     const SizedBox(height: 8),
                     GymActionCard(
                       actionKey: const ValueKey('profile-open-friends'),
                       title: 'FRIENDS & SHARING',
-                      subtitle: 'Manage requests and view shared workouts',
+                      subtitle: 'Control incoming requests, pause sharing & view shared summaries',
                       icon: Icons.people_outline,
                       onTap: auth.uid == null
                           ? null

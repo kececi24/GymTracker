@@ -10,7 +10,6 @@ import '../../../core/theme/gym_typography.dart';
 import '../../../core/widgets/muscle_map.dart';
 import '../../auth/widgets/auth_widgets.dart';
 import '../../goals_preferences/goals_preferences_repository.dart';
-import '../../goals_preferences/privacy_access_scene.dart';
 import '../../profile/profile_repository.dart';
 import '../data/onboarding_draft_store.dart';
 import '../data/onboarding_options.dart';
@@ -65,10 +64,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
   final Set<String> _equipment = <String>{};
   final Set<String> _exercisePreferences = <String>{};
   late ThemeMode _themePreference;
-
-  bool _allowTracking = false;
-  bool _allowFriendRequests = true;
-  bool _allowWorkoutSharing = false;
 
   bool _remindersEnabled = true;
   int _reminderLeadTime = 30;
@@ -215,18 +210,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
       _gymStoryController.text = existingStory;
     }
 
-    if (widget.initialProfile['allowTracking'] is bool) {
-      _allowTracking = widget.initialProfile['allowTracking'] as bool;
-    }
-    if (widget.initialProfile['allowFriendRequests'] is bool) {
-      _allowFriendRequests =
-          widget.initialProfile['allowFriendRequests'] as bool;
-    }
-    if (widget.initialProfile['allowWorkoutSharing'] is bool) {
-      _allowWorkoutSharing =
-          widget.initialProfile['allowWorkoutSharing'] as bool;
-    }
-
     if (widget.initialProfile['workoutRemindersEnabled'] is bool) {
       _remindersEnabled =
           widget.initialProfile['workoutRemindersEnabled'] as bool;
@@ -275,9 +258,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     'equipment': _equipment.toList(),
     'exercisePreferences': _exercisePreferences.toList(),
     'themePreference': themeModeToBackend(_themePreference),
-    'allowTracking': _allowTracking,
-    'allowFriendRequests': _allowFriendRequests,
-    'allowWorkoutSharing': _allowWorkoutSharing,
     'remindersEnabled': _remindersEnabled,
     'reminderLeadTime': _reminderLeadTime,
   };
@@ -297,6 +277,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     setState(() {
       final savedStep = (draft['stepIndex'] as num?)?.round();
       if (savedStep != null) {
+        // Legacy drafts saved at the former privacy (7) or summary (8) step
+        // clamp cleanly to the new summary step (7).
         _stepIndex = savedStep.clamp(0, OnboardingStep.values.length - 1);
       }
       final savedGoalType = draft['goalType'] as String?;
@@ -366,15 +348,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
         });
       }
 
-      if (draft['allowTracking'] is bool) {
-        _allowTracking = draft['allowTracking'] as bool;
-      }
-      if (draft['allowFriendRequests'] is bool) {
-        _allowFriendRequests = draft['allowFriendRequests'] as bool;
-      }
-      if (draft['allowWorkoutSharing'] is bool) {
-        _allowWorkoutSharing = draft['allowWorkoutSharing'] as bool;
-      }
       if (draft['remindersEnabled'] is bool) {
         _remindersEnabled = draft['remindersEnabled'] as bool;
       }
@@ -504,24 +477,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     }
   }
 
-  void _keepAllPrivateAndContinue() {
-    if (!_acceptNavigation()) return;
-    setState(() {
-      _error = null;
-      _allowTracking = false;
-      _allowFriendRequests = false;
-      _allowWorkoutSharing = false;
-      if (_isEditing) {
-        _stepIndex = OnboardingStep.summary.index;
-        _editStart = null;
-        _editComplete = null;
-      } else {
-        _stepIndex = OnboardingStep.summary.index;
-      }
-    });
-    unawaited(_persistDraft());
-  }
-
   Future<void> _next() async {
     if (!_canContinue) return;
     if (!_acceptNavigation()) return;
@@ -571,9 +526,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
       'workoutRemindersEnabled': _remindersEnabled,
       'defaultReminderLeadMinutes': _remindersEnabled ? _reminderLeadTime : 0,
       'displayTimezone': _displayTimezone,
-      'allowTracking': _allowTracking,
-      'allowFriendRequests': _allowFriendRequests,
-      'allowWorkoutSharing': _allowWorkoutSharing,
       if (trimmedStory.isNotEmpty) 'gymStory': trimmedStory,
     };
   }
@@ -612,9 +564,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
           'experienceLevel': experienceLevelForId(_experienceLevel),
         'workoutRemindersEnabled': _remindersEnabled,
         'defaultReminderLeadMinutes': _remindersEnabled ? _reminderLeadTime : 0,
-        'allowTracking': _allowTracking,
-        'allowFriendRequests': _allowFriendRequests,
-        'allowWorkoutSharing': _allowWorkoutSharing,
       };
       setState(() => _saving = false);
       widget.onComplete(finalProfile);
@@ -828,28 +777,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
               ),
             ),
           ],
-          if (_step == OnboardingStep.privacy) ...[
-            AuthPrimaryButton(
-              buttonKey: const ValueKey('onboarding-continue'),
-              label: _isEditing ? 'SAVE CHANGES' : 'CONTINUE',
-              isLoading: _saving,
-              onPressed: _next,
-              scale: s,
-            ),
-            SizedBox(height: 4 * s),
-            TextButton(
-              key: const ValueKey('onboarding-keep-all-private'),
-              onPressed: _saving ? null : _keepAllPrivateAndContinue,
-              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-              child: Text(
-                'Keep All Private',
-                style: GymTypography.body(
-                  color: colors.muted,
-                  fontSize: 13 * s,
-                ),
-              ),
-            ),
-          ] else if ((_step == OnboardingStep.gymStory ||
+          if ((_step == OnboardingStep.gymStory ||
                   _step == OnboardingStep.trainingStyles) &&
               !_isEditing &&
               _isOptionalStepEmpty)
@@ -888,17 +816,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     OnboardingStep.age => _ageStep(context, s),
     OnboardingStep.equipment => _equipmentStep(context, s),
     OnboardingStep.trainingStyles => _trainingStylesStep(context, s),
-    OnboardingStep.privacy => PrivacyAccessContent(
-      allowTracking: _allowTracking,
-      allowFriendRequests: _allowFriendRequests,
-      allowWorkoutSharing: _allowWorkoutSharing,
-      onAllowTrackingChanged: (v) => setState(() => _allowTracking = v),
-      onAllowFriendRequestsChanged: (v) =>
-          setState(() => _allowFriendRequests = v),
-      onAllowWorkoutSharingChanged: (v) =>
-          setState(() => _allowWorkoutSharing = v),
-      scale: s,
-    ),
     OnboardingStep.summary => _summaryStep(context, s),
   };
 
@@ -1356,7 +1273,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
         SizedBox(height: 18 * s),
         Text('AVAILABLE EQUIPMENT', style: onboardingLabelStyle(context, s)),
         SizedBox(height: 8 * s),
-        _choiceGrid(context, s, equipmentOptions, _equipment),
+        _equipmentChoices(context, s),
       ],
     );
   }
@@ -1464,66 +1381,89 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     );
   }
 
-  Widget _choiceGrid(
-    BuildContext context,
-    double s,
-    List<ChoiceOption> options,
-    Set<String> selected,
-  ) {
-    final colors = context.gym;
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 8 * s,
-      crossAxisSpacing: 8 * s,
-      childAspectRatio: 2.0,
-      children: options.map((option) {
-        final active = selected.contains(option.id);
-        return SelectablePanel(
-          key: ValueKey('onboarding-equip-${option.id}'),
-          selected: active,
-          scale: s,
-          onTap: () => setState(
-            () => active ? selected.remove(option.id) : selected.add(option.id),
-          ),
-          padding: EdgeInsets.symmetric(horizontal: 11 * s, vertical: 10 * s),
-          child: Row(
-            children: [
-              Icon(
-                option.icon,
-                size: 19 * s,
-                color: active ? colors.accent : colors.text,
-              ),
-              SizedBox(width: 8 * s),
-              Expanded(
-                child: Text(
-                  option.title,
-                  style: GymTypography.body(
-                    color: colors.text,
-                    fontSize: 12 * s,
-                    fontWeight: FontWeight.w700,
-                    height: 1.15,
-                  ),
+  Widget _equipmentChoices(BuildContext context, double s) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final singleColumn =
+            constraints.maxWidth < 320 ||
+            MediaQuery.textScalerOf(context).scale(12 * s) > 17 * s;
+        final remaining = equipmentOptions.skip(1).toList();
+        return Column(
+          children: [
+            SizedBox(
+              width: double.infinity,
+              height: singleColumn ? null : constraints.maxWidth / 4,
+              child: _equipmentCard(context, s, equipmentOptions.first),
+            ),
+            SizedBox(height: 8 * s),
+            if (singleColumn)
+              for (final option in remaining) ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: _equipmentCard(context, s, option),
                 ),
+                SizedBox(height: 8 * s),
+              ]
+            else
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 8 * s,
+                crossAxisSpacing: 8 * s,
+                childAspectRatio: 2.0,
+                children: remaining
+                    .map((option) => _equipmentCard(context, s, option))
+                    .toList(),
               ),
-              Icon(
-                active ? Icons.check_circle : Icons.add_circle_outline,
-                size: 17 * s,
-                color: active ? colors.accent : colors.muted,
-              ),
-            ],
-          ),
+          ],
         );
-      }).toList(),
+      },
     );
   }
 
-  String get _privacySummaryText {
-    final tracking = _allowTracking ? 'On' : 'Off';
-    final friends = _allowFriendRequests ? 'On' : 'Off';
-    final sharing = _allowWorkoutSharing ? 'On' : 'Off';
-    return 'Tracking: $tracking · Friends: $friends · Sharing: $sharing';
+  Widget _equipmentCard(BuildContext context, double s, ChoiceOption option) {
+    final colors = context.gym;
+    final active = _equipment.contains(option.id);
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: math.max(48, 64 * s)),
+      child: SelectablePanel(
+        key: ValueKey('onboarding-equip-${option.id}'),
+        selected: active,
+        scale: s,
+        onTap: () => setState(
+          () =>
+              active ? _equipment.remove(option.id) : _equipment.add(option.id),
+        ),
+        padding: EdgeInsets.symmetric(horizontal: 11 * s, vertical: 10 * s),
+        child: Row(
+          children: [
+            Icon(
+              option.icon,
+              size: 19 * s,
+              color: active ? colors.accent : colors.text,
+            ),
+            SizedBox(width: 8 * s),
+            Expanded(
+              child: Text(
+                option.title,
+                style: GymTypography.body(
+                  color: colors.text,
+                  fontSize: 12 * s,
+                  fontWeight: FontWeight.w700,
+                  height: 1.15,
+                ),
+              ),
+            ),
+            Icon(
+              active ? Icons.check_circle : Icons.add_circle_outline,
+              size: 17 * s,
+              color: active ? colors.accent : colors.muted,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _summaryStep(BuildContext context, double s) {
@@ -1769,21 +1709,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
             style: GymTypography.body(
               color: colors.muted,
               fontSize: 12 * s,
-              height: 1.35,
-            ),
-          ),
-        ),
-        SizedBox(height: 10 * s),
-        SummaryPanel(
-          title: 'Privacy & access',
-          value: _privacySummaryText,
-          onEdit: () => _beginEdit(OnboardingStep.privacy),
-          scale: s,
-          child: Text(
-            'You can update these privacy settings anytime in Profile.',
-            style: GymTypography.body(
-              color: colors.muted,
-              fontSize: 11.5 * s,
               height: 1.35,
             ),
           ),

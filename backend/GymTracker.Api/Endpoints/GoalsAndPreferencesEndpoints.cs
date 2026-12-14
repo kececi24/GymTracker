@@ -136,11 +136,6 @@ public static class GoalsAndPreferencesEndpoints
             account.DefaultReminderLeadMinutes = request.DefaultReminderLeadMinutes.Value;
         }
 
-        if (request.AllowTracking.HasValue)
-        {
-            account.AllowTracking = request.AllowTracking.Value;
-        }
-
         if (request.AllowFriendRequests.HasValue)
         {
             account.AllowFriendRequests = request.AllowFriendRequests.Value;
@@ -149,6 +144,16 @@ public static class GoalsAndPreferencesEndpoints
         if (request.AllowWorkoutSharing.HasValue)
         {
             account.AllowWorkoutSharing = request.AllowWorkoutSharing.Value;
+        }
+
+        if (request.FriendRequestsPromptAnswered.HasValue)
+        {
+            account.FriendRequestsPromptAnswered = request.FriendRequestsPromptAnswered.Value;
+        }
+
+        if (request.WorkoutSharingPromptDismissed.HasValue)
+        {
+            account.WorkoutSharingPromptDismissed = request.WorkoutSharingPromptDismissed.Value;
         }
 
         if (request.Sex is not null)
@@ -542,11 +547,12 @@ public static class GoalsAndPreferencesEndpoints
             account.DisplayTimezone,
             account.WorkoutRemindersEnabled,
             account.DefaultReminderLeadMinutes,
-            account.AllowTracking,
             account.AllowFriendRequests,
             account.AllowWorkoutSharing,
             account.UpdatedAtUtc,
-            account.Sex);
+            account.Sex,
+            account.FriendRequestsPromptAnswered,
+            account.WorkoutSharingPromptDismissed);
 
     private static UserGoalResponse ToGoalResponse(UserGoal goal) =>
         new(
@@ -569,10 +575,11 @@ public sealed record UpdatePreferencesRequest(
     string? DisplayTimezone = null,
     bool? WorkoutRemindersEnabled = null,
     int? DefaultReminderLeadMinutes = null,
-    bool? AllowTracking = null,
     bool? AllowFriendRequests = null,
     bool? AllowWorkoutSharing = null,
-    string? Sex = null);
+    string? Sex = null,
+    bool? FriendRequestsPromptAnswered = null,
+    bool? WorkoutSharingPromptDismissed = null);
 
 public sealed record UserPreferencesResponse(
     string FirebaseUid,
@@ -583,11 +590,12 @@ public sealed record UserPreferencesResponse(
     string DisplayTimezone,
     bool WorkoutRemindersEnabled,
     int DefaultReminderLeadMinutes,
-    bool AllowTracking,
     bool AllowFriendRequests,
     bool AllowWorkoutSharing,
     DateTimeOffset UpdatedAtUtc,
-    string? Sex = null);
+    string? Sex = null,
+    bool FriendRequestsPromptAnswered = false,
+    bool WorkoutSharingPromptDismissed = false);
 
 public sealed record UpsertGoalRequest(
     string GoalType,

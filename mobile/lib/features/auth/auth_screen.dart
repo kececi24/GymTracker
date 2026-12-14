@@ -161,7 +161,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                 _policyItem(
                   colors,
                   'Explicit sharing control',
-                  'Friend requests and workout summary shares are opt-in and revocable anytime from Profile > Privacy.',
+                  'Friend requests and workout summary shares start off, require explicit opt-in at the point of use, and can be paused or revoked anytime from Friends & Sharing or the workout share sheet.',
                 ),
                 _policyItem(
                   colors,
