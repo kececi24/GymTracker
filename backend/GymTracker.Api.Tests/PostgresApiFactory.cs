@@ -73,10 +73,15 @@ public sealed class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncL
         string signInProvider = "password",
         DateTimeOffset? expiresAtUtc = null,
         string projectId = "gymtracker-pilot",
-        string? issuerOverride = null)
+        string? issuerOverride = null,
+        DateTimeOffset? authTimeUtc = null,
+        DateTimeOffset? issuedAtUtc = null)
     {
         var headerJson = JsonSerializer.Serialize(new { alg = "RS256", typ = "JWT" });
-        var exp = (expiresAtUtc ?? DateTimeOffset.UtcNow.AddHours(1)).ToUnixTimeSeconds();
+        var now = DateTimeOffset.UtcNow;
+        var exp = (expiresAtUtc ?? now.AddHours(1)).ToUnixTimeSeconds();
+        var authTime = (authTimeUtc ?? now).ToUnixTimeSeconds();
+        var iat = (issuedAtUtc ?? now).ToUnixTimeSeconds();
         var payloadJson = JsonSerializer.Serialize(new
         {
             iss = issuerOverride ?? $"https://securetoken.google.com/{projectId}",
@@ -85,6 +90,8 @@ public sealed class PostgresApiFactory : WebApplicationFactory<Program>, IAsyncL
             sub = uid,
             email,
             exp,
+            auth_time = authTime,
+            iat,
             firebase = new
             {
                 sign_in_provider = signInProvider

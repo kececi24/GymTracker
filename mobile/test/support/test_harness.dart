@@ -10,9 +10,12 @@ import 'package:gymtracker/core/notifications/device_push_service.dart';
 import 'package:gymtracker/core/storage/local_workout_repository.dart';
 import 'package:gymtracker/core/storage/workout_database.dart';
 import 'package:gymtracker/core/sync/connectivity_monitor.dart';
+import 'package:gymtracker/features/auth/auth_controller.dart';
 import 'package:gymtracker/features/auth/auth_repository.dart';
 import 'package:gymtracker/features/auth/password_reset_controller.dart';
 import 'package:gymtracker/features/auth/password_reset_cooldown_store.dart';
+import 'package:gymtracker/features/goals_preferences/goals_preferences_models.dart';
+import 'package:gymtracker/features/goals_preferences/goals_preferences_repository.dart';
 import 'package:gymtracker/features/history/progress_repository.dart';
 import 'package:gymtracker/features/onboarding/data/onboarding_draft_store.dart';
 import 'package:gymtracker/features/plan/plan_repository.dart';
@@ -217,13 +220,36 @@ class FakeProgressRepository extends ProgressRepository {
 }
 
 class FakeProfileRepository extends ProfileRepository {
-  FakeProfileRepository({this.profile = const {'displayName': 'Ahmet'}})
-    : super(Dio());
+  FakeProfileRepository({
+    this.profile = const {'displayName': 'Ahmet'},
+    this.deleteReceipt,
+    this.deleteError,
+  }) : super(Dio());
 
   Map<String, dynamic> profile;
+  AccountDeletionReceipt? deleteReceipt;
+  Object? deleteError;
+  final List<(String uid, String idToken)> deletedAccounts = [];
 
   @override
   Future<Map<String, dynamic>> load() async => profile;
+
+  @override
+  Future<AccountDeletionReceipt> deleteAccount({
+    required String uid,
+    required String idToken,
+  }) async {
+    if (deleteError != null) {
+      throw deleteError!;
+    }
+    deletedAccounts.add((uid, idToken));
+    return deleteReceipt ??
+        const AccountDeletionReceipt(
+          deletionId: '11111111-2222-3333-4444-555555555555',
+          status: 'completed',
+          legalLogRetentionDays: 1096,
+        );
+  }
 }
 
 class FakePlanRepository extends PlanRepository {
@@ -296,6 +322,9 @@ class FakeAuthRepository implements AuthRepository {
     this.sendVerificationError,
     this.passwordResetError,
     this.passwordResetCooldown = const Duration(seconds: 60),
+    this.expectedReauthPassword = 'Password123!',
+    this.googleReauthError,
+    this.googleReauthCancelled = false,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
 
@@ -303,9 +332,14 @@ class FakeAuthRepository implements AuthRepository {
   AuthFailure? sendVerificationError;
   AuthFailure? passwordResetError;
   Duration passwordResetCooldown;
+  String expectedReauthPassword;
+  AuthFailure? googleReauthError;
+  bool googleReauthCancelled;
   final DateTime Function() _now;
   AuthUser? _currentUser;
   int verificationEmailsSent = 0;
+  int passwordReauthCalls = 0;
+  int googleReauthCalls = 0;
   final List<String> passwordResetEmailsSent = [];
 
   @override
@@ -356,6 +390,8 @@ class FakeAuthRepository implements AuthRepository {
         uid: 'google-uid',
         email: 'google@example.com',
         displayName: 'Google Athlete',
+        hasPasswordProvider: false,
+        hasGoogleProvider: true,
       ),
     );
   }
@@ -396,6 +432,27 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<String> reauthenticateWithPassword({required String password}) async {
+    passwordReauthCalls += 1;
+    if (password != expectedReauthPassword) {
+      throw const AuthFailure('Incorrect email or password.');
+    }
+    return 'fresh-password-token';
+  }
+
+  @override
+  Future<String> reauthenticateWithGoogle() async {
+    googleReauthCalls += 1;
+    if (googleReauthCancelled) {
+      throw const AuthCancelled();
+    }
+    if (googleReauthError != null) {
+      throw googleReauthError!;
+    }
+    return 'fresh-google-token';
+  }
+
+  @override
   Future<void> signOut() async {
     _currentUser = null;
   }
@@ -413,6 +470,46 @@ dynamic inMemoryWorkoutDatabaseOverride() =>
       return database;
     });
 
+class FakeHarnessGoalsPreferencesRepository extends GoalsPreferencesRepository {
+  FakeHarnessGoalsPreferencesRepository({UserPreferences? initial})
+    : preferences = initial ?? const UserPreferences(),
+      super(Dio());
+
+  UserPreferences preferences;
+  bool failLoad = false;
+  bool failUpdate = false;
+  final List<Map<String, Object?>> updates = [];
+
+  @override
+  Future<UserPreferences> loadPreferences() async {
+    if (failLoad) throw StateError('preferences load failed');
+    return preferences;
+  }
+
+  @override
+  Future<UserPreferences> updatePreferences(Map<String, Object?> patch) async {
+    if (failUpdate) throw StateError('preferences save failed');
+    updates.add(Map<String, Object?>.from(patch));
+    preferences = preferences.copyWith(
+      experienceLevel: patch['experienceLevel'] as String?,
+      availableEquipment: patch['availableEquipment'] as String?,
+      preferredTrainingStyles: patch['preferredTrainingStyles'] as String?,
+      themePreference: patch['themePreference'] as String?,
+      displayTimezone: patch['displayTimezone'] as String?,
+      workoutRemindersEnabled: patch['workoutRemindersEnabled'] as bool?,
+      defaultReminderLeadMinutes: patch['defaultReminderLeadMinutes'] as int?,
+      allowFriendRequests: patch['allowFriendRequests'] as bool?,
+      allowWorkoutSharing: patch['allowWorkoutSharing'] as bool?,
+      friendRequestsPromptAnswered:
+          patch['friendRequestsPromptAnswered'] as bool?,
+      workoutSharingPromptDismissed:
+          patch['workoutSharingPromptDismissed'] as bool?,
+      sex: patch['sex'] as String?,
+    );
+    return preferences;
+  }
+}
+
 Widget buildTestApp({
   AuthRepository? repository,
   PasswordResetCooldownStore? passwordResetCooldownStore,
@@ -421,6 +518,7 @@ Widget buildTestApp({
   ProfileRepository? profileRepository,
   PlanRepository? planRepository,
   FriendSharingRepository? friendSharingRepository,
+  GoalsPreferencesRepository? goalsPreferencesRepository,
   ConnectivityMonitor? connectivityMonitor,
   WorkoutRepository Function(LocalWorkoutRepository local)?
   workoutRepositoryFactory,
@@ -448,6 +546,9 @@ Widget buildTestApp({
         friendSharingRepositoryProvider.overrideWithValue(
           friendSharingRepository,
         ),
+      goalsPreferencesRepositoryProvider.overrideWithValue(
+        goalsPreferencesRepository ?? FakeHarnessGoalsPreferencesRepository(),
+      ),
       deviceIdStoreProvider.overrideWithValue(
         DeviceIdStore(
           readPersisted: () async => null,
@@ -461,6 +562,7 @@ Widget buildTestApp({
           deleteRaw: (_) async {},
         ),
       ),
+      savedCollageCleanerProvider.overrideWithValue(() async {}),
       devicePushGatewayProvider.overrideWithValue(FakeDevicePushGateway()),
       connectivityMonitorProvider.overrideWith((ref) {
         if (connectivityMonitor != null) return connectivityMonitor;

@@ -25,6 +25,8 @@ class MuscleMapScreen extends ConsumerStatefulWidget {
     this.onDataLoaded,
     this.onRetry,
     this.radarCenterLabel = 'VOLUME',
+    this.initialGender = BodyGender.male,
+    this.onGenderChanged,
     super.key,
   });
 
@@ -39,6 +41,8 @@ class MuscleMapScreen extends ConsumerStatefulWidget {
   final ValueChanged<BodyMapData>? onDataLoaded;
   final VoidCallback? onRetry;
   final String radarCenterLabel;
+  final BodyGender initialGender;
+  final ValueChanged<BodyGender>? onGenderChanged;
 
   @override
   ConsumerState<MuscleMapScreen> createState() => _MuscleMapScreenState();
@@ -54,7 +58,7 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
       (widget.unavailable ? _defaultUnavailableMessage : null);
   bool _loading = false;
   BodySide _side = BodySide.front;
-  BodyGender _gender = BodyGender.male;
+  late BodyGender _gender = widget.initialGender;
 
   @override
   void initState() {
@@ -182,17 +186,18 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
                         _side == BodySide.back,
                         () => setState(() => _side = BodySide.back),
                       ),
-                      _choice(
-                        context,
-                        'Male',
-                        _gender == BodyGender.male,
-                        () => setState(() => _gender = BodyGender.male),
-                      ),
+                      _choice(context, 'Male', _gender == BodyGender.male, () {
+                        setState(() => _gender = BodyGender.male);
+                        widget.onGenderChanged?.call(BodyGender.male);
+                      }),
                       _choice(
                         context,
                         'Female',
                         _gender == BodyGender.female,
-                        () => setState(() => _gender = BodyGender.female),
+                        () {
+                          setState(() => _gender = BodyGender.female);
+                          widget.onGenderChanged?.call(BodyGender.female);
+                        },
                       ),
                     ],
                   ),

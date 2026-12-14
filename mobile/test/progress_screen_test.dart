@@ -1403,4 +1403,55 @@ void main() {
     expect(find.byKey(const Key('progress-screen')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'offline local workout shows Sync to share and unsynced workout detail keeps Share disabled',
+    (tester) async {
+      final repo = CustomProgressRepository(
+        (weeks) async => ProgressData(
+          weeks: const [],
+          muscles: const [],
+          metrics: const [],
+          history: [
+            WorkoutHistory(DateTime(2026, 12, 5, 12), const [
+              WorkoutHistorySet('push-up', 10, null),
+            ]),
+          ],
+        ),
+      );
+      await pump(
+        tester,
+        repo,
+        workoutRepoBuilder: (local) =>
+            ConfigurableWorkoutRepository(local)
+              ..pendingOperations = [
+                QueuedWorkoutOperation(
+                  sequence: 1,
+                  ownerUid: 'user-1',
+                  operationId: 'op-offline-1',
+                  method: 'POST',
+                  payload: const {'sets': []},
+                  queuedAt: DateTime.utc(2026, 12, 7),
+                  attemptCount: 0,
+                ),
+              ],
+      );
+
+      await tester.scrollUntilVisible(find.text('Workout saved locally'), 250);
+      expect(find.text('Workout saved locally'), findsOneWidget);
+      expect(find.text('Sync to share'), findsOneWidget);
+
+      // Opening an unsynced workout (no server id) shows Sync to share disabled, never Share.
+      await tester.scrollUntilVisible(find.text('2026-12-05'), 250);
+      await tester.tap(find.text('2026-12-05'));
+      await tester.pumpAndSettle();
+
+      final syncToShare = find.byKey(const Key('workout-sync-to-share'));
+      expect(syncToShare, findsOneWidget);
+      expect(find.text('Sync to share'), findsOneWidget);
+      expect(find.byKey(const Key('workout-share-button')), findsNothing);
+      expect(tester.widget<TextButton>(syncToShare).onPressed, isNull);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

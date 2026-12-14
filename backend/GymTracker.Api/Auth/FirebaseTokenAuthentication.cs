@@ -1,8 +1,13 @@
+using System.Globalization;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using FirebaseAdmin.Auth;
+using GymTracker.Api.AccountDeletion;
+using GymTracker.Api.Data;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace GymTracker.Api.Auth;
@@ -13,6 +18,8 @@ public static class FirebaseAuthConstants
     public const string UidClaimType = "firebase_uid";
     public const string EmailClaimType = ClaimTypes.Email;
     public const string ProviderClaimType = "sign_in_provider";
+    public const string AuthTimeClaimType = "firebase_auth_time";
+    public const string IssuedAtClaimType = "firebase_iat";
     public const string FailureReasonItemKey = "FirebaseAuthFailureReason";
 }
 
@@ -22,6 +29,7 @@ public sealed class FirebaseAuthOptions : AuthenticationSchemeOptions
 
     public string ProjectId { get; set; } = "gymtracker-pilot";
     public bool AllowDevelopmentTokens { get; set; } = true;
+    public bool VerifySignatureAndRevocation { get; set; }
 }
 
 public enum TokenVerificationStatus
@@ -36,7 +44,9 @@ public sealed record VerifiedFirebaseToken(
     string Uid,
     string? Email,
     string SignInProvider,
-    DateTimeOffset ExpiresAtUtc);
+    DateTimeOffset ExpiresAtUtc,
+    DateTimeOffset? AuthTimeUtc = null,
+    DateTimeOffset? IssuedAtUtc = null);
 
 public sealed record TokenVerificationResult(
     TokenVerificationStatus Status,
@@ -60,32 +70,62 @@ public interface IFirebaseTokenVerifier
 
 public sealed class FirebaseTokenVerifier(
     IOptions<FirebaseAuthOptions> optionsAccessor,
-    TimeProvider timeProvider) : IFirebaseTokenVerifier
+    TimeProvider timeProvider,
+    IFirebaseAccountAdminClient? accountAdminClient = null) : IFirebaseTokenVerifier
 {
-    public Task<TokenVerificationResult> VerifyIdTokenAsync(string rawToken, CancellationToken cancellationToken = default)
+    public async Task<TokenVerificationResult> VerifyIdTokenAsync(string rawToken, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(rawToken))
         {
-            return Task.FromResult(TokenVerificationResult.Invalid("Bearer token is empty."));
+            return TokenVerificationResult.Invalid("Bearer token is empty.");
         }
 
         var now = timeProvider.GetUtcNow();
         var options = optionsAccessor.Value;
 
+        if (options.VerifySignatureAndRevocation)
+        {
+            if (accountAdminClient is null)
+            {
+                return TokenVerificationResult.Invalid("Firebase Admin token verifier is not configured.");
+            }
+
+            try
+            {
+                var verified = await accountAdminClient.VerifyIdTokenAsync(
+                    rawToken,
+                    checkRevoked: true,
+                    cancellationToken);
+                return TokenVerificationResult.Valid(verified);
+            }
+            catch (FirebaseAuthException ex) when (ex.AuthErrorCode == AuthErrorCode.ExpiredIdToken)
+            {
+                return TokenVerificationResult.Expired("Firebase identity token has expired.");
+            }
+            catch (FirebaseAuthException ex) when (ex.AuthErrorCode == AuthErrorCode.RevokedIdToken)
+            {
+                return TokenVerificationResult.Invalid("Firebase identity token has been revoked.");
+            }
+            catch (Exception)
+            {
+                return TokenVerificationResult.Invalid("Firebase identity token signature verification failed.");
+            }
+        }
+
         if (options.AllowDevelopmentTokens)
         {
             if (rawToken.StartsWith("expired:", StringComparison.Ordinal))
             {
-                return Task.FromResult(TokenVerificationResult.Expired());
+                return TokenVerificationResult.Expired();
             }
 
             if (rawToken.StartsWith("dev:", StringComparison.Ordinal))
             {
-                // Format: dev:<uid>[:<email>[:<provider>]]
+                // Format: dev:<uid>[:<email>[:<provider>[:<auth_age>]]]
                 var segments = rawToken.Split(':', StringSplitOptions.TrimEntries);
                 if (segments.Length < 2 || string.IsNullOrWhiteSpace(segments[1]))
                 {
-                    return Task.FromResult(TokenVerificationResult.Invalid("Malformed development token."));
+                    return TokenVerificationResult.Invalid("Malformed development token.");
                 }
 
                 var uid = segments[1];
@@ -95,9 +135,12 @@ public sealed class FirebaseTokenVerifier(
                 var provider = segments.Length >= 4 && !string.IsNullOrWhiteSpace(segments[3])
                     ? segments[3]
                     : "password";
+                var authTime = segments.Length >= 5 && string.Equals(segments[4], "stale", StringComparison.OrdinalIgnoreCase)
+                    ? now.AddHours(-2)
+                    : now;
 
-                return Task.FromResult(TokenVerificationResult.Valid(
-                    new VerifiedFirebaseToken(uid, email, provider, now.AddHours(1))));
+                return TokenVerificationResult.Valid(
+                    new VerifiedFirebaseToken(uid, email, provider, now.AddHours(1), AuthTimeUtc: authTime, IssuedAtUtc: null));
             }
         }
 
@@ -105,7 +148,7 @@ public sealed class FirebaseTokenVerifier(
         var parts = rawToken.Split('.');
         if (parts.Length != 3 || string.IsNullOrWhiteSpace(parts[0]) || string.IsNullOrWhiteSpace(parts[1]) || string.IsNullOrWhiteSpace(parts[2]))
         {
-            return Task.FromResult(TokenVerificationResult.Invalid("Malformed JWT structure."));
+            return TokenVerificationResult.Invalid("Malformed JWT structure.");
         }
 
         try
@@ -116,19 +159,19 @@ public sealed class FirebaseTokenVerifier(
 
             if (!root.TryGetProperty("exp", out var expElement) || !expElement.TryGetInt64(out var expSeconds))
             {
-                return Task.FromResult(TokenVerificationResult.Invalid("Token is missing expiration claim."));
+                return TokenVerificationResult.Invalid("Token is missing expiration claim.");
             }
 
             var expiresAt = DateTimeOffset.FromUnixTimeSeconds(expSeconds);
             if (expiresAt <= now)
             {
-                return Task.FromResult(TokenVerificationResult.Expired());
+                return TokenVerificationResult.Expired();
             }
 
             var uid = TryGetString(root, "user_id") ?? TryGetString(root, "sub");
             if (string.IsNullOrWhiteSpace(uid))
             {
-                return Task.FromResult(TokenVerificationResult.Invalid("Token is missing subject/user_id claim."));
+                return TokenVerificationResult.Invalid("Token is missing subject/user_id claim.");
             }
 
             if (!string.IsNullOrWhiteSpace(options.ProjectId))
@@ -136,14 +179,14 @@ public sealed class FirebaseTokenVerifier(
                 var aud = TryGetString(root, "aud");
                 if (!string.IsNullOrWhiteSpace(aud) && !string.Equals(aud, options.ProjectId, StringComparison.Ordinal))
                 {
-                    return Task.FromResult(TokenVerificationResult.Invalid("Token audience does not match Firebase project."));
+                    return TokenVerificationResult.Invalid("Token audience does not match Firebase project.");
                 }
 
                 var expectedIssuer = $"https://securetoken.google.com/{options.ProjectId}";
                 var iss = TryGetString(root, "iss");
                 if (!string.IsNullOrWhiteSpace(iss) && !string.Equals(iss, expectedIssuer, StringComparison.Ordinal))
                 {
-                    return Task.FromResult(TokenVerificationResult.Invalid("Token issuer does not match Firebase project."));
+                    return TokenVerificationResult.Invalid("Token issuer does not match Firebase project.");
                 }
             }
 
@@ -157,12 +200,24 @@ public sealed class FirebaseTokenVerifier(
                 signInProvider = providerElement.GetString() ?? "password";
             }
 
-            return Task.FromResult(TokenVerificationResult.Valid(
-                new VerifiedFirebaseToken(uid, email, signInProvider, expiresAt)));
+            DateTimeOffset? authTimeUtc = null;
+            if (root.TryGetProperty("auth_time", out var authTimeElement) && authTimeElement.TryGetInt64(out var authTimeSeconds))
+            {
+                authTimeUtc = DateTimeOffset.FromUnixTimeSeconds(authTimeSeconds);
+            }
+
+            DateTimeOffset? issuedAtUtc = null;
+            if (root.TryGetProperty("iat", out var iatElement) && iatElement.TryGetInt64(out var iatSeconds))
+            {
+                issuedAtUtc = DateTimeOffset.FromUnixTimeSeconds(iatSeconds);
+            }
+
+            return TokenVerificationResult.Valid(
+                new VerifiedFirebaseToken(uid, email, signInProvider, expiresAt, authTimeUtc, issuedAtUtc));
         }
         catch (Exception)
         {
-            return Task.FromResult(TokenVerificationResult.Invalid("Token payload could not be decoded."));
+            return TokenVerificationResult.Invalid("Token payload could not be decoded.");
         }
     }
 
@@ -220,6 +275,24 @@ public sealed class FirebaseAuthenticationHandler(
         }
 
         var token = verification.Token;
+
+        var db = Context.RequestServices.GetService<GymTrackerDbContext>();
+        var hasher = Context.RequestServices.GetService<AccountDeletionAuditHasher>();
+        if (db is not null && hasher is not null)
+        {
+            var now = Context.RequestServices.GetService<TimeProvider>()?.GetUtcNow() ?? DateTimeOffset.UtcNow;
+            var uidHash = hasher.HashUid(token.Uid);
+            var tombstone = await db.DeletedAccountTombstones
+                .AsNoTracking()
+                .SingleOrDefaultAsync(x => x.SubjectUidHash == uidHash && x.ExpiresAtUtc > now, Context.RequestAborted);
+            if (tombstone is not null && (token.IssuedAtUtc is null || token.IssuedAtUtc <= tombstone.DeletedAtUtc))
+            {
+                const string reason = "Account has been deleted.";
+                Context.Items[FirebaseAuthConstants.FailureReasonItemKey] = reason;
+                return AuthenticateResult.Fail(reason);
+            }
+        }
+
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, token.Uid),
@@ -230,6 +303,20 @@ public sealed class FirebaseAuthenticationHandler(
         if (!string.IsNullOrWhiteSpace(token.Email))
         {
             claims.Add(new Claim(FirebaseAuthConstants.EmailClaimType, token.Email));
+        }
+
+        if (token.AuthTimeUtc is not null)
+        {
+            claims.Add(new Claim(
+                FirebaseAuthConstants.AuthTimeClaimType,
+                token.AuthTimeUtc.Value.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture)));
+        }
+
+        if (token.IssuedAtUtc is not null)
+        {
+            claims.Add(new Claim(
+                FirebaseAuthConstants.IssuedAtClaimType,
+                token.IssuedAtUtc.Value.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture)));
         }
 
         var identity = new ClaimsIdentity(claims, Scheme.Name);
@@ -270,6 +357,22 @@ public static class ClaimsPrincipalOwnershipExtensions
 
     public static string GetSignInProvider(this ClaimsPrincipal principal) =>
         principal.FindFirstValue(FirebaseAuthConstants.ProviderClaimType) ?? "password";
+
+    public static DateTimeOffset? GetAuthTimeUtc(this ClaimsPrincipal principal)
+    {
+        var raw = principal.FindFirstValue(FirebaseAuthConstants.AuthTimeClaimType);
+        return long.TryParse(raw, CultureInfo.InvariantCulture, out var seconds)
+            ? DateTimeOffset.FromUnixTimeSeconds(seconds)
+            : null;
+    }
+
+    public static DateTimeOffset? GetIssuedAtUtc(this ClaimsPrincipal principal)
+    {
+        var raw = principal.FindFirstValue(FirebaseAuthConstants.IssuedAtClaimType);
+        return long.TryParse(raw, CultureInfo.InvariantCulture, out var seconds)
+            ? DateTimeOffset.FromUnixTimeSeconds(seconds)
+            : null;
+    }
 
     public static bool IsOwner(this ClaimsPrincipal principal, string resourceOwnerUid)
     {

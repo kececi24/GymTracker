@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/muscle_map.dart';
+
 enum OnboardingStep {
-  age,
-  body,
   goal,
+  body,
+  experienceLevel,
+  gymStory,
+  age,
   equipment,
   trainingStyles,
-  photo,
-  gymStory,
   summary,
-  privacy,
-  notifications,
 }
 
 class ChoiceOption {
@@ -40,7 +40,7 @@ class GoalTypeOption {
   final String targetHint;
 }
 
-/// Three canonical manual goal types (Project Plan WBS-2.1 / FR-04).
+/// Canonical manual goal types (Project Plan WBS-2.1 / FR-04).
 /// Each type provides an editable template text the user can keep or customize.
 const goalTypeOptions = [
   GoalTypeOption(
@@ -66,6 +66,22 @@ const goalTypeOptions = [
     defaultTemplate: 'Stay fit and train consistently',
     description: 'Build conditioning, work capacity, and sustainable habits.',
     targetHint: 'e.g. Complete 4 sessions every week',
+  ),
+  GoalTypeOption(
+    apiType: 'FatLoss',
+    icon: Icons.local_fire_department_outlined,
+    title: 'Fat Loss',
+    defaultTemplate: 'Lose body fat',
+    description: 'Train regularly to support sustainable fat loss.',
+    targetHint: 'e.g. Lose 5 kg steadily over 12 weeks',
+  ),
+  GoalTypeOption(
+    apiType: 'OverallFitness',
+    icon: Icons.favorite_outline,
+    title: 'Overall Fitness',
+    defaultTemplate: 'Improve overall fitness',
+    description: 'Build strength, conditioning, and stamina together.',
+    targetHint: 'e.g. 3 strength + 2 cardio sessions every week',
   ),
 ];
 
@@ -107,6 +123,24 @@ const exercisePreferenceOptions = [
   ChoiceOption('mixed', Icons.shuffle, 'Mixed training'),
 ];
 
+const sexOptions = [
+  ChoiceOption('male', Icons.male_rounded, 'Male'),
+  ChoiceOption('female', Icons.female_rounded, 'Female'),
+];
+
+const gymStoryPromptChips = <(String label, String text)>[
+  (
+    'Returning after a break',
+    'Returning after a break and rebuilding consistency.',
+  ),
+  ('Training 3x / week', 'I plan to train about 3 days a week.'),
+  (
+    'Joint-friendly lifts',
+    'Prefer joint-friendly exercises for my shoulders and knees.',
+  ),
+  ('Form & consistency', 'Looking to build solid form and steady habits.'),
+];
+
 /// Countries where feet/inches and pounds are the default everyday units.
 const imperialCountryCodes = {'US', 'LR', 'MM'};
 
@@ -121,7 +155,7 @@ double cmFromFeetAndInches(int feet, int inches) {
 }
 
 (int feet, int inches) feetAndInchesFromCm(int cm) {
-  final totalInches = (cm / 2.54).round().clamp(48, 95);
+  final totalInches = (cm / 2.54).round().clamp(48, 90);
   return (totalInches ~/ 12, totalInches % 12);
 }
 
@@ -215,3 +249,20 @@ ThemeMode themeModeFromBackend(String? value) =>
       'system' => ThemeMode.system,
       _ => ThemeMode.dark,
     };
+
+String sexIdFromBackend(String? value) => switch (value?.trim().toLowerCase()) {
+  'male' => 'male',
+  'female' => 'female',
+  _ => '',
+};
+
+String sexLabelForId(String id) => switch (id.trim().toLowerCase()) {
+  'male' => 'Male',
+  'female' => 'Female',
+  _ => '—',
+};
+
+BodyGender bodyGenderFromBackend(String? value) =>
+    value?.trim().toLowerCase() == 'female'
+    ? BodyGender.female
+    : BodyGender.male;

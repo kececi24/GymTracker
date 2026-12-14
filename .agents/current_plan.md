@@ -38,3 +38,19 @@ ExecPlan: [wbs-11-7-performance-release-candidate.md](exec_plans/active/wbs-11-7
 - Rebuilt release APK clean-install/cold launch PASS on emulator (`TotalTime` 1,646 ms, 0 fatals); warm resume 12–13 ms; warmed tab switches < 100 ms net (live API 0.85–2.21 ms); final Trivy scans PASS (0 findings).
 - Evidence: [WBS-11.7-performance-release-candidate.md](../docs/evidence/WBS-11.7-performance-release-candidate.md).
 - Next: optional physical-phone timing confirmation before final release sign-off.
+## Account deletion and legal deletion audit logs
+
+ExecPlan: [account-deletion-and-audit-logs.md](exec_plans/active/account-deletion-and-audit-logs.md)
+
+- Implemented backend-driven `DELETE /api/users/{uid}`, Firebase Admin revocation/deletion + reconciliation queue, 17-table ordered erasure (`ON DELETE RESTRICT` preserved, `auth_email_rate_limits` untouched), zero-PII 3-year hash-chained `account_deletion_audit_logs`, zombie-account tombstones, and `X-Compliance-Api-Key` developer compliance API.
+- Implemented Flutter `DELETE ACCOUNT` card below `SIGN OUT` in `ProfilePage`, password-only confirmation sheet (Google fallback for Google-only accounts), full local teardown, and legal receipt ID dialog.
+- Verified: `dotnet test` 251/251 passed, `dotnet format` exit 0, EF migration rollback/re-upgrade exit 0, `dart format` 0 changed, `flutter analyze` clean, `account_deletion_test.dart` 2/2 passed.
+- Next: plug in the user's live Privacy Policy URL when provided; review diff before any Git commit.
+
+## Move privacy choices out of onboarding
+
+ExecPlan: [move-privacy-out-of-onboarding.md](exec_plans/active/move-privacy-out-of-onboarding.md)
+
+- Implemented end-to-end across backend (`20261214153038_MovePrivacyToPointOfUse` migration, endpoints, raw SQL), mobile (8-step onboarding, deleted `privacy_access_scene.dart`, point-of-use `FriendsScreen` & `WorkoutSharingDialog`, offline `Sync to share`), tests, and docs.
+- Verified: `dotnet format` exit 0, `dotnet test` 254/254 passed, EF migration upgrade/data-preservation/rollback/re-upgrade passed, `dart format` 0 changed, `flutter analyze` clean, `flutter test` 109/109 passed (including fixed `home_tab_test.dart` date-format expectations and Home date-rollover hardening).
+- Next: review uncommitted diff with user (unrelated `gym_story_step.dart` edits preserved untouched); Git remains read-only until commit approval.

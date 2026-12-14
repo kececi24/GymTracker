@@ -10,6 +10,8 @@ public sealed class GoalsAndPreferencesValidatorTests
     [InlineData("strength", "Strength")]
     [InlineData(" HYPERTROPHY ", "Hypertrophy")]
     [InlineData("endurance", "Endurance")]
+    [InlineData("fatloss", "FatLoss")]
+    [InlineData(" OVERALLFITNESS ", "OverallFitness")]
     public void ValidateGoal_NormalizesCanonicalGoalTypes(string inputType, string expectedType)
     {
         var (error, goalType, title, metric) = GoalsAndPreferencesValidator.ValidateGoal(

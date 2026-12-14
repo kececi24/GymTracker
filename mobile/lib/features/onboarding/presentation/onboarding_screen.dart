@@ -1,23 +1,20 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart';
 
-import '../../../core/media/avatar_webp_encoder.dart';
-import '../../../core/notifications/device_push_service.dart';
 import '../../../core/theme/gym_theme.dart';
 import '../../../core/theme/gym_typography.dart';
+import '../../../core/widgets/muscle_map.dart';
 import '../../auth/widgets/auth_widgets.dart';
 import '../../goals_preferences/goals_preferences_repository.dart';
-import '../../goals_preferences/privacy_access_scene.dart';
 import '../../profile/profile_repository.dart';
 import '../data/onboarding_draft_store.dart';
 import '../data/onboarding_options.dart';
+import 'widgets/gym_story_editor.dart';
+import 'widgets/gym_story_step.dart';
 import 'widgets/onboarding_widgets.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
@@ -44,9 +41,6 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     with WidgetsBindingObserver {
-  final _imagePicker = ImagePicker();
-  final _goalTitleController = TextEditingController();
-  final _goalTargetController = TextEditingController();
   final _gymStoryController = TextEditingController();
 
   int _stepIndex = 0;
@@ -56,6 +50,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
   bool _saving = false;
   String? _error;
 
+  String _goalType = '';
+  String _sex = '';
+  String _experienceLevel = '';
   late int _age;
   late String _heightUnit;
   late int _heightCm;
@@ -64,22 +61,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
   late String _weightUnit;
   late int _bodyWeight;
 
-  String _goalType = '';
-  bool _goalTextCustomized = false;
   final Set<String> _equipment = <String>{};
   final Set<String> _exercisePreferences = <String>{};
   late ThemeMode _themePreference;
 
-  Uint8List? _avatarBytes;
-  String? _avatarBase64;
-
-  bool _allowTracking = false;
-  bool _allowFriendRequests = true;
-  bool _allowWorkoutSharing = false;
-
   bool _remindersEnabled = true;
   int _reminderLeadTime = 30;
-  Map<String, dynamic>? _savedProfile;
 
   OnboardingStep get _step => OnboardingStep.values[_stepIndex];
   bool get _isEditing => _editStart != null;
@@ -95,11 +82,41 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     return 'Athlete';
   }
 
+  String get _firstName {
+    final parts = _displayName.split(RegExp(r'\s+'));
+    return parts.first.isEmpty ? 'Athlete' : parts.first;
+  }
+
   String get _displayTimezone {
     final fromProfile =
         (widget.initialProfile['displayTimezone'] as String? ?? '').trim();
     return fromProfile.isEmpty ? 'UTC' : fromProfile;
   }
+
+  GoalTypeOption get _selectedGoalOption =>
+      goalTypeOptionFor(_goalType.isEmpty ? 'Strength' : _goalType);
+
+  String get _primaryGoalToSave => _selectedGoalOption.defaultTemplate;
+
+  String _goalDisplayTitle(String type) => switch (type) {
+    'Strength' => 'Get stronger',
+    'Hypertrophy' => 'Build muscle',
+    'Endurance' => 'Improve stamina',
+    'FatLoss' => 'Lose body fat',
+    'OverallFitness' => 'Improve overall fitness',
+    _ => goalTypeOptionFor(type).title,
+  };
+
+  String _goalDisplayDescription(String type) => switch (type) {
+    'Strength' => 'Lift more weight over time.',
+    'Hypertrophy' => 'Grow muscle with consistent training.',
+    'Endurance' => 'Build stamina to keep moving longer.',
+    'FatLoss' => 'Train regularly to support fat loss.',
+    'OverallFitness' => 'Build strength and stamina together.',
+    _ => goalTypeOptionFor(type).description,
+  };
+
+  IconData _goalDisplayIcon(String type) => goalTypeOptionFor(type).icon;
 
   double get _heightCmToSave => _heightUnit == 'cm'
       ? _heightCm.toDouble()
@@ -108,21 +125,39 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
   double get _weightKgToSave =>
       _weightUnit == 'kg' ? _bodyWeight.toDouble() : kgFromLb(_bodyWeight);
 
+  int get _totalHeightInches =>
+      ((_heightFeet * 12) + _heightInches).clamp(48, 90);
+
   bool get _canContinue => switch (_step) {
     OnboardingStep.goal => _goalType.isNotEmpty,
+    OnboardingStep.body => _sex.isNotEmpty,
+    OnboardingStep.experienceLevel => _experienceLevel.isNotEmpty,
+    OnboardingStep.gymStory => _gymStoryController.text.trim().length <= 1500,
     OnboardingStep.equipment => _equipment.isNotEmpty,
-    OnboardingStep.gymStory =>
-      _goalTitleController.text.trim().isNotEmpty &&
-          _goalTitleController.text.trim().length <= 64 &&
-          _gymStoryController.text.trim().length <= 1500,
     _ => true,
+  };
+
+  bool get _isOptionalStepEmpty => switch (_step) {
+    OnboardingStep.gymStory => _gymStoryController.text.trim().isEmpty,
+    OnboardingStep.trainingStyles => _exercisePreferences.isEmpty,
+    _ => false,
   };
 
   @override
   void initState() {
     super.initState();
+
+    final countryCode =
+        WidgetsBinding.instance.platformDispatcher.locale.countryCode;
+    final useImperial = usesImperialUnitsForCountry(countryCode);
+
     final initialAge = (widget.initialProfile['age'] as num?)?.round();
     _age = initialAge != null ? initialAge.clamp(16, 80) : 25;
+
+    _sex = sexIdFromBackend(widget.initialProfile['sex'] as String?);
+    _experienceLevel = experienceIdFromBackend(
+      widget.initialProfile['experienceLevel'] as String?,
+    );
 
     final initialHeightCm = (widget.initialProfile['heightCm'] as num?)
         ?.round();
@@ -130,12 +165,17 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     final (ft, inches) = feetAndInchesFromCm(_heightCm);
     _heightFeet = ft.clamp(4, 7);
     _heightInches = inches.clamp(0, 11);
-    _heightUnit = 'cm';
+    _heightUnit = useImperial ? 'ft' : 'cm';
 
     final initialWeightKg =
         (widget.initialProfile['weightKg'] as num?)?.toDouble() ?? 75.0;
-    _weightUnit = 'kg';
-    _bodyWeight = initialWeightKg.round().clamp(35, 250);
+    if (useImperial) {
+      _weightUnit = 'lb';
+      _bodyWeight = lbFromKg(initialWeightKg).clamp(77, 550);
+    } else {
+      _weightUnit = 'kg';
+      _bodyWeight = initialWeightKg.round().clamp(35, 250);
+    }
 
     // Keep the currently active theme (e.g. Light after sign-out/re-register)
     // instead of letting a brand-new backend default ('dark') override it.
@@ -155,37 +195,19 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     final existingGoal = (widget.initialProfile['primaryGoal'] as String? ?? '')
         .trim();
     if (existingGoal.isNotEmpty) {
-      _goalType = 'Strength';
-      _goalTitleController.text = existingGoal;
-      _goalTextCustomized = true;
+      final matched = goalTypeOptions.where(
+        (o) =>
+            o.defaultTemplate.toLowerCase() == existingGoal.toLowerCase() ||
+            o.apiType.toLowerCase() == existingGoal.toLowerCase() ||
+            o.title.toLowerCase() == existingGoal.toLowerCase(),
+      );
+      _goalType = matched.isNotEmpty ? matched.first.apiType : 'Strength';
     }
 
     final existingStory = (widget.initialProfile['gymStory'] as String? ?? '')
         .trim();
     if (existingStory.isNotEmpty) {
       _gymStoryController.text = existingStory;
-    }
-
-    final existingAvatar = widget.initialProfile['avatarData'] as String?;
-    if (existingAvatar != null && existingAvatar.trim().isNotEmpty) {
-      try {
-        _avatarBytes = base64Decode(existingAvatar);
-        _avatarBase64 = existingAvatar;
-      } catch (_) {
-        // Ignore malformed initial avatar data.
-      }
-    }
-
-    if (widget.initialProfile['allowTracking'] is bool) {
-      _allowTracking = widget.initialProfile['allowTracking'] as bool;
-    }
-    if (widget.initialProfile['allowFriendRequests'] is bool) {
-      _allowFriendRequests =
-          widget.initialProfile['allowFriendRequests'] as bool;
-    }
-    if (widget.initialProfile['allowWorkoutSharing'] is bool) {
-      _allowWorkoutSharing =
-          widget.initialProfile['allowWorkoutSharing'] as bool;
     }
 
     if (widget.initialProfile['workoutRemindersEnabled'] is bool) {
@@ -196,6 +218,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
         (widget.initialProfile['defaultReminderLeadMinutes'] as num?)?.round();
     if (initialLead != null && const [15, 30, 60].contains(initialLead)) {
       _reminderLeadTime = initialLead;
+    } else if (initialLead == 0) {
+      _remindersEnabled = false;
     }
 
     WidgetsBinding.instance.addObserver(this);
@@ -220,6 +244,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
 
   Map<String, dynamic> _serializeDraft() => {
     'stepIndex': _stepIndex,
+    'goalType': _goalType,
+    'sex': _sex,
+    'experienceLevel': _experienceLevel,
     'age': _age,
     'heightUnit': _heightUnit,
     'heightCm': _heightCm,
@@ -227,18 +254,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     'heightInches': _heightInches,
     'weightUnit': _weightUnit,
     'bodyWeight': _bodyWeight,
-    'goalType': _goalType,
-    'goalTitle': _goalTitleController.text,
-    'goalTextCustomized': _goalTextCustomized,
-    'goalTarget': _goalTargetController.text,
     'gymStory': _gymStoryController.text,
     'equipment': _equipment.toList(),
     'exercisePreferences': _exercisePreferences.toList(),
     'themePreference': themeModeToBackend(_themePreference),
-    'avatarBase64': _avatarBase64,
-    'allowTracking': _allowTracking,
-    'allowFriendRequests': _allowFriendRequests,
-    'allowWorkoutSharing': _allowWorkoutSharing,
     'remindersEnabled': _remindersEnabled,
     'reminderLeadTime': _reminderLeadTime,
   };
@@ -258,8 +277,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     setState(() {
       final savedStep = (draft['stepIndex'] as num?)?.round();
       if (savedStep != null) {
+        // Legacy drafts saved at the former privacy (7) or summary (8) step
+        // clamp cleanly to the new summary step (7).
         _stepIndex = savedStep.clamp(0, OnboardingStep.values.length - 1);
       }
+      final savedGoalType = draft['goalType'] as String?;
+      if (savedGoalType != null && savedGoalType.isNotEmpty) {
+        _goalType = savedGoalType;
+      }
+      final savedSex = sexIdFromBackend(draft['sex'] as String?);
+      if (savedSex.isNotEmpty) _sex = savedSex;
+
+      final savedLevel = experienceIdFromBackend(
+        draft['experienceLevel'] as String?,
+      );
+      if (savedLevel.isNotEmpty) _experienceLevel = savedLevel;
+
       final savedAge = (draft['age'] as num?)?.round();
       if (savedAge != null) _age = savedAge.clamp(16, 80);
 
@@ -275,6 +308,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
       if (savedHeightInches != null) {
         _heightInches = savedHeightInches.clamp(0, 11);
       }
+      final clampedTotalInches = ((_heightFeet * 12) + _heightInches).clamp(
+        48,
+        90,
+      );
+      _heightFeet = clampedTotalInches ~/ 12;
+      _heightInches = clampedTotalInches % 12;
 
       final savedWeightUnit = draft['weightUnit'] as String?;
       if (savedWeightUnit == 'kg' || savedWeightUnit == 'lb') {
@@ -285,17 +324,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
         _bodyWeight = savedWeight.clamp(_weightMin, _weightMax);
       }
 
-      final savedGoalType = draft['goalType'] as String?;
-      if (savedGoalType != null) _goalType = savedGoalType;
-      final savedGoalTitle = draft['goalTitle'] as String?;
-      if (savedGoalTitle != null) _goalTitleController.text = savedGoalTitle;
-      if (draft['goalTextCustomized'] is bool) {
-        _goalTextCustomized = draft['goalTextCustomized'] as bool;
-      }
-      final savedGoalTarget = draft['goalTarget'] as String?;
-      if (savedGoalTarget != null) {
-        _goalTargetController.text = savedGoalTarget;
-      }
       final savedGymStory = draft['gymStory'] as String?;
       if (savedGymStory != null) {
         _gymStoryController.text = savedGymStory;
@@ -320,25 +348,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
         });
       }
 
-      final savedAvatar = draft['avatarBase64'] as String?;
-      if (savedAvatar != null && savedAvatar.isNotEmpty) {
-        try {
-          _avatarBytes = base64Decode(savedAvatar);
-          _avatarBase64 = savedAvatar;
-        } catch (_) {
-          // Ignore malformed cached avatar.
-        }
-      }
-
-      if (draft['allowTracking'] is bool) {
-        _allowTracking = draft['allowTracking'] as bool;
-      }
-      if (draft['allowFriendRequests'] is bool) {
-        _allowFriendRequests = draft['allowFriendRequests'] as bool;
-      }
-      if (draft['allowWorkoutSharing'] is bool) {
-        _allowWorkoutSharing = draft['allowWorkoutSharing'] as bool;
-      }
       if (draft['remindersEnabled'] is bool) {
         _remindersEnabled = draft['remindersEnabled'] as bool;
       }
@@ -352,8 +361,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _goalTitleController.dispose();
-    _goalTargetController.dispose();
     _gymStoryController.dispose();
     super.dispose();
   }
@@ -373,6 +380,19 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
       }
       _heightUnit = unit;
     });
+    unawaited(_persistDraft());
+  }
+
+  void _setImperialTotalInches(int totalInches) {
+    final clamped = totalInches.clamp(48, 90);
+    setState(() {
+      _heightFeet = clamped ~/ 12;
+      _heightInches = clamped % 12;
+      _heightCm = cmFromFeetAndInches(
+        _heightFeet,
+        _heightInches,
+      ).round().clamp(120, 230);
+    });
   }
 
   void _selectWeightUnit(String unit) {
@@ -383,49 +403,41 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
           : kgFromLb(_bodyWeight).round().clamp(35, 250);
       _weightUnit = unit;
     });
+    unawaited(_persistDraft());
   }
 
-  void _selectGoalType(GoalTypeOption option) {
-    setState(() {
-      _goalType = option.apiType;
-      if (!_goalTextCustomized || _goalTitleController.text.trim().isEmpty) {
-        _goalTitleController.text = option.defaultTemplate;
-        _goalTextCustomized = false;
-      }
-    });
-  }
-
-  Future<void> _pickPhoto(ImageSource source) async {
-    try {
-      final picked = await _imagePicker.pickImage(
-        source: source,
-        maxWidth: 512,
-        maxHeight: 512,
-        imageQuality: 85,
-      );
-      if (picked == null) return;
-      final rawBytes = await picked.readAsBytes();
-      final bytes = await AvatarWebpEncoder.compressToWebp(rawBytes);
-      if (bytes.length > 1000000) {
-        if (mounted) {
-          setState(() => _error = 'Please choose an image smaller than 1 MB.');
-        }
-        return;
-      }
-      if (!mounted) return;
-      setState(() {
-        _avatarBytes = bytes;
-        _avatarBase64 = base64Encode(bytes);
-        _error = null;
-      });
-      unawaited(_persistDraft());
-    } catch (_) {
-      if (mounted) {
-        setState(
-          () => _error = 'Could not read that photo. You can skip for now.',
-        );
-      }
+  void _appendStoryChip(String sentence) {
+    final current = _gymStoryController.text.trim();
+    final index = current.indexOf(sentence);
+    final added = index < 0;
+    final String next;
+    if (added) {
+      next = current.isEmpty ? sentence : '$current $sentence';
+    } else {
+      final before = current.substring(0, index).trimRight();
+      final after = current.substring(index + sentence.length).trimLeft();
+      next = [before, after].where((part) => part.isNotEmpty).join(' ');
     }
+    if (next.length > 1500) return;
+    setState(() {
+      _gymStoryController.text = next;
+      _gymStoryController.selection = TextSelection.collapsed(
+        offset: next.length,
+      );
+    });
+    unawaited(_persistDraft());
+    if (added) unawaited(_openGymStoryEditor());
+  }
+
+  Future<void> _openGymStoryEditor() async {
+    final story = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => GymStoryEditor(initialText: _gymStoryController.text),
+      ),
+    );
+    if (!mounted || story == null) return;
+    setState(() => _gymStoryController.text = story);
+    unawaited(_persistDraft());
   }
 
   bool _acceptNavigation() {
@@ -459,11 +471,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
       });
       return;
     }
-    if (_step == OnboardingStep.privacy) {
-      return;
-    }
     if (_stepIndex > 0) {
       setState(() => _stepIndex--);
+      unawaited(_persistDraft());
     }
   }
 
@@ -473,20 +483,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
 
     if (_step == OnboardingStep.summary) {
       await _submitOnboarding();
-      return;
-    }
-
-    if (_step == OnboardingStep.privacy) {
-      await _submitPrivacy(
-        tracking: _allowTracking,
-        friends: _allowFriendRequests,
-        sharing: _allowWorkoutSharing,
-      );
-      return;
-    }
-
-    if (_step == OnboardingStep.notifications) {
-      await _submitNotificationsAndFinish(skipped: !_remindersEnabled);
       return;
     }
 
@@ -511,19 +507,17 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
 
   Map<String, Object?> _buildOnboardingPayload() {
     final trimmedStory = _gymStoryController.text.trim();
-    final existingExperience =
-        (widget.initialProfile['experienceLevel'] as String? ?? '').trim();
+    final goalOption = _selectedGoalOption;
     return {
       'displayName': _displayName,
       'age': _age,
+      if (_sex.isNotEmpty) 'sex': _sex,
       'heightCm': _heightCmToSave,
       'weightKg': _weightKgToSave,
-      if (existingExperience.isNotEmpty) 'experienceLevel': existingExperience,
-      'primaryGoal': _goalTitleController.text.trim(),
-      'primaryGoalType': _goalType.isEmpty ? 'Strength' : _goalType,
-      'primaryGoalTargetMetric': _goalTargetController.text.trim().isEmpty
-          ? null
-          : _goalTargetController.text.trim(),
+      if (_experienceLevel.isNotEmpty)
+        'experienceLevel': experienceLevelForId(_experienceLevel),
+      'primaryGoal': _primaryGoalToSave,
+      'primaryGoalType': goalOption.apiType,
       'preferredTrainingStyles': trainingStylesBackendValue(
         _exercisePreferences,
       ),
@@ -532,10 +526,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
       'workoutRemindersEnabled': _remindersEnabled,
       'defaultReminderLeadMinutes': _remindersEnabled ? _reminderLeadTime : 0,
       'displayTimezone': _displayTimezone,
-      'allowTracking': _allowTracking,
-      'allowFriendRequests': _allowFriendRequests,
-      'allowWorkoutSharing': _allowWorkoutSharing,
-      if (_avatarBase64 != null) 'avatarData': _avatarBase64,
       if (trimmedStory.isNotEmpty) 'gymStory': trimmedStory,
     };
   }
@@ -560,108 +550,30 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
               .catchError((_) {}),
         );
       }
-      if (!mounted) return;
-      setState(() {
-        _savedProfile = saved;
-        _saving = false;
-        _stepIndex = OnboardingStep.privacy.index;
-      });
-      unawaited(_persistDraft());
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _saving = false;
-        _error = _describeSaveError(error);
-      });
-    }
-  }
-
-  Future<void> _submitPrivacy({
-    required bool tracking,
-    required bool friends,
-    required bool sharing,
-  }) async {
-    setState(() {
-      _saving = true;
-      _error = null;
-      _allowTracking = tracking;
-      _allowFriendRequests = friends;
-      _allowWorkoutSharing = sharing;
-    });
-    try {
-      await ref.read(goalsPreferencesRepositoryProvider).updatePreferences({
-        'allowTracking': tracking,
-        'allowFriendRequests': friends,
-        'allowWorkoutSharing': sharing,
-      });
-      if (!mounted) return;
-      _savedProfile = {
-        ...?_savedProfile,
-        'allowTracking': tracking,
-        'allowFriendRequests': friends,
-        'allowWorkoutSharing': sharing,
-      };
-      setState(() {
-        _saving = false;
-        _stepIndex = OnboardingStep.notifications.index;
-      });
-      unawaited(_persistDraft());
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _saving = false;
-        _error = _describeSaveError(error);
-      });
-    }
-  }
-
-  Future<void> _submitNotificationsAndFinish({required bool skipped}) async {
-    final enabled = !skipped && _remindersEnabled;
-    final leadMinutes = enabled ? _reminderLeadTime : 0;
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-    try {
-      await ref.read(goalsPreferencesRepositoryProvider).updatePreferences({
-        'workoutRemindersEnabled': enabled,
-        'defaultReminderLeadMinutes': leadMinutes,
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _saving = false;
-        _error = _describeSaveError(error);
-      });
-      return;
-    }
-
-    if (enabled) {
-      try {
-        await ref.read(devicePushServiceProvider).registerReminders();
-      } catch (_) {
-        // Best-effort OS push registration; saved preference still applies.
+      final uid = _cacheUid;
+      if (uid.isNotEmpty) {
+        await ref.read(onboardingDraftStoreProvider).clear(uid);
       }
+      if (!mounted) return;
+      final finalProfile = {
+        ...widget.initialProfile,
+        ...saved,
+        'onboardingCompleted': true,
+        if (_sex.isNotEmpty) 'sex': _sex,
+        if (_experienceLevel.isNotEmpty)
+          'experienceLevel': experienceLevelForId(_experienceLevel),
+        'workoutRemindersEnabled': _remindersEnabled,
+        'defaultReminderLeadMinutes': _remindersEnabled ? _reminderLeadTime : 0,
+      };
+      setState(() => _saving = false);
+      widget.onComplete(finalProfile);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = _describeSaveError(error);
+      });
     }
-
-    final uid = _cacheUid;
-    if (uid.isNotEmpty) {
-      await ref.read(onboardingDraftStoreProvider).clear(uid);
-    }
-    if (!mounted) return;
-    final finalProfile = {
-      ...widget.initialProfile,
-      ...?_savedProfile,
-      'onboardingCompleted': true,
-      'workoutRemindersEnabled': enabled,
-      'defaultReminderLeadMinutes': leadMinutes,
-      'allowTracking': _allowTracking,
-      'allowFriendRequests': _allowFriendRequests,
-      'allowWorkoutSharing': _allowWorkoutSharing,
-      if (_avatarBase64 != null) 'avatarData': _avatarBase64,
-    };
-    setState(() => _saving = false);
-    widget.onComplete(finalProfile);
   }
 
   String _describeSaveError(Object error) {
@@ -727,7 +639,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                               ScrollViewKeyboardDismissBehavior.onDrag,
                           padding: EdgeInsets.fromLTRB(
                             24 * s,
-                            14 * s,
+                            12 * s,
                             24 * s,
                             22 * s,
                           ),
@@ -748,10 +660,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
 
   Widget _topBar(BuildContext context, double s) {
     final colors = context.gym;
-    final canGoBack =
-        (_stepIndex > 0 && _step != OnboardingStep.privacy) || _isEditing;
+    final canGoBack = _stepIndex > 0 || _isEditing;
+    final total = OnboardingStep.values.length;
     return Padding(
-      padding: EdgeInsets.fromLTRB(14 * s, 10 * s, 24 * s, 7 * s),
+      padding: EdgeInsets.fromLTRB(14 * s, 10 * s, 18 * s, 6 * s),
       child: Row(
         children: [
           SizedBox(
@@ -774,19 +686,34 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
               ),
             ),
           ),
-          SizedBox(width: 7 * s),
+          SizedBox(width: 6 * s),
           Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(3 * s),
-              child: LinearProgressIndicator(
-                value: (_stepIndex + 1) / OnboardingStep.values.length,
-                minHeight: 4 * s,
-                backgroundColor: colors.hairline,
-                valueColor: AlwaysStoppedAnimation(colors.accent),
-              ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'STEP ${_stepIndex + 1} OF $total',
+                  style: GymTypography.display(
+                    color: colors.muted,
+                    fontSize: 10 * s,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 1.4 * s,
+                  ),
+                ),
+                SizedBox(height: 5 * s),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(3 * s),
+                  child: LinearProgressIndicator(
+                    value: (_stepIndex + 1) / total,
+                    minHeight: 4 * s,
+                    backgroundColor: colors.hairline,
+                    valueColor: AlwaysStoppedAnimation(colors.accent),
+                  ),
+                ),
+              ],
             ),
           ),
-          SizedBox(width: 8 * s),
+          SizedBox(width: 6 * s),
           IconButton(
             key: const ValueKey('onboarding-theme-toggle'),
             onPressed: _saving
@@ -850,93 +777,27 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
               ),
             ),
           ],
-          if (_step == OnboardingStep.photo ||
-              _step == OnboardingStep.trainingStyles) ...[
-            AuthPrimaryButton(
+          if ((_step == OnboardingStep.gymStory ||
+                  _step == OnboardingStep.trainingStyles) &&
+              !_isEditing &&
+              _isOptionalStepEmpty)
+            OnboardingOutlineButton(
               buttonKey: const ValueKey('onboarding-continue'),
-              label: _isEditing ? 'SAVE CHANGES' : 'CONTINUE',
-              isLoading: _saving,
-              onPressed: _next,
+              label: 'SKIP FOR NOW',
+              onPressed: _saving ? null : _next,
               scale: s,
-            ),
-            if (!_isEditing) ...[
-              SizedBox(height: 4 * s),
-              TextButton(
-                key: ValueKey(
-                  _step == OnboardingStep.photo
-                      ? 'onboarding-skip-photo'
-                      : 'onboarding-skip-styles',
-                ),
-                onPressed: _saving ? null : _next,
-                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                child: Text(
-                  'Skip for now',
-                  style: GymTypography.body(
-                    color: colors.muted,
-                    fontSize: 13 * s,
-                  ),
-                ),
-              ),
-            ],
-          ] else if (_step == OnboardingStep.privacy) ...[
+            )
+          else
             AuthPrimaryButton(
-              buttonKey: const ValueKey('onboarding-save-privacy'),
-              label: 'SAVE PRIVACY CHOICES',
-              isLoading: _saving,
-              onPressed: _next,
-              scale: s,
-            ),
-            SizedBox(height: 4 * s),
-            TextButton(
-              key: const ValueKey('onboarding-keep-all-private'),
-              onPressed: _saving
-                  ? null
-                  : () => _submitPrivacy(
-                      tracking: false,
-                      friends: false,
-                      sharing: false,
-                    ),
-              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-              child: Text(
-                'Keep All Private',
-                style: GymTypography.body(
-                  color: colors.muted,
-                  fontSize: 13 * s,
-                ),
-              ),
-            ),
-          ] else if (_step == OnboardingStep.notifications) ...[
-            AuthPrimaryButton(
-              buttonKey: const ValueKey('onboarding-enable-notifications'),
-              label: _remindersEnabled
-                  ? 'ENABLE NOTIFICATIONS'
-                  : 'FINISH SETUP',
-              isLoading: _saving,
-              onPressed: _next,
-              scale: s,
-            ),
-            SizedBox(height: 4 * s),
-            TextButton(
-              key: const ValueKey('onboarding-skip-reminders'),
-              onPressed: _saving
-                  ? null
-                  : () => _submitNotificationsAndFinish(skipped: true),
-              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-              child: Text(
-                'Skip for now',
-                style: GymTypography.body(
-                  color: colors.muted,
-                  fontSize: 13 * s,
-                ),
-              ),
-            ),
-          ] else
-            AuthPrimaryButton(
-              buttonKey: const ValueKey('onboarding-continue'),
+              buttonKey: _step == OnboardingStep.summary
+                  ? const ValueKey('onboarding-finish')
+                  : const ValueKey('onboarding-continue'),
               label: _step == OnboardingStep.summary
-                  ? 'CREATE MY PLAN'
+                  ? 'FINISH SETUP'
                   : _isEditing && _stepIndex == _editComplete
                   ? 'SAVE CHANGES'
+                  : _step == OnboardingStep.goal && _goalType.isNotEmpty
+                  ? 'CONTINUE WITH ${_goalDisplayTitle(_goalType).toUpperCase()}'
                   : 'CONTINUE',
               isLoading: _saving,
               onPressed: _canContinue ? _next : null,
@@ -948,27 +809,385 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
   }
 
   Widget _stepContent(BuildContext context, double s) => switch (_step) {
-    OnboardingStep.age => _ageStep(context, s),
-    OnboardingStep.body => _bodyStep(context, s),
     OnboardingStep.goal => _goalStep(context, s),
+    OnboardingStep.body => _bodyStep(context, s),
+    OnboardingStep.experienceLevel => _experienceLevelStep(context, s),
+    OnboardingStep.gymStory => _gymStoryStep(context, s),
+    OnboardingStep.age => _ageStep(context, s),
     OnboardingStep.equipment => _equipmentStep(context, s),
     OnboardingStep.trainingStyles => _trainingStylesStep(context, s),
-    OnboardingStep.photo => _photoStep(context, s),
-    OnboardingStep.gymStory => _gymStoryStep(context, s),
     OnboardingStep.summary => _summaryStep(context, s),
-    OnboardingStep.privacy => PrivacyAccessContent(
-      allowTracking: _allowTracking,
-      allowFriendRequests: _allowFriendRequests,
-      allowWorkoutSharing: _allowWorkoutSharing,
-      onAllowTrackingChanged: (v) => setState(() => _allowTracking = v),
-      onAllowFriendRequestsChanged: (v) =>
-          setState(() => _allowFriendRequests = v),
-      onAllowWorkoutSharingChanged: (v) =>
-          setState(() => _allowWorkoutSharing = v),
-      scale: s,
-    ),
-    OnboardingStep.notifications => _notificationsStep(context, s),
   };
+
+  Widget _goalStep(BuildContext context, double s) {
+    final colors = context.gym;
+    final choices = [
+      goalTypeOptionFor('Hypertrophy'),
+      goalTypeOptionFor('FatLoss'),
+      goalTypeOptionFor('Strength'),
+      goalTypeOptionFor('OverallFitness'),
+      goalTypeOptionFor('Endurance'),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        StepTitle(
+          eyebrow: 'Welcome, $_firstName',
+          title: 'Choose your main goal',
+          subtitle: 'Choose what matters most right now. You can change it later in Profile.',
+          eyebrowFontSize: 14,
+          scale: s,
+        ),
+        SizedBox(height: 18 * s),
+        ...choices.map((option) {
+          final selected = _goalType == option.apiType;
+          return Padding(
+            padding: EdgeInsets.only(bottom: 10 * s),
+            child: SelectablePanel(
+              key: ValueKey('onboarding-goal-${option.apiType.toLowerCase()}'),
+              selected: selected,
+              scale: s,
+              onTap: () {
+                setState(() => _goalType = option.apiType);
+                unawaited(_persistDraft());
+              },
+              padding: EdgeInsets.all(14 * s),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44 * s,
+                    height: 44 * s,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? colors.accent.withValues(alpha: .14)
+                          : colors.fill,
+                      borderRadius: BorderRadius.circular(13 * s),
+                    ),
+                    child: Icon(
+                      option.icon,
+                      color: selected ? colors.accent : colors.text,
+                      size: 22 * s,
+                    ),
+                  ),
+                  SizedBox(width: 12 * s),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _goalDisplayTitle(option.apiType),
+                          style: GymTypography.body(
+                            color: colors.text,
+                            fontSize: 15 * s,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        SizedBox(height: 2 * s),
+                        Text(
+                          _goalDisplayDescription(option.apiType),
+                          style: GymTypography.body(
+                            color: colors.muted,
+                            fontSize: 11.5 * s,
+                            height: 1.35,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(width: 8 * s),
+                  Icon(
+                    selected ? Icons.check_circle : Icons.circle_outlined,
+                    color: selected ? colors.accent : colors.muted,
+                    size: 20 * s,
+                  ),
+                ],
+              ),
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _bodyStep(BuildContext context, double s) {
+    final colors = context.gym;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        StepTitle(
+          eyebrow: 'Body basics',
+          title: 'Your body details',
+          subtitle: 'These details help us personalize the app and track your progress. You can change them anytime in Profile.',
+          scale: s,
+        ),
+        SizedBox(height: 16 * s),
+        Text('BODY MAP VIEW', style: onboardingLabelStyle(context, s)),
+        SizedBox(height: 8 * s),
+        Row(
+          children: [
+            for (var i = 0; i < sexOptions.length; i++) ...[
+              if (i > 0) SizedBox(width: 10 * s),
+              Expanded(
+                child: Builder(
+                  builder: (context) {
+                    final option = sexOptions[i];
+                    final selected = _sex == option.id;
+                    return Semantics(
+                      button: true,
+                      selected: selected,
+                      label: '${option.title} body map',
+                      child: SelectablePanel(
+                        key: ValueKey('onboarding-sex-${option.id}'),
+                        selected: selected,
+                        scale: s,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 12 * s,
+                          vertical: 12 * s,
+                        ),
+                        onTap: () {
+                          setState(() => _sex = option.id);
+                          unawaited(_persistDraft());
+                        },
+                        child: Column(
+                          children: [
+                            SizedBox(
+                              height: 92 * s,
+                              child: Stack(
+                                children: [
+                                  Center(
+                                    child: SizedBox(
+                                      height: 92 * s,
+                                      child: MuscleMap(
+                                        setsBySlug: const {},
+                                        gender: option.id == 'female'
+                                            ? BodyGender.female
+                                            : BodyGender.male,
+                                        tightBounds: true,
+                                        zeroColor: selected
+                                            ? colors.accent
+                                            : colors.text.withValues(
+                                                alpha: .55,
+                                              ),
+                                      ),
+                                    ),
+                                  ),
+                                  if (selected)
+                                    Positioned(
+                                      top: 0,
+                                      right: 0,
+                                      child: Icon(
+                                        Icons.check_circle,
+                                        color: colors.accent,
+                                        size: 20 * s,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            SizedBox(height: 8 * s),
+                            Text(
+                              option.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GymTypography.body(
+                                color: colors.text,
+                                fontSize: 14 * s,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ],
+        ),
+        SizedBox(height: 14 * s),
+        MeasurementCard(
+          label: 'Height',
+          scale: s,
+          trailing: InlineUnitToggle(
+            values: const ['cm', 'ft'],
+            selected: _heightUnit,
+            onSelected: _selectHeightUnit,
+            scale: s,
+          ),
+          child: Column(
+            children: [
+              _heightUnit == 'cm'
+                  ? StepperValue(
+                      value: '$_heightCm',
+                      unit: 'cm',
+                      onMinus: () {
+                        setState(
+                          () => _heightCm = (_heightCm - 1).clamp(120, 230),
+                        );
+                        unawaited(_persistDraft());
+                      },
+                      onPlus: () {
+                        setState(
+                          () => _heightCm = (_heightCm + 1).clamp(120, 230),
+                        );
+                        unawaited(_persistDraft());
+                      },
+                      scale: s,
+                    )
+                  : Row(
+                      children: [
+                        Expanded(
+                          child: _ImperialStepperBox(
+                            value: _heightFeet,
+                            unit: 'ft',
+                            onMinus: () {
+                              _setImperialTotalInches(_totalHeightInches - 12);
+                              unawaited(_persistDraft());
+                            },
+                            onPlus: () {
+                              _setImperialTotalInches(_totalHeightInches + 12);
+                              unawaited(_persistDraft());
+                            },
+                            scale: s,
+                          ),
+                        ),
+                        SizedBox(width: 10 * s),
+                        Expanded(
+                          child: _ImperialStepperBox(
+                            value: _heightInches,
+                            unit: 'in',
+                            onMinus: () {
+                              _setImperialTotalInches(_totalHeightInches - 1);
+                              unawaited(_persistDraft());
+                            },
+                            onPlus: () {
+                              _setImperialTotalInches(_totalHeightInches + 1);
+                              unawaited(_persistDraft());
+                            },
+                            scale: s,
+                          ),
+                        ),
+                      ],
+                    ),
+              SizedBox(height: 4 * s),
+              Slider(
+                key: const ValueKey('onboarding-height-slider'),
+                value: _heightUnit == 'cm'
+                    ? _heightCm.toDouble().clamp(120, 230)
+                    : _totalHeightInches.toDouble().clamp(48, 90),
+                min: _heightUnit == 'cm' ? 120 : 48,
+                max: _heightUnit == 'cm' ? 230 : 90,
+                activeColor: colors.accent,
+                inactiveColor: colors.hairline,
+                onChanged: (value) {
+                  if (_heightUnit == 'cm') {
+                    setState(() => _heightCm = value.round().clamp(120, 230));
+                  } else {
+                    _setImperialTotalInches(value.round());
+                  }
+                },
+                onChangeEnd: (_) => unawaited(_persistDraft()),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(height: 12 * s),
+        MeasurementCard(
+          label: 'Current weight',
+          scale: s,
+          trailing: InlineUnitToggle(
+            values: const ['kg', 'lb'],
+            selected: _weightUnit,
+            onSelected: _selectWeightUnit,
+            scale: s,
+          ),
+          child: Column(
+            children: [
+              StepperValue(
+                value: '$_bodyWeight',
+                unit: _weightUnit,
+                onMinus: () {
+                  setState(
+                    () => _bodyWeight = (_bodyWeight - 1).clamp(
+                      _weightMin,
+                      _weightMax,
+                    ),
+                  );
+                  unawaited(_persistDraft());
+                },
+                onPlus: () {
+                  setState(
+                    () => _bodyWeight = (_bodyWeight + 1).clamp(
+                      _weightMin,
+                      _weightMax,
+                    ),
+                  );
+                  unawaited(_persistDraft());
+                },
+                scale: s,
+              ),
+              SizedBox(height: 4 * s),
+              Slider(
+                key: const ValueKey('onboarding-weight-slider'),
+                value: _bodyWeight.toDouble().clamp(
+                  _weightMin.toDouble(),
+                  _weightMax.toDouble(),
+                ),
+                min: _weightMin.toDouble(),
+                max: _weightMax.toDouble(),
+                activeColor: colors.accent,
+                inactiveColor: colors.hairline,
+                onChanged: (value) =>
+                    setState(() => _bodyWeight = value.round()),
+                onChangeEnd: (_) => unawaited(_persistDraft()),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _experienceLevelStep(BuildContext context, double s) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        StepTitle(
+          eyebrow: 'Your level',
+          title: 'Experience level',
+          subtitle: 'Helps tailor training volume, program templates, and AI coaching to your current stage.',
+          scale: s,
+        ),
+        SizedBox(height: 18 * s),
+        ...experienceLevels.map(
+          (option) => Padding(
+            padding: EdgeInsets.only(bottom: 10 * s),
+            child: ChoiceCard(
+              key: ValueKey('onboarding-level-${option.id}'),
+              option: option,
+              selected: _experienceLevel == option.id,
+              scale: s,
+              onTap: () {
+                setState(() => _experienceLevel = option.id);
+                unawaited(_persistDraft());
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _gymStoryStep(BuildContext context, double s) => GymStoryStep(
+    firstName: _firstName,
+    story: _gymStoryController.text,
+    scale: s,
+    onPromptSelected: _appendStoryChip,
+    onOpenEditor: _openGymStoryEditor,
+  );
 
   Widget _ageStep(BuildContext context, double s) {
     final colors = context.gym;
@@ -1041,209 +1260,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     );
   }
 
-  Widget _bodyStep(BuildContext context, double s) {
-    final colors = context.gym;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        StepTitle(
-          eyebrow: 'Body basics',
-          title: 'Your height and weight',
-          subtitle: 'Personalizes your progress baseline. You can update both anytime in Profile.',
-          scale: s,
-        ),
-        SizedBox(height: 18 * s),
-        MeasurementCard(
-          label: 'Height',
-          scale: s,
-          trailing: InlineUnitToggle(
-            values: const ['cm', 'ft'],
-            selected: _heightUnit,
-            onSelected: _selectHeightUnit,
-            scale: s,
-          ),
-          child: _heightUnit == 'cm'
-              ? StepperValue(
-                  value: '$_heightCm',
-                  unit: 'cm',
-                  onMinus: () => setState(
-                    () => _heightCm = (_heightCm - 1).clamp(120, 230),
-                  ),
-                  onPlus: () => setState(
-                    () => _heightCm = (_heightCm + 1).clamp(120, 230),
-                  ),
-                  scale: s,
-                )
-              : Row(
-                  children: [
-                    Expanded(
-                      child: _ImperialStepperBox(
-                        value: _heightFeet,
-                        unit: 'ft',
-                        onMinus: () => setState(
-                          () => _heightFeet = (_heightFeet - 1).clamp(4, 7),
-                        ),
-                        onPlus: () => setState(
-                          () => _heightFeet = (_heightFeet + 1).clamp(4, 7),
-                        ),
-                        scale: s,
-                      ),
-                    ),
-                    SizedBox(width: 10 * s),
-                    Expanded(
-                      child: _ImperialStepperBox(
-                        value: _heightInches,
-                        unit: 'in',
-                        onMinus: () => setState(
-                          () =>
-                              _heightInches = (_heightInches - 1).clamp(0, 11),
-                        ),
-                        onPlus: () => setState(
-                          () =>
-                              _heightInches = (_heightInches + 1).clamp(0, 11),
-                        ),
-                        scale: s,
-                      ),
-                    ),
-                  ],
-                ),
-        ),
-        SizedBox(height: 12 * s),
-        MeasurementCard(
-          label: 'Current weight',
-          scale: s,
-          trailing: InlineUnitToggle(
-            values: const ['kg', 'lb'],
-            selected: _weightUnit,
-            onSelected: _selectWeightUnit,
-            scale: s,
-          ),
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    '$_bodyWeight',
-                    style: GymTypography.display(
-                      color: colors.accent,
-                      fontSize: 44 * s,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.only(bottom: 7 * s, left: 6 * s),
-                    child: Text(
-                      _weightUnit,
-                      style: GymTypography.body(
-                        color: colors.muted,
-                        fontSize: 15 * s,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              Slider(
-                value: _bodyWeight.toDouble().clamp(
-                  _weightMin.toDouble(),
-                  _weightMax.toDouble(),
-                ),
-                min: _weightMin.toDouble(),
-                max: _weightMax.toDouble(),
-                activeColor: colors.accent,
-                inactiveColor: colors.hairline,
-                onChanged: (value) =>
-                    setState(() => _bodyWeight = value.round()),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _goalStep(BuildContext context, double s) {
-    final colors = context.gym;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        StepTitle(
-          eyebrow: 'Your direction',
-          title: 'Choose your main goal',
-          subtitle: 'Pick one of the three training tracks. You can refine the goal wording before finishing.',
-          scale: s,
-        ),
-        SizedBox(height: 16 * s),
-        ...goalTypeOptions.map((option) {
-          final selected = _goalType == option.apiType;
-          return Padding(
-            padding: EdgeInsets.only(bottom: 10 * s),
-            child: SelectablePanel(
-              key: ValueKey('onboarding-goal-${option.apiType.toLowerCase()}'),
-              selected: selected,
-              scale: s,
-              onTap: () => _selectGoalType(option),
-              padding: EdgeInsets.all(13 * s),
-              child: Row(
-                children: [
-                  Container(
-                    width: 44 * s,
-                    height: 44 * s,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? colors.accent.withValues(alpha: .14)
-                          : colors.fill,
-                      borderRadius: BorderRadius.circular(13 * s),
-                    ),
-                    child: Icon(
-                      option.icon,
-                      color: selected ? colors.accent : colors.text,
-                      size: 22 * s,
-                    ),
-                  ),
-                  SizedBox(width: 12 * s),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          option.title,
-                          style: GymTypography.body(
-                            color: colors.text,
-                            fontSize: 14.5 * s,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        SizedBox(height: 2 * s),
-                        Text(
-                          option.description,
-                          style: GymTypography.body(
-                            color: colors.muted,
-                            fontSize: 11.5 * s,
-                            height: 1.35,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(
-                    selected ? Icons.check_circle : Icons.circle_outlined,
-                    color: selected ? colors.accent : colors.muted,
-                    size: 20 * s,
-                  ),
-                ],
-              ),
-            ),
-          );
-        }),
-      ],
-    );
-  }
-
   Widget _equipmentStep(BuildContext context, double s) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1257,7 +1273,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
         SizedBox(height: 18 * s),
         Text('AVAILABLE EQUIPMENT', style: onboardingLabelStyle(context, s)),
         SizedBox(height: 8 * s),
-        _choiceGrid(context, s, equipmentOptions, _equipment),
+        _equipmentChoices(context, s),
       ],
     );
   }
@@ -1365,321 +1381,184 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     );
   }
 
-  Widget _gymStoryStep(BuildContext context, double s) {
-    final colors = context.gym;
-    final selectedOption = goalTypeOptionFor(
-      _goalType.isEmpty ? 'Strength' : _goalType,
-    );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        StepTitle(
-          eyebrow: 'Personalize',
-          title: 'Goal & gym history',
-          subtitle: 'Fine-tune your goal statement and optionally share your training story for AI-personalized progress.',
-          scale: s,
-        ),
-        SizedBox(height: 16 * s),
-        Text(
-          'GOAL TEMPLATE (${selectedOption.title.toUpperCase()})',
-          style: onboardingLabelStyle(context, s),
-        ),
-        SizedBox(height: 8 * s),
-        TextField(
-          key: const ValueKey('onboarding-goal-title'),
-          controller: _goalTitleController,
-          maxLength: 64,
-          onChanged: (_) => setState(() => _goalTextCustomized = true),
-          decoration: const InputDecoration(
-            labelText: 'Goal text',
-            hintText: 'Customize your goal statement',
-          ),
-        ),
-        SizedBox(height: 4 * s),
-        TextField(
-          key: const ValueKey('onboarding-goal-target'),
-          controller: _goalTargetController,
-          maxLength: 120,
-          decoration: InputDecoration(
-            labelText: 'Target milestone (optional)',
-            hintText: selectedOption.targetHint,
-          ),
-        ),
-        SizedBox(height: 14 * s),
-        Text(
-          'YOUR GYM HISTORY (OPTIONAL)',
-          style: onboardingLabelStyle(context, s),
-        ),
-        SizedBox(height: 8 * s),
-        Container(
-          padding: EdgeInsets.all(12 * s),
-          decoration: BoxDecoration(
-            color: colors.accent.withValues(alpha: .08),
-            borderRadius: BorderRadius.circular(14 * s),
-            border: Border.all(color: colors.accent.withValues(alpha: .22)),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                Icons.auto_awesome_outlined,
-                color: colors.accent,
-                size: 19 * s,
-              ),
-              SizedBox(width: 9 * s),
-              Expanded(
-                child: Text(
-                  'If you want to write your gym history, our AI will privately review it to build specialized progress and coaching for you.',
-                  style: GymTypography.body(
-                    color: colors.text,
-                    fontSize: 12 * s,
-                    height: 1.35,
-                  ),
+  Widget _equipmentChoices(BuildContext context, double s) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final singleColumn =
+            constraints.maxWidth < 320 ||
+            MediaQuery.textScalerOf(context).scale(12 * s) > 17 * s;
+        final remaining = equipmentOptions.skip(1).toList();
+        return Column(
+          children: [
+            SizedBox(
+              width: double.infinity,
+              height: singleColumn ? null : constraints.maxWidth / 4,
+              child: _equipmentCard(context, s, equipmentOptions.first),
+            ),
+            SizedBox(height: 8 * s),
+            if (singleColumn)
+              for (final option in remaining) ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: _equipmentCard(context, s, option),
                 ),
+                SizedBox(height: 8 * s),
+              ]
+            else
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 8 * s,
+                crossAxisSpacing: 8 * s,
+                childAspectRatio: 2.0,
+                children: remaining
+                    .map((option) => _equipmentCard(context, s, option))
+                    .toList(),
               ),
-            ],
-          ),
-        ),
-        SizedBox(height: 10 * s),
-        TextField(
-          key: const ValueKey('onboarding-gym-story'),
-          controller: _gymStoryController,
-          maxLength: 1500,
-          minLines: 4,
-          maxLines: 7,
-          onChanged: (_) => setState(() {}),
-          decoration: const InputDecoration(
-            labelText: 'Your gym history (optional)',
-            hintText: 'e.g. Trained 3x/week for a year, returning after a break, shoulder mobility focus...',
-            alignLabelWithHint: true,
-          ),
-        ),
-      ],
+          ],
+        );
+      },
     );
   }
 
-  Widget _photoStep(BuildContext context, double s) {
+  Widget _equipmentCard(BuildContext context, double s, ChoiceOption option) {
     final colors = context.gym;
-    final initials = _initialsFor(_displayName);
-    return Column(
-      children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: StepTitle(
-            eyebrow: 'Optional',
-            title: 'Add a profile photo',
-            subtitle: 'Personalize your profile card. You can skip now or update it anytime later.',
-            scale: s,
-          ),
+    final active = _equipment.contains(option.id);
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: math.max(48, 64 * s)),
+      child: SelectablePanel(
+        key: ValueKey('onboarding-equip-${option.id}'),
+        selected: active,
+        scale: s,
+        onTap: () => setState(
+          () =>
+              active ? _equipment.remove(option.id) : _equipment.add(option.id),
         ),
-        SizedBox(height: 28 * s),
-        Container(
-          width: 124 * s,
-          height: 124 * s,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: colors.accent.withValues(alpha: .14),
-            border: Border.all(color: colors.accent, width: 2),
-          ),
-          clipBehavior: Clip.antiAlias,
-          alignment: Alignment.center,
-          child: _avatarBytes != null
-              ? Image.memory(
-                  _avatarBytes!,
-                  fit: BoxFit.cover,
-                  width: 124 * s,
-                  height: 124 * s,
-                )
-              : Text(
-                  initials,
-                  style: GymTypography.display(
-                    color: colors.accent,
-                    fontSize: 38 * s,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-        ),
-        SizedBox(height: 24 * s),
-        Row(
+        padding: EdgeInsets.symmetric(horizontal: 11 * s, vertical: 10 * s),
+        child: Row(
           children: [
+            Icon(
+              option.icon,
+              size: 19 * s,
+              color: active ? colors.accent : colors.text,
+            ),
+            SizedBox(width: 8 * s),
             Expanded(
-              child: OutlinedButton.icon(
-                key: const ValueKey('onboarding-pick-gallery'),
-                onPressed: () => _pickPhoto(ImageSource.gallery),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(48, 50),
+              child: Text(
+                option.title,
+                style: GymTypography.body(
+                  color: colors.text,
+                  fontSize: 12 * s,
+                  fontWeight: FontWeight.w700,
+                  height: 1.15,
                 ),
-                icon: const Icon(Icons.photo_library_outlined),
-                label: const Text('Gallery'),
               ),
             ),
-            SizedBox(width: 10 * s),
-            Expanded(
-              child: OutlinedButton.icon(
-                key: const ValueKey('onboarding-pick-camera'),
-                onPressed: () => _pickPhoto(ImageSource.camera),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(48, 50),
-                ),
-                icon: const Icon(Icons.photo_camera_outlined),
-                label: const Text('Camera'),
-              ),
+            Icon(
+              active ? Icons.check_circle : Icons.add_circle_outline,
+              size: 17 * s,
+              color: active ? colors.accent : colors.muted,
             ),
           ],
         ),
-        if (_avatarBytes != null) ...[
-          SizedBox(height: 10 * s),
-          TextButton.icon(
-            onPressed: () => setState(() {
-              _avatarBytes = null;
-              _avatarBase64 = null;
-            }),
-            icon: Icon(Icons.delete_outline, color: colors.muted, size: 18 * s),
-            label: Text(
-              'Remove photo',
-              style: GymTypography.body(color: colors.muted, fontSize: 13 * s),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _choiceGrid(
-    BuildContext context,
-    double s,
-    List<ChoiceOption> options,
-    Set<String> selected,
-  ) {
-    final colors = context.gym;
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 8 * s,
-      crossAxisSpacing: 8 * s,
-      childAspectRatio: 2.0,
-      children: options.map((option) {
-        final active = selected.contains(option.id);
-        return SelectablePanel(
-          key: ValueKey('onboarding-equip-${option.id}'),
-          selected: active,
-          scale: s,
-          onTap: () => setState(
-            () => active ? selected.remove(option.id) : selected.add(option.id),
-          ),
-          padding: EdgeInsets.symmetric(horizontal: 11 * s, vertical: 10 * s),
-          child: Row(
-            children: [
-              Icon(
-                option.icon,
-                size: 19 * s,
-                color: active ? colors.accent : colors.text,
-              ),
-              SizedBox(width: 8 * s),
-              Expanded(
-                child: Text(
-                  option.title,
-                  style: GymTypography.body(
-                    color: colors.text,
-                    fontSize: 12 * s,
-                    fontWeight: FontWeight.w700,
-                    height: 1.15,
-                  ),
-                ),
-              ),
-              Icon(
-                active ? Icons.check_circle : Icons.add_circle_outline,
-                size: 17 * s,
-                color: active ? colors.accent : colors.muted,
-              ),
-            ],
-          ),
-        );
-      }).toList(),
+      ),
     );
   }
 
   Widget _summaryStep(BuildContext context, double s) {
     final colors = context.gym;
     final name = _displayName;
-    final goalOption = goalTypeOptionFor(
-      _goalType.isEmpty ? 'Strength' : _goalType,
-    );
     final initials = _initialsFor(name);
     final gymStory = _gymStoryController.text.trim();
+    final levelLabel = _experienceLevel.isEmpty
+        ? 'Beginner'
+        : experienceLevelForId(_experienceLevel);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        InkWell(
-          onTap: () => _beginEdit(OnboardingStep.photo),
-          borderRadius: BorderRadius.circular(20 * s),
-          child: Container(
-            padding: EdgeInsets.all(15 * s),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [colors.accent.withValues(alpha: .20), colors.card],
-              ),
-              borderRadius: BorderRadius.circular(20 * s),
-              border: Border.all(color: colors.accent.withValues(alpha: .28)),
+        Container(
+          padding: EdgeInsets.all(15 * s),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [colors.accent.withValues(alpha: .20), colors.card],
             ),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 28 * s,
-                  backgroundColor: colors.accent,
-                  backgroundImage: _avatarBytes != null
-                      ? MemoryImage(_avatarBytes!)
-                      : null,
-                  child: _avatarBytes == null
-                      ? Text(
-                          initials,
-                          style: GymTypography.display(
-                            color: Colors.white,
-                            fontSize: 17 * s,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        )
-                      : null,
-                ),
-                SizedBox(width: 12 * s),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'YOUR PLAN IS READY',
-                        style: onboardingLabelStyle(
-                          context,
-                          s,
-                        ).copyWith(color: colors.accent, fontSize: 9.5 * s),
-                      ),
-                      Text(
-                        "$name's Setup",
-                        style: GymTypography.display(
-                          color: colors.text,
-                          fontSize: 22 * s,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        '${goalOption.title} track',
-                        style: GymTypography.body(
-                          color: colors.muted,
-                          fontSize: 11.5 * s,
-                        ),
-                      ),
-                    ],
+            borderRadius: BorderRadius.circular(20 * s),
+            border: Border.all(color: colors.accent.withValues(alpha: .28)),
+          ),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 26 * s,
+                backgroundColor: colors.accent,
+                child: Text(
+                  initials,
+                  style: GymTypography.display(
+                    color: Colors.white,
+                    fontSize: 17 * s,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                Icon(Icons.edit_outlined, color: colors.muted, size: 18 * s),
-              ],
-            ),
+              ),
+              SizedBox(width: 12 * s),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "YOU'RE ALL SET",
+                      style: onboardingLabelStyle(
+                        context,
+                        s,
+                      ).copyWith(color: colors.accent, fontSize: 9.5 * s),
+                    ),
+                    Text(
+                      "$name's Profile",
+                      style: GymTypography.display(
+                        color: colors.text,
+                        fontSize: 22 * s,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      '${_goalDisplayTitle(_goalType)} · $levelLabel · ${sexLabelForId(_sex)}',
+                      style: GymTypography.body(
+                        color: colors.muted,
+                        fontSize: 11.5 * s,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
         SizedBox(height: 12 * s),
+        Row(
+          children: [
+            Expanded(
+              child: SummaryStat(
+                label: 'Sex',
+                value: sexLabelForId(_sex),
+                unit: 'body map',
+                onTap: () => _beginEdit(OnboardingStep.body),
+                scale: s,
+              ),
+            ),
+            SizedBox(width: 8 * s),
+            Expanded(
+              child: SummaryStat(
+                label: 'Level',
+                value: levelLabel,
+                unit: 'training',
+                onTap: () => _beginEdit(OnboardingStep.experienceLevel),
+                scale: s,
+              ),
+            ),
+          ],
+        ),
+        SizedBox(height: 8 * s),
         Row(
           children: [
             Expanded(
@@ -1717,7 +1596,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
         ),
         SizedBox(height: 12 * s),
         InkWell(
-          onTap: () => _beginEdit(OnboardingStep.gymStory),
+          onTap: () => _beginEdit(OnboardingStep.goal),
           borderRadius: BorderRadius.circular(18 * s),
           child: Container(
             padding: EdgeInsets.all(15 * s),
@@ -1737,7 +1616,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                     borderRadius: BorderRadius.circular(13 * s),
                   ),
                   child: Icon(
-                    goalOption.icon,
+                    _goalDisplayIcon(_goalType),
                     color: colors.accent,
                     size: 22 * s,
                   ),
@@ -1748,31 +1627,20 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'MAIN GOAL · ${goalOption.title.toUpperCase()}',
+                        'MAIN GOAL · ${_goalDisplayTitle(_goalType).toUpperCase()}',
                         style: onboardingLabelStyle(
                           context,
                           s,
                         ).copyWith(fontSize: 9.5 * s),
                       ),
                       Text(
-                        _goalTitleController.text.trim().isEmpty
-                            ? goalOption.defaultTemplate
-                            : _goalTitleController.text.trim(),
+                        _primaryGoalToSave,
                         style: GymTypography.body(
                           color: colors.text,
                           fontSize: 15 * s,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
-                      if (_goalTargetController.text.trim().isNotEmpty)
-                        Text(
-                          _goalTargetController.text.trim(),
-                          style: GymTypography.body(
-                            color: colors.accent,
-                            fontSize: 11.5 * s,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
                     ],
                   ),
                 ),
@@ -1828,13 +1696,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
         ),
         SizedBox(height: 10 * s),
         SummaryPanel(
-          title: 'Gym history',
+          title: 'Coach story',
           value: gymStory.isEmpty ? 'Skipped' : 'AI review enabled',
           onEdit: () => _beginEdit(OnboardingStep.gymStory),
           scale: s,
           child: Text(
             gymStory.isEmpty
-                ? 'Optional — tap Edit to share your training background for AI-personalized guidance.'
+                ? 'Optional — tap Edit to share your training background for AI-personalized suggestions.'
                 : gymStory,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
@@ -1843,6 +1711,79 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
               fontSize: 12 * s,
               height: 1.35,
             ),
+          ),
+        ),
+        SizedBox(height: 10 * s),
+        Container(
+          padding: EdgeInsets.all(14 * s),
+          decoration: onboardingCardDecoration(
+            context,
+            radius: 16 * s,
+            scale: s,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'WORKOUT REMINDERS',
+                style: onboardingLabelStyle(context, s),
+              ),
+              SizedBox(height: 4 * s),
+              Text(
+                'Default lead time when you schedule a workout. Notification access is requested when you plan a session.',
+                style: GymTypography.body(
+                  color: colors.muted,
+                  fontSize: 11.5 * s,
+                  height: 1.35,
+                ),
+              ),
+              SizedBox(height: 10 * s),
+              Row(
+                children: [
+                  for (final lead in const [0, 15, 30, 60]) ...[
+                    if (lead != 0) SizedBox(width: 6 * s),
+                    Expanded(
+                      child: Builder(
+                        builder: (context) {
+                          final active = lead == 0
+                              ? !_remindersEnabled
+                              : _remindersEnabled && _reminderLeadTime == lead;
+                          return SelectablePanel(
+                            key: ValueKey('onboarding-lead-$lead'),
+                            selected: active,
+                            scale: s,
+                            padding: EdgeInsets.symmetric(
+                              vertical: 8 * s,
+                              horizontal: 4 * s,
+                            ),
+                            onTap: () {
+                              setState(() {
+                                if (lead == 0) {
+                                  _remindersEnabled = false;
+                                } else {
+                                  _remindersEnabled = true;
+                                  _reminderLeadTime = lead;
+                                }
+                              });
+                              unawaited(_persistDraft());
+                            },
+                            child: Text(
+                              lead == 0 ? 'Off' : '${lead}m',
+                              textAlign: TextAlign.center,
+                              style: GymTypography.body(
+                                color: active ? colors.accent : colors.text,
+                                fontSize: 12 * s,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
           ),
         ),
         SizedBox(height: 10 * s),
@@ -1881,147 +1822,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                   final next = values.first;
                   setState(() => _themePreference = next);
                   widget.onThemePreview(next);
+                  unawaited(_persistDraft());
                 },
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _notificationsStep(BuildContext context, double s) {
-    final colors = context.gym;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Center(
-          child: Container(
-            width: 82 * s,
-            height: 82 * s,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: colors.accent.withValues(alpha: .14),
-            ),
-            child: Icon(
-              Icons.notifications_active_outlined,
-              color: colors.accent,
-              size: 38 * s,
-            ),
-          ),
-        ),
-        SizedBox(height: 16 * s),
-        StepTitle(
-          eyebrow: 'One last thing',
-          title: 'Workout reminders',
-          subtitle: 'Choose your default reminder lead time before scheduled sessions. You can change this anytime in Profile.',
-          centered: true,
-          scale: s,
-        ),
-        SizedBox(height: 20 * s),
-        SelectablePanel(
-          selected: _remindersEnabled,
-          scale: s,
-          onTap: () => setState(() => _remindersEnabled = !_remindersEnabled),
-          child: Row(
-            children: [
-              Container(
-                width: 42 * s,
-                height: 42 * s,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: colors.accent.withValues(alpha: .12),
-                  borderRadius: BorderRadius.circular(12 * s),
-                ),
-                child: Icon(
-                  Icons.alarm_outlined,
-                  color: colors.accent,
-                  size: 21 * s,
-                ),
-              ),
-              SizedBox(width: 12 * s),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Workout reminders',
-                      style: GymTypography.body(
-                        color: colors.text,
-                        fontSize: 14 * s,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    Text(
-                      _remindersEnabled
-                          ? 'Default lead time: $_reminderLeadTime min before'
-                          : 'Reminders are turned off',
-                      style: GymTypography.body(
-                        color: colors.muted,
-                        fontSize: 11.5 * s,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Switch(
-                key: const ValueKey('onboarding-reminders-switch'),
-                value: _remindersEnabled,
-                activeThumbColor: colors.accent,
-                onChanged: (value) => setState(() => _remindersEnabled = value),
-              ),
-            ],
-          ),
-        ),
-        SizedBox(height: 20 * s),
-        Opacity(
-          opacity: _remindersEnabled ? 1 : .4,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('REMIND ME BEFORE', style: onboardingLabelStyle(context, s)),
-              SizedBox(height: 10 * s),
-              Row(
-                children: [15, 30, 60]
-                    .map(
-                      (value) => Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.only(
-                            right: value == 60 ? 0 : 8 * s,
-                          ),
-                          child: SelectablePanel(
-                            key: ValueKey('onboarding-lead-$value'),
-                            selected: _reminderLeadTime == value,
-                            scale: s,
-                            onTap: _remindersEnabled
-                                ? () =>
-                                      setState(() => _reminderLeadTime = value)
-                                : null,
-                            child: Column(
-                              children: [
-                                Text(
-                                  '$value',
-                                  style: GymTypography.display(
-                                    color: colors.text,
-                                    fontSize: 24 * s,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                Text(
-                                  'min',
-                                  style: GymTypography.body(
-                                    color: colors.muted,
-                                    fontSize: 11 * s,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    )
-                    .toList(),
               ),
             ],
           ),
@@ -2098,25 +1900,28 @@ class _ImperialStepperBox extends StatelessWidget {
             icon: Icon(Icons.remove, color: colors.accent, size: 18 * scale),
           ),
           Expanded(
-            child: Text.rich(
-              TextSpan(
-                text: '$value',
-                children: [
-                  TextSpan(
-                    text: ' $unit',
-                    style: GymTypography.body(
-                      color: colors.muted,
-                      fontSize: 12 * scale,
-                      fontWeight: FontWeight.w700,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text.rich(
+                TextSpan(
+                  text: '$value',
+                  children: [
+                    TextSpan(
+                      text: ' $unit',
+                      style: GymTypography.body(
+                        color: colors.muted,
+                        fontSize: 12 * scale,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              textAlign: TextAlign.center,
-              style: GymTypography.display(
-                color: colors.accent,
-                fontSize: 24 * scale,
-                fontWeight: FontWeight.w700,
+                  ],
+                ),
+                textAlign: TextAlign.center,
+                style: GymTypography.display(
+                  color: colors.accent,
+                  fontSize: 24 * scale,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),

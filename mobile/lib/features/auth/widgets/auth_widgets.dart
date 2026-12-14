@@ -301,13 +301,17 @@ class AuthPrimaryButton extends StatelessWidget {
                   color: Colors.white,
                 ),
               )
-            : Text(
-                label,
-                style: GymTypography.display(
-                  color: Colors.white,
-                  fontSize: 15 * scale,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: .85 * scale,
+            : FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: GymTypography.display(
+                    color: Colors.white,
+                    fontSize: 15 * scale,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: .85 * scale,
+                  ),
                 ),
               ),
       ),

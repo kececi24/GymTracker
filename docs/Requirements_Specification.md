@@ -32,7 +32,7 @@ All requirements in this table are mandatory for the pilot.
 | FR-01 | T-01 | D-01, D-08 | The system shall allow a person to create an account and sign in using email or Google identity. The backend shall validate the Firebase identity token for protected requests. | Must | A new email user and a Google user reach the dashboard; unauthenticated and expired-token requests to protected endpoints are rejected. |
 | FR-02 | T-01 | D-01 | The system shall provide onboarding and allow an authenticated user to view and edit their own profile. | Must | Profile and onboarding values persist after restart; a request for another user's profile is rejected. |
 | FR-03 | T-01, T-06 | D-01, D-04 | When a user chooses logout, the system shall explain that unsynchronized local drafts and queued writes will be deleted. On confirmation, it shall clear that user's local drafts and queue before ending the local session. | Must | Confirming logout removes the current user's local drafts and queued writes; cancelling the warning leaves the session and data intact. |
-| FR-04 | T-02 | D-01 | The system shall let an authenticated user create and edit manual fitness goals, experience level, available equipment, notification preferences, and privacy preferences. | Must | Values persist after restart and remain scoped to the owning account. |
+| FR-04 | T-02 | D-01 | The system shall let an authenticated user create and edit manual fitness goals, experience level, available equipment, appearance preferences, and notification preferences. | Must | Values persist after restart and remain scoped to the owning account. |
 | FR-05 | T-03 | D-02, D-08 | The system shall let users browse the reviewed exercise catalogue by primary muscle group and retrieve the predefined program templates. | Must | The catalogue contains at least 20 reviewed exercises and three templates; catalogue filtering and template retrieval return the seeded records through the application and API. |
 | FR-06 | T-03 | D-02, D-08 | The system shall let a user create, edit, and reuse a program from catalogue exercises or a predefined template. Each edit shall create a new immutable program version; completed workouts shall retain the version used when logged. | Must | A user can create, edit, and reuse a program; invalid set values are rejected; a prior workout remains associated with its original program version after a later edit. |
 | FR-07 | T-04 | D-03 | The system shall display planned sessions in weekly and monthly calendar views and let the owner create, move, and cancel a session. The calendar shall present sessions in the user's display timezone. | Must | A session can be created, moved, and cancelled; stored UTC time and displayed local time pass the Project Plan timezone cases. |
@@ -47,8 +47,8 @@ All requirements in this table are mandatory for the pilot.
 | FR-16 | T-08 | D-02, D-05 | The system shall provide an editable AI program proposal based on the user's goals, experience, and available equipment. | Must | A proposal can be reviewed, edited, accepted, or rejected; no proposal is saved without explicit confirmation. |
 | FR-17 | T-08 | D-05, D-06 | The system shall provide AI explanations of progress patterns using only the current user's computed metrics as insight evidence. | Must | The insight request contains only the user's computed metrics; the returned explanation is reviewable and is not treated as a historical record. |
 | FR-18 | T-08 | D-05 | The AI integration shall use a provider adapter and structured responses. AI requests shall be cancellable, show progress, and time out after 30 seconds; a failed request shall leave manual workflows usable. | Must | Provider selection and model identifier are recorded; stubbed malformed, delayed, cancelled, and unavailable responses show a recoverable error and offer manual entry. |
-| FR-19 | T-09 | D-07 | The system shall let users send, accept, reject, and remove friend connections. | Must | Friend request and removal flows complete between two test accounts; an unrelated third user cannot access private friend data. |
-| FR-20 | T-09 | D-07 | The system shall let a user explicitly share a completed-workout summary with a selected friend and revoke that access. | Must | The selected friend can read the shared summary; a third user cannot; revocation removes access. |
+| FR-19 | T-09 | D-07 | The system shall keep incoming friend requests off by default (`allowFriendRequests = false`), present an account-scoped point-of-use explanation in **Friends & Sharing**, and let users enable/disable incoming requests as well as send, accept, reject, and remove friend connections without losing existing connections or pending requests when disabling incoming requests. | Must | New and migrated accounts block incoming requests until enabled; first-visit explanation, toggle, request, and removal flows complete between test accounts; an unrelated third user cannot access private friend data. |
+| FR-20 | T-09 | D-07 | The system shall never expose workouts automatically through friendship alone, and shall let a user explicitly share a completed, server-synced workout summary with one selected friend after a point-of-use sharing explanation, pause/resume sharing with confirmation for unrevoked grants, and revoke individual shares. Offline unsynced workouts shall remain private ("Sync to share") and never queue automatic shares. | Must | Only the explicitly selected friend can read the granted summary while full workout records stay owner-only; a third user cannot; pausing hides grants, resuming requires confirmation, revocation removes access, and unsynced local workouts cannot be shared until synced. |
 | FR-21 | T-10 | D-08 | The backend shall expose documented REST API contracts through OpenAPI and use PostgreSQL as its sole persistent database, with version-controlled schema migrations. | Must | A clean PostgreSQL database migrates successfully; API contracts match implemented endpoints; ownership and migration checks run against PostgreSQL. |
 | FR-22 | T-10 | D-08, D-09 | The project shall provide a Docker Compose pilot environment, CI workflows, and a reproducible Android release package built from a clean checkout. | Must | Compose starts the backend and PostgreSQL; CI builds backend and Flutter code and runs configured checks; the accepted tag produces the documented APK and source archive. |
 | FR-23 | T-10 | D-08 | The project shall provide a PostgreSQL backup and restore procedure for the pilot dataset. | Must | An isolated restore completes within 60 minutes and row counts and sample records match the backup. |
@@ -439,7 +439,7 @@ All optional tasks T-13–T-17 are excluded from the baseline and therefore from
 
 1. The user opens goals and preferences.
 2. The system displays the current saved values.
-3. The user adds or edits goals, experience level, available equipment, notification preferences, or privacy preferences.
+3. The user adds or edits goals, experience level, available equipment, appearance preferences, or notification preferences. (Friend-request and workout-sharing opt-in controls are managed at the point of use in **Friends & Sharing** and the workout **Share** dialog.)
 4. The user saves the changes.
 5. The system validates and stores the values for that account and confirms the update.
 
@@ -704,19 +704,20 @@ All optional tasks T-13–T-17 are excluded from the baseline and therefore from
 
 **Main success flow:**
 
-1. The user sends a friend request to another account.
-2. The recipient accepts the request.
-3. The system records the connection for both accounts.
-4. The owner selects a completed-workout summary and chooses that friend as the recipient.
+1. The recipient enables incoming friend requests from **Profile → Friends & Sharing** (via the first-visit explanation or the screen's **Enable requests** control); incoming requests start off by default.
+2. The sender sends a friend request to the recipient's friend code and the recipient accepts the request.
+3. The system records the connection for both accounts without granting access to any workouts.
+4. The owner opens a completed, server-synced workout, taps **Share**, reviews the point-of-use sharing explanation (with optional per-account "Don't show this explanation again" dismissal that hides only the explanation), selects that friend, and confirms **Share summary**.
 5. The system stores the explicit share and confirms it to the owner.
-6. The friend opens the shared summary and the system checks current friendship and share status.
-7. The system displays only that summary to the selected friend.
+6. The friend opens the shared summary and the system checks current friendship, owner sharing status, and active share grant.
+7. The system displays only that summary to the selected friend while full workout records remain owner-only.
 
 **Alternative flows:**
 
-- **A1 — Recipient rejects the request (branches from step 2):** The system records the rejection; no connection or sharing permission is created.
+- **A1 — Recipient declines incoming requests or rejects a request (branches from steps 1 or 2):** Declining the first-visit explanation opens **Friends & Sharing** with incoming requests off (preserving outgoing requests, existing connections, pending requests, and received shares); rejecting a request records the rejection with no connection or sharing permission created.
 - **A2 — Owner removes the connection (branches from step 3):** The system removes the friendship and denies any access that depends on that connection.
-- **A3 — Owner revokes the share (branches from step 5):** The system marks the share revoked; subsequent reads are denied.
+- **A3 — Owner pauses sharing or revokes an individual share (branches from step 5):** Pausing hides existing unrevoked grants until explicitly resumed with owner confirmation; revoking marks that share revoked so subsequent reads are denied.
+- **A4 — Workout saved locally offline (branches from step 4):** The workout remains private and displays **Sync to share** until synchronization assigns a server ID; no automatic share is queued.
 
 **Exception flows:**
 

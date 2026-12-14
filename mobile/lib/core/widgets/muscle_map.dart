@@ -44,6 +44,7 @@ class MuscleMap extends StatefulWidget {
     this.zeroColor = const Color(0xFF3A3D42),
     this.colorsBySlug,
     this.onMuscleTap,
+    this.tightBounds = false,
   });
 
   final Map<String, num> setsBySlug;
@@ -56,6 +57,10 @@ class MuscleMap extends StatefulWidget {
   final Map<String, Color>? colorsBySlug;
   final void Function(String slug)? onMuscleTap;
 
+  /// Trims excess horizontal viewBox whitespace while keeping the full body
+  /// height aligned across front and back views for side-by-side display.
+  final bool tightBounds;
+
   @override
   State<MuscleMap> createState() => _MuscleMapState();
 }
@@ -67,10 +72,22 @@ class _MuscleMapState extends State<MuscleMap> {
   bool get _isFront => widget.side == BodySide.front;
   bool get _isMale => widget.gender == BodyGender.male;
 
+  static const List<double> _tightMaleFrontBox = [46, 0, 636, 1448];
+  static const List<double> _tightMaleBackBox = [766, 0, 636, 1448];
+  static const List<double> _tightFemaleFrontBox = [-4, -4, 646, 1448];
+  static const List<double> _tightFemaleBackBox = [820, -4, 646, 1448];
+
   /// [x, y, width, height] of the area to draw.
-  List<double> get _box => _isMale
-      ? (_isFront ? kMaleFrontBox : kMaleBackBox)
-      : (_isFront ? kFemaleFrontBox : kFemaleBackBox);
+  List<double> get _box {
+    if (widget.tightBounds) {
+      return _isMale
+          ? (_isFront ? _tightMaleFrontBox : _tightMaleBackBox)
+          : (_isFront ? _tightFemaleFrontBox : _tightFemaleBackBox);
+    }
+    return _isMale
+        ? (_isFront ? kMaleFrontBox : kMaleBackBox)
+        : (_isFront ? kFemaleFrontBox : kFemaleBackBox);
+  }
 
   Map<String, List<Path>> get _paths =>
       _cache.putIfAbsent('${widget.gender.name}-${widget.side.name}', () {
@@ -167,5 +184,6 @@ class _MusclePainter extends CustomPainter {
       old.colorsBySlug != colorsBySlug ||
       !identical(old.paths, paths) ||
       old.maxSets != maxSets ||
-      old.zero != zero;
+      old.zero != zero ||
+      old.box != box;
 }

@@ -26,6 +26,9 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
     public DbSet<CoachMessage> CoachMessages => Set<CoachMessage>();
     public DbSet<DeviceToken> DeviceTokens => Set<DeviceToken>();
     public DbSet<AuthEmailRateLimit> AuthEmailRateLimits => Set<AuthEmailRateLimit>();
+    public DbSet<AccountDeletionAuditLog> AccountDeletionAuditLogs => Set<AccountDeletionAuditLog>();
+    public DbSet<DeletedAccountTombstone> DeletedAccountTombstones => Set<DeletedAccountTombstone>();
+    public DbSet<PendingFirebaseDeletion> PendingFirebaseDeletions => Set<PendingFirebaseDeletion>();
 
     // Acquire this lock within the write transaction shared by program editing and publication operations.
     internal Task<TrainingProgram?> LockTrainingProgramAsync(Guid programId, CancellationToken cancellationToken) =>
@@ -47,6 +50,9 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
         modelBuilder.ApplyConfiguration(new CoachMessageConfiguration());
         modelBuilder.ApplyConfiguration(new DeviceTokenConfiguration());
         modelBuilder.ApplyConfiguration(new AuthEmailRateLimitConfiguration());
+        modelBuilder.ApplyConfiguration(new AccountDeletionAuditLogConfiguration());
+        modelBuilder.ApplyConfiguration(new DeletedAccountTombstoneConfiguration());
+        modelBuilder.ApplyConfiguration(new PendingFirebaseDeletionConfiguration());
         modelBuilder.ApplyConfiguration(new UserGoalConfiguration());
         modelBuilder.Entity<UserAccount>(account =>
         {
@@ -62,6 +68,7 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
             account.Property(user => user.AuthProvider).HasColumnName("auth_provider").HasMaxLength(64).HasDefaultValue("password");
             account.Property(user => user.DisplayName).HasColumnName("display_name").HasMaxLength(120).HasDefaultValue(string.Empty);
             account.Property(user => user.Age).HasColumnName("age");
+            account.Property(user => user.Sex).HasColumnName("sex").HasMaxLength(16);
             account.Property(user => user.HeightCm).HasColumnName("height_cm").HasPrecision(5, 2);
             account.Property(user => user.WeightKg).HasColumnName("weight_kg").HasPrecision(5, 2);
             account.Property(user => user.ExperienceLevel).HasColumnName("experience_level").HasMaxLength(32);
@@ -71,9 +78,10 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
             account.Property(user => user.ThemePreference).HasColumnName("theme_preference").HasMaxLength(16).HasDefaultValue("dark");
             account.Property(user => user.WorkoutRemindersEnabled).HasColumnName("workout_reminders_enabled").HasDefaultValue(true).ValueGeneratedNever();
             account.Property(user => user.DefaultReminderLeadMinutes).HasColumnName("default_reminder_lead_minutes").HasDefaultValue(30).ValueGeneratedNever();
-            account.Property(user => user.AllowTracking).HasColumnName("allow_tracking").HasDefaultValue(false).ValueGeneratedNever();
-            account.Property(user => user.AllowFriendRequests).HasColumnName("allow_friend_requests").HasDefaultValue(true).ValueGeneratedNever();
+            account.Property(user => user.AllowFriendRequests).HasColumnName("allow_friend_requests").HasDefaultValue(false).ValueGeneratedNever();
             account.Property(user => user.AllowWorkoutSharing).HasColumnName("allow_workout_sharing").HasDefaultValue(false).ValueGeneratedNever();
+            account.Property(user => user.FriendRequestsPromptAnswered).HasColumnName("friend_requests_prompt_answered").HasDefaultValue(false).ValueGeneratedNever();
+            account.Property(user => user.WorkoutSharingPromptDismissed).HasColumnName("workout_sharing_prompt_dismissed").HasDefaultValue(false).ValueGeneratedNever();
             account.Property(user => user.AvatarBytes).HasColumnName("avatar_bytes");
             account.Property(user => user.GymStory).HasColumnName("gym_story").HasMaxLength(1500);
             account.Property(user => user.GymStoryProfileViewed).HasColumnName("gym_story_profile_viewed").HasDefaultValue(false).ValueGeneratedNever();
@@ -241,6 +249,7 @@ public sealed class UserAccount
     public string AuthProvider { get; set; } = "password";
     public string DisplayName { get; set; } = string.Empty;
     public int? Age { get; set; }
+    public string? Sex { get; set; }
     public decimal? HeightCm { get; set; }
     public decimal? WeightKg { get; set; }
     public string? ExperienceLevel { get; set; }
@@ -250,9 +259,10 @@ public sealed class UserAccount
     public string ThemePreference { get; set; } = "dark";
     public bool WorkoutRemindersEnabled { get; set; } = true;
     public int DefaultReminderLeadMinutes { get; set; } = 30;
-    public bool AllowTracking { get; set; }
-    public bool AllowFriendRequests { get; set; } = true;
+    public bool AllowFriendRequests { get; set; }
     public bool AllowWorkoutSharing { get; set; }
+    public bool FriendRequestsPromptAnswered { get; set; }
+    public bool WorkoutSharingPromptDismissed { get; set; }
     public byte[]? AvatarBytes { get; set; }
     public string? GymStory { get; set; }
     public bool GymStoryProfileViewed { get; set; }

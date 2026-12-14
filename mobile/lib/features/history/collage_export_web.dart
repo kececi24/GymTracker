@@ -12,3 +12,5 @@ Future<String> saveCollage(Uint8List bytes) async {
   html.Url.revokeObjectUrl(url);
   return 'Comparison collage downloaded.';
 }
+
+Future<void> deleteSavedCollage() async {}

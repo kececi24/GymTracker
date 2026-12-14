@@ -116,7 +116,8 @@ public static class IdentityAndProfileEndpoints
             request.AvailableEquipment,
             request.PreferredTrainingStyles,
             request.ThemePreference,
-            request.DefaultReminderLeadMinutes);
+            request.DefaultReminderLeadMinutes,
+            request.Sex);
 
         if (validationError is not null)
         {
@@ -143,6 +144,10 @@ public static class IdentityAndProfileEndpoints
         var account = await GetOrCreateOwnerAccountAsync(uid, principal, db, timeProvider, cancellationToken);
         account.DisplayName = request.DisplayName.Trim();
         account.Age = request.Age;
+        if (request.Sex is not null)
+        {
+            account.Sex = GoalsAndPreferencesValidator.NormalizeSex(request.Sex);
+        }
         account.HeightCm = request.HeightCm;
         account.WeightKg = request.WeightKg;
         account.ExperienceLevel = NormalizeExperienceLevel(request.ExperienceLevel);
@@ -164,10 +169,6 @@ public static class IdentityAndProfileEndpoints
         if (request.DefaultReminderLeadMinutes.HasValue)
         {
             account.DefaultReminderLeadMinutes = request.DefaultReminderLeadMinutes.Value;
-        }
-        if (request.AllowTracking.HasValue)
-        {
-            account.AllowTracking = request.AllowTracking.Value;
         }
         if (request.AllowFriendRequests.HasValue)
         {
@@ -225,7 +226,8 @@ public static class IdentityAndProfileEndpoints
             request.AvailableEquipment,
             request.PreferredTrainingStyles,
             request.ThemePreference,
-            request.DefaultReminderLeadMinutes);
+            request.DefaultReminderLeadMinutes,
+            request.Sex);
 
         if (validationError is not null)
         {
@@ -272,6 +274,10 @@ public static class IdentityAndProfileEndpoints
         var account = await GetOrCreateOwnerAccountAsync(uid, principal, db, timeProvider, cancellationToken);
         account.DisplayName = request.DisplayName.Trim();
         account.Age = request.Age;
+        if (request.Sex is not null)
+        {
+            account.Sex = GoalsAndPreferencesValidator.NormalizeSex(request.Sex);
+        }
         account.HeightCm = request.HeightCm;
         account.WeightKg = request.WeightKg;
         account.ExperienceLevel = string.IsNullOrWhiteSpace(request.ExperienceLevel)
@@ -295,18 +301,6 @@ public static class IdentityAndProfileEndpoints
         if (request.DefaultReminderLeadMinutes.HasValue)
         {
             account.DefaultReminderLeadMinutes = request.DefaultReminderLeadMinutes.Value;
-        }
-        if (request.AllowTracking.HasValue)
-        {
-            account.AllowTracking = request.AllowTracking.Value;
-        }
-        if (request.AllowFriendRequests.HasValue)
-        {
-            account.AllowFriendRequests = request.AllowFriendRequests.Value;
-        }
-        if (request.AllowWorkoutSharing.HasValue)
-        {
-            account.AllowWorkoutSharing = request.AllowWorkoutSharing.Value;
         }
         if (request.AvatarData is not null)
         {
@@ -363,7 +357,8 @@ public static class IdentityAndProfileEndpoints
         string? availableEquipment = null,
         string? preferredTrainingStyles = null,
         string? themePreference = null,
-        int? defaultReminderLeadMinutes = null)
+        int? defaultReminderLeadMinutes = null,
+        string? sex = null)
     {
         if (string.IsNullOrWhiteSpace(displayName))
         {
@@ -418,6 +413,11 @@ public static class IdentityAndProfileEndpoints
         if (defaultReminderLeadMinutes is < 0 or > 1440)
         {
             return "Default reminder lead minutes must be between 0 and 1440.";
+        }
+
+        if (!string.IsNullOrWhiteSpace(sex) && GoalsAndPreferencesValidator.NormalizeSex(sex) is null)
+        {
+            return "Sex must be male or female.";
         }
 
         return null;
@@ -477,12 +477,14 @@ public static class IdentityAndProfileEndpoints
             account.ThemePreference,
             account.WorkoutRemindersEnabled,
             account.DefaultReminderLeadMinutes,
-            account.AllowTracking,
             account.AllowFriendRequests,
             account.AllowWorkoutSharing,
             account.AvatarBytes is null ? null : Convert.ToBase64String(account.AvatarBytes),
             account.GymStory,
-            account.GymStoryProfileViewed);
+            account.GymStoryProfileViewed,
+            account.Sex,
+            account.FriendRequestsPromptAnswered,
+            account.WorkoutSharingPromptDismissed);
 }
 
 public sealed record UpdateProfileRequest(
@@ -498,11 +500,11 @@ public sealed record UpdateProfileRequest(
     string? ThemePreference = null,
     bool? WorkoutRemindersEnabled = null,
     int? DefaultReminderLeadMinutes = null,
-    bool? AllowTracking = null,
     bool? AllowFriendRequests = null,
     bool? AllowWorkoutSharing = null,
     string? AvatarData = null,
-    string? GymStory = null);
+    string? GymStory = null,
+    string? Sex = null);
 
 public sealed record CompleteOnboardingRequest(
     string DisplayName,
@@ -519,11 +521,9 @@ public sealed record CompleteOnboardingRequest(
     int? DefaultReminderLeadMinutes = null,
     string? PrimaryGoalType = null,
     string? PrimaryGoalTargetMetric = null,
-    bool? AllowTracking = null,
-    bool? AllowFriendRequests = null,
-    bool? AllowWorkoutSharing = null,
     string? AvatarData = null,
-    string? GymStory = null);
+    string? GymStory = null,
+    string? Sex = null);
 
 public sealed record UserProfileResponse(
     string FirebaseUid,
@@ -544,9 +544,11 @@ public sealed record UserProfileResponse(
     string ThemePreference = "dark",
     bool WorkoutRemindersEnabled = true,
     int DefaultReminderLeadMinutes = 30,
-    bool AllowTracking = false,
-    bool AllowFriendRequests = true,
+    bool AllowFriendRequests = false,
     bool AllowWorkoutSharing = false,
     string? AvatarData = null,
     string? GymStory = null,
-    bool GymStoryProfileViewed = false);
+    bool GymStoryProfileViewed = false,
+    string? Sex = null,
+    bool FriendRequestsPromptAnswered = false,
+    bool WorkoutSharingPromptDismissed = false);

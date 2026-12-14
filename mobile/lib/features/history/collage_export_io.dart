@@ -10,3 +10,17 @@ Future<String> saveCollage(Uint8List bytes) async {
   await File(path).writeAsBytes(bytes);
   return 'Comparison collage saved to $path';
 }
+
+Future<void> deleteSavedCollage() async {
+  try {
+    final dir = await getApplicationDocumentsDirectory();
+    final file = File(
+      '${dir.path}${Platform.pathSeparator}gymtracker-transformation.png',
+    );
+    if (await file.exists()) {
+      await file.delete();
+    }
+  } catch (_) {
+    // Best-effort cleanup when directory or file is unavailable.
+  }
+}
