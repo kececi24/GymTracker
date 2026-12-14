@@ -1,10 +1,17 @@
+import 'dart:async';
+import 'dart:ui' as ui;
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gymtracker/core/storage/local_workout_repository.dart';
 import 'package:gymtracker/core/theme/gym_theme.dart';
+import 'package:gymtracker/features/dashboard/presentation/widgets/dashboard_components.dart';
+import 'package:gymtracker/features/history/progress_charts.dart';
 import 'package:gymtracker/features/history/progress_repository.dart';
 import 'package:gymtracker/features/history/progress_screen.dart';
+import 'package:gymtracker/features/workouts/workout_repository.dart';
 
 import 'support/test_harness.dart';
 
@@ -115,20 +122,103 @@ class EmptyProgressRepository extends ProgressRepository {
   );
 }
 
+class ConfigurableWorkoutRepository extends FakeWorkoutRepository {
+  ConfigurableWorkoutRepository(super.local);
+
+  bool failSync = false;
+  bool failFinish = false;
+  bool failDelete = false;
+  bool failWorkoutLookup = false;
+  int pendingCalls = 0;
+  int finishCalls = 0;
+  int deleteCalls = 0;
+  Map<String, dynamic>? workoutResponse;
+  Completer<void>? finishCompleter;
+
+  @override
+  Future<void> sync({bool manual = false}) async {
+    if (failSync) throw StateError('sync failed');
+  }
+
+  @override
+  Future<List<QueuedWorkoutOperation>> pending() async {
+    pendingCalls++;
+    return pendingOperations;
+  }
+
+  @override
+  Future<Map<String, dynamic>> workout(String id) async {
+    if (failWorkoutLookup || workoutResponse == null) {
+      throw StateError('workout lookup failed');
+    }
+    return workoutResponse!;
+  }
+
+  @override
+  Future<void> finish({
+    required String draftId,
+    required Map<String, Object?> body,
+    String? workoutId,
+  }) async {
+    finishCalls++;
+    if (finishCompleter != null) {
+      await finishCompleter!.future;
+    }
+    if (failFinish) throw StateError('save failed');
+  }
+
+  @override
+  Future<void> deleteWorkout(String id) async {
+    deleteCalls++;
+    if (failDelete) throw StateError('delete failed');
+  }
+}
+
+class CustomProgressRepository extends ProgressRepository {
+  CustomProgressRepository(this._loader) : super(Dio());
+
+  final Future<ProgressData> Function(int weeks) _loader;
+  int loadCalls = 0;
+
+  @override
+  Future<ProgressData> load({int weeks = 8}) {
+    loadCalls++;
+    return _loader(weeks);
+  }
+}
+
 void main() {
-  Future<void> pump(WidgetTester tester, ProgressRepository repository) async {
-    tester.view.physicalSize = const Size(390, 844);
+  Future<void> pump(
+    WidgetTester tester,
+    ProgressRepository repository, {
+    ConfigurableWorkoutRepository Function(LocalWorkoutRepository local)?
+    workoutRepoBuilder,
+    Size size = const Size(390, 844),
+    TextScaler textScaler = TextScaler.noScaling,
+    Brightness brightness = Brightness.dark,
+  }) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       ProviderScope(
+        key: UniqueKey(),
         overrides: [
           progressRepositoryProvider.overrideWithValue(repository),
           inMemoryWorkoutDatabaseOverride(),
+          if (workoutRepoBuilder != null)
+            workoutRepositoryProvider.overrideWith(
+              (ref) =>
+                  workoutRepoBuilder(ref.watch(localWorkoutRepositoryProvider)),
+            ),
         ],
         child: MaterialApp(
-          theme: buildGymTheme(Brightness.dark),
+          theme: buildGymTheme(brightness),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+            child: child!,
+          ),
           home: const Scaffold(body: ProgressScreen()),
         ),
       ),
@@ -306,7 +396,7 @@ void main() {
     expect(find.byKey(const Key('progress-detail-chart')), findsOneWidget);
     await tester.tap(find.byKey(const Key('progress-detail-back')));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('1 sets'), 350);
+    await tester.scrollUntilVisible(find.text('1 set'), 350);
     expect(tester.takeException(), isNull);
   });
 
@@ -319,6 +409,998 @@ void main() {
     expect(find.text('YOUR TRANSFORMATION'), findsOneWidget);
     expect(find.text('Add front photo'), findsNWidgets(2));
     expect(find.textContaining('251'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    '7-A edit set dialog validates reps and decimal loads inline before applying',
+    (tester) async {
+      final repo = CustomProgressRepository(
+        (weeks) async => ProgressData(
+          weeks: [
+            for (var i = 0; i < weeks; i++)
+              ProgressWeek(1, 500, startDate: DateTime.utc(2026, 12, 7)),
+          ],
+          muscles: const [MuscleCount('Chest', 1)],
+          metrics: [
+            ExerciseMetric(
+              'Bench Press',
+              List<double?>.filled(weeks, 80),
+              exerciseId: 'barbell-bench-press',
+              weeklyBestRepetitions: List<int?>.filled(weeks, 5),
+              bestLoadKg: 80,
+              bestRepetitions: 5,
+            ),
+          ],
+          history: [
+            WorkoutHistory(DateTime.utc(2026, 12, 5), const [
+              WorkoutHistorySet('barbell-bench-press', 5, 80),
+            ], id: 'workout-1'),
+          ],
+        ),
+      );
+
+      await pump(
+        tester,
+        repo,
+        workoutRepoBuilder: (local) =>
+            ConfigurableWorkoutRepository(local)..failWorkoutLookup = true,
+      );
+
+      await tester.scrollUntilVisible(find.text('1 set'), 250);
+      await tester.tap(find.text('1 set'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      expect(find.text('EDIT WORKOUT'), findsOneWidget);
+
+      await tester.tap(find.text('Bench Press'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit set'), findsOneWidget);
+
+      final fields = find.byType(TextField);
+
+      // Invalid load: NaN
+      await tester.enterText(fields.at(1), 'NaN');
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit set'), findsOneWidget);
+      expect(
+        find.text('Enter a valid load from 0 to 1000 kg.'),
+        findsOneWidget,
+      );
+
+      // Invalid load: >2 decimal places
+      await tester.enterText(fields.at(1), '62.125');
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit set'), findsOneWidget);
+      expect(
+        find.text('Use up to 2 decimal places (0–1000 kg).'),
+        findsOneWidget,
+      );
+
+      // Invalid reps: 0
+      await tester.enterText(fields.at(0), '0');
+      await tester.enterText(fields.at(1), '62.25');
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit set'), findsOneWidget);
+      expect(find.text('Enter a whole number from 1 to 500.'), findsOneWidget);
+
+      // Invalid reps: 501 (>500)
+      await tester.enterText(fields.at(0), '501');
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit set'), findsOneWidget);
+      expect(find.text('Enter a whole number from 1 to 500.'), findsOneWidget);
+
+      // Valid input applies cleanly
+      await tester.enterText(fields.at(0), '8');
+      await tester.enterText(fields.at(1), '62.25');
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Edit set'), findsNothing);
+      expect(find.text('8 reps · 62.25 kg'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    '7-B edit save failure keeps sheet open and shows inline sheet error',
+    (tester) async {
+      late ConfigurableWorkoutRepository workoutRepo;
+      final repo = CustomProgressRepository(
+        (weeks) async => ProgressData(
+          weeks: [
+            for (var i = 0; i < weeks; i++)
+              ProgressWeek(1, 400, startDate: DateTime.utc(2026, 12, 7)),
+          ],
+          muscles: const [MuscleCount('Chest', 1)],
+          metrics: const [],
+          history: [
+            WorkoutHistory(DateTime.utc(2026, 12, 5), const [
+              WorkoutHistorySet('barbell-bench-press', 5, 80),
+            ], id: 'workout-1'),
+          ],
+        ),
+      );
+
+      await pump(
+        tester,
+        repo,
+        workoutRepoBuilder: (local) {
+          workoutRepo = ConfigurableWorkoutRepository(local)
+            ..failWorkoutLookup = true
+            ..failFinish = true;
+          return workoutRepo;
+        },
+      );
+
+      await tester.scrollUntilVisible(find.text('1 set'), 250);
+      await tester.tap(find.text('1 set'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('SAVE CHANGES'));
+      await tester.pumpAndSettle();
+
+      expect(workoutRepo.finishCalls, 1);
+      expect(find.text('EDIT WORKOUT'), findsOneWidget);
+      expect(find.byKey(const Key('edit-workout-sheet-error')), findsOneWidget);
+      expect(
+        find.text(
+          'Could not save changes. Check your connection and try again.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('SAVE CHANGES'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    '7-D delete failure keeps workout detail open and shows inline notice',
+    (tester) async {
+      late ConfigurableWorkoutRepository workoutRepo;
+      final repo = CustomProgressRepository(
+        (weeks) async => ProgressData(
+          weeks: [
+            for (var i = 0; i < weeks; i++)
+              ProgressWeek(1, 400, startDate: DateTime.utc(2026, 12, 7)),
+          ],
+          muscles: const [MuscleCount('Chest', 1)],
+          metrics: const [],
+          history: [
+            WorkoutHistory(DateTime.utc(2026, 12, 5), const [
+              WorkoutHistorySet('barbell-bench-press', 5, 80),
+            ], id: 'workout-1'),
+          ],
+        ),
+      );
+
+      await pump(
+        tester,
+        repo,
+        workoutRepoBuilder: (local) {
+          workoutRepo = ConfigurableWorkoutRepository(local)..failDelete = true;
+          return workoutRepo;
+        },
+      );
+
+      await tester.scrollUntilVisible(find.text('1 set'), 250);
+      await tester.tap(find.text('1 set'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      expect(find.text('Delete workout?'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+
+      expect(workoutRepo.deleteCalls, 1);
+      expect(find.text('WORKOUT DETAILS'), findsOneWidget);
+      expect(find.byKey(const Key('workout-detail-notice')), findsOneWidget);
+      expect(
+        find.text('Could not delete workout. Retry when connected.'),
+        findsOneWidget,
+      );
+
+      // Closing detail clears the stale notice.
+      await tester.tap(find.text('Progress'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('progress-history-notice')), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    '7-C muscle card shows clean relative percentages and opens muscle map with retry',
+    (tester) async {
+      var failLoad = false;
+      final repo = CustomProgressRepository((weeks) async {
+        if (failLoad) throw StateError('offline');
+        return ProgressData(
+          weeks: [
+            for (var i = 0; i < weeks; i++)
+              ProgressWeek(1, 600, startDate: DateTime.utc(2026, 12, 7)),
+          ],
+          muscles: const [
+            MuscleCount('Back', 0),
+            MuscleCount('Chest', 3),
+            MuscleCount('Shoulders', 0),
+            MuscleCount('Arms', 0),
+            MuscleCount('Core', 0),
+            MuscleCount('Legs', 1),
+          ],
+          metrics: const [],
+          history: [
+            WorkoutHistory(DateTime.utc(2026, 12, 5), const [
+              WorkoutHistorySet('barbell-bench-press', 8, 60),
+            ]),
+          ],
+        );
+      });
+
+      await pump(tester, repo);
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('progress-muscle-map-preview')),
+        250,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('SETS BY MUSCLE GROUP'), findsOneWidget);
+      expect(find.textContaining('CHEST 100%'), findsOneWidget);
+      expect(find.textContaining('LEGS 33%'), findsOneWidget);
+      expect(find.textContaining('BACK 0%'), findsOneWidget);
+      expect(find.textContaining('100.0%'), findsNothing);
+      expect(find.textContaining('33.333'), findsNothing);
+
+      final previewRadar = tester.widget<RadarChart>(find.byType(RadarChart));
+      expect(previewRadar.centerLabel, 'VOLUME');
+
+      await tester.tap(find.byKey(const Key('progress-muscle-map-preview')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('muscle-map-screen')), findsOneWidget);
+      expect(find.text('LAST 8 WEEKS'), findsOneWidget);
+      expect(find.text('CHEST · 3 sets'), findsNothing);
+
+      // Simulate a refresh failure while viewing the muscle map and verify retry.
+      failLoad = true;
+      final state = tester.state<ProgressScreenState>(
+        find.byType(ProgressScreen),
+      );
+      await state.refresh();
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('muscle-map-retry')), findsOneWidget);
+      final callsBeforeRetry = repo.loadCalls;
+      failLoad = false;
+      await tester.tap(find.byKey(const Key('muscle-map-retry')));
+      await tester.pumpAndSettle();
+
+      expect(repo.loadCalls, greaterThan(callsBeforeRetry));
+      expect(find.byKey(const Key('muscle-map-retry')), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    '7-F & 7-M fractional weights, negative fractional delta, and BEST tile render accurately',
+    (tester) async {
+      final repo = CustomProgressRepository(
+        (weeks) async => ProgressData(
+          weeks: [
+            for (var i = 0; i < weeks; i++)
+              ProgressWeek(
+                1,
+                500,
+                startDate: DateTime.utc(
+                  2026,
+                  12,
+                  7,
+                ).subtract(Duration(days: 7 * (weeks - i - 1))),
+              ),
+          ],
+          muscles: const [MuscleCount('Chest', 2)],
+          metrics: [
+            ExerciseMetric(
+              'Incline Press',
+              [for (var i = 0; i < weeks - 2; i++) null, 62.75, 62.25],
+              exerciseId: 'incline-press',
+              weeklyBestRepetitions: [
+                for (var i = 0; i < weeks - 1; i++) null,
+                10,
+              ],
+              bestLoadKg: 62.75,
+              bestRepetitions: 10,
+            ),
+            ExerciseMetric(
+              'Row',
+              [for (var i = 0; i < weeks - 1; i++) null, 62.5],
+              exerciseId: 'row',
+              weeklyBestRepetitions: [
+                for (var i = 0; i < weeks - 1; i++) null,
+                12,
+              ],
+              bestLoadKg: 62.5,
+              bestRepetitions: 12,
+            ),
+          ],
+          history: [
+            WorkoutHistory(DateTime.utc(2026, 12, 5), const [
+              WorkoutHistorySet('incline-press', 10, 62.25),
+            ]),
+          ],
+          currentWeightKg: 78.25,
+        ),
+      );
+
+      await pump(tester, repo);
+
+      await tester.scrollUntilVisible(find.text('62.75 kg'), 250);
+      expect(find.text('62.75 kg'), findsOneWidget);
+
+      await tester.scrollUntilVisible(find.text('62.5 kg'), 250);
+      expect(find.text('62.5 kg'), findsOneWidget);
+
+      await tester.scrollUntilVisible(find.text('78.25kg'), 250);
+      expect(find.text('78.25kg'), findsOneWidget);
+
+      await tester.scrollUntilVisible(find.text('62.75 kg'), -250);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('62.75 kg'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('progress-detail-screen')), findsOneWidget);
+      expect(find.textContaining('62.25kg'), findsOneWidget);
+      expect(find.text('START'), findsOneWidget);
+      expect(find.text('CHANGE'), findsOneWidget);
+      expect(find.text('BEST'), findsOneWidget);
+      expect(find.text('GOAL'), findsNothing);
+      expect(find.text('-0.5kg'), findsNWidgets(2));
+      expect(find.text('62.75kg'), findsNWidgets(2));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  test('7-G chart painters render cleanly across 4, 8, 12 week, zero-max, and max=1 series', () {
+    void paintAll(CustomPainter painter, Size size) {
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      painter.paint(canvas, size);
+      recorder.endRecording().dispose();
+    }
+
+    final seriesList = <List<double?>>[
+      const [0, 0, 0, 0],
+      const [0, 1, 0, 1],
+      const [400, 600, null, 1200],
+      const [0, 1, 2, 1, 3, 2, 0, 1],
+      const [
+        1200,
+        15000,
+        12500,
+        null,
+        9800,
+        11200,
+        14000,
+        8400,
+        10200,
+        13100,
+        9000,
+        15000,
+      ],
+      const [80],
+      const [null, null, null, null],
+    ];
+
+    for (final values in seriesList) {
+      final labels = [for (var i = 0; i < values.length; i++) '11/${i + 1}'];
+      for (final size in const [
+        Size(280, 154),
+        Size(320, 210),
+        Size(180, 48),
+        Size(40, 20),
+      ]) {
+        for (final scaler in const [
+          TextScaler.noScaling,
+          TextScaler.linear(2.0),
+        ]) {
+          paintAll(
+            WeeklyTrendPainter(
+              values: values,
+              labels: labels,
+              color: Colors.orange,
+              gridColor: Colors.grey,
+              labelColor: Colors.white70,
+              bars: false,
+              textScaler: scaler,
+            ),
+            size,
+          );
+          paintAll(
+            WeeklyTrendPainter(
+              values: values,
+              labels: labels,
+              color: Colors.cyan,
+              gridColor: Colors.grey,
+              labelColor: Colors.white70,
+              bars: true,
+              integerAxis: true,
+              textScaler: scaler,
+            ),
+            size,
+          );
+          paintAll(
+            DetailChartPainter(
+              values: values,
+              weekLabels: labels,
+              color: Colors.orange,
+              card: Colors.black,
+              hairline: Colors.grey,
+              muted: Colors.white70,
+              textScaler: scaler,
+            ),
+            size,
+          );
+          paintAll(MiniChartPainter(values, Colors.green), size);
+        }
+      }
+    }
+  });
+
+  testWidgets('7-H interactive controls meet 48dp minimum touch targets', (
+    tester,
+  ) async {
+    await pump(tester, LoadedProgressRepository(), size: const Size(360, 800));
+
+    final progressSwitch = tester.getSize(
+      find.ancestor(of: find.text('PROGRESS'), matching: find.byType(InkWell)),
+    );
+    final transformationSwitch = tester.getSize(
+      find.ancestor(
+        of: find.text('TRANSFORMATION'),
+        matching: find.byType(InkWell),
+      ),
+    );
+    expect(progressSwitch.height, greaterThanOrEqualTo(48));
+    expect(transformationSwitch.height, greaterThanOrEqualTo(48));
+
+    for (final weeks in const [4, 8, 12]) {
+      final chipSize = tester.getSize(
+        find.byKey(Key('progress-period-$weeks')),
+      );
+      expect(
+        chipSize.height,
+        greaterThanOrEqualTo(48),
+        reason: 'ChoiceChip for $weeks weeks must be >= 48dp tall',
+      );
+      expect(chipSize.width, greaterThanOrEqualTo(48));
+    }
+
+    await tester.scrollUntilVisible(find.text('80 kg'), 250);
+    await tester.tap(find.text('80 kg'));
+    await tester.pumpAndSettle();
+
+    final detailBackSize = tester.getSize(
+      find.byKey(const Key('progress-detail-back')),
+    );
+    expect(detailBackSize.width, greaterThanOrEqualTo(48));
+    expect(detailBackSize.height, greaterThanOrEqualTo(48));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    '7-H ProgressScreen, detail view, and workout detail render at 200% text scale on 360px width with zero overflow',
+    (tester) async {
+      final repo = CustomProgressRepository(
+        (weeks) async => ProgressData(
+          weeks: [
+            for (var i = 0; i < weeks; i++)
+              ProgressWeek(
+                i % 3,
+                400 + i * 150,
+                startDate: DateTime.utc(
+                  2026,
+                  12,
+                  7,
+                ).subtract(Duration(days: 7 * (weeks - i - 1))),
+                bodyweightRepetitions: 15 + i * 5,
+              ),
+          ],
+          muscles: const [
+            MuscleCount('Back', 2),
+            MuscleCount('Chest', 4),
+            MuscleCount('Shoulders', 1),
+            MuscleCount('Arms', 2),
+            MuscleCount('Core', 1),
+            MuscleCount('Legs', 3),
+          ],
+          metrics: [
+            ExerciseMetric(
+              'Barbell Bench Press',
+              [for (var i = 0; i < weeks; i++) 60.0 + i * 2.5],
+              exerciseId: 'barbell-bench-press',
+              weeklyBestRepetitions: [for (var i = 0; i < weeks; i++) 8 + i],
+              bestLoadKg: 77.5,
+              bestRepetitions: 15,
+            ),
+          ],
+          history: [
+            WorkoutHistory(DateTime.utc(2026, 12, 5), const [
+              WorkoutHistorySet('barbell-bench-press', 8, 77.5),
+              WorkoutHistorySet('push-up', 20, null),
+            ], id: 'workout-1'),
+          ],
+          currentWeightKg: 78.5,
+        ),
+      );
+
+      await pump(
+        tester,
+        repo,
+        workoutRepoBuilder: (local) =>
+            ConfigurableWorkoutRepository(local)..failDelete = true,
+        size: const Size(360, 800),
+        textScaler: const TextScaler.linear(2.0),
+      );
+
+      expect(tester.takeException(), isNull);
+
+      // Scroll through the entire ProgressScreen at 200% text scale.
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('progress-bodyweight-card')),
+        200,
+      );
+      await tester.scrollUntilVisible(find.text('77.5 kg'), 200);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('progress-muscle-map-preview')),
+        200,
+      );
+      await tester.scrollUntilVisible(find.text('2 sets'), 200);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      // Open _WorkoutDetail and also show inline notice at 200% text scale.
+      await tester.tap(find.text('2 sets'));
+      await tester.pumpAndSettle();
+      expect(find.text('WORKOUT DETAILS'), findsOneWidget);
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('workout-detail-notice')), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('20 reps · Bodyweight'), 200);
+      expect(tester.takeException(), isNull);
+
+      // Return to ProgressScreen and open _ProgressDetailView at 200% text scale.
+      await tester.scrollUntilVisible(find.text('Progress'), -200);
+      await tester.tap(find.text('Progress'));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(find.text('77.5 kg'), 200);
+      await tester.ensureVisible(find.text('77.5 kg'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('77.5 kg'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('progress-detail-screen')), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('BEST'), 200);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    '7-I bodyweight repetitions card renders weekly and period totals when present',
+    (tester) async {
+      final parsedWeek = ProgressWeek.fromJson({
+        'startDate': '2026-12-07',
+        'sessions': 2,
+        'volumeKg': 1200,
+        'bodyweightRepetitions': 45,
+      });
+      expect(parsedWeek.bodyweightRepetitions, 45);
+
+      final repoWithBodyweight = CustomProgressRepository(
+        (weeks) async => ProgressData(
+          weeks: [
+            ProgressWeek(
+              1,
+              400,
+              startDate: DateTime.utc(2026, 11, 16),
+              bodyweightRepetitions: 10,
+            ),
+            ProgressWeek(
+              1,
+              500,
+              startDate: DateTime.utc(2026, 11, 23),
+              bodyweightRepetitions: 20,
+            ),
+            ProgressWeek(
+              0,
+              0,
+              startDate: DateTime.utc(2026, 11, 30),
+              bodyweightRepetitions: null,
+            ),
+            ProgressWeek(
+              1,
+              600,
+              startDate: DateTime.utc(2026, 12, 7),
+              bodyweightRepetitions: 15,
+            ),
+          ],
+          muscles: const [MuscleCount('Chest', 2)],
+          metrics: const [],
+          history: [
+            WorkoutHistory(DateTime.utc(2026, 12, 5), const [
+              WorkoutHistorySet('push-up', 15, null),
+            ]),
+          ],
+        ),
+      );
+
+      await pump(tester, repoWithBodyweight);
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('progress-bodyweight-card')),
+        250,
+      );
+      expect(find.byKey(const Key('progress-bodyweight-card')), findsOneWidget);
+      expect(find.text('BODYWEIGHT REPETITIONS'), findsOneWidget);
+      expect(find.text('15 reps this week'), findsOneWidget);
+      expect(find.text('45 reps'), findsOneWidget);
+      expect(find.text('in 4-week period'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('7-I bodyweight repetitions card stays absent when empty', (
+    tester,
+  ) async {
+    await pump(tester, EmptyProgressRepository());
+    expect(find.byKey(const Key('progress-bodyweight-card')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('7-I bodyweight repetitions card stays absent when offline', (
+    tester,
+  ) async {
+    await pump(tester, FailingProgressRepository());
+    expect(find.byKey(const Key('progress-bodyweight-card')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    '7-K failed sync still loads and displays locally queued pending workouts',
+    (tester) async {
+      late ConfigurableWorkoutRepository workoutRepo;
+
+      await pump(
+        tester,
+        FailingProgressRepository(),
+        workoutRepoBuilder: (local) {
+          workoutRepo = ConfigurableWorkoutRepository(local)
+            ..failSync = true
+            ..pendingOperations = [
+              QueuedWorkoutOperation(
+                sequence: 1,
+                ownerUid: 'user-1',
+                operationId: 'op-1',
+                method: 'POST',
+                payload: const {'sets': []},
+                queuedAt: DateTime.utc(2026, 12, 7),
+                attemptCount: 1,
+              ),
+            ];
+          return workoutRepo;
+        },
+      );
+
+      expect(workoutRepo.pendingCalls, greaterThanOrEqualTo(1));
+      await tester.scrollUntilVisible(find.text('Workout saved locally'), 250);
+      expect(find.text('Workout saved locally'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    '7-L bodyweight sets show Bodyweight, singular set grammar, and readable exercise names',
+    (tester) async {
+      final repo = CustomProgressRepository(
+        (weeks) async => ProgressData(
+          weeks: [
+            for (var i = 0; i < weeks; i++)
+              ProgressWeek(1, 500, startDate: DateTime.utc(2026, 12, 7)),
+          ],
+          muscles: const [MuscleCount('Chest', 2)],
+          metrics: [
+            ExerciseMetric(
+              'Push Up',
+              List<double?>.filled(weeks, null),
+              exerciseId: 'push-up',
+              weeklyBestRepetitions: List<int?>.filled(weeks, 15),
+              bestRepetitions: 15,
+            ),
+          ],
+          history: [
+            WorkoutHistory(DateTime.utc(2026, 12, 6), const [
+              WorkoutHistorySet('push-up', 15, null),
+              WorkoutHistorySet('incline-dumbbell-press', 1, 22.5),
+            ], id: 'w-2'),
+            WorkoutHistory(DateTime.utc(2026, 12, 5), const [
+              WorkoutHistorySet('push-up', 12, null),
+            ], id: 'w-1'),
+          ],
+        ),
+      );
+
+      await pump(tester, repo);
+
+      await tester.scrollUntilVisible(find.text('1 set'), 250);
+      expect(find.text('1 set'), findsOneWidget);
+      expect(find.text('1 sets'), findsNothing);
+      expect(find.text('2 sets'), findsOneWidget);
+
+      await tester.tap(find.text('2 sets'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('1. Push Up'), findsOneWidget);
+      expect(find.text('15 reps · Bodyweight'), findsOneWidget);
+      expect(find.text('2. Incline Dumbbell Press'), findsOneWidget);
+      expect(find.text('1 rep · 22.5 kg'), findsOneWidget);
+      expect(find.textContaining('BW kg'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('muscle map hides retry while loading and shows retry on error', (
+    tester,
+  ) async {
+    Completer<ProgressData>? pendingLoad;
+    final repo = CustomProgressRepository((weeks) {
+      if (pendingLoad != null) {
+        return pendingLoad.future;
+      }
+      return Future.value(
+        ProgressData(
+          weeks: [
+            for (var i = 0; i < weeks; i++)
+              ProgressWeek(1, 600, startDate: DateTime.utc(2026, 12, 7)),
+          ],
+          muscles: const [MuscleCount('Chest', 2)],
+          metrics: const [],
+          history: [
+            WorkoutHistory(DateTime.utc(2026, 12, 5), const [
+              WorkoutHistorySet('barbell-bench-press', 8, 60),
+            ]),
+          ],
+        ),
+      );
+    });
+
+    await pump(tester, repo);
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('progress-muscle-map-preview')),
+      250,
+    );
+    await tester.tap(find.byKey(const Key('progress-muscle-map-preview')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('muscle-map-screen')), findsOneWidget);
+    expect(find.byKey(const Key('muscle-map-retry')), findsNothing);
+
+    pendingLoad = Completer<ProgressData>();
+    final state = tester.state<ProgressScreenState>(
+      find.byType(ProgressScreen),
+    );
+    final refreshFuture = state.refresh();
+    await tester.pump();
+
+    expect(find.text('Loading muscle data…'), findsOneWidget);
+    expect(find.byKey(const Key('muscle-map-retry')), findsNothing);
+
+    pendingLoad.completeError(StateError('offline'));
+    await refreshFuture;
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('muscle-map-retry')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'removing all sets in edit workout shows empty hint and disables save',
+    (tester) async {
+      final repo = CustomProgressRepository(
+        (weeks) async => ProgressData(
+          weeks: [
+            for (var i = 0; i < weeks; i++)
+              ProgressWeek(1, 400, startDate: DateTime.utc(2026, 12, 7)),
+          ],
+          muscles: const [MuscleCount('Chest', 1)],
+          metrics: const [],
+          history: [
+            WorkoutHistory(DateTime.utc(2026, 12, 5), const [
+              WorkoutHistorySet('barbell-bench-press', 5, 80),
+            ], id: 'workout-1'),
+          ],
+        ),
+      );
+
+      await pump(
+        tester,
+        repo,
+        workoutRepoBuilder: (local) =>
+            ConfigurableWorkoutRepository(local)..failWorkoutLookup = true,
+      );
+
+      await tester.scrollUntilVisible(find.text('1 set'), 250);
+      await tester.tap(find.text('1 set'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('edit-workout-empty-hint')), findsNothing);
+
+      await tester.tap(find.byTooltip('Remove set'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('edit-workout-empty-hint')), findsOneWidget);
+      expect(
+        find.text(
+          'A workout needs at least one set. Close to cancel or delete the workout.',
+        ),
+        findsOneWidget,
+      );
+      final saveButton = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'SAVE CHANGES'),
+      );
+      expect(saveButton.onPressed, isNull);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'tapping another workout clears prior history notice before opening detail',
+    (tester) async {
+      final repo = CustomProgressRepository(
+        (weeks) async => ProgressData(
+          weeks: [
+            for (var i = 0; i < weeks; i++)
+              ProgressWeek(1, 500, startDate: DateTime.utc(2026, 12, 7)),
+          ],
+          muscles: const [MuscleCount('Chest', 3)],
+          metrics: const [],
+          history: [
+            WorkoutHistory(DateTime.utc(2026, 12, 6), const [
+              WorkoutHistorySet('barbell-bench-press', 5, 80),
+            ], id: 'w-1'),
+            WorkoutHistory(DateTime.utc(2026, 12, 5), const [
+              WorkoutHistorySet('push-up', 12, null),
+              WorkoutHistorySet('push-up', 10, null),
+            ], id: 'w-2'),
+          ],
+        ),
+      );
+
+      await pump(
+        tester,
+        repo,
+        workoutRepoBuilder: (local) => ConfigurableWorkoutRepository(local)
+          ..failWorkoutLookup = true
+          ..pendingOperations = [
+            QueuedWorkoutOperation(
+              sequence: 1,
+              ownerUid: 'user-1',
+              operationId: 'op-edit',
+              method: 'PUT',
+              payload: const {'sets': []},
+              queuedAt: DateTime.utc(2026, 12, 6),
+              attemptCount: 0,
+            ),
+          ],
+      );
+
+      await tester.scrollUntilVisible(find.text('1 set'), 250);
+      await tester.ensureVisible(find.text('1 set'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('1 set'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('SAVE CHANGES'));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('progress-history-notice')),
+        250,
+      );
+      expect(find.byKey(const Key('progress-history-notice')), findsOneWidget);
+
+      await tester.scrollUntilVisible(find.text('2 sets'), 250);
+      await tester.ensureVisible(find.text('2 sets'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('2 sets'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('WORKOUT DETAILS'), findsOneWidget);
+      expect(find.byKey(const Key('workout-detail-notice')), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('edit workout sheet blocks dismissal while saving is in flight', (
+    tester,
+  ) async {
+    final saveCompleter = Completer<void>();
+    late ConfigurableWorkoutRepository workoutRepo;
+    final repo = CustomProgressRepository(
+      (weeks) async => ProgressData(
+        weeks: [
+          for (var i = 0; i < weeks; i++)
+            ProgressWeek(1, 400, startDate: DateTime.utc(2026, 12, 7)),
+        ],
+        muscles: const [MuscleCount('Chest', 1)],
+        metrics: const [],
+        history: [
+          WorkoutHistory(DateTime.utc(2026, 12, 5), const [
+            WorkoutHistorySet('barbell-bench-press', 5, 80),
+          ], id: 'workout-1'),
+        ],
+      ),
+    );
+
+    await pump(
+      tester,
+      repo,
+      workoutRepoBuilder: (local) {
+        workoutRepo = ConfigurableWorkoutRepository(local)
+          ..failWorkoutLookup = true
+          ..finishCompleter = saveCompleter;
+        return workoutRepo;
+      },
+    );
+
+    await tester.scrollUntilVisible(find.text('1 set'), 250);
+    await tester.tap(find.text('1 set'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+
+    final popScopeFinder = find.ancestor(
+      of: find.text('EDIT WORKOUT'),
+      matching: find.byType(PopScope),
+    );
+    expect(tester.widget<PopScope>(popScopeFinder).canPop, isTrue);
+
+    await tester.tap(find.text('SAVE CHANGES'));
+    await tester.pump();
+
+    expect(find.text('SAVING…'), findsOneWidget);
+    expect(tester.widget<PopScope>(popScopeFinder).canPop, isFalse);
+
+    // Attempt back-route dismissal while saving is in flight.
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.text('EDIT WORKOUT'), findsOneWidget);
+    expect(find.text('SAVING…'), findsOneWidget);
+
+    saveCompleter.complete();
+    await tester.pumpAndSettle();
+
+    expect(workoutRepo.finishCalls, 1);
+    expect(find.text('EDIT WORKOUT'), findsNothing);
+    expect(find.byKey(const Key('progress-screen')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

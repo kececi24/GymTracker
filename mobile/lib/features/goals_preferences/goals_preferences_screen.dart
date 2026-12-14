@@ -137,8 +137,7 @@ class _GoalsPreferencesScreenState
             .read(goalsPreferencesRepositoryProvider)
             .suggestGoal(cancelToken: cancelToken),
         acceptLabel: 'REVIEW & EDIT',
-        helperText:
-            'AI output is a proposal. Nothing is saved until you review and confirm it.',
+        helperText: 'AI output is a proposal. Nothing is saved until you review and confirm it.',
         manualFallbackMessage: 'You can still add or edit a manual goal.',
       ),
     );

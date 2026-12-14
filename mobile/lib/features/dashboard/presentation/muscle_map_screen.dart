@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/gym_theme.dart';
 import '../../../core/theme/gym_typography.dart';
 import '../../../core/widgets/muscle_map.dart';
+import '../../history/progress_formatters.dart';
 import '../../history/progress_repository.dart';
 import '../domain/home_models.dart';
 import 'widgets/body_map_visual.dart';
@@ -22,6 +23,8 @@ class MuscleMapScreen extends ConsumerStatefulWidget {
     this.unavailable = false,
     this.statusMessage,
     this.onDataLoaded,
+    this.onRetry,
+    this.radarCenterLabel = 'VOLUME',
     super.key,
   });
 
@@ -34,6 +37,8 @@ class MuscleMapScreen extends ConsumerStatefulWidget {
   final bool unavailable;
   final String? statusMessage;
   final ValueChanged<BodyMapData>? onDataLoaded;
+  final VoidCallback? onRetry;
+  final String radarCenterLabel;
 
   @override
   ConsumerState<MuscleMapScreen> createState() => _MuscleMapScreenState();
@@ -126,6 +131,10 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
                         key: const Key('muscle-map-back'),
                         onPressed: widget.onBack,
                         tooltip: widget.backLabel,
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
                         icon: const Icon(Icons.chevron_left),
                         color: colors.text,
                       ),
@@ -224,7 +233,7 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
                                   ..showSnackBar(
                                     SnackBar(
                                       content: Text(
-                                        '${entry.key}: ${group.sets} sets this week · ${BodyMapVisual.statusLabel(group.status)}',
+                                        '${entry.key}: ${formatSetCount(group.sets)} this week · ${BodyMapVisual.statusLabel(group.status)}',
                                       ),
                                     ),
                                   );
@@ -265,6 +274,9 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
                     TextButton(
                       key: const Key('muscle-map-retry'),
                       onPressed: _load,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
                       child: Text(_statusMessage!, textAlign: TextAlign.center),
                     ),
                   ],
@@ -293,6 +305,10 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
                     key: const Key('muscle-map-back'),
                     onPressed: widget.onBack,
                     tooltip: widget.backLabel,
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
                     icon: const Icon(Icons.chevron_left),
                     color: colors.text,
                   ),
@@ -327,21 +343,47 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
                   size: (constraints.maxWidth - 12)
                       .clamp(0.0, 342.0)
                       .toDouble(),
+                  centerLabel: widget.radarCenterLabel,
+                  semanticLabel: widget.radarCenterLabel == 'VOLUME'
+                      ? null
+                      : 'Muscle ${widget.radarCenterLabel.toLowerCase()} radar chart',
                 ),
               ),
-              if (widget.statusMessage != null)
+              if (widget.statusMessage != null) ...[
+                const SizedBox(height: 12),
                 Text(
                   widget.statusMessage!,
+                  textAlign: TextAlign.center,
                   style: GymTypography.body(fontSize: 12, color: colors.muted),
                 ),
-              if (widget.showSummary)
+                if (widget.onRetry != null) ...[
+                  const SizedBox(height: 8),
+                  TextButton(
+                    key: const Key('muscle-map-retry'),
+                    onPressed: widget.onRetry,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ],
+              if (widget.showSummary) ...[
+                const SizedBox(height: 16),
                 Wrap(
+                  alignment: WrapAlignment.center,
                   spacing: 8,
+                  runSpacing: 8,
                   children: [
                     for (final item in widget.values!)
-                      Chip(label: Text('${item.label} · ${item.sets} sets')),
+                      Chip(
+                        label: Text(
+                          '${item.label} · ${formatSetCount(item.sets)}',
+                        ),
+                      ),
                   ],
                 ),
+              ],
             ],
           ),
         ),
@@ -372,6 +414,7 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
       selectedColor: colors.accent.withValues(alpha: .25),
       backgroundColor: colors.fill,
       side: BorderSide(color: selected ? colors.accent : colors.hairline),
+      materialTapTargetSize: MaterialTapTargetSize.padded,
     );
   }
 }

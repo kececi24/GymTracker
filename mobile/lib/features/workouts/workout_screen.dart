@@ -327,236 +327,20 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     TrainingProgram? existing, {
     bool asNew = false,
   }) async {
-    final name = TextEditingController(text: existing?.name ?? '');
-    final description = TextEditingController(
-      text: existing?.description ?? '',
-    );
-    final exercises = <Map<String, Object?>>[
-      if (existing != null)
-        for (var i = 0; i < existing.moves.length; i++)
-          {
-            'exerciseId': existing.exerciseIds[i],
-            'targetSets': existing.targetSets[i],
-            'targetReps': existing.targetReps[i],
-            'targetLoadKg': existing.targetLoads[i],
-            'restSeconds': null,
-          },
-    ];
-    await showModalBottomSheet<void>(
+    final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, update) => SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              18,
-              18,
-              18,
-              MediaQuery.viewInsetsOf(sheetContext).bottom + 18,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    existing == null || asNew
-                        ? 'CREATE PROGRAM'
-                        : 'EDIT PROGRAM',
-                    style: GymTypography.display(
-                      fontSize: 22,
-                      color: sheetContext.gym.text,
-                    ),
-                  ),
-                  TextField(
-                    controller: name,
-                    style: GymTypography.display(
-                      fontSize: 15,
-                      color: sheetContext.gym.text,
-                    ),
-                    decoration: InputDecoration(
-                      labelText: 'Name',
-                      labelStyle: GymTypography.display(
-                        fontSize: 13,
-                        color: sheetContext.gym.muted,
-                      ),
-                    ),
-                  ),
-                  TextField(
-                    controller: description,
-                    style: GymTypography.display(
-                      fontSize: 15,
-                      color: sheetContext.gym.text,
-                    ),
-                    decoration: InputDecoration(
-                      labelText: 'Description',
-                      labelStyle: GymTypography.display(
-                        fontSize: 13,
-                        color: sheetContext.gym.muted,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  for (final item in exercises)
-                    WorkoutMoveCard(
-                      name:
-                          _catalogue
-                              .where(
-                                (exercise) =>
-                                    exercise['id'] == item['exerciseId'],
-                              )
-                              .map((exercise) => exercise['name'] as String)
-                              .firstOrNull ??
-                          item['exerciseId'].toString(),
-                      subtitle: 'PROGRAM EXERCISE',
-                      status: 'Plan',
-                      sets: [
-                        for (
-                          var setIndex = 0;
-                          setIndex < (item['targetSets'] as int);
-                          setIndex++
-                        )
-                          WorkoutSetView(
-                            reps: item['targetReps'] as int,
-                            loadKg: (item['targetLoadKg'] as num?)?.toDouble(),
-                          ),
-                      ],
-                      setKeyPrefix: 'program-${item['exerciseId']}',
-                      onSetTap: (setIndex) async {
-                        final result = await showWorkoutSetEditor(
-                          sheetContext,
-                          exerciseName:
-                              _catalogue
-                                  .where(
-                                    (exercise) =>
-                                        exercise['id'] == item['exerciseId'],
-                                  )
-                                  .map((exercise) => exercise['name'] as String)
-                                  .firstOrNull ??
-                              item['exerciseId'].toString(),
-                          setNumber: setIndex + 1,
-                          initial: WorkoutSetView(
-                            reps: item['targetReps'] as int,
-                            loadKg: (item['targetLoadKg'] as num?)?.toDouble(),
-                          ),
-                          allowCompletion: false,
-                        );
-                        if (result != null) {
-                          update(() {
-                            item['targetReps'] = result.reps;
-                            item['targetLoadKg'] = result.loadKg;
-                          });
-                        }
-                      },
-                      onAddSet: () {
-                        if ((item['targetSets'] as int) < 50) {
-                          update(
-                            () => item['targetSets'] =
-                                (item['targetSets'] as int) + 1,
-                          );
-                        }
-                      },
-                      onRemoveSet: () {
-                        if ((item['targetSets'] as int) > 1) {
-                          update(
-                            () => item['targetSets'] =
-                                (item['targetSets'] as int) - 1,
-                          );
-                        }
-                      },
-                      onRemove: () => update(() => exercises.remove(item)),
-                    ),
-                  GymActionCard(
-                    title: 'ADD EXERCISE',
-                    subtitle: 'Choose from the exercise library',
-                    icon: Icons.add,
-                    onTap: () async {
-                      final picked = await showDialog<Map<String, dynamic>>(
-                        context: sheetContext,
-                        builder: (ctx) => AlertDialog(
-                          title: Text(
-                            'Choose exercise',
-                            style: GymTypography.display(
-                              fontSize: 20,
-                              color: ctx.gym.text,
-                            ),
-                          ),
-                          content: SizedBox(
-                            width: 300,
-                            height: 320,
-                            child: ListView(
-                              children: [
-                                for (final exercise in _catalogue)
-                                  ListTile(
-                                    title: Text(
-                                      exercise['name'] as String,
-                                      style: GymTypography.display(
-                                        fontSize: 15,
-                                        color: ctx.gym.text,
-                                      ),
-                                    ),
-                                    onTap: () => Navigator.pop(ctx, exercise),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                      if (picked != null) {
-                        update(
-                          () => exercises.add({
-                            'exerciseId': picked['id'],
-                            'targetSets': 3,
-                            'targetReps': 10,
-                            'targetLoadKg': null,
-                            'restSeconds': null,
-                          }),
-                        );
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: () async {
-                      if (name.text.trim().isEmpty || exercises.isEmpty) {
-                        setState(
-                          () =>
-                              _notice = 'A program needs a name and exercise.',
-                        );
-                        return;
-                      }
-                      try {
-                        await _repo.saveProgram({
-                          'name': name.text.trim(),
-                          'description': description.text.trim(),
-                          'exercises': exercises,
-                        }, id: asNew ? null : existing?.id);
-                        if (!sheetContext.mounted) return;
-                        Navigator.pop(sheetContext);
-                        await _load();
-                      } catch (_) {
-                        if (mounted) {
-                          setState(() => _notice = 'Could not save program.');
-                        }
-                      }
-                    },
-                    child: Text(
-                      'SAVE PROGRAM',
-                      style: GymTypography.display(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+      builder: (_) => _ProgramEditorSheet(
+        existing: existing,
+        asNew: asNew,
+        catalogue: _catalogue,
+        onSave: (body) =>
+            _repo.saveProgram(body, id: asNew ? null : existing?.id),
       ),
     );
-    name.dispose();
-    description.dispose();
+    if (saved == true && mounted) {
+      await _load();
+    }
   }
 
   @override
@@ -783,6 +567,29 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     return '${two(seconds ~/ 3600)}:${two(seconds ~/ 60 % 60)}:${two(seconds % 60)}';
   }
 
+  Future<void> _addSet(int exerciseIndex) async {
+    final exercise = _exercises[exerciseIndex];
+    final previous = exercise.sets.isEmpty ? null : exercise.sets.last;
+    final result = await showWorkoutSetEditor(
+      context,
+      exerciseName: exercise.name,
+      setNumber: exercise.sets.length + 1,
+      initial: WorkoutSetView(
+        reps: previous?.reps ?? 10,
+        loadKg: previous?.weight ?? 0,
+        completed: false,
+      ),
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      exercise.sets.add(
+        _LiveSet(result.loadKg ?? 0, result.reps, completed: result.completed),
+      );
+    });
+    if (result.completed && !_running) _setRunning(true);
+    unawaited(_persist());
+  }
+
   Future<void> _editSet(int exerciseIndex, int setIndex) async {
     final exercise = _exercises[exerciseIndex];
     final set = exercise.sets[setIndex];
@@ -802,52 +609,15 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
       set.reps = result.reps;
       set.completed = result.completed;
     });
+    if (result.completed && !_running) _setRunning(true);
     unawaited(_persist());
   }
 
   Future<void> _renameWorkout() async {
-    final controller = TextEditingController(text: _nameController.text);
     final name = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(
-          'Rename workout',
-          style: GymTypography.display(
-            fontSize: 20,
-            color: dialogContext.gym.text,
-          ),
-        ),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: 24,
-          textCapitalization: TextCapitalization.words,
-          style: GymTypography.display(
-            fontSize: 15,
-            color: dialogContext.gym.text,
-          ),
-          decoration: InputDecoration(
-            labelText: 'Workout name',
-            labelStyle: GymTypography.display(
-              fontSize: 13,
-              color: dialogContext.gym.muted,
-            ),
-          ),
-          onSubmitted: (value) => Navigator.pop(dialogContext, value),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text('Cancel', style: GymTypography.display(fontSize: 13)),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text),
-            child: Text('Save', style: GymTypography.display(fontSize: 13)),
-          ),
-        ],
-      ),
+      builder: (_) => _RenameWorkoutDialog(initialName: _nameController.text),
     );
-    controller.dispose();
     if (!mounted || name == null || name.trim().isEmpty) return;
     setState(() => _nameController.text = name.trim());
     unawaited(_persist());
@@ -1193,16 +963,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
       activeSetIndex: active?.$1 == index ? active?.$2 : null,
       setKeyPrefix: 'set-$index',
       onSetTap: (setIndex) => _editSet(index, setIndex),
-      onAddSet: () {
-        setState(
-          () => exercise.sets.add(
-            exercise.sets.isEmpty
-                ? _LiveSet(0, 10)
-                : (exercise.sets.last.copy()..completed = false),
-          ),
-        );
-        unawaited(_persist());
-      },
+      onAddSet: () => _addSet(index),
     );
   }
 
@@ -1408,6 +1169,344 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                 : filled
                 ? Colors.white
                 : colors.accent,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RenameWorkoutDialog extends StatefulWidget {
+  const _RenameWorkoutDialog({required this.initialName});
+
+  final String initialName;
+
+  @override
+  State<_RenameWorkoutDialog> createState() => _RenameWorkoutDialogState();
+}
+
+class _RenameWorkoutDialogState extends State<_RenameWorkoutDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialName);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.gym;
+    return AlertDialog(
+      scrollable: true,
+      title: Text(
+        'Rename workout',
+        style: GymTypography.display(fontSize: 20, color: colors.text),
+      ),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: 24,
+        textCapitalization: TextCapitalization.words,
+        style: GymTypography.display(fontSize: 15, color: colors.text),
+        decoration: InputDecoration(
+          labelText: 'Workout name',
+          labelStyle: GymTypography.display(fontSize: 13, color: colors.muted),
+        ),
+        onSubmitted: (value) => Navigator.pop(context, value),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text('Cancel', style: GymTypography.display(fontSize: 13)),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _controller.text),
+          child: Text('Save', style: GymTypography.display(fontSize: 13)),
+        ),
+      ],
+    );
+  }
+}
+
+class _ProgramEditorSheet extends StatefulWidget {
+  const _ProgramEditorSheet({
+    required this.existing,
+    required this.asNew,
+    required this.catalogue,
+    required this.onSave,
+  });
+
+  final TrainingProgram? existing;
+  final bool asNew;
+  final List<Map<String, dynamic>> catalogue;
+  final Future<void> Function(Map<String, Object?> body) onSave;
+
+  @override
+  State<_ProgramEditorSheet> createState() => _ProgramEditorSheetState();
+}
+
+class _ProgramEditorSheetState extends State<_ProgramEditorSheet> {
+  late final TextEditingController _name;
+  late final TextEditingController _description;
+  late final List<Map<String, Object?>> _exercises;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existing;
+    _name = TextEditingController(text: existing?.name ?? '');
+    _description = TextEditingController(text: existing?.description ?? '');
+    _exercises = <Map<String, Object?>>[
+      if (existing != null)
+        for (var i = 0; i < existing.moves.length; i++)
+          {
+            'exerciseId': existing.exerciseIds[i],
+            'targetSets': existing.targetSets[i],
+            'targetReps': existing.targetReps[i],
+            'targetLoadKg': existing.targetLoads[i],
+            'restSeconds': null,
+          },
+    ];
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _description.dispose();
+    super.dispose();
+  }
+
+  String _exerciseName(Object? exerciseId) {
+    return widget.catalogue
+            .where((exercise) => exercise['id'] == exerciseId)
+            .map((exercise) => exercise['name'] as String)
+            .firstOrNull ??
+        exerciseId.toString();
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    if (_name.text.trim().isEmpty || _exercises.isEmpty) {
+      setState(() => _error = 'A program needs a name and exercise.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.onSave({
+        'name': _name.text.trim(),
+        'description': _description.text.trim(),
+        'exercises': _exercises,
+      });
+      if (!mounted) return;
+      Navigator.pop(context, true);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = 'Could not save program.';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.gym;
+    return PopScope(
+      canPop: !_saving,
+      child: SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            18,
+            18,
+            18,
+            MediaQuery.viewInsetsOf(context).bottom + 18,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  widget.existing == null || widget.asNew
+                      ? 'CREATE PROGRAM'
+                      : 'EDIT PROGRAM',
+                  style: GymTypography.display(
+                    fontSize: 22,
+                    color: colors.text,
+                  ),
+                ),
+                TextField(
+                  controller: _name,
+                  enabled: !_saving,
+                  style: GymTypography.display(
+                    fontSize: 15,
+                    color: colors.text,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: 'Name',
+                    labelStyle: GymTypography.display(
+                      fontSize: 13,
+                      color: colors.muted,
+                    ),
+                  ),
+                ),
+                TextField(
+                  controller: _description,
+                  enabled: !_saving,
+                  style: GymTypography.display(
+                    fontSize: 15,
+                    color: colors.text,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: 'Description',
+                    labelStyle: GymTypography.display(
+                      fontSize: 13,
+                      color: colors.muted,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                for (final item in _exercises)
+                  WorkoutMoveCard(
+                    name: _exerciseName(item['exerciseId']),
+                    subtitle: 'PROGRAM EXERCISE',
+                    status: 'Plan',
+                    sets: [
+                      for (
+                        var setIndex = 0;
+                        setIndex < (item['targetSets'] as int);
+                        setIndex++
+                      )
+                        WorkoutSetView(
+                          reps: item['targetReps'] as int,
+                          loadKg: (item['targetLoadKg'] as num?)?.toDouble(),
+                        ),
+                    ],
+                    setKeyPrefix: 'program-${item['exerciseId']}',
+                    onSetTap: (setIndex) async {
+                      if (_saving) return;
+                      final result = await showWorkoutSetEditor(
+                        context,
+                        exerciseName: _exerciseName(item['exerciseId']),
+                        setNumber: setIndex + 1,
+                        initial: WorkoutSetView(
+                          reps: item['targetReps'] as int,
+                          loadKg: (item['targetLoadKg'] as num?)?.toDouble(),
+                        ),
+                        allowCompletion: false,
+                      );
+                      if (result != null && mounted) {
+                        setState(() {
+                          item['targetReps'] = result.reps;
+                          item['targetLoadKg'] = result.loadKg;
+                        });
+                      }
+                    },
+                    onAddSet: () {
+                      if (!_saving && (item['targetSets'] as int) < 50) {
+                        setState(
+                          () => item['targetSets'] =
+                              (item['targetSets'] as int) + 1,
+                        );
+                      }
+                    },
+                    onRemoveSet: () {
+                      if (!_saving && (item['targetSets'] as int) > 1) {
+                        setState(
+                          () => item['targetSets'] =
+                              (item['targetSets'] as int) - 1,
+                        );
+                      }
+                    },
+                    onRemove: () {
+                      if (!_saving) {
+                        setState(() => _exercises.remove(item));
+                      }
+                    },
+                  ),
+                GymActionCard(
+                  title: 'ADD EXERCISE',
+                  subtitle: 'Choose from the exercise library',
+                  icon: Icons.add,
+                  onTap: () async {
+                    if (_saving) return;
+                    final picked = await showDialog<Map<String, dynamic>>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: Text(
+                          'Choose exercise',
+                          style: GymTypography.display(
+                            fontSize: 20,
+                            color: ctx.gym.text,
+                          ),
+                        ),
+                        content: SizedBox(
+                          width: 300,
+                          height: 320,
+                          child: ListView(
+                            children: [
+                              for (final exercise in widget.catalogue)
+                                ListTile(
+                                  title: Text(
+                                    exercise['name'] as String,
+                                    style: GymTypography.display(
+                                      fontSize: 15,
+                                      color: ctx.gym.text,
+                                    ),
+                                  ),
+                                  onTap: () => Navigator.pop(ctx, exercise),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                    if (picked != null && mounted) {
+                      setState(
+                        () => _exercises.add({
+                          'exerciseId': picked['id'],
+                          'targetSets': 3,
+                          'targetReps': 10,
+                          'targetLoadKg': null,
+                          'restSeconds': null,
+                        }),
+                      );
+                    }
+                  },
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    _error!,
+                    style: GymTypography.body(color: colors.accent),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: _saving ? null : _save,
+                  child: Text(
+                    'SAVE PROGRAM',
+                    style: GymTypography.display(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

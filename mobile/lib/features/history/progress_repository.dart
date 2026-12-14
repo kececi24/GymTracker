@@ -139,11 +139,17 @@ class ProgressData {
 }
 
 class ProgressWeek {
-  const ProgressWeek(this.sessions, this.volumeKg, {this.startDate});
+  const ProgressWeek(
+    this.sessions,
+    this.volumeKg, {
+    this.startDate,
+    this.bodyweightRepetitions,
+  });
 
   final DateTime? startDate;
   final int? sessions;
   final double? volumeKg;
+  final int? bodyweightRepetitions;
 
   factory ProgressWeek.fromJson(dynamic value) {
     final json = value as Map<String, dynamic>;
@@ -153,6 +159,7 @@ class ProgressWeek {
       startDate: json['startDate'] == null
           ? null
           : DateTime.parse(json['startDate'] as String),
+      bodyweightRepetitions: (json['bodyweightRepetitions'] as num?)?.toInt(),
     );
   }
 }
