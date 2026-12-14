@@ -1412,7 +1412,7 @@ namespace GymTracker.Api.Data.Migrations
 
                     b.ToTable("user_goals", null, t =>
                         {
-                            t.HasCheckConstraint("chk_user_goals_goal_type", "goal_type IN ('Strength', 'Hypertrophy', 'Endurance')");
+                            t.HasCheckConstraint("chk_user_goals_goal_type", "goal_type IN ('Strength', 'Hypertrophy', 'Endurance', 'FatLoss', 'OverallFitness')");
                         });
                 });
 

@@ -38,6 +38,7 @@ class StepTitle extends StatelessWidget {
     required this.subtitle,
     this.centered = false,
     this.scale = 1.0,
+    this.eyebrowFontSize = 11,
     super.key,
   });
 
@@ -46,6 +47,7 @@ class StepTitle extends StatelessWidget {
   final String subtitle;
   final bool centered;
   final double scale;
+  final double eyebrowFontSize;
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +62,7 @@ class StepTitle extends StatelessWidget {
           textAlign: centered ? TextAlign.center : null,
           style: GymTypography.display(
             color: colors.accent,
-            fontSize: 11 * scale,
+            fontSize: eyebrowFontSize * scale,
             fontWeight: FontWeight.w700,
             letterSpacing: 2.1 * scale,
           ),
@@ -353,25 +355,28 @@ class StepperValue extends StatelessWidget {
       children: [
         _roundButton(context, Icons.remove, onMinus, scale),
         Expanded(
-          child: Text.rich(
-            TextSpan(
-              text: value,
-              children: [
-                TextSpan(
-                  text: ' $unit',
-                  style: GymTypography.body(
-                    color: colors.muted,
-                    fontSize: 14 * scale,
-                    fontWeight: FontWeight.w700,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text.rich(
+              TextSpan(
+                text: value,
+                children: [
+                  TextSpan(
+                    text: ' $unit',
+                    style: GymTypography.body(
+                      color: colors.muted,
+                      fontSize: 14 * scale,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-              ],
-            ),
-            textAlign: TextAlign.center,
-            style: GymTypography.display(
-              color: colors.accent,
-              fontSize: 37 * scale,
-              fontWeight: FontWeight.w700,
+                ],
+              ),
+              textAlign: TextAlign.center,
+              style: GymTypography.display(
+                color: colors.accent,
+                fontSize: 37 * scale,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ),

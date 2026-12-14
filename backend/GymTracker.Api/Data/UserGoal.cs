@@ -25,7 +25,7 @@ public sealed class UserGoalConfiguration : IEntityTypeConfiguration<UserGoal>
         {
             table.HasCheckConstraint(
                 "chk_user_goals_goal_type",
-                "goal_type IN ('Strength', 'Hypertrophy', 'Endurance')");
+                "goal_type IN ('Strength', 'Hypertrophy', 'Endurance', 'FatLoss', 'OverallFitness')");
         });
 
         builder.HasKey(x => x.Id);

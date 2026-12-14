@@ -41,7 +41,7 @@ class GoalTypeOption {
   final String targetHint;
 }
 
-/// Three canonical manual goal types (Project Plan WBS-2.1 / FR-04).
+/// Canonical manual goal types (Project Plan WBS-2.1 / FR-04).
 /// Each type provides an editable template text the user can keep or customize.
 const goalTypeOptions = [
   GoalTypeOption(
@@ -67,6 +67,22 @@ const goalTypeOptions = [
     defaultTemplate: 'Stay fit and train consistently',
     description: 'Build conditioning, work capacity, and sustainable habits.',
     targetHint: 'e.g. Complete 4 sessions every week',
+  ),
+  GoalTypeOption(
+    apiType: 'FatLoss',
+    icon: Icons.local_fire_department_outlined,
+    title: 'Fat Loss',
+    defaultTemplate: 'Lose body fat',
+    description: 'Train regularly to support sustainable fat loss.',
+    targetHint: 'e.g. Lose 5 kg steadily over 12 weeks',
+  ),
+  GoalTypeOption(
+    apiType: 'OverallFitness',
+    icon: Icons.favorite_outline,
+    title: 'Overall Fitness',
+    defaultTemplate: 'Improve overall fitness',
+    description: 'Build strength, conditioning, and stamina together.',
+    targetHint: 'e.g. 3 strength + 2 cardio sessions every week',
   ),
 ];
 
@@ -140,7 +156,7 @@ double cmFromFeetAndInches(int feet, int inches) {
 }
 
 (int feet, int inches) feetAndInchesFromCm(int cm) {
-  final totalInches = (cm / 2.54).round().clamp(48, 95);
+  final totalInches = (cm / 2.54).round().clamp(48, 90);
   return (totalInches ~/ 12, totalInches % 12);
 }
 

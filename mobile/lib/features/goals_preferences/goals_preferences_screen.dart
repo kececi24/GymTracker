@@ -312,7 +312,7 @@ class _GoalsPreferencesScreenState
                         const SizedBox(height: 10),
                         if (_goals.isEmpty)
                           Text(
-                            'No manual goals yet. Add a Strength, Hypertrophy, or Endurance goal.',
+                            'No manual goals yet. Add a training goal to guide your plan.',
                             style: GymTypography.body(
                               color: colors.muted,
                               fontSize: 12.5,
@@ -356,7 +356,7 @@ class _GoalsPreferencesScreenState
                                       ),
                                       Text(
                                         [
-                                          goal.goalType.apiValue,
+                                          goal.goalType.displayLabel,
                                           if (goal.isPrimary) 'Primary',
                                           if (goal.targetMetric != null &&
                                               goal.targetMetric!.isNotEmpty)

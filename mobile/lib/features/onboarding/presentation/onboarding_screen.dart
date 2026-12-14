@@ -7,12 +7,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/gym_theme.dart';
 import '../../../core/theme/gym_typography.dart';
+import '../../../core/widgets/muscle_map.dart';
 import '../../auth/widgets/auth_widgets.dart';
 import '../../goals_preferences/goals_preferences_repository.dart';
 import '../../goals_preferences/privacy_access_scene.dart';
 import '../../profile/profile_repository.dart';
 import '../data/onboarding_draft_store.dart';
 import '../data/onboarding_options.dart';
+import 'widgets/gym_story_editor.dart';
+import 'widgets/gym_story_step.dart';
 import 'widgets/onboarding_widgets.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
@@ -98,6 +101,28 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
   GoalTypeOption get _selectedGoalOption =>
       goalTypeOptionFor(_goalType.isEmpty ? 'Strength' : _goalType);
 
+  String get _primaryGoalToSave => _selectedGoalOption.defaultTemplate;
+
+  String _goalDisplayTitle(String type) => switch (type) {
+    'Strength' => 'Get stronger',
+    'Hypertrophy' => 'Build muscle',
+    'Endurance' => 'Improve stamina',
+    'FatLoss' => 'Lose body fat',
+    'OverallFitness' => 'Improve overall fitness',
+    _ => goalTypeOptionFor(type).title,
+  };
+
+  String _goalDisplayDescription(String type) => switch (type) {
+    'Strength' => 'Lift more weight over time.',
+    'Hypertrophy' => 'Grow muscle with consistent training.',
+    'Endurance' => 'Build stamina to keep moving longer.',
+    'FatLoss' => 'Train regularly to support fat loss.',
+    'OverallFitness' => 'Build strength and stamina together.',
+    _ => goalTypeOptionFor(type).description,
+  };
+
+  IconData _goalDisplayIcon(String type) => goalTypeOptionFor(type).icon;
+
   double get _heightCmToSave => _heightUnit == 'cm'
       ? _heightCm.toDouble()
       : cmFromFeetAndInches(_heightFeet, _heightInches);
@@ -106,7 +131,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
       _weightUnit == 'kg' ? _bodyWeight.toDouble() : kgFromLb(_bodyWeight);
 
   int get _totalHeightInches =>
-      ((_heightFeet * 12) + _heightInches).clamp(48, 95);
+      ((_heightFeet * 12) + _heightInches).clamp(48, 90);
 
   bool get _canContinue => switch (_step) {
     OnboardingStep.goal => _goalType.isNotEmpty,
@@ -178,7 +203,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
       final matched = goalTypeOptions.where(
         (o) =>
             o.defaultTemplate.toLowerCase() == existingGoal.toLowerCase() ||
-            o.apiType.toLowerCase() == existingGoal.toLowerCase(),
+            o.apiType.toLowerCase() == existingGoal.toLowerCase() ||
+            o.title.toLowerCase() == existingGoal.toLowerCase(),
       );
       _goalType = matched.isNotEmpty ? matched.first.apiType : 'Strength';
     }
@@ -300,6 +326,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
       if (savedHeightInches != null) {
         _heightInches = savedHeightInches.clamp(0, 11);
       }
+      final clampedTotalInches = ((_heightFeet * 12) + _heightInches).clamp(
+        48,
+        90,
+      );
+      _heightFeet = clampedTotalInches ~/ 12;
+      _heightInches = clampedTotalInches % 12;
 
       final savedWeightUnit = draft['weightUnit'] as String?;
       if (savedWeightUnit == 'kg' || savedWeightUnit == 'lb') {
@@ -375,10 +407,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
       }
       _heightUnit = unit;
     });
+    unawaited(_persistDraft());
   }
 
   void _setImperialTotalInches(int totalInches) {
-    final clamped = totalInches.clamp(48, 95);
+    final clamped = totalInches.clamp(48, 90);
     setState(() {
       _heightFeet = clamped ~/ 12;
       _heightInches = clamped % 12;
@@ -397,12 +430,21 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
           : kgFromLb(_bodyWeight).round().clamp(35, 250);
       _weightUnit = unit;
     });
+    unawaited(_persistDraft());
   }
 
   void _appendStoryChip(String sentence) {
     final current = _gymStoryController.text.trim();
-    if (current.contains(sentence)) return;
-    final next = current.isEmpty ? sentence : '$current $sentence';
+    final index = current.indexOf(sentence);
+    final added = index < 0;
+    final String next;
+    if (added) {
+      next = current.isEmpty ? sentence : '$current $sentence';
+    } else {
+      final before = current.substring(0, index).trimRight();
+      final after = current.substring(index + sentence.length).trimLeft();
+      next = [before, after].where((part) => part.isNotEmpty).join(' ');
+    }
     if (next.length > 1500) return;
     setState(() {
       _gymStoryController.text = next;
@@ -410,6 +452,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
         offset: next.length,
       );
     });
+    unawaited(_persistDraft());
+    if (added) unawaited(_openGymStoryEditor());
+  }
+
+  Future<void> _openGymStoryEditor() async {
+    final story = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => GymStoryEditor(initialText: _gymStoryController.text),
+      ),
+    );
+    if (!mounted || story == null) return;
+    setState(() => _gymStoryController.text = story);
     unawaited(_persistDraft());
   }
 
@@ -507,7 +561,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
       'weightKg': _weightKgToSave,
       if (_experienceLevel.isNotEmpty)
         'experienceLevel': experienceLevelForId(_experienceLevel),
-      'primaryGoal': goalOption.defaultTemplate,
+      'primaryGoal': _primaryGoalToSave,
       'primaryGoalType': goalOption.apiType,
       'preferredTrainingStyles': trainingStylesBackendValue(
         _exercisePreferences,
@@ -814,6 +868,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                   ? 'FINISH SETUP'
                   : _isEditing && _stepIndex == _editComplete
                   ? 'SAVE CHANGES'
+                  : _step == OnboardingStep.goal && _goalType.isNotEmpty
+                  ? 'CONTINUE WITH ${_goalDisplayTitle(_goalType).toUpperCase()}'
                   : 'CONTINUE',
               isLoading: _saving,
               onPressed: _canContinue ? _next : null,
@@ -848,6 +904,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
 
   Widget _goalStep(BuildContext context, double s) {
     final colors = context.gym;
+    final choices = [
+      goalTypeOptionFor('Hypertrophy'),
+      goalTypeOptionFor('FatLoss'),
+      goalTypeOptionFor('Strength'),
+      goalTypeOptionFor('OverallFitness'),
+      goalTypeOptionFor('Endurance'),
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -855,11 +918,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
         StepTitle(
           eyebrow: 'Welcome, $_firstName',
           title: 'Choose your main goal',
-          subtitle: 'Pick the training track that fits you best right now. You can customize or add goals anytime in Profile.',
+          subtitle: 'Choose what matters most right now. You can change it later in Profile.',
+          eyebrowFontSize: 14,
           scale: s,
         ),
         SizedBox(height: 18 * s),
-        ...goalTypeOptions.map((option) {
+        ...choices.map((option) {
           final selected = _goalType == option.apiType;
           return Padding(
             padding: EdgeInsets.only(bottom: 10 * s),
@@ -896,7 +960,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          option.title,
+                          _goalDisplayTitle(option.apiType),
                           style: GymTypography.body(
                             color: colors.text,
                             fontSize: 15 * s,
@@ -905,16 +969,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                         ),
                         SizedBox(height: 2 * s),
                         Text(
-                          option.defaultTemplate,
-                          style: GymTypography.body(
-                            color: selected ? colors.accent : colors.text,
-                            fontSize: 12 * s,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        SizedBox(height: 2 * s),
-                        Text(
-                          option.description,
+                          _goalDisplayDescription(option.apiType),
                           style: GymTypography.body(
                             color: colors.muted,
                             fontSize: 11.5 * s,
@@ -946,8 +1001,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
       children: [
         StepTitle(
           eyebrow: 'Body basics',
-          title: 'Sex & body size',
-          subtitle: 'Personalizes your Home muscle map and progress baseline. You can update all of these anytime in Profile.',
+          title: 'Your body details',
+          subtitle: 'These details help us personalize the app and track your progress. You can change them anytime in Profile.',
           scale: s,
         ),
         SizedBox(height: 16 * s),
@@ -962,29 +1017,60 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                   builder: (context) {
                     final option = sexOptions[i];
                     final selected = _sex == option.id;
-                    return SelectablePanel(
-                      key: ValueKey('onboarding-sex-${option.id}'),
+                    return Semantics(
+                      button: true,
                       selected: selected,
-                      scale: s,
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 12 * s,
-                        vertical: 14 * s,
-                      ),
-                      onTap: () {
-                        setState(() => _sex = option.id);
-                        unawaited(_persistDraft());
-                      },
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            option.icon,
-                            color: selected ? colors.accent : colors.text,
-                            size: 22 * s,
-                          ),
-                          SizedBox(width: 8 * s),
-                          Flexible(
-                            child: Text(
+                      label: '${option.title} body map',
+                      child: SelectablePanel(
+                        key: ValueKey('onboarding-sex-${option.id}'),
+                        selected: selected,
+                        scale: s,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 12 * s,
+                          vertical: 12 * s,
+                        ),
+                        onTap: () {
+                          setState(() => _sex = option.id);
+                          unawaited(_persistDraft());
+                        },
+                        child: Column(
+                          children: [
+                            SizedBox(
+                              height: 92 * s,
+                              child: Stack(
+                                children: [
+                                  Center(
+                                    child: SizedBox(
+                                      height: 92 * s,
+                                      child: MuscleMap(
+                                        setsBySlug: const {},
+                                        gender: option.id == 'female'
+                                            ? BodyGender.female
+                                            : BodyGender.male,
+                                        tightBounds: true,
+                                        zeroColor: selected
+                                            ? colors.accent
+                                            : colors.text.withValues(
+                                                alpha: .55,
+                                              ),
+                                      ),
+                                    ),
+                                  ),
+                                  if (selected)
+                                    Positioned(
+                                      top: 0,
+                                      right: 0,
+                                      child: Icon(
+                                        Icons.check_circle,
+                                        color: colors.accent,
+                                        size: 20 * s,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            SizedBox(height: 8 * s),
+                            Text(
                               option.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -994,8 +1080,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     );
                   },
@@ -1020,12 +1106,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                   ? StepperValue(
                       value: '$_heightCm',
                       unit: 'cm',
-                      onMinus: () => setState(
-                        () => _heightCm = (_heightCm - 1).clamp(120, 230),
-                      ),
-                      onPlus: () => setState(
-                        () => _heightCm = (_heightCm + 1).clamp(120, 230),
-                      ),
+                      onMinus: () {
+                        setState(
+                          () => _heightCm = (_heightCm - 1).clamp(120, 230),
+                        );
+                        unawaited(_persistDraft());
+                      },
+                      onPlus: () {
+                        setState(
+                          () => _heightCm = (_heightCm + 1).clamp(120, 230),
+                        );
+                        unawaited(_persistDraft());
+                      },
                       scale: s,
                     )
                   : Row(
@@ -1034,12 +1126,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                           child: _ImperialStepperBox(
                             value: _heightFeet,
                             unit: 'ft',
-                            onMinus: () => _setImperialTotalInches(
-                              _totalHeightInches - 12,
-                            ),
-                            onPlus: () => _setImperialTotalInches(
-                              _totalHeightInches + 12,
-                            ),
+                            onMinus: () {
+                              _setImperialTotalInches(_totalHeightInches - 12);
+                              unawaited(_persistDraft());
+                            },
+                            onPlus: () {
+                              _setImperialTotalInches(_totalHeightInches + 12);
+                              unawaited(_persistDraft());
+                            },
                             scale: s,
                           ),
                         ),
@@ -1048,10 +1142,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                           child: _ImperialStepperBox(
                             value: _heightInches,
                             unit: 'in',
-                            onMinus: () =>
-                                _setImperialTotalInches(_totalHeightInches - 1),
-                            onPlus: () =>
-                                _setImperialTotalInches(_totalHeightInches + 1),
+                            onMinus: () {
+                              _setImperialTotalInches(_totalHeightInches - 1);
+                              unawaited(_persistDraft());
+                            },
+                            onPlus: () {
+                              _setImperialTotalInches(_totalHeightInches + 1);
+                              unawaited(_persistDraft());
+                            },
                             scale: s,
                           ),
                         ),
@@ -1062,9 +1160,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                 key: const ValueKey('onboarding-height-slider'),
                 value: _heightUnit == 'cm'
                     ? _heightCm.toDouble().clamp(120, 230)
-                    : _totalHeightInches.toDouble().clamp(48, 95),
+                    : _totalHeightInches.toDouble().clamp(48, 90),
                 min: _heightUnit == 'cm' ? 120 : 48,
-                max: _heightUnit == 'cm' ? 230 : 95,
+                max: _heightUnit == 'cm' ? 230 : 90,
                 activeColor: colors.accent,
                 inactiveColor: colors.hairline,
                 onChanged: (value) {
@@ -1074,6 +1172,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                     _setImperialTotalInches(value.round());
                   }
                 },
+                onChangeEnd: (_) => unawaited(_persistDraft()),
               ),
             ],
           ),
@@ -1090,31 +1189,30 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
           ),
           child: Column(
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    '$_bodyWeight',
-                    style: GymTypography.display(
-                      color: colors.accent,
-                      fontSize: 44 * s,
-                      fontWeight: FontWeight.w700,
+              StepperValue(
+                value: '$_bodyWeight',
+                unit: _weightUnit,
+                onMinus: () {
+                  setState(
+                    () => _bodyWeight = (_bodyWeight - 1).clamp(
+                      _weightMin,
+                      _weightMax,
                     ),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.only(bottom: 7 * s, left: 6 * s),
-                    child: Text(
-                      _weightUnit,
-                      style: GymTypography.body(
-                        color: colors.muted,
-                        fontSize: 15 * s,
-                        fontWeight: FontWeight.w700,
-                      ),
+                  );
+                  unawaited(_persistDraft());
+                },
+                onPlus: () {
+                  setState(
+                    () => _bodyWeight = (_bodyWeight + 1).clamp(
+                      _weightMin,
+                      _weightMax,
                     ),
-                  ),
-                ],
+                  );
+                  unawaited(_persistDraft());
+                },
+                scale: s,
               ),
+              SizedBox(height: 4 * s),
               Slider(
                 key: const ValueKey('onboarding-weight-slider'),
                 value: _bodyWeight.toDouble().clamp(
@@ -1127,6 +1225,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                 inactiveColor: colors.hairline,
                 onChanged: (value) =>
                     setState(() => _bodyWeight = value.round()),
+                onChangeEnd: (_) => unawaited(_persistDraft()),
               ),
             ],
           ),
@@ -1165,102 +1264,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     );
   }
 
-  Widget _gymStoryStep(BuildContext context, double s) {
-    final colors = context.gym;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        StepTitle(
-          eyebrow: 'Optional · AI Coach',
-          title: 'Tell your coach',
-          subtitle: 'Write whatever you want about your training background, schedule, injuries, or questions — we use it privately to make more personalized suggestions.',
-          scale: s,
-        ),
-        SizedBox(height: 16 * s),
-        Container(
-          padding: EdgeInsets.all(13 * s),
-          decoration: BoxDecoration(
-            color: colors.accent.withValues(alpha: .08),
-            borderRadius: BorderRadius.circular(16 * s),
-            border: Border.all(color: colors.accent.withValues(alpha: .22)),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 34 * s,
-                height: 34 * s,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: colors.accent.withValues(alpha: .16),
-                ),
-                child: Icon(
-                  Icons.auto_awesome_outlined,
-                  color: colors.accent,
-                  size: 18 * s,
-                ),
-              ),
-              SizedBox(width: 10 * s),
-              Expanded(
-                child: Text(
-                  'Hey $_firstName! What should I know about your training so far? Tap a quick prompt below or type in your own words.',
-                  style: GymTypography.body(
-                    color: colors.text,
-                    fontSize: 12.5 * s,
-                    height: 1.4,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        SizedBox(height: 12 * s),
-        Text('QUICK PROMPTS', style: onboardingLabelStyle(context, s)),
-        SizedBox(height: 8 * s),
-        Wrap(
-          spacing: 8 * s,
-          runSpacing: 8 * s,
-          children: [
-            for (var i = 0; i < gymStoryPromptChips.length; i++)
-              ActionChip(
-                key: ValueKey('onboarding-story-chip-$i'),
-                avatar: Icon(
-                  Icons.add_rounded,
-                  size: 15 * s,
-                  color: colors.accent,
-                ),
-                label: Text(
-                  gymStoryPromptChips[i].$1,
-                  style: GymTypography.body(
-                    color: colors.text,
-                    fontSize: 11.5 * s,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                backgroundColor: colors.fill,
-                side: BorderSide(color: colors.hairline),
-                onPressed: () => _appendStoryChip(gymStoryPromptChips[i].$2),
-              ),
-          ],
-        ),
-        SizedBox(height: 14 * s),
-        TextField(
-          key: const ValueKey('onboarding-gym-story'),
-          controller: _gymStoryController,
-          maxLength: 1500,
-          minLines: 4,
-          maxLines: 7,
-          onChanged: (_) => setState(() {}),
-          decoration: const InputDecoration(
-            labelText: 'Your gym story (optional)',
-            hintText: 'e.g. Trained 3x/week for a year, returning after a break, shoulder mobility focus, or ask anything...',
-            alignLabelWithHint: true,
-          ),
-        ),
-      ],
-    );
-  }
+  Widget _gymStoryStep(BuildContext context, double s) => GymStoryStep(
+    firstName: _firstName,
+    story: _gymStoryController.text,
+    scale: s,
+    onPromptSelected: _appendStoryChip,
+    onOpenEditor: _openGymStoryEditor,
+  );
 
   Widget _ageStep(BuildContext context, double s) {
     final colors = context.gym;
@@ -1519,7 +1529,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
   Widget _summaryStep(BuildContext context, double s) {
     final colors = context.gym;
     final name = _displayName;
-    final goalOption = _selectedGoalOption;
     final initials = _initialsFor(name);
     final gymStory = _gymStoryController.text.trim();
     final levelLabel = _experienceLevel.isEmpty
@@ -1573,7 +1582,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                       ),
                     ),
                     Text(
-                      '${goalOption.title} · $levelLabel · ${sexLabelForId(_sex)}',
+                      '${_goalDisplayTitle(_goalType)} · $levelLabel · ${sexLabelForId(_sex)}',
                       style: GymTypography.body(
                         color: colors.muted,
                         fontSize: 11.5 * s,
@@ -1667,7 +1676,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                     borderRadius: BorderRadius.circular(13 * s),
                   ),
                   child: Icon(
-                    goalOption.icon,
+                    _goalDisplayIcon(_goalType),
                     color: colors.accent,
                     size: 22 * s,
                   ),
@@ -1678,14 +1687,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'MAIN GOAL · ${goalOption.title.toUpperCase()}',
+                        'MAIN GOAL · ${_goalDisplayTitle(_goalType).toUpperCase()}',
                         style: onboardingLabelStyle(
                           context,
                           s,
                         ).copyWith(fontSize: 9.5 * s),
                       ),
                       Text(
-                        goalOption.defaultTemplate,
+                        _primaryGoalToSave,
                         style: GymTypography.body(
                           color: colors.text,
                           fontSize: 15 * s,
@@ -1966,25 +1975,28 @@ class _ImperialStepperBox extends StatelessWidget {
             icon: Icon(Icons.remove, color: colors.accent, size: 18 * scale),
           ),
           Expanded(
-            child: Text.rich(
-              TextSpan(
-                text: '$value',
-                children: [
-                  TextSpan(
-                    text: ' $unit',
-                    style: GymTypography.body(
-                      color: colors.muted,
-                      fontSize: 12 * scale,
-                      fontWeight: FontWeight.w700,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text.rich(
+                TextSpan(
+                  text: '$value',
+                  children: [
+                    TextSpan(
+                      text: ' $unit',
+                      style: GymTypography.body(
+                        color: colors.muted,
+                        fontSize: 12 * scale,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              textAlign: TextAlign.center,
-              style: GymTypography.display(
-                color: colors.accent,
-                fontSize: 24 * scale,
-                fontWeight: FontWeight.w700,
+                  ],
+                ),
+                textAlign: TextAlign.center,
+                style: GymTypography.display(
+                  color: colors.accent,
+                  fontSize: 24 * scale,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),

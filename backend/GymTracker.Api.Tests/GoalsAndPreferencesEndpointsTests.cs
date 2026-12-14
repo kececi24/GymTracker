@@ -190,6 +190,21 @@ public sealed class GoalsAndPreferencesEndpointsTests(PostgresApiFactory factory
         Assert.Equal("Get stronger on main lifts", primaryGoal.Title);
         Assert.Equal("Squat 140 kg", primaryGoal.TargetMetric);
 
+        // New canonical goal types (FatLoss & OverallFitness) persist through manual goals CRUD.
+        using var fatLossResp = await client.PostAsJsonAsync(
+            $"/api/users/{uid}/goals",
+            new UpsertGoalRequest("FatLoss", "Lose body fat", "Lose 5 kg", null, false, true));
+        Assert.Equal(HttpStatusCode.Created, fatLossResp.StatusCode);
+        var fatLossGoal = await fatLossResp.Content.ReadFromJsonAsync<UserGoalResponse>();
+        Assert.Equal("FatLoss", fatLossGoal?.GoalType);
+
+        using var overallResp = await client.PostAsJsonAsync(
+            $"/api/users/{uid}/goals",
+            new UpsertGoalRequest("overallfitness", "Improve overall fitness", null, null, false, true));
+        Assert.Equal(HttpStatusCode.Created, overallResp.StatusCode);
+        var overallGoal = await overallResp.Content.ReadFromJsonAsync<UserGoalResponse>();
+        Assert.Equal("OverallFitness", overallGoal?.GoalType);
+
         // UC-02 A2: Update ONLY privacy preferences -> demographics, equipment, reminders stay intact.
         using var privacyUpdate = await client.PutAsJsonAsync(
             $"/api/users/{uid}/preferences",

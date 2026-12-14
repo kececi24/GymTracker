@@ -743,7 +743,7 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
                     GymActionCard(
                       actionKey: const ValueKey('profile-manage-goals-prefs'),
                       title: 'GOALS & PREFERENCES',
-                      subtitle: 'Manage 3-type goals, equipment & reminders',
+                      subtitle: 'Manage goals, equipment & reminders',
                       icon: Icons.tune_outlined,
                       onTap: _profile == null ? null : _openGoalsAndPreferences,
                     ),

@@ -81,7 +81,7 @@ Profile updates replace the core profile fields (`displayName`, `age`, `heightCm
 
 ### Manual goals (`user_goals`)
 
-Each manual goal has `goalType` (`Strength`, `Hypertrophy`, or `Endurance`), editable `title` (1–64 characters), optional `targetMetric` (at most 120 characters), optional `targetDate` (`YYYY-MM-DD`), `isPrimary`, and `isActive`. PostgreSQL enforces at most one primary goal per owner (`IX_user_goals_owner_primary`), and primary goal changes transactionally mirror `title` into `user_accounts.primary_goal` for AI planning compatibility.
+Each manual goal has `goalType` (`Strength`, `Hypertrophy`, `Endurance`, `FatLoss`, or `OverallFitness`), editable `title` (1–64 characters), optional `targetMetric` (at most 120 characters), optional `targetDate` (`YYYY-MM-DD`), `isPrimary`, and `isActive`. PostgreSQL enforces at most one primary goal per owner (`IX_user_goals_owner_primary`), and primary goal changes transactionally mirror `title` into `user_accounts.primary_goal` for AI planning compatibility.
 
 Invalid profile/onboarding fields return `400`. A path UID different from the authenticated UID returns `403`, even if no account exists for that path UID.
 

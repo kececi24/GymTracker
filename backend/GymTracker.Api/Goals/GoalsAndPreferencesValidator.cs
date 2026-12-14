@@ -16,7 +16,9 @@ public static class GoalsAndPreferencesValidator
     [
         "Strength",
         "Hypertrophy",
-        "Endurance"
+        "Endurance",
+        "FatLoss",
+        "OverallFitness"
     ];
 
     public static readonly IReadOnlyList<string> CanonicalExperienceLevels =
@@ -95,7 +97,7 @@ public static class GoalsAndPreferencesValidator
         var normalizedType = NormalizeGoalType(goalType);
         if (normalizedType is null)
         {
-            return ("Goal type must be Strength, Hypertrophy, or Endurance.", null, null, null);
+            return ("Goal type must be Strength, Hypertrophy, Endurance, FatLoss, or OverallFitness.", null, null, null);
         }
 
         if (string.IsNullOrWhiteSpace(title))

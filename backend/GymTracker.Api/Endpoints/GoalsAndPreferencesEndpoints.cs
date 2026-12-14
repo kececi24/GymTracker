@@ -28,7 +28,7 @@ public static class GoalsAndPreferencesEndpoints
 
         group.MapPost("/goals", CreateGoalAsync)
             .WithName("CreateUserGoal")
-            .WithSummary("Create a structured manual fitness goal (Strength, Hypertrophy, or Endurance)");
+            .WithSummary("Create a structured manual fitness goal (Strength, Hypertrophy, Endurance, FatLoss, or OverallFitness)");
 
         group.MapPut("/goals/{goalId:guid}", UpdateGoalAsync)
             .WithName("UpdateUserGoal")

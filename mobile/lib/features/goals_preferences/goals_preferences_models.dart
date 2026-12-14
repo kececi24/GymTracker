@@ -1,17 +1,22 @@
 import 'package:flutter/foundation.dart';
 
 enum GoalType {
-  strength('Strength'),
-  hypertrophy('Hypertrophy'),
-  endurance('Endurance');
+  strength('Strength', 'Strength'),
+  hypertrophy('Hypertrophy', 'Hypertrophy'),
+  endurance('Endurance', 'Endurance'),
+  fatLoss('FatLoss', 'Fat Loss'),
+  overallFitness('OverallFitness', 'Overall Fitness');
 
-  const GoalType(this.apiValue);
+  const GoalType(this.apiValue, this.displayLabel);
   final String apiValue;
+  final String displayLabel;
 
   static GoalType fromApi(String? value) =>
       switch (value?.trim().toLowerCase()) {
         'hypertrophy' => GoalType.hypertrophy,
         'endurance' => GoalType.endurance,
+        'fatloss' => GoalType.fatLoss,
+        'overallfitness' => GoalType.overallFitness,
         _ => GoalType.strength,
       };
 }
