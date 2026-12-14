@@ -1,6 +1,14 @@
+using System.Globalization;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
+using GymTracker.Api.Auth;
+using GymTracker.Api.Data;
 using GymTracker.Api.Endpoints;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace GymTracker.Api.Tests;
@@ -8,7 +16,58 @@ namespace GymTracker.Api.Tests;
 [Collection(PostgresApiCollection.Name)]
 public sealed class ProgramEndpointsTests(PostgresApiFactory factory)
 {
+    private static readonly JsonSerializerOptions WebJsonOptions = new(JsonSerializerDefaults.Web);
+
+    public static IEnumerable<object[]> BlankMuscleGroupFilters =>
+    [
+        [""],
+        ["   "],
+        [new string(' ', 70)]
+    ];
+
+    public static IEnumerable<object[]> NonMatchingOrInvalidMuscleGroupFilters =>
+    [
+        ["Leg"],
+        ["%"],
+        ["____"],
+        ["Calves"],
+        ["Legs' OR '1'='1"],
+        ["Legs\0"],
+        ["\0"],
+        [" \0 "],
+        [new string('a', 64)],
+        [new string('a', 65)],
+        [$"  {new string('a', 65)}  "],
+        [new string('\u0130', 64)]
+    ];
+
+    public static IEnumerable<object[]> InvalidExerciseIds =>
+    [
+        ["non-existent-exercise"],
+        ["BARBELL-BACK-SQUAT"],
+        ["   "],
+        [new string('a', 64)],
+        [new string('a', 65)],
+        [$"  {new string('a', 65)}  "],
+        ["barbell/back-squat"]
+    ];
+
+    public static IEnumerable<object[]> InvalidTemplateIds =>
+    [
+        ["non-existent-template"],
+        ["FULL-BODY-FOUNDATION"],
+        ["   "],
+        [new string('a', 64)],
+        [new string('a', 65)],
+        [$"  {new string('a', 65)}  "],
+        ["full-body/foundation"]
+    ];
+
     [Theory]
+    [InlineData("GET", "/api/exercises")]
+    [InlineData("GET", "/api/exercises/barbell-back-squat")]
+    [InlineData("GET", "/api/program-templates")]
+    [InlineData("GET", "/api/program-templates/full-body-foundation")]
     [InlineData("GET", "/api/programs")]
     [InlineData("POST", "/api/programs")]
     [InlineData("GET", "/api/programs/00000000-0000-0000-0000-000000000001")]
@@ -19,12 +78,616 @@ public sealed class ProgramEndpointsTests(PostgresApiFactory factory)
     public async Task ProgramEndpoints_RequireAuthentication(string method, string path)
     {
         using var client = factory.CreateClient();
-        using var request = new HttpRequestMessage(new HttpMethod(method), path)
+        using var request = new HttpRequestMessage(new HttpMethod(method), path);
+        if (method is "POST" or "PUT")
         {
-            Content = JsonContent.Create(new UpsertProgramRequest("Test", null, "full-body-foundation", null))
-        };
+            request.Content = JsonContent.Create(new UpsertProgramRequest("Test", null, "full-body-foundation", null));
+        }
+
         using var response = await client.SendAsync(request);
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+
+        var error = await response.Content.ReadFromJsonAsync<ApiErrorResponse>();
+        Assert.NotNull(error);
+        Assert.False(string.IsNullOrWhiteSpace(error.Error));
+    }
+
+    [Theory]
+    [InlineData("/api/exercises")]
+    [InlineData("/api/exercises/barbell-back-squat")]
+    [InlineData("/api/program-templates")]
+    [InlineData("/api/program-templates/full-body-foundation")]
+    public async Task CatalogueAndTemplateEndpoints_RejectExpiredAndWrongProjectTokens(string path)
+    {
+        var invalidTokens = new[]
+        {
+            PostgresApiFactory.CreateFirebaseJwt(
+                uid: "cat-expired-user",
+                email: "cat-expired@example.com",
+                expiresAtUtc: DateTimeOffset.UtcNow.AddMinutes(-5)),
+            PostgresApiFactory.CreateFirebaseJwt(
+                uid: "cat-wrong-project-user",
+                email: "cat-wrong-project@example.com",
+                projectId: "wrong-firebase-project"),
+            PostgresApiFactory.CreateFirebaseJwt(
+                uid: "cat-invalid-issuer-user",
+                email: "cat-invalid-issuer@example.com",
+                issuerOverride: "https://evil.example.com/gymtracker-pilot")
+        };
+
+        foreach (var jwt in invalidTokens)
+        {
+            using var client = factory.CreateClient();
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jwt);
+
+            using var response = await client.GetAsync(path);
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+
+            var error = await response.Content.ReadFromJsonAsync<ApiErrorResponse>();
+            Assert.NotNull(error);
+            Assert.False(string.IsNullOrWhiteSpace(error.Error));
+        }
+    }
+
+    [Fact]
+    public async Task ListExercises_ReturnsAllTwentySeededExercisesInDeterministicOrder()
+    {
+        using var client = factory.CreateAuthenticatedClient($"cat-list-all-{Guid.NewGuid():N}");
+
+        using var response = await client.GetAsync("/api/exercises");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var exercises = await response.Content.ReadFromJsonAsync<List<ExerciseDto>>();
+        Assert.NotNull(exercises);
+        Assert.Equal(20, exercises.Count);
+        Assert.All(exercises, ex =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(ex.Id));
+            Assert.False(string.IsNullOrWhiteSpace(ex.Name));
+            Assert.False(string.IsNullOrWhiteSpace(ex.PrimaryMuscleGroup));
+            Assert.False(string.IsNullOrWhiteSpace(ex.Category));
+            Assert.False(string.IsNullOrWhiteSpace(ex.DefaultEquipment));
+            Assert.False(string.IsNullOrWhiteSpace(ex.Description));
+        });
+
+        Assert.Equal(20, exercises.Select(e => e.Id).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(16, exercises.Count(e => e.Category == "Resistance"));
+        Assert.Equal(4, exercises.Count(e => e.Category == "Bodyweight"));
+
+        var expectedOrder = CatalogSeedData.Exercises
+            .OrderBy(e => e.PrimaryMuscleGroup, StringComparer.Ordinal)
+            .ThenBy(e => e.Name, StringComparer.Ordinal)
+            .ThenBy(e => e.Id, StringComparer.Ordinal)
+            .Select(e => e.Id)
+            .ToArray();
+
+        Assert.Equal(expectedOrder, exercises.Select(e => e.Id).ToArray());
+    }
+
+    [Theory]
+    [InlineData("Arms", 3, new[] { "dumbbell-bicep-curl", "parallel-bar-dip", "tricep-rope-pushdown" })]
+    [InlineData("Back", 4, new[] { "barbell-bent-over-row", "conventional-deadlift", "pull-up", "lat-pulldown" })]
+    [InlineData("Chest", 4, new[] { "barbell-bench-press", "cable-chest-fly", "incline-dumbbell-press", "push-up" })]
+    [InlineData("Core", 2, new[] { "cable-woodchopper", "hanging-leg-raise" })]
+    [InlineData("Legs", 4, new[] { "barbell-back-squat", "walking-lunge", "leg-press", "romanian-deadlift" })]
+    [InlineData("Shoulders", 3, new[] { "dumbbell-lateral-raise", "overhead-barbell-press", "face-pull" })]
+    public async Task ListExercises_FiltersAllSixMuscleGroupsWithExpectedCountsAndSortOrder(
+        string muscleGroup,
+        int expectedCount,
+        string[] expectedOrderedIds)
+    {
+        using var client = factory.CreateAuthenticatedClient($"cat-filter-group-{Guid.NewGuid():N}");
+
+        using var response = await client.GetAsync($"/api/exercises?muscleGroup={Uri.EscapeDataString(muscleGroup)}");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var exercises = await response.Content.ReadFromJsonAsync<List<ExerciseDto>>();
+        Assert.NotNull(exercises);
+        Assert.Equal(expectedCount, exercises.Count);
+        Assert.All(exercises, ex => Assert.Equal(muscleGroup, ex.PrimaryMuscleGroup));
+        Assert.Equal(expectedOrderedIds, exercises.Select(e => e.Id).ToArray());
+    }
+
+    [Theory]
+    [InlineData("legs", "Legs", 4)]
+    [InlineData("LEGS", "Legs", 4)]
+    [InlineData("  lEgS  ", "Legs", 4)]
+    [InlineData("\tShoulders\t", "Shoulders", 3)]
+    [InlineData("  cOrE  ", "Core", 2)]
+    public async Task ListExercises_MuscleGroupFilterIsCaseInsensitiveAndTrimmed(
+        string rawFilter,
+        string expectedMuscleGroup,
+        int expectedCount)
+    {
+        using var client = factory.CreateAuthenticatedClient($"cat-filter-case-{Guid.NewGuid():N}");
+
+        using var response = await client.GetAsync($"/api/exercises?muscleGroup={Uri.EscapeDataString(rawFilter)}");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var exercises = await response.Content.ReadFromJsonAsync<List<ExerciseDto>>();
+        Assert.NotNull(exercises);
+        Assert.Equal(expectedCount, exercises.Count);
+        Assert.All(exercises, ex => Assert.Equal(expectedMuscleGroup, ex.PrimaryMuscleGroup));
+    }
+
+    [Theory]
+    [MemberData(nameof(BlankMuscleGroupFilters))]
+    public async Task ListExercises_BlankOrWhitespaceMuscleGroupReturnsAllTwentyExercises(string blankFilter)
+    {
+        using var client = factory.CreateAuthenticatedClient($"cat-filter-blank-{Guid.NewGuid():N}");
+
+        using var response = await client.GetAsync($"/api/exercises?muscleGroup={Uri.EscapeDataString(blankFilter)}");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var exercises = await response.Content.ReadFromJsonAsync<List<ExerciseDto>>();
+        Assert.NotNull(exercises);
+        Assert.Equal(20, exercises.Count);
+    }
+
+    [Theory]
+    [MemberData(nameof(NonMatchingOrInvalidMuscleGroupFilters))]
+    public async Task ListExercises_RejectsPartialWildcardUnknownOverlongAndNullByteFiltersWithEmptyList(string filter)
+    {
+        using var client = factory.CreateAuthenticatedClient($"cat-filter-invalid-{Guid.NewGuid():N}");
+
+        using var response = await client.GetAsync($"/api/exercises?muscleGroup={Uri.EscapeDataString(filter)}");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var exercises = await response.Content.ReadFromJsonAsync<List<ExerciseDto>>();
+        Assert.NotNull(exercises);
+        Assert.Empty(exercises);
+    }
+
+    [Fact]
+    public async Task ListExercises_RawNullByteInQueryStringViaTestServer_ReturnsEmptyList()
+    {
+        var jwt = PostgresApiFactory.CreateFirebaseJwt(
+            uid: $"cat-filter-raw-nul-{Guid.NewGuid():N}",
+            email: "cat-filter-raw-nul@example.com");
+
+        var httpContext = await factory.Server.SendAsync(context =>
+        {
+            context.Request.Method = HttpMethods.Get;
+            context.Request.Path = new PathString("/api/exercises");
+            context.Request.QueryString = new QueryString("?muscleGroup=Legs\0");
+            context.Request.Headers.Authorization = $"Bearer {jwt}";
+        });
+
+        Assert.Equal(StatusCodes.Status200OK, httpContext.Response.StatusCode);
+        if (httpContext.Response.Body.CanSeek)
+        {
+            httpContext.Response.Body.Position = 0;
+        }
+
+        var exercises = await JsonSerializer.DeserializeAsync<List<ExerciseDto>>(httpContext.Response.Body, WebJsonOptions);
+        Assert.NotNull(exercises);
+        Assert.Empty(exercises);
+    }
+
+    [Fact]
+    public async Task ListExercises_UnderTurkishLocale_HandlesMuscleGroupFilter()
+    {
+        // Enable ExecutionContext propagation so tr-TR flows into the TestServer request pipeline.
+        // Note: none of the 6 seeded muscle groups contain 'I'; NormalizeMuscleGroupFilter_IsCultureInvariantUnderTurkishLocale
+        // directly enforces dotted/dotless-I invariance under tr-TR.
+        var originalCulture = CultureInfo.CurrentCulture;
+        var originalUiCulture = CultureInfo.CurrentUICulture;
+        var originalPreserveExecutionContext = factory.Server.PreserveExecutionContext;
+        var turkishCulture = CultureInfo.GetCultureInfo("tr-TR");
+
+        try
+        {
+            factory.Server.PreserveExecutionContext = true;
+            CultureInfo.CurrentCulture = turkishCulture;
+            CultureInfo.CurrentUICulture = turkishCulture;
+
+            using var client = factory.CreateAuthenticatedClient($"cat-filter-tr-{Guid.NewGuid():N}");
+
+            using var shouldersResponse = await client.GetAsync("/api/exercises?muscleGroup=SHOULDERS");
+            Assert.Equal(HttpStatusCode.OK, shouldersResponse.StatusCode);
+            var shoulders = await shouldersResponse.Content.ReadFromJsonAsync<List<ExerciseDto>>();
+            Assert.NotNull(shoulders);
+            Assert.Equal(3, shoulders.Count);
+            Assert.All(shoulders, ex => Assert.Equal("Shoulders", ex.PrimaryMuscleGroup));
+
+            using var legsResponse = await client.GetAsync($"/api/exercises?muscleGroup={Uri.EscapeDataString("  Legs  ")}");
+            Assert.Equal(HttpStatusCode.OK, legsResponse.StatusCode);
+            var legs = await legsResponse.Content.ReadFromJsonAsync<List<ExerciseDto>>();
+            Assert.NotNull(legs);
+            Assert.Equal(4, legs.Count);
+            Assert.All(legs, ex => Assert.Equal("Legs", ex.PrimaryMuscleGroup));
+
+            using var unknownResponse = await client.GetAsync("/api/exercises?muscleGroup=HIGH-INTENSITY");
+            Assert.Equal(HttpStatusCode.OK, unknownResponse.StatusCode);
+            var unknown = await unknownResponse.Content.ReadFromJsonAsync<List<ExerciseDto>>();
+            Assert.NotNull(unknown);
+            Assert.Empty(unknown);
+        }
+        finally
+        {
+            factory.Server.PreserveExecutionContext = originalPreserveExecutionContext;
+            CultureInfo.CurrentCulture = originalCulture;
+            CultureInfo.CurrentUICulture = originalUiCulture;
+        }
+    }
+
+    [Fact]
+    public void NormalizeMuscleGroupFilter_IsCultureInvariantUnderTurkishLocale()
+    {
+        var originalCulture = CultureInfo.CurrentCulture;
+        var originalUiCulture = CultureInfo.CurrentUICulture;
+        var turkishCulture = CultureInfo.GetCultureInfo("tr-TR");
+
+        try
+        {
+            CultureInfo.CurrentCulture = turkishCulture;
+            CultureInfo.CurrentUICulture = turkishCulture;
+
+            Assert.Null(ProgramEndpoints.NormalizeMuscleGroupFilter(null));
+            Assert.Null(ProgramEndpoints.NormalizeMuscleGroupFilter(string.Empty));
+            Assert.Null(ProgramEndpoints.NormalizeMuscleGroupFilter("   "));
+            Assert.Null(ProgramEndpoints.NormalizeMuscleGroupFilter("\t\r\n"));
+            Assert.Equal("legs", ProgramEndpoints.NormalizeMuscleGroupFilter("  Legs  "));
+            Assert.Equal("isometric-core", ProgramEndpoints.NormalizeMuscleGroupFilter("  ISOMETRIC-CORE  "));
+            Assert.Equal("high-intensity", ProgramEndpoints.NormalizeMuscleGroupFilter("  HIGH-INTENSITY  "));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = originalCulture;
+            CultureInfo.CurrentUICulture = originalUiCulture;
+        }
+    }
+
+    [Fact]
+    public async Task FilterExercisesByNormalizedMuscleGroup_UsesPosixCCollationInGeneratedSql()
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<GymTrackerDbContext>();
+
+        var sql = ProgramEndpoints
+            .FilterExercisesByNormalizedMuscleGroup(db.Exercises.AsNoTracking(), "isometric-core")
+            .ToQueryString();
+
+        Assert.Contains("COLLATE \"C\"", sql, StringComparison.Ordinal);
+        Assert.Contains("lower(", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("LIKE", sql, StringComparison.OrdinalIgnoreCase);
+
+        var matchesAsciiI = await db.Database
+            .SqlQueryRaw<bool>("SELECT lower('ISOMETRIC-CORE' COLLATE \"C\") = 'isometric-core' AS \"Value\"")
+            .SingleAsync();
+        Assert.True(matchesAsciiI);
+    }
+
+    [Theory]
+    [InlineData("barbell-back-squat", "barbell-back-squat")]
+    [InlineData(" barbell-back-squat ", "barbell-back-squat")]
+    [InlineData("hanging-leg-raise", "hanging-leg-raise")]
+    public async Task GetExerciseById_ReturnsExactSeededExerciseAndTrimsWhitespace(string routeId, string expectedId)
+    {
+        using var client = factory.CreateAuthenticatedClient($"cat-ex-detail-{Guid.NewGuid():N}");
+
+        using var response = await client.GetAsync($"/api/exercises/{Uri.EscapeDataString(routeId)}");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var actual = await response.Content.ReadFromJsonAsync<ExerciseDto>();
+        Assert.NotNull(actual);
+
+        var expected = CatalogSeedData.Exercises.Single(e => e.Id == expectedId);
+        Assert.Equal(expected.Id, actual.Id);
+        Assert.Equal(expected.Name, actual.Name);
+        Assert.Equal(expected.PrimaryMuscleGroup, actual.PrimaryMuscleGroup);
+        Assert.Equal(expected.Category, actual.Category);
+        Assert.Equal(expected.DefaultEquipment, actual.DefaultEquipment);
+        Assert.Equal(expected.Description, actual.Description);
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidExerciseIds))]
+    public async Task GetExerciseById_ReturnsNotFoundForMissingWrongCaseBlankEncodedSlashOrOverlongIds(string routeId)
+    {
+        using var client = factory.CreateAuthenticatedClient($"cat-ex-404-{Guid.NewGuid():N}");
+
+        using var response = await client.GetAsync($"/api/exercises/{Uri.EscapeDataString(routeId)}");
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+
+        var error = await response.Content.ReadFromJsonAsync<ApiErrorResponse>();
+        Assert.NotNull(error);
+        Assert.Equal("Exercise not found.", error.Error);
+    }
+
+    [Theory]
+    [InlineData("/api/exercises/barbell-back-squat\0")]
+    [InlineData("/api/exercises/\0")]
+    [InlineData("/api/exercises/ \0 ")]
+    public async Task GetExerciseById_RawNullBytePathViaTestServer_ReturnsNotFound(string path)
+    {
+        var jwt = PostgresApiFactory.CreateFirebaseJwt(
+            uid: $"cat-ex-raw-nul-{Guid.NewGuid():N}",
+            email: "cat-ex-raw-nul@example.com");
+
+        var httpContext = await factory.Server.SendAsync(context =>
+        {
+            context.Request.Method = HttpMethods.Get;
+            context.Request.Path = new PathString(path);
+            context.Request.Headers.Authorization = $"Bearer {jwt}";
+        });
+
+        Assert.Equal(StatusCodes.Status404NotFound, httpContext.Response.StatusCode);
+        if (httpContext.Response.Body.CanSeek)
+        {
+            httpContext.Response.Body.Position = 0;
+        }
+
+        var error = await JsonSerializer.DeserializeAsync<ApiErrorResponse>(httpContext.Response.Body, WebJsonOptions);
+        Assert.NotNull(error);
+        Assert.Equal("Exercise not found.", error.Error);
+    }
+
+    [Fact]
+    public async Task ListProgramTemplates_ReturnsThreeSeededTemplatesInIdOrderWithOrderedHydratedExercises()
+    {
+        using var client = factory.CreateAuthenticatedClient($"cat-tpl-list-{Guid.NewGuid():N}");
+
+        using var response = await client.GetAsync("/api/program-templates");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var templates = await response.Content.ReadFromJsonAsync<List<ProgramTemplateDto>>();
+        Assert.NotNull(templates);
+        Assert.Equal(
+            ["full-body-foundation", "push-pull-legs-hypertrophy", "upper-lower-strength"],
+            templates.Select(t => t.Id).ToArray());
+
+        foreach (var template in templates)
+        {
+            AssertTemplateMatchesSeed(template);
+        }
+
+        var fullBody = templates[0];
+        var hangingLegRaise = Assert.Single(fullBody.Exercises, e => e.ExerciseId == "hanging-leg-raise");
+        Assert.Equal("Bodyweight", hangingLegRaise.Category);
+        Assert.Null(hangingLegRaise.TargetLoadKg);
+    }
+
+    [Theory]
+    [InlineData("full-body-foundation", "full-body-foundation")]
+    [InlineData("push-pull-legs-hypertrophy", "push-pull-legs-hypertrophy")]
+    [InlineData("upper-lower-strength", "upper-lower-strength")]
+    [InlineData(" full-body-foundation ", "full-body-foundation")]
+    public async Task GetProgramTemplateById_ReturnsHydratedTemplateAndTrimsWhitespace(string routeId, string expectedId)
+    {
+        using var client = factory.CreateAuthenticatedClient($"cat-tpl-detail-{Guid.NewGuid():N}");
+
+        using var response = await client.GetAsync($"/api/program-templates/{Uri.EscapeDataString(routeId)}");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var template = await response.Content.ReadFromJsonAsync<ProgramTemplateDto>();
+        Assert.NotNull(template);
+        Assert.Equal(expectedId, template.Id);
+        AssertTemplateMatchesSeed(template);
+
+        if (expectedId == "full-body-foundation")
+        {
+            var hangingLegRaise = Assert.Single(template.Exercises, e => e.ExerciseId == "hanging-leg-raise");
+            Assert.Equal("Bodyweight", hangingLegRaise.Category);
+            Assert.Null(hangingLegRaise.TargetLoadKg);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidTemplateIds))]
+    public async Task GetProgramTemplateById_ReturnsNotFoundForMissingWrongCaseBlankEncodedSlashOrOverlongIds(string routeId)
+    {
+        using var client = factory.CreateAuthenticatedClient($"cat-tpl-404-{Guid.NewGuid():N}");
+
+        using var response = await client.GetAsync($"/api/program-templates/{Uri.EscapeDataString(routeId)}");
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+
+        var error = await response.Content.ReadFromJsonAsync<ApiErrorResponse>();
+        Assert.NotNull(error);
+        Assert.Equal("Program template not found.", error.Error);
+    }
+
+    [Theory]
+    [InlineData("/api/program-templates/full-body-foundation\0")]
+    [InlineData("/api/program-templates/\0")]
+    [InlineData("/api/program-templates/ \0 ")]
+    public async Task GetProgramTemplateById_RawNullBytePathViaTestServer_ReturnsNotFound(string path)
+    {
+        var jwt = PostgresApiFactory.CreateFirebaseJwt(
+            uid: $"cat-tpl-raw-nul-{Guid.NewGuid():N}",
+            email: "cat-tpl-raw-nul@example.com");
+
+        var httpContext = await factory.Server.SendAsync(context =>
+        {
+            context.Request.Method = HttpMethods.Get;
+            context.Request.Path = new PathString(path);
+            context.Request.Headers.Authorization = $"Bearer {jwt}";
+        });
+
+        Assert.Equal(StatusCodes.Status404NotFound, httpContext.Response.StatusCode);
+        if (httpContext.Response.Body.CanSeek)
+        {
+            httpContext.Response.Body.Position = 0;
+        }
+
+        var error = await JsonSerializer.DeserializeAsync<ApiErrorResponse>(httpContext.Response.Body, WebJsonOptions);
+        Assert.NotNull(error);
+        Assert.Equal("Program template not found.", error.Error);
+    }
+
+    [Fact]
+    public async Task CatalogueAndTemplates_AreSharedAndIdenticalAcrossAuthenticatedUsers()
+    {
+        using var userAClient = factory.CreateAuthenticatedClient($"cat-user-a-{Guid.NewGuid():N}");
+        using var userBClient = factory.CreateAuthenticatedClient($"cat-user-b-{Guid.NewGuid():N}");
+
+        var exercisesA = await userAClient.GetFromJsonAsync<List<ExerciseDto>>("/api/exercises");
+        var exercisesB = await userBClient.GetFromJsonAsync<List<ExerciseDto>>("/api/exercises");
+        Assert.NotNull(exercisesA);
+        Assert.NotNull(exercisesB);
+        Assert.Equal(exercisesA, exercisesB);
+
+        var exerciseA = await userAClient.GetFromJsonAsync<ExerciseDto>("/api/exercises/barbell-back-squat");
+        var exerciseB = await userBClient.GetFromJsonAsync<ExerciseDto>("/api/exercises/barbell-back-squat");
+        Assert.NotNull(exerciseA);
+        Assert.NotNull(exerciseB);
+        Assert.Equal(exerciseA, exerciseB);
+
+        var templatesA = await userAClient.GetFromJsonAsync<List<ProgramTemplateDto>>("/api/program-templates");
+        var templatesB = await userBClient.GetFromJsonAsync<List<ProgramTemplateDto>>("/api/program-templates");
+        Assert.NotNull(templatesA);
+        Assert.NotNull(templatesB);
+        Assert.Equal(templatesA.Count, templatesB.Count);
+        for (var i = 0; i < templatesA.Count; i++)
+        {
+            AssertTemplatesEqual(templatesA[i], templatesB[i]);
+        }
+
+        var templateA = await userAClient.GetFromJsonAsync<ProgramTemplateDto>("/api/program-templates/full-body-foundation");
+        var templateB = await userBClient.GetFromJsonAsync<ProgramTemplateDto>("/api/program-templates/full-body-foundation");
+        Assert.NotNull(templateA);
+        Assert.NotNull(templateB);
+        AssertTemplatesEqual(templateA, templateB);
+    }
+
+    [Fact]
+    public async Task OpenApiDocument_IncludesCatalogueAndTemplateContractsWithExpectedResponses()
+    {
+        using var client = factory.CreateClient();
+        using var response = await client.GetAsync("/openapi/v1.json");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var document = await response.Content.ReadFromJsonAsync<JsonDocument>();
+        Assert.NotNull(document);
+
+        var paths = document.RootElement.GetProperty("paths");
+
+        AssertOpenApiGetOperation(
+            paths,
+            path: "/api/exercises",
+            expectedOperationId: "ListExercises",
+            expectedParameterName: "muscleGroup",
+            expectedParameterIn: "query",
+            expectedStatusCodes: ["200", "401"]);
+
+        AssertOpenApiGetOperation(
+            paths,
+            path: "/api/exercises/{exerciseId}",
+            expectedOperationId: "GetExercise",
+            expectedParameterName: "exerciseId",
+            expectedParameterIn: "path",
+            expectedStatusCodes: ["200", "401", "404"]);
+
+        AssertOpenApiGetOperation(
+            paths,
+            path: "/api/program-templates",
+            expectedOperationId: "ListProgramTemplates",
+            expectedParameterName: null,
+            expectedParameterIn: null,
+            expectedStatusCodes: ["200", "401"]);
+
+        AssertOpenApiGetOperation(
+            paths,
+            path: "/api/program-templates/{templateId}",
+            expectedOperationId: "GetProgramTemplate",
+            expectedParameterName: "templateId",
+            expectedParameterIn: "path",
+            expectedStatusCodes: ["200", "401", "404"]);
+    }
+
+    private static void AssertTemplateMatchesSeed(ProgramTemplateDto actual)
+    {
+        var seedTemplate = CatalogSeedData.Templates.Single(t => t.Id == actual.Id);
+        Assert.Equal(seedTemplate.Name, actual.Name);
+        Assert.Equal(seedTemplate.Description, actual.Description);
+        Assert.Equal(seedTemplate.RecommendedExperienceLevel, actual.RecommendedExperienceLevel);
+
+        var expectedExercises = CatalogSeedData.TemplateExercises
+            .Where(te => te.TemplateId == actual.Id)
+            .OrderBy(te => te.DisplayOrder)
+            .ThenBy(te => te.ExerciseId, StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Equal([1, 2, 3, 4], actual.Exercises.Select(e => e.DisplayOrder).ToArray());
+        Assert.Equal(expectedExercises.Length, actual.Exercises.Count);
+
+        for (var i = 0; i < expectedExercises.Length; i++)
+        {
+            var expectedPrescribed = expectedExercises[i];
+            var seedExercise = CatalogSeedData.Exercises.Single(e => e.Id == expectedPrescribed.ExerciseId);
+            var actualExercise = actual.Exercises[i];
+
+            Assert.Equal(expectedPrescribed.ExerciseId, actualExercise.ExerciseId);
+            Assert.Equal(seedExercise.Name, actualExercise.ExerciseName);
+            Assert.Equal(seedExercise.PrimaryMuscleGroup, actualExercise.PrimaryMuscleGroup);
+            Assert.Equal(seedExercise.Category, actualExercise.Category);
+            Assert.Equal(expectedPrescribed.DisplayOrder, actualExercise.DisplayOrder);
+            Assert.Equal(expectedPrescribed.TargetSets, actualExercise.TargetSets);
+            Assert.Equal(expectedPrescribed.TargetReps, actualExercise.TargetReps);
+            Assert.Equal(expectedPrescribed.TargetLoadKg, actualExercise.TargetLoadKg);
+            Assert.Equal(expectedPrescribed.RestSeconds, actualExercise.RestSeconds);
+        }
+    }
+
+    private static void AssertTemplatesEqual(ProgramTemplateDto expected, ProgramTemplateDto actual)
+    {
+        Assert.Equal(expected.Id, actual.Id);
+        Assert.Equal(expected.Name, actual.Name);
+        Assert.Equal(expected.Description, actual.Description);
+        Assert.Equal(expected.RecommendedExperienceLevel, actual.RecommendedExperienceLevel);
+        Assert.Equal(expected.Exercises, actual.Exercises);
+    }
+
+    private static void AssertOpenApiGetOperation(
+        JsonElement paths,
+        string path,
+        string expectedOperationId,
+        string? expectedParameterName,
+        string? expectedParameterIn,
+        string[] expectedStatusCodes)
+    {
+        Assert.True(paths.TryGetProperty(path, out var pathItem), $"Missing OpenAPI path '{path}'.");
+        Assert.True(pathItem.TryGetProperty("get", out var getOperation), $"Missing GET operation on '{path}'.");
+        Assert.True(getOperation.TryGetProperty("operationId", out var operationId), $"Missing operationId on '{path}'.");
+        Assert.Equal(expectedOperationId, operationId.GetString());
+
+        if (expectedParameterName is not null)
+        {
+            Assert.True(getOperation.TryGetProperty("parameters", out var parameters), $"Missing parameters on '{path}'.");
+            var matchingParameter = parameters.EnumerateArray().FirstOrDefault(parameter =>
+                parameter.TryGetProperty("name", out var name)
+                && name.GetString() == expectedParameterName
+                && parameter.TryGetProperty("in", out var location)
+                && location.GetString() == expectedParameterIn);
+            Assert.True(
+                matchingParameter.ValueKind == JsonValueKind.Object,
+                $"Missing '{expectedParameterIn}' parameter '{expectedParameterName}' on '{path}'.");
+
+            var isRequired = matchingParameter.TryGetProperty("required", out var requiredProp) && requiredProp.GetBoolean();
+            if (expectedParameterIn == "path")
+            {
+                Assert.True(isRequired, $"Path parameter '{expectedParameterName}' on '{path}' must be required.");
+            }
+            else
+            {
+                Assert.False(isRequired, $"Query parameter '{expectedParameterName}' on '{path}' must be optional.");
+            }
+        }
+        else if (getOperation.TryGetProperty("parameters", out var unexpectedParameters))
+        {
+            Assert.Equal(0, unexpectedParameters.GetArrayLength());
+        }
+
+        Assert.True(getOperation.TryGetProperty("responses", out var responses), $"Missing responses on '{path}'.");
+        foreach (var statusCode in expectedStatusCodes)
+        {
+            Assert.True(responses.TryGetProperty(statusCode, out var response), $"Missing '{statusCode}' response on '{path}'.");
+            Assert.True(
+                response.TryGetProperty("content", out var content)
+                && content.TryGetProperty("application/json", out var jsonMediaType)
+                && jsonMediaType.TryGetProperty("schema", out _),
+                $"Missing application/json schema on '{statusCode}' response for '{path}'.");
+        }
     }
 
     [Theory]
