@@ -16,6 +16,8 @@ class AuthUser {
     this.displayName,
     this.isNewUser = false,
     this.emailVerified = true,
+    this.hasPasswordProvider = true,
+    this.hasGoogleProvider = false,
   });
 
   final String uid;
@@ -23,6 +25,8 @@ class AuthUser {
   final String? displayName;
   final bool isNewUser;
   final bool emailVerified;
+  final bool hasPasswordProvider;
+  final bool hasGoogleProvider;
 }
 
 /// A user-facing authentication error.
@@ -63,6 +67,10 @@ abstract interface class AuthRepository {
   Future<AuthUser?> reloadCurrentUser();
 
   Future<DateTime> sendPasswordResetEmail({required String email});
+
+  Future<String> reauthenticateWithPassword({required String password});
+
+  Future<String> reauthenticateWithGoogle();
 
   Future<void> signOut();
 }
@@ -316,6 +324,83 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<String> reauthenticateWithPassword({required String password}) async {
+    final user = _auth.currentUser;
+    final email = user?.email?.trim();
+    if (user == null || email == null || email.isEmpty) {
+      throw const AuthFailure('Sign in again before deleting your account.');
+    }
+    if (password.isEmpty) {
+      throw const AuthFailure('Enter your password to continue.');
+    }
+
+    try {
+      final credential = EmailAuthProvider.credential(
+        email: email,
+        password: password,
+      );
+      await user.reauthenticateWithCredential(credential);
+      final token = await user.getIdToken(true);
+      if (token == null || token.trim().isEmpty) {
+        throw const AuthFailure(
+          'Could not refresh your session. Please try again.',
+        );
+      }
+      return token;
+    } on FirebaseAuthException catch (error) {
+      throw AuthFailure(_messageForFirebaseError(error));
+    } on AuthFailure {
+      rethrow;
+    } catch (_) {
+      throw const AuthFailure(
+        'Password verification failed. Please try again.',
+      );
+    }
+  }
+
+  @override
+  Future<String> reauthenticateWithGoogle() async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw const AuthFailure('Sign in again before deleting your account.');
+    }
+
+    try {
+      await (_googleInitialization ??= GoogleSignIn.instance.initialize());
+      final account = await GoogleSignIn.instance.authenticate();
+      final idToken = account.authentication.idToken;
+      if (idToken == null || idToken.isEmpty) {
+        throw const AuthFailure(
+          'Google sign-in did not return an identity token.',
+        );
+      }
+      final credential = GoogleAuthProvider.credential(idToken: idToken);
+      await user.reauthenticateWithCredential(credential);
+      final token = await user.getIdToken(true);
+      if (token == null || token.trim().isEmpty) {
+        throw const AuthFailure(
+          'Could not refresh your session. Please try again.',
+        );
+      }
+      return token;
+    } on GoogleSignInException catch (error) {
+      if (error.code == GoogleSignInExceptionCode.canceled ||
+          error.code == GoogleSignInExceptionCode.interrupted) {
+        throw const AuthCancelled();
+      }
+      throw AuthFailure(_messageForGoogleError(error));
+    } on FirebaseAuthException catch (error) {
+      throw AuthFailure(_messageForFirebaseError(error));
+    } on AuthCancelled {
+      rethrow;
+    } on AuthFailure {
+      rethrow;
+    } catch (_) {
+      throw const AuthFailure('Google verification failed. Please try again.');
+    }
+  }
+
+  @override
   Future<void> signOut() async {
     try {
       await (_googleInitialization ??= GoogleSignIn.instance.initialize());
@@ -348,9 +433,13 @@ class FirebaseAuthRepository implements AuthRepository {
     }
 
     final name = user.displayName?.trim();
+    final providerIds = user.providerData
+        .map((info) => info.providerId)
+        .toSet();
+    final hasPassword = providerIds.isEmpty || providerIds.contains('password');
+    final hasGoogle = providerIds.contains('google.com');
     final isPasswordOnly =
-        user.providerData.isEmpty ||
-        user.providerData.every((info) => info.providerId == 'password');
+        providerIds.isEmpty || providerIds.every((id) => id == 'password');
     return AuthUser(
       uid: user.uid,
       email: user.email,
@@ -359,6 +448,8 @@ class FirebaseAuthRepository implements AuthRepository {
           : name,
       isNewUser: isNewUser,
       emailVerified: user.emailVerified || !isPasswordOnly,
+      hasPasswordProvider: hasPassword,
+      hasGoogleProvider: hasGoogle,
     );
   }
 
@@ -388,6 +479,10 @@ class FirebaseAuthRepository implements AuthRepository {
       'user-not-found' ||
       'wrong-password' ||
       'invalid-credential' => 'Incorrect email or password.',
+      'requires-recent-login' =>
+        'Please re-verify your credentials before deleting your account.',
+      'user-mismatch' =>
+        'The verified account does not match your signed-in account.',
       'email-already-in-use' => 'An account already exists for this email.',
       'weak-password' => 'Choose a password with at least 6 characters.',
       'operation-not-allowed' =>

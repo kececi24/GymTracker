@@ -10,6 +10,7 @@ import 'package:gymtracker/core/notifications/device_push_service.dart';
 import 'package:gymtracker/core/storage/local_workout_repository.dart';
 import 'package:gymtracker/core/storage/workout_database.dart';
 import 'package:gymtracker/core/sync/connectivity_monitor.dart';
+import 'package:gymtracker/features/auth/auth_controller.dart';
 import 'package:gymtracker/features/auth/auth_repository.dart';
 import 'package:gymtracker/features/auth/password_reset_controller.dart';
 import 'package:gymtracker/features/auth/password_reset_cooldown_store.dart';
@@ -217,13 +218,36 @@ class FakeProgressRepository extends ProgressRepository {
 }
 
 class FakeProfileRepository extends ProfileRepository {
-  FakeProfileRepository({this.profile = const {'displayName': 'Ahmet'}})
-    : super(Dio());
+  FakeProfileRepository({
+    this.profile = const {'displayName': 'Ahmet'},
+    this.deleteReceipt,
+    this.deleteError,
+  }) : super(Dio());
 
   Map<String, dynamic> profile;
+  AccountDeletionReceipt? deleteReceipt;
+  Object? deleteError;
+  final List<(String uid, String idToken)> deletedAccounts = [];
 
   @override
   Future<Map<String, dynamic>> load() async => profile;
+
+  @override
+  Future<AccountDeletionReceipt> deleteAccount({
+    required String uid,
+    required String idToken,
+  }) async {
+    if (deleteError != null) {
+      throw deleteError!;
+    }
+    deletedAccounts.add((uid, idToken));
+    return deleteReceipt ??
+        const AccountDeletionReceipt(
+          deletionId: '11111111-2222-3333-4444-555555555555',
+          status: 'completed',
+          legalLogRetentionDays: 1096,
+        );
+  }
 }
 
 class FakePlanRepository extends PlanRepository {
@@ -296,6 +320,9 @@ class FakeAuthRepository implements AuthRepository {
     this.sendVerificationError,
     this.passwordResetError,
     this.passwordResetCooldown = const Duration(seconds: 60),
+    this.expectedReauthPassword = 'Password123!',
+    this.googleReauthError,
+    this.googleReauthCancelled = false,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
 
@@ -303,9 +330,14 @@ class FakeAuthRepository implements AuthRepository {
   AuthFailure? sendVerificationError;
   AuthFailure? passwordResetError;
   Duration passwordResetCooldown;
+  String expectedReauthPassword;
+  AuthFailure? googleReauthError;
+  bool googleReauthCancelled;
   final DateTime Function() _now;
   AuthUser? _currentUser;
   int verificationEmailsSent = 0;
+  int passwordReauthCalls = 0;
+  int googleReauthCalls = 0;
   final List<String> passwordResetEmailsSent = [];
 
   @override
@@ -356,6 +388,8 @@ class FakeAuthRepository implements AuthRepository {
         uid: 'google-uid',
         email: 'google@example.com',
         displayName: 'Google Athlete',
+        hasPasswordProvider: false,
+        hasGoogleProvider: true,
       ),
     );
   }
@@ -393,6 +427,27 @@ class FakeAuthRepository implements AuthRepository {
       isNewUser: user.isNewUser,
       emailVerified: true,
     );
+  }
+
+  @override
+  Future<String> reauthenticateWithPassword({required String password}) async {
+    passwordReauthCalls += 1;
+    if (password != expectedReauthPassword) {
+      throw const AuthFailure('Incorrect email or password.');
+    }
+    return 'fresh-password-token';
+  }
+
+  @override
+  Future<String> reauthenticateWithGoogle() async {
+    googleReauthCalls += 1;
+    if (googleReauthCancelled) {
+      throw const AuthCancelled();
+    }
+    if (googleReauthError != null) {
+      throw googleReauthError!;
+    }
+    return 'fresh-google-token';
   }
 
   @override
@@ -459,6 +514,7 @@ Widget buildTestApp({
           deleteRaw: (_) async {},
         ),
       ),
+      savedCollageCleanerProvider.overrideWithValue(() async {}),
       devicePushGatewayProvider.overrideWithValue(FakeDevicePushGateway()),
       connectivityMonitorProvider.overrideWith((ref) {
         if (connectivityMonitor != null) return connectivityMonitor;

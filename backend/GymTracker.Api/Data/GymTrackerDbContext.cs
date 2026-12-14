@@ -26,6 +26,9 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
     public DbSet<CoachMessage> CoachMessages => Set<CoachMessage>();
     public DbSet<DeviceToken> DeviceTokens => Set<DeviceToken>();
     public DbSet<AuthEmailRateLimit> AuthEmailRateLimits => Set<AuthEmailRateLimit>();
+    public DbSet<AccountDeletionAuditLog> AccountDeletionAuditLogs => Set<AccountDeletionAuditLog>();
+    public DbSet<DeletedAccountTombstone> DeletedAccountTombstones => Set<DeletedAccountTombstone>();
+    public DbSet<PendingFirebaseDeletion> PendingFirebaseDeletions => Set<PendingFirebaseDeletion>();
 
     // Acquire this lock within the write transaction shared by program editing and publication operations.
     internal Task<TrainingProgram?> LockTrainingProgramAsync(Guid programId, CancellationToken cancellationToken) =>
@@ -47,6 +50,9 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
         modelBuilder.ApplyConfiguration(new CoachMessageConfiguration());
         modelBuilder.ApplyConfiguration(new DeviceTokenConfiguration());
         modelBuilder.ApplyConfiguration(new AuthEmailRateLimitConfiguration());
+        modelBuilder.ApplyConfiguration(new AccountDeletionAuditLogConfiguration());
+        modelBuilder.ApplyConfiguration(new DeletedAccountTombstoneConfiguration());
+        modelBuilder.ApplyConfiguration(new PendingFirebaseDeletionConfiguration());
         modelBuilder.ApplyConfiguration(new UserGoalConfiguration());
         modelBuilder.Entity<UserAccount>(account =>
         {

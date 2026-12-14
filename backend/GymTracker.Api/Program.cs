@@ -1,3 +1,4 @@
+using GymTracker.Api.AccountDeletion;
 using GymTracker.Api.Ai;
 using GymTracker.Api.Auth;
 using GymTracker.Api.Data;
@@ -12,6 +13,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpClient();
 builder.Services.AddHostedService<FcmReminderService>();
 builder.Services.AddHostedService<AuthEmailRateLimitCleanupService>();
+builder.Services.AddHostedService<AccountDeletionMaintenanceService>();
 builder.Services.AddOpenApi();
 builder.Services.AddCors(options =>
 {
@@ -27,11 +29,19 @@ builder.Services.Configure<FirebaseAuthOptions>(
     builder.Configuration.GetSection(FirebaseAuthOptions.SectionName));
 builder.Services.Configure<AuthEmailOptions>(
     builder.Configuration.GetSection(AuthEmailOptions.SectionName));
+builder.Services.Configure<AccountDeletionOptions>(
+    builder.Configuration.GetSection(AccountDeletionOptions.SectionName));
+builder.Services.AddSingleton<AccountDeletionAuditHasher>();
+builder.Services.AddSingleton<FirebaseAdminAuthEmailClient>();
+builder.Services.AddSingleton<IFirebaseAuthEmailAdminClient>(sp =>
+    sp.GetRequiredService<FirebaseAdminAuthEmailClient>());
+builder.Services.AddSingleton<IFirebaseAccountAdminClient>(sp =>
+    sp.GetRequiredService<FirebaseAdminAuthEmailClient>());
 builder.Services.AddSingleton<IFirebaseTokenVerifier, FirebaseTokenVerifier>();
 builder.Services.AddSingleton<IFirebaseAppCheckVerifier, FirebaseAppCheckVerifier>();
-builder.Services.AddSingleton<IFirebaseAuthEmailAdminClient, FirebaseAdminAuthEmailClient>();
 builder.Services.AddHttpClient<IAuthEmailSender, ResendAuthEmailSender>();
 builder.Services.AddScoped<AuthEmailRateLimitStore>();
+builder.Services.AddScoped<AccountDeletionService>();
 builder.Services.AddAuthentication(FirebaseAuthConstants.SchemeName)
     .AddScheme<FirebaseAuthOptions, FirebaseAuthenticationHandler>(
         FirebaseAuthConstants.SchemeName,
@@ -53,6 +63,29 @@ builder.Services.AddScoped<IAiProviderAdapter>(sp =>
 
 var app = builder.Build();
 
+if (app.Environment.IsProduction())
+{
+    var startupLogger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("StartupSecurity");
+    var firebaseAuthOpts = app.Services.GetRequiredService<IOptions<FirebaseAuthOptions>>().Value;
+    var deletionOpts = app.Services.GetRequiredService<IOptions<AccountDeletionOptions>>().Value;
+
+    if (firebaseAuthOpts.AllowDevelopmentTokens || !firebaseAuthOpts.VerifySignatureAndRevocation)
+    {
+        startupLogger.LogCritical(
+            "Production security warning: FirebaseAuth:AllowDevelopmentTokens={AllowDev}, VerifySignatureAndRevocation={VerifySig}. See docs/Account_Deletion_And_Release_Checklist.md before public release.",
+            firebaseAuthOpts.AllowDevelopmentTokens,
+            firebaseAuthOpts.VerifySignatureAndRevocation);
+    }
+
+    if (deletionOpts.AllowLocalStubFirebaseDeletion || string.IsNullOrWhiteSpace(deletionOpts.AuditHmacKey))
+    {
+        startupLogger.LogCritical(
+            "Production security warning: AccountDeletion:AllowLocalStubFirebaseDeletion={AllowStub}, AuditHmacKeyConfigured={HasKey}. See docs/Account_Deletion_And_Release_Checklist.md before public release.",
+            deletionOpts.AllowLocalStubFirebaseDeletion,
+            !string.IsNullOrWhiteSpace(deletionOpts.AuditHmacKey));
+    }
+}
+
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
     await using var scope = app.Services.CreateAsyncScope();
@@ -70,6 +103,7 @@ app.MapGet("/health", () => TypedResults.Ok(new HealthResponse("ok")))
     .WithSummary("Check whether the API process is running");
 
 app.MapIdentityAndProfileEndpoints();
+app.MapAccountDeletionEndpoints();
 app.MapAuthEmailEndpoints();
 app.MapGoalsAndPreferencesEndpoints();
 app.MapProgramEndpoints();

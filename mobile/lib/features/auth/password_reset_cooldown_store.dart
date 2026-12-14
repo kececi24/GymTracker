@@ -12,8 +12,10 @@ class PasswordResetCooldownStore {
   PasswordResetCooldownStore({
     Future<String?> Function()? readRaw,
     Future<void> Function(String value)? writeRaw,
+    Future<void> Function()? deleteRaw,
   }) : _readRaw = readRaw ?? _defaultRead,
-       _writeRaw = writeRaw ?? _defaultWrite;
+       _writeRaw = writeRaw ?? _defaultWrite,
+       _deleteRaw = deleteRaw ?? _defaultDelete;
 
   factory PasswordResetCooldownStore.inMemory() {
     String? raw;
@@ -21,6 +23,9 @@ class PasswordResetCooldownStore {
       readRaw: () async => raw,
       writeRaw: (value) async {
         raw = value;
+      },
+      deleteRaw: () async {
+        raw = null;
       },
     );
   }
@@ -30,6 +35,7 @@ class PasswordResetCooldownStore {
 
   final Future<String?> Function() _readRaw;
   final Future<void> Function(String value) _writeRaw;
+  final Future<void> Function() _deleteRaw;
 
   String? _lastEmail;
   int? _deadlineMs;
@@ -89,6 +95,18 @@ class PasswordResetCooldownStore {
     }
   }
 
+  Future<void> clear() async {
+    _lastEmail = null;
+    _deadlineMs = null;
+    _hydrated = true;
+    _memoryFallback = null;
+    try {
+      await _deleteRaw();
+    } catch (_) {
+      // Best-effort local cleanup.
+    }
+  }
+
   static Future<String?> _defaultRead() async {
     if (kIsWeb) {
       return _memoryFallback;
@@ -116,6 +134,22 @@ class PasswordResetCooldownStore {
       await file.writeAsString(value, flush: true);
     } catch (_) {
       // Memory fallback already updated.
+    }
+  }
+
+  static Future<void> _defaultDelete() async {
+    _memoryFallback = null;
+    if (kIsWeb) {
+      return;
+    }
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      final file = File('${dir.path}${Platform.pathSeparator}$_fileName');
+      if (await file.exists()) {
+        await file.delete();
+      }
+    } catch (_) {
+      // Best-effort cleanup.
     }
   }
 }

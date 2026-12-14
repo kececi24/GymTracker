@@ -219,6 +219,13 @@ class _SwitchableAuthRepository implements AuthRepository {
       DateTime.now().add(const Duration(seconds: 60));
 
   @override
+  Future<String> reauthenticateWithPassword({required String password}) async =>
+      'test-reauth-token';
+
+  @override
+  Future<String> reauthenticateWithGoogle() async => 'test-google-reauth-token';
+
+  @override
   Future<void> signOut() async => emitUser(null);
 }
 

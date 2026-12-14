@@ -5,9 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/sync/workout_sync_service.dart';
 import '../core/theme/gym_theme.dart';
+import '../core/theme/gym_typography.dart';
 import '../features/auth/auth_controller.dart';
 import '../features/auth/email_verification_screen.dart';
 import '../features/auth/entry_screen.dart';
+import '../features/auth/widgets/auth_widgets.dart';
 import '../features/onboarding/data/onboarding_options.dart';
 import '../features/onboarding/presentation/onboarding_screen.dart';
 import '../features/profile/profile_repository.dart';
@@ -23,11 +25,13 @@ class GymTrackerApp extends ConsumerStatefulWidget {
 
 class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
     with WidgetsBindingObserver {
+  final _navigatorKey = GlobalKey<NavigatorState>();
   ThemeMode _themeMode = ThemeMode.dark;
   String? _profileUid;
   Map<String, dynamic>? _loadedProfile;
   bool _loadingProfile = false;
   bool _requiresOnboarding = false;
+  bool _showingAccountDeletedDialog = false;
 
   @override
   void initState() {
@@ -138,6 +142,17 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
           _loadedProfile = null;
           _loadingProfile = false;
           _requiresOnboarding = false;
+          if (next.accountDeletedNotice) {
+            _themeMode = ThemeMode.dark;
+          }
+        });
+      }
+
+      if (next.accountDeletedNotice && !_showingAccountDeletedDialog) {
+        _showingAccountDeletedDialog = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _showAccountDeletedDialog();
         });
       }
     });
@@ -185,6 +200,7 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
     };
 
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: 'GymTracker',
       debugShowCheckedModeBanner: false,
       themeMode: _themeMode,
@@ -195,5 +211,88 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
         child: screen,
       ),
     );
+  }
+
+  Future<void> _showAccountDeletedDialog() async {
+    final navContext = _navigatorKey.currentContext;
+    if (navContext == null) {
+      _showingAccountDeletedDialog = false;
+      return;
+    }
+    await showDialog<void>(
+      context: navContext,
+      barrierDismissible: true,
+      builder: (ctx) {
+        final colors = ctx.gym;
+        return Dialog(
+          key: const ValueKey('account-deleted-dialog'),
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              color: colors.card,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: colors.hairline),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: colors.green.withValues(alpha: .12),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: colors.green.withValues(alpha: .28),
+                        ),
+                      ),
+                      child: Icon(
+                        Icons.check_rounded,
+                        size: 20,
+                        color: colors.green,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'ACCOUNT DELETED',
+                        style: GymTypography.display(
+                          fontSize: 16,
+                          color: colors.text,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'Your account and personal workout data have been permanently deleted.',
+                  style: GymTypography.body(
+                    fontSize: 13,
+                    color: colors.muted,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                AuthPrimaryButton(
+                  buttonKey: const ValueKey('account-deleted-done'),
+                  label: 'DONE',
+                  onPressed: () => Navigator.of(ctx).pop(),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    _showingAccountDeletedDialog = false;
+    if (mounted) {
+      ref.read(authControllerProvider.notifier).clearAccountDeletedNotice();
+    }
   }
 }

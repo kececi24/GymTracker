@@ -583,6 +583,18 @@ An unknown friend code or an account that blocks requests returns the same `404`
 
 Revocation and workout deletion remove access. Removing a friendship also removes all shares tied to that connection. Reconnecting or explicitly sharing again never restores an old share ID. Turning off private workout sharing pauses the owner's active grants while the setting is off, and those grants can still be revoked individually.
 
+## Account deletion and legal compliance audit logs
+
+| Method and path | Auth | Purpose | Success response |
+| --- | --- | --- | --- |
+| `DELETE /api/users/{uid}` | `FirebaseBearer` (owner + recent `auth_time`) | Permanently erase all user-owned PostgreSQL data (17 tables), revoke/delete Firebase Auth credentials, and record a zero-PII legal deletion audit log. | `200`: `{ deletionId, status, requestedAtUtc, completedAtUtc, legalLogRetentionDays, erasedSummary }`. |
+| `GET /api/admin/account-deletions` | `X-Compliance-Api-Key` | List non-PII legal deletion audit records (`status`, `fromUtc`, `toUtc`, `limit` query filters). Disabled (`404`) when `AccountDeletion:ComplianceApiKey` is unset. | `200`: `{ totalCount, items: [...] }`. |
+| `GET /api/admin/account-deletions/{deletionId}` | `X-Compliance-Api-Key` | Retrieve a single legal deletion audit record by its receipt UUID. | `200`: deletion audit record JSON (`404` if unknown). |
+| `POST /api/admin/account-deletions/verify` | `X-Compliance-Api-Key` | Verify whether a given `{ "uid": "..." }` or `{ "email": "..." }` was erased using in-memory keyed HMAC lookup (never logs the query input). | `200`: `{ deleted, matchCount, records: [...] }`. |
+| `GET /api/admin/account-deletions/integrity-check` | `X-Compliance-Api-Key` | Verify the SHA-256 hash chain across all finalized legal deletion audit logs. | `200`: `{ valid, checkedRecordCount, brokenAtDeletionId }`. |
+
+`DELETE /api/users/{uid}` requires recent re-authentication (`auth_time` within `AccountDeletion:ReauthMaxAgeSeconds`, default `300` seconds). A stale session returns `403` with `{ "error": "...", "code": "reauthentication_required" }`. Once deleted, a short-lived HMAC-keyed tombstone (`deleted_account_tombstones`, default 2-hour TTL) causes any replayed token for that UID to fail with `401` so `user_accounts` can never be auto-provisioned again. See [Account Deletion & Release Checklist](Account_Deletion_And_Release_Checklist.md) for testing vs. production launch configuration.
+
 ## Planned APIs
 
 The following project-plan areas do not currently have registered endpoints. Route names, request bodies, and response contracts are deferred until implementation:
@@ -595,6 +607,7 @@ This list describes planned scope, not working API capabilities. See the [projec
 
 - [Application route registration and health endpoint](../backend/GymTracker.Api/Program.cs)
 - [Identity and profile endpoint implementation](../backend/GymTracker.Api/Endpoints/IdentityAndProfileEndpoints.cs)
+- [Account deletion and compliance endpoint implementation](../backend/GymTracker.Api/Endpoints/AccountDeletionEndpoints.cs)
 - [Program endpoint implementation](../backend/GymTracker.Api/Endpoints/ProgramEndpoints.cs)
 - [Program sharing endpoint implementation](../backend/GymTracker.Api/Endpoints/ProgramSharingEndpoints.cs)
 - [Workout endpoint implementation](../backend/GymTracker.Api/Endpoints/WorkoutEndpoints.cs)

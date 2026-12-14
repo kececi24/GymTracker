@@ -11,6 +11,7 @@ import '../../core/theme/gym_theme.dart';
 import '../../core/theme/gym_typography.dart';
 import '../../core/widgets/gym_action_card.dart';
 import '../auth/auth_controller.dart';
+import '../auth/widgets/auth_widgets.dart';
 import '../goals_preferences/goals_preferences_models.dart';
 import '../goals_preferences/goals_preferences_repository.dart';
 import '../goals_preferences/goals_preferences_screen.dart';
@@ -852,6 +853,17 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
                 onTap: _confirmSignOut,
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              child: GymActionCard(
+                actionKey: const ValueKey('profile-delete-account'),
+                title: 'DELETE ACCOUNT',
+                subtitle: 'Permanently erase your account and data',
+                icon: Icons.delete_forever_outlined,
+                destructive: true,
+                onTap: _confirmDeleteAccount,
+              ),
+            ),
           ],
         ),
       ),
@@ -935,6 +947,24 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
             ref.read(authControllerProvider).errorMessage ?? 'Sign-out failed.',
       );
     }
+  }
+
+  Future<void> _confirmDeleteAccount() async {
+    final auth = ref.read(authControllerProvider);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: context.gym.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (_) => _DeleteAccountSheet(
+        requiresPassword: auth.hasPasswordProvider || !auth.hasGoogleProvider,
+        onConfirmDelete: ({String? password}) => ref
+            .read(authControllerProvider.notifier)
+            .deleteAccount(password: password),
+      ),
+    );
   }
 }
 
@@ -1487,6 +1517,302 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
                 child: Text(_saving ? 'SAVING…' : 'SAVE PROFILE'),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DeleteAccountSheet extends StatefulWidget {
+  const _DeleteAccountSheet({
+    required this.requiresPassword,
+    required this.onConfirmDelete,
+  });
+
+  final bool requiresPassword;
+  final Future<AccountDeletionResult> Function({String? password})
+  onConfirmDelete;
+
+  @override
+  State<_DeleteAccountSheet> createState() => _DeleteAccountSheetState();
+}
+
+class _DeleteAccountSheetState extends State<_DeleteAccountSheet> {
+  final _formKey = GlobalKey<FormState>();
+  final _passwordController = TextEditingController();
+  bool _obscurePassword = true;
+  bool _deleting = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (widget.requiresPassword &&
+        !(_formKey.currentState?.validate() ?? false)) {
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _deleting = true;
+      _error = null;
+    });
+
+    final result = await widget.onConfirmDelete(
+      password: widget.requiresPassword ? _passwordController.text : null,
+    );
+
+    if (!mounted) {
+      return;
+    }
+
+    if (result.succeeded) {
+      Navigator.of(context).pop();
+      return;
+    }
+
+    setState(() {
+      _deleting = false;
+      _error = result.cancelled ? null : result.errorMessage;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.gym;
+    final errorColor = Theme.of(context).colorScheme.error;
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          18,
+          18,
+          18,
+          MediaQuery.viewInsetsOf(context).bottom + 18,
+        ),
+        child: SingleChildScrollView(
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 38,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: colors.hairline,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                ),
+                Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: errorColor.withValues(alpha: .1),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: errorColor.withValues(alpha: .24),
+                        ),
+                      ),
+                      child: Icon(
+                        Icons.delete_forever_outlined,
+                        size: 19,
+                        color: errorColor,
+                      ),
+                    ),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Text(
+                        'DELETE ACCOUNT',
+                        key: const ValueKey('delete-account-sheet-title'),
+                        style: GymTypography.display(
+                          fontSize: 18,
+                          color: errorColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: colors.card,
+                    borderRadius: BorderRadius.circular(17),
+                    border: Border.all(color: colors.hairline),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'This permanently deletes your profile, avatar, workouts, PRs, programs, schedules, transformation photos, AI coach chats, friends, and login credentials.',
+                        style: GymTypography.body(
+                          fontSize: 12,
+                          color: colors.text,
+                          height: 1.45,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'This action cannot be undone.',
+                        style: GymTypography.body(
+                          fontSize: 11,
+                          color: colors.muted,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                if (widget.requiresPassword) ...[
+                  AuthField(
+                    fieldKey: const ValueKey('delete-account-password-field'),
+                    label: 'ENTER YOUR PASSWORD TO CONFIRM',
+                    hint: 'Password',
+                    icon: Icons.lock_outline,
+                    controller: _passwordController,
+                    obscureText: _obscurePassword,
+                    autocorrect: false,
+                    textInputAction: TextInputAction.done,
+                    onFieldSubmitted: (_) {
+                      if (!_deleting) {
+                        _submit();
+                      }
+                    },
+                    validator: (value) {
+                      if ((value ?? '').isEmpty) {
+                        return 'Enter your password to confirm deletion.';
+                      }
+                      return null;
+                    },
+                    suffix: IconButton(
+                      onPressed: _deleting
+                          ? null
+                          : () => setState(
+                              () => _obscurePassword = !_obscurePassword,
+                            ),
+                      icon: Icon(
+                        _obscurePassword
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ] else ...[
+                  Text(
+                    'Verify your Google account to permanently delete your GymVia account.',
+                    style: GymTypography.body(
+                      fontSize: 12,
+                      color: colors.muted,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                if (_error != null) ...[
+                  Container(
+                    key: const ValueKey('delete-account-error-banner'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: errorColor.withValues(alpha: .1),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: errorColor.withValues(alpha: .35),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.error_outline, size: 18, color: errorColor),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _error!,
+                            style: GymTypography.body(
+                              fontSize: 12,
+                              color: errorColor,
+                              height: 1.35,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 48,
+                        child: OutlinedButton(
+                          key: const ValueKey('delete-account-cancel'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: colors.text,
+                            side: BorderSide(color: colors.hairline),
+                            shape: const StadiumBorder(),
+                          ),
+                          onPressed: _deleting
+                              ? null
+                              : () => Navigator.of(context).pop(),
+                          child: Text(
+                            'CANCEL',
+                            style: GymTypography.display(
+                              fontSize: 13,
+                              color: colors.text,
+                              letterSpacing: .8,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: SizedBox(
+                        height: 48,
+                        child: FilledButton(
+                          key: const ValueKey('delete-account-confirm'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: errorColor,
+                            foregroundColor: Colors.white,
+                            shape: const StadiumBorder(),
+                            elevation: 0,
+                          ),
+                          onPressed: _deleting ? null : _submit,
+                          child: Text(
+                            _deleting
+                                ? 'DELETING…'
+                                : widget.requiresPassword
+                                ? 'DELETE ACCOUNT'
+                                : 'VERIFY WITH GOOGLE',
+                            style: GymTypography.display(
+                              fontSize: 13,
+                              color: Colors.white,
+                              letterSpacing: .8,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
