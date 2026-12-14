@@ -295,7 +295,7 @@ Valid poses are `Front`, `Back`, `Left Side`, and `Front Flexed`. Photo input ha
 
 ### Body map response and calculation
 
-`GET /api/progress/body-map/current-week` evaluates only the authenticated caller's saved workout records. It determines the caller's current Monday 00:00 through next Monday 00:00 window using their profile `displayTimezone` (falling back to `UTC`), checks whether the account has any completed workouts on record (`hasWorkoutHistory`), and counts sets saved during that week grouped by each exercise's `primaryMuscleGroup` across the six fixed groups (`Back`, `Chest`, `Shoulders`, `Arms`, `Core`, `Legs`).
+`GET /api/progress/body-map/current-week` evaluates only the authenticated caller's saved workout records performed at or before the current time (excluding future-dated records). It determines the caller's current Monday 00:00 through next Monday 00:00 window using DST-safe midnight conversion in their profile `displayTimezone` (falling back to `UTC`), checks whether the account has any completed workouts on record (`hasWorkoutHistory`), and counts sets saved during that week grouped by each exercise's `primaryMuscleGroup` across the six fixed groups (`Back`, `Chest`, `Shoulders`, `Arms`, `Core`, `Legs`). `GET /api/progress/muscles/current-week` applies the same DST-safe current-week bounds and future-workout exclusion.
 
 ```json
 {
@@ -323,7 +323,7 @@ The client maps these six group statuses onto detailed anatomical regions and ke
 
 ### Home summary response
 
-`GET /api/progress/home-summary` returns five owner-scoped sections calculated in the caller's profile `displayTimezone` (default `UTC`):
+`GET /api/progress/home-summary` returns five owner-scoped sections calculated in the caller's profile `displayTimezone` (default `UTC`), excluding future-dated workouts (`performedAtUtc > nowUtc`) from completed-workout metrics, body map, and streaks:
 
 - `bodyMap`: same shape and status rules as `GET /api/progress/body-map/current-week`.
 - `todaySession`: today's next non-cancelled scheduled session (`source: "scheduled"`), today's completed session (`source: "completed"` with `completedSets` and `completedVolumeKg`), or the caller's most recently updated active program (`source: "recent_program"`), including its ordered `exercises`; `null` when none exist.
@@ -586,7 +586,6 @@ Revocation and workout deletion remove access. Removing a friendship also remove
 
 The following project-plan areas do not currently have registered endpoints. Route names, request bodies, and response contracts are deferred until implementation:
 
-- Progress dashboard and personal-record APIs (partial progress exists; fixture-backed all-exercise PRs pending).
 - Optional badges/quotes and group chat.
 
 This list describes planned scope, not working API capabilities. See the [project plan](Project_Plan.md) and [requirements specification](Requirements_Specification.md) for ownership and acceptance criteria.
@@ -613,6 +612,7 @@ This list describes planned scope, not working API capabilities. See the [projec
 - [Program sharing integration tests](../backend/GymTracker.Api.Tests/ProgramSharingEndpointsTests.cs)
 - [Workout integration tests](../backend/GymTracker.Api.Tests/WorkoutEndpointsTests.cs)
 - [Progress and body-map integration tests](../backend/GymTracker.Api.Tests/ProgressEndpointsTests.cs)
+- [Progress metric fixture tests](../backend/GymTracker.Api.Tests/ProgressMetricFixturesTests.cs)
 - [Scheduling integration tests](../backend/GymTracker.Api.Tests/SchedulingEndpointsTests.cs)
 - [Joint-workout integration tests](../backend/GymTracker.Api.Tests/JointWorkoutEndpointsTests.cs)
 - [Friend and private workout sharing integration tests](../backend/GymTracker.Api.Tests/FriendSharingEndpointsTests.cs)
