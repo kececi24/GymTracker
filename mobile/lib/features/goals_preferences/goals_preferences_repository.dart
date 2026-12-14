@@ -115,6 +115,41 @@ class GoalsPreferencesRepository {
     );
   }
 
+  /// Requests an editable goal proposal. The proposal is never persisted by
+  /// this call; the caller must show it for review and save it explicitly.
+  Future<String> suggestGoal({CancelToken? cancelToken}) async {
+    final (_, options) = await _auth();
+    final response = await client.post<Map<String, dynamic>>(
+      '/api/ai/goal-suggestion',
+      options: options,
+      cancelToken: cancelToken,
+    );
+    return _readProposalText(
+      response.data,
+      field: 'primaryGoal',
+      label: 'goal suggestion',
+    );
+  }
+
+  String _readProposalText(
+    Map<String, dynamic>? body, {
+    required String field,
+    required String label,
+  }) {
+    if (body == null || body['persisted'] == true) {
+      throw StateError('The AI $label cannot be persisted automatically.');
+    }
+    final proposal = body['proposal'];
+    if (proposal is! Map) {
+      throw StateError('The AI $label response is missing its proposal.');
+    }
+    final value = proposal[field];
+    if (value is! String || value.trim().isEmpty) {
+      throw StateError('The AI $label response is empty.');
+    }
+    return value.trim();
+  }
+
   Future<String> uploadAvatar(String base64Image) async {
     final (uid, options) = await _auth();
     final response = await client.put<Map<String, dynamic>>(

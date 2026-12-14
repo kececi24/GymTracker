@@ -56,4 +56,4 @@ Evidence: [docs/evidence/WBS-11.3-security-ai-hardening.md](../../../docs/eviden
 - [x] Write evidence and update plan state; commit only after approval.
 - [x] Review the diff, then commit and push `4e0eb58` to `origin/feat/wbs-11-3-security-ai-hardening`.
 - [x] Remove the disposable PostgreSQL container after the campaign.
-- [ ] Open a PR closing #43 if the user requests it.
+- [x] Merged into `main` via PR #70 (`4e2143d`).

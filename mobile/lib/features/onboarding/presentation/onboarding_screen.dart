@@ -979,8 +979,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
           child: StepTitle(
             eyebrow: 'About you',
             title: 'How old are you?',
-            subtitle:
-                'Used to personalize your profile. You can update this anytime in Profile.',
+            subtitle: 'Used to personalize your profile. You can update this anytime in Profile.',
             scale: s,
           ),
         ),
@@ -1050,8 +1049,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
         StepTitle(
           eyebrow: 'Body basics',
           title: 'Your height and weight',
-          subtitle:
-              'Personalizes your progress baseline. You can update both anytime in Profile.',
+          subtitle: 'Personalizes your progress baseline. You can update both anytime in Profile.',
           scale: s,
         ),
         SizedBox(height: 18 * s),
@@ -1175,8 +1173,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
         StepTitle(
           eyebrow: 'Your direction',
           title: 'Choose your main goal',
-          subtitle:
-              'Pick one of the three training tracks. You can refine the goal wording before finishing.',
+          subtitle: 'Pick one of the three training tracks. You can refine the goal wording before finishing.',
           scale: s,
         ),
         SizedBox(height: 16 * s),
@@ -1254,8 +1251,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
         StepTitle(
           eyebrow: 'Your setup',
           title: 'Available equipment',
-          subtitle:
-              'Select everything you train with so manual and AI-assisted programs fit your space.',
+          subtitle: 'Select everything you train with so manual and AI-assisted programs fit your space.',
           scale: s,
         ),
         SizedBox(height: 18 * s),
@@ -1274,8 +1270,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
         StepTitle(
           eyebrow: 'Optional',
           title: 'Preferred styles',
-          subtitle:
-              'Pick up to 3 training styles you enjoy most. You can update this anytime in Profile.',
+          subtitle: 'Pick up to 3 training styles you enjoy most. You can update this anytime in Profile.',
           scale: s,
         ),
         SizedBox(height: 16 * s),
@@ -1382,8 +1377,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
         StepTitle(
           eyebrow: 'Personalize',
           title: 'Goal & gym history',
-          subtitle:
-              'Fine-tune your goal statement and optionally share your training story for AI-personalized progress.',
+          subtitle: 'Fine-tune your goal statement and optionally share your training story for AI-personalized progress.',
           scale: s,
         ),
         SizedBox(height: 16 * s),
@@ -1457,8 +1451,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
           onChanged: (_) => setState(() {}),
           decoration: const InputDecoration(
             labelText: 'Your gym history (optional)',
-            hintText:
-                'e.g. Trained 3x/week for a year, returning after a break, shoulder mobility focus...',
+            hintText: 'e.g. Trained 3x/week for a year, returning after a break, shoulder mobility focus...',
             alignLabelWithHint: true,
           ),
         ),
@@ -1476,8 +1469,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
           child: StepTitle(
             eyebrow: 'Optional',
             title: 'Add a profile photo',
-            subtitle:
-                'Personalize your profile card. You can skip now or update it anytime later.',
+            subtitle: 'Personalize your profile card. You can skip now or update it anytime later.',
             scale: s,
           ),
         ),
@@ -1923,8 +1915,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
         StepTitle(
           eyebrow: 'One last thing',
           title: 'Workout reminders',
-          subtitle:
-              'Choose your default reminder lead time before scheduled sessions. You can change this anytime in Profile.',
+          subtitle: 'Choose your default reminder lead time before scheduled sessions. You can change this anytime in Profile.',
           centered: true,
           scale: s,
         ),

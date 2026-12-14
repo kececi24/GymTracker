@@ -102,7 +102,7 @@ void main() {
 
       await tester.tap(find.text('Progress'));
       await tester.pumpAndSettle();
-      expect(find.text('1 sessions this week'), findsOneWidget);
+      expect(find.text('1 session this week'), findsOneWidget);
       await tester.tap(find.byKey(const Key('progress-period-4')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('progress-period-12')));
@@ -192,7 +192,14 @@ void main() {
       await tester.tap(find.text('Edit'));
       await tester.pumpAndSettle();
       expect(find.text('EDIT WORKOUT'), findsOneWidget);
-      await tester.tap(find.text('barbell-bench-press'));
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(BottomSheet),
+              matching: find.byType(ListTile),
+            )
+            .first,
+      );
       await tester.pumpAndSettle();
       final loadField = find.widgetWithText(
         TextField,

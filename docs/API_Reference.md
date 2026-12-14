@@ -88,11 +88,18 @@ Invalid profile/onboarding fields return `400`. A path UID different from the au
 
 | Method and path | Purpose | Success response |
 | --- | --- | --- |
-| `GET /api/exercises` | Browse reviewed exercises, sorted by primary muscle group and then name. | `200`: exercise array. |
-| `GET /api/exercises?muscleGroup=Legs` | Filter by primary muscle group; comparison ignores case and trims surrounding whitespace. | `200`: matching exercise array, or `[]`. |
-| `GET /api/program-templates` | Retrieve predefined programs, sorted by template ID. | `200`: template array with ordered exercise prescriptions. |
+| `GET /api/exercises` | Browse all 20 reviewed exercises, sorted deterministically by `(primaryMuscleGroup, name, id)`. | `200`: exercise array. |
+| `GET /api/exercises?muscleGroup=Legs` | Exact-match filter by primary muscle group; trims surrounding whitespace and compares case-insensitively using culture-invariant lowercase (`ToLowerInvariant()`). Blank or whitespace-only values return all 20 exercises. | `200`: matching exercise array, or `[]`. |
+| `GET /api/exercises/{exerciseId}` | Retrieve a single reviewed catalogue exercise by trimmed, exact-case ID. | `200`: exercise object; `404` (`ApiErrorResponse`) if not found. |
+| `GET /api/program-templates` | Retrieve predefined training program templates, sorted deterministically by template `id`, with prescriptions ordered by `(displayOrder, exerciseId)`. | `200`: template array with ordered hydrated exercise prescriptions. |
+| `GET /api/program-templates/{templateId}` | Retrieve a single predefined training program template by trimmed, exact-case ID with ordered hydrated exercise prescriptions. | `200`: template object; `404` (`ApiErrorResponse`) if not found. |
 
-An exercise contains `id`, `name`, `primaryMuscleGroup`, `category`, `defaultEquipment`, and `description`. A template contains `id`, `name`, `description`, `recommendedExperienceLevel`, and `exercises`. Template exercises use the snapshot exercise fields described below.
+An exercise contains `id`, `name`, `primaryMuscleGroup`, `category`, `defaultEquipment`, and `description`. A template contains `id`, `name`, `description`, `recommendedExperienceLevel`, and `exercises`. Template exercises use the snapshot exercise fields described below, preserving `targetLoadKg: null` for bodyweight exercises (such as `hanging-leg-raise` in `full-body-foundation`).
+
+Defensive input bounds and error contracts:
+- All four catalogue and template endpoints require a valid Firebase Bearer token and return `401` (`ApiErrorResponse`) when the token is missing, invalid, expired, issued for another project, or has an invalid issuer.
+- `muscleGroup` filters containing a NUL byte (`\0`) or exceeding `64` characters after trimming return `200` with `[]` without executing a database query; partial matches and SQL wildcard characters (`%`, `_`) are matched literally and do not match.
+- Detail ID lookups (`exerciseId`, `templateId`) trim surrounding whitespace, require exact-case matches, and reject blank values, values containing a NUL byte (`\0`), or trimmed values exceeding `64` characters with `404` (`ApiErrorResponse`: `"Exercise not found."` or `"Program template not found."`).
 
 ## Programs and immutable versions
 
@@ -295,7 +302,7 @@ Valid poses are `Front`, `Back`, `Left Side`, and `Front Flexed`. Photo input ha
 
 ### Body map response and calculation
 
-`GET /api/progress/body-map/current-week` evaluates only the authenticated caller's saved workout records. It determines the caller's current Monday 00:00 through next Monday 00:00 window using their profile `displayTimezone` (falling back to `UTC`), checks whether the account has any completed workouts on record (`hasWorkoutHistory`), and counts sets saved during that week grouped by each exercise's `primaryMuscleGroup` across the six fixed groups (`Back`, `Chest`, `Shoulders`, `Arms`, `Core`, `Legs`).
+`GET /api/progress/body-map/current-week` evaluates only the authenticated caller's saved workout records performed at or before the current time (excluding future-dated records). It determines the caller's current Monday 00:00 through next Monday 00:00 window using DST-safe midnight conversion in their profile `displayTimezone` (falling back to `UTC`), checks whether the account has any completed workouts on record (`hasWorkoutHistory`), and counts sets saved during that week grouped by each exercise's `primaryMuscleGroup` across the six fixed groups (`Back`, `Chest`, `Shoulders`, `Arms`, `Core`, `Legs`). `GET /api/progress/muscles/current-week` applies the same DST-safe current-week bounds and future-workout exclusion.
 
 ```json
 {
@@ -323,7 +330,7 @@ The client maps these six group statuses onto detailed anatomical regions and ke
 
 ### Home summary response
 
-`GET /api/progress/home-summary` returns five owner-scoped sections calculated in the caller's profile `displayTimezone` (default `UTC`):
+`GET /api/progress/home-summary` returns five owner-scoped sections calculated in the caller's profile `displayTimezone` (default `UTC`), excluding future-dated workouts (`performedAtUtc > nowUtc`) from completed-workout metrics, body map, and streaks:
 
 - `bodyMap`: same shape and status rules as `GET /api/progress/body-map/current-week`.
 - `todaySession`: today's next non-cancelled scheduled session (`source: "scheduled"`), today's completed session (`source: "completed"` with `completedSets` and `completedVolumeKg`), or the caller's most recently updated active program (`source: "recent_program"`), including its ordered `exercises`; `null` when none exist.
@@ -586,7 +593,6 @@ Revocation and workout deletion remove access. Removing a friendship also remove
 
 The following project-plan areas do not currently have registered endpoints. Route names, request bodies, and response contracts are deferred until implementation:
 
-- Progress dashboard and personal-record APIs (partial progress exists; fixture-backed all-exercise PRs pending).
 - Optional badges/quotes and group chat.
 
 This list describes planned scope, not working API capabilities. See the [project plan](Project_Plan.md) and [requirements specification](Requirements_Specification.md) for ownership and acceptance criteria.
@@ -604,6 +610,7 @@ This list describes planned scope, not working API capabilities. See the [projec
 - [Friend request endpoint implementation](../backend/GymTracker.Api/Endpoints/FriendEndpoints.cs)
 - [Private workout sharing endpoint implementation](../backend/GymTracker.Api/Endpoints/WorkoutShareEndpoints.cs)
 - [Workout schema and constraints](../backend/GymTracker.Api/Data/WorkoutRecord.cs)
+- [WBS-3.1 domain data model and reviewed catalogue evidence](evidence/WBS-3.1-catalogue-and-data-model-review.md)
 - [Joint-workout invitation schema](../backend/GymTracker.Api/Data/JointWorkoutInvitation.cs)
 - [AI endpoint implementation](../backend/GymTracker.Api/Endpoints/AiAdapterEndpoints.cs)
 - [AI adapter configuration and contracts](../backend/GymTracker.Api/Ai/AiProviderAdapter.cs)
@@ -612,6 +619,7 @@ This list describes planned scope, not working API capabilities. See the [projec
 - [Program sharing integration tests](../backend/GymTracker.Api.Tests/ProgramSharingEndpointsTests.cs)
 - [Workout integration tests](../backend/GymTracker.Api.Tests/WorkoutEndpointsTests.cs)
 - [Progress and body-map integration tests](../backend/GymTracker.Api.Tests/ProgressEndpointsTests.cs)
+- [Progress metric fixture tests](../backend/GymTracker.Api.Tests/ProgressMetricFixturesTests.cs)
 - [Scheduling integration tests](../backend/GymTracker.Api.Tests/SchedulingEndpointsTests.cs)
 - [Joint-workout integration tests](../backend/GymTracker.Api.Tests/JointWorkoutEndpointsTests.cs)
 - [Friend and private workout sharing integration tests](../backend/GymTracker.Api.Tests/FriendSharingEndpointsTests.cs)

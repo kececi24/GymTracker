@@ -103,8 +103,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
       if (mounted) {
         setState(() {
           _loading = false;
-          _error =
-              'Could not load your conversation. Check your connection and retry.';
+          _error = 'Could not load your conversation. Check your connection and retry.';
         });
       }
     }
@@ -277,9 +276,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
     } catch (_) {
       if (mounted) {
         setState(
-          () => _error = cancel.isCancelled
-              ? 'Request cancelled.'
-              : 'Could not generate a program. Check your goal and equipment in Profile.',
+          () => _error = cancel.isCancelled ? 'Request cancelled.' : 'Could not generate a program. Check your goal and equipment in Profile.',
         );
       }
     } finally {

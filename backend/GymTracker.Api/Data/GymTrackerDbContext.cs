@@ -25,6 +25,7 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
     public DbSet<CoachConversation> CoachConversations => Set<CoachConversation>();
     public DbSet<CoachMessage> CoachMessages => Set<CoachMessage>();
     public DbSet<DeviceToken> DeviceTokens => Set<DeviceToken>();
+    public DbSet<AuthEmailRateLimit> AuthEmailRateLimits => Set<AuthEmailRateLimit>();
 
     // Acquire this lock within the write transaction shared by program editing and publication operations.
     internal Task<TrainingProgram?> LockTrainingProgramAsync(Guid programId, CancellationToken cancellationToken) =>
@@ -45,6 +46,7 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
         modelBuilder.ApplyConfiguration(new CoachConversationConfiguration());
         modelBuilder.ApplyConfiguration(new CoachMessageConfiguration());
         modelBuilder.ApplyConfiguration(new DeviceTokenConfiguration());
+        modelBuilder.ApplyConfiguration(new AuthEmailRateLimitConfiguration());
         modelBuilder.ApplyConfiguration(new UserGoalConfiguration());
         modelBuilder.Entity<UserAccount>(account =>
         {

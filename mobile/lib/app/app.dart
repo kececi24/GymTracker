@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/sync/workout_sync_service.dart';
 import '../core/theme/gym_theme.dart';
 import '../features/auth/auth_controller.dart';
+import '../features/auth/email_verification_screen.dart';
 import '../features/auth/entry_screen.dart';
 import '../features/onboarding/data/onboarding_options.dart';
 import '../features/onboarding/presentation/onboarding_screen.dart';
@@ -33,7 +34,8 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     final initialAuth = ref.read(authControllerProvider);
-    if (initialAuth.status == AuthStatus.signedIn) {
+    if (initialAuth.status == AuthStatus.signedIn &&
+        initialAuth.emailVerified) {
       Future.microtask(
         () => _loadAccountGate(
           initialAuth.uid ?? '',
@@ -112,14 +114,17 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      unawaited(ref.read(workoutSyncServiceProvider).onAppResumed());
+      final authState = ref.read(authControllerProvider);
+      if (authState.status == AuthStatus.signedIn && authState.emailVerified) {
+        unawaited(ref.read(workoutSyncServiceProvider).onAppResumed());
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     ref.listen<AuthState>(authControllerProvider, (previous, next) {
-      if (next.status == AuthStatus.signedIn) {
+      if (next.status == AuthStatus.signedIn && next.emailVerified) {
         final nextUid = next.uid ?? '';
         if (_profileUid != nextUid) {
           _loadAccountGate(nextUid, isNewAccount: next.isNewAccount);
@@ -142,6 +147,8 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
 
     final Widget screen = switch (status) {
       AuthStatus.unknown => const StartupScreen(),
+      AuthStatus.signedIn when !authState.emailVerified =>
+        const EmailVerificationScreen(key: ValueKey('email-verification-flow')),
       AuthStatus.signedIn =>
         _loadingProfile || _profileUid != (authState.uid ?? '')
             ? const StartupScreen(key: ValueKey('onboarding-gate-loading'))

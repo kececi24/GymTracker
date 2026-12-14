@@ -191,23 +191,27 @@ class RadarChart extends StatelessWidget {
     required this.data,
     this.size = 148,
     this.radiusFraction = .38,
+    this.centerLabel = 'VOLUME',
+    this.semanticLabel,
     super.key,
   });
 
   final List<MuscleFocusValue> data;
   final double size;
   final double radiusFraction;
+  final String centerLabel;
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
     return Semantics(
       image: true,
-      label: 'Muscle volume radar chart',
+      label: semanticLabel ?? 'Muscle volume radar chart',
       child: SizedBox.square(
         dimension: size,
         child: CustomPaint(
-          painter: _RadarPainter(data, colors, radiusFraction),
+          painter: _RadarPainter(data, colors, radiusFraction, centerLabel),
         ),
       ),
     );
@@ -215,11 +219,17 @@ class RadarChart extends StatelessWidget {
 }
 
 class _RadarPainter extends CustomPainter {
-  const _RadarPainter(this.data, this.colors, this.radiusFraction);
+  const _RadarPainter(
+    this.data,
+    this.colors,
+    this.radiusFraction,
+    this.centerLabel,
+  );
 
   final List<MuscleFocusValue> data;
   final GymColors colors;
   final double radiusFraction;
+  final String centerLabel;
 
   Offset _point(Size size, int index, double fraction) {
     final angle = math.pi * 2 * index / data.length - math.pi / 2;
@@ -349,7 +359,7 @@ class _RadarPainter extends CustomPainter {
     }
     final center = TextPainter(
       text: TextSpan(
-        text: 'VOLUME',
+        text: centerLabel,
         style: GymTypography.display(
           fontSize: math.max(7, size.shortestSide * 0.026),
           color: colors.radarLabel,
@@ -368,7 +378,8 @@ class _RadarPainter extends CustomPainter {
   bool shouldRepaint(covariant _RadarPainter oldDelegate) =>
       data != oldDelegate.data ||
       colors != oldDelegate.colors ||
-      radiusFraction != oldDelegate.radiusFraction;
+      radiusFraction != oldDelegate.radiusFraction ||
+      centerLabel != oldDelegate.centerLabel;
 }
 
 class WorkoutTile extends StatelessWidget {

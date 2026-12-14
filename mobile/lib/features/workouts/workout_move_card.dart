@@ -136,6 +136,7 @@ class WorkoutMoveCard extends StatelessWidget {
                     ),
                   ),
                 InkWell(
+                  key: Key('$setKeyPrefix-add'),
                   onTap: onAddSet,
                   borderRadius: BorderRadius.circular(12),
                   child: Container(
@@ -215,161 +216,208 @@ Future<WorkoutSetEditResult?> showWorkoutSetEditor(
   required int setNumber,
   required WorkoutSetView initial,
   bool allowCompletion = true,
-}) async {
-  final reps = TextEditingController(text: '${initial.reps}');
-  final load = TextEditingController(text: initial.loadKg?.toString() ?? '');
-  var completed = initial.completed;
-  String? error;
-  final result = await showModalBottomSheet<WorkoutSetEditResult>(
+}) {
+  return showModalBottomSheet<WorkoutSetEditResult>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (sheetContext) => StatefulBuilder(
-      builder: (sheetContext, update) {
-        final colors = sheetContext.gym;
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            22,
-            0,
-            22,
-            MediaQuery.viewInsetsOf(sheetContext).bottom + 22,
-          ),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(18, 10, 18, 18),
-            decoration: BoxDecoration(
-              color: colors.background,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: colors.text.withValues(alpha: .12)),
-              boxShadow: [
-                BoxShadow(
-                  color: colors.accent.withValues(alpha: .12),
-                  blurRadius: 28,
-                ),
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 38,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: colors.text.withValues(alpha: .15),
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 15),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'SET $setNumber',
-                            style: GymTypography.display(
-                              fontSize: 9,
-                              color: colors.accent,
-                              letterSpacing: 1.2,
-                            ),
-                          ),
-                          Text(
-                            exerciseName,
-                            style: GymTypography.display(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700,
-                              color: colors.text,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Close set editor',
-                      onPressed: () => Navigator.pop(sheetContext),
-                      icon: const Icon(Icons.close),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _SetInput(
-                        label: 'WEIGHT',
-                        unit: 'KG',
-                        controller: load,
-                        decimal: true,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _SetInput(
-                        label: 'REPETITIONS',
-                        unit: 'REPS',
-                        controller: reps,
-                        decimal: false,
-                      ),
-                    ),
-                  ],
-                ),
-                if (error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      error!,
-                      style: GymTypography.body(color: colors.accent),
-                    ),
-                  ),
-                const SizedBox(height: 14),
-                if (allowCompletion)
-                  _EditorActionButton(
-                    text: completed ? '✓ SET COMPLETED' : 'MARK SET COMPLETE',
-                    filled: false,
-                    onTap: () => update(() => completed = !completed),
-                  ),
-                const SizedBox(height: 8),
-                _EditorActionButton(
-                  text: 'DONE',
-                  filled: true,
-                  onTap: () {
-                    final r = int.tryParse(reps.text);
-                    final l = load.text.trim().isEmpty
-                        ? null
-                        : double.tryParse(load.text);
-                    if (r == null ||
-                        r < 1 ||
-                        r > 500 ||
-                        (load.text.trim().isNotEmpty && l == null) ||
-                        (l != null &&
-                            (l < 0 ||
-                                l > 1000 ||
-                                (l * 100).roundToDouble() != l * 100))) {
-                      update(
-                        () => error =
-                            'Use 1–500 reps and 0–1000 kg with up to two decimals.',
-                      );
-                      return;
-                    }
-                    Navigator.pop(
-                      sheetContext,
-                      WorkoutSetEditResult(r, l, completed),
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+    builder: (_) => _WorkoutSetEditorSheet(
+      exerciseName: exerciseName,
+      setNumber: setNumber,
+      initial: initial,
+      allowCompletion: allowCompletion,
     ),
   );
-  reps.dispose();
-  load.dispose();
-  return result;
+}
+
+class _WorkoutSetEditorSheet extends StatefulWidget {
+  const _WorkoutSetEditorSheet({
+    required this.exerciseName,
+    required this.setNumber,
+    required this.initial,
+    required this.allowCompletion,
+  });
+
+  final String exerciseName;
+  final int setNumber;
+  final WorkoutSetView initial;
+  final bool allowCompletion;
+
+  @override
+  State<_WorkoutSetEditorSheet> createState() => _WorkoutSetEditorSheetState();
+}
+
+class _WorkoutSetEditorSheetState extends State<_WorkoutSetEditorSheet> {
+  static final RegExp _loadPattern = RegExp(r'^\d+(?:\.\d{1,2})?$');
+
+  late final TextEditingController _reps;
+  late final TextEditingController _load;
+  late bool _completed;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _reps = TextEditingController(text: '${widget.initial.reps}');
+    final initialLoad = widget.initial.loadKg;
+    _load = TextEditingController(
+      text: initialLoad == null
+          ? ''
+          : initialLoad == initialLoad.roundToDouble()
+          ? '${initialLoad.toInt()}'
+          : '$initialLoad',
+    );
+    _completed = widget.initial.completed;
+  }
+
+  @override
+  void dispose() {
+    _reps.dispose();
+    _load.dispose();
+    super.dispose();
+  }
+
+  void _submit({bool? completedOverride}) {
+    final trimmedReps = _reps.text.trim();
+    final trimmedLoad = _load.text.trim();
+    final r = int.tryParse(trimmedReps, radix: 10);
+    final l = trimmedLoad.isEmpty ? null : double.tryParse(trimmedLoad);
+    final loadInvalid =
+        trimmedLoad.isNotEmpty &&
+        (l == null ||
+            !l.isFinite ||
+            l < 0 ||
+            l > 1000 ||
+            !_loadPattern.hasMatch(trimmedLoad));
+    if (r == null || r < 1 || r > 500 || loadInvalid) {
+      setState(
+        () => _error = 'Use 1–500 reps and 0–1000 kg with up to two decimals.',
+      );
+      return;
+    }
+    Navigator.pop(
+      context,
+      WorkoutSetEditResult(r, l, completedOverride ?? _completed),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.gym;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        22,
+        0,
+        22,
+        MediaQuery.viewInsetsOf(context).bottom + 22,
+      ),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(18, 10, 18, 18),
+        decoration: BoxDecoration(
+          color: colors.background,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: colors.text.withValues(alpha: .12)),
+          boxShadow: [
+            BoxShadow(
+              color: colors.accent.withValues(alpha: .12),
+              blurRadius: 28,
+            ),
+          ],
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: colors.text.withValues(alpha: .15),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 15),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'SET ${widget.setNumber}',
+                          style: GymTypography.display(
+                            fontSize: 9,
+                            color: colors.accent,
+                            letterSpacing: 1.2,
+                          ),
+                        ),
+                        Text(
+                          widget.exerciseName,
+                          style: GymTypography.display(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            color: colors.text,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Close set editor',
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: _SetInput(
+                      label: 'WEIGHT',
+                      unit: 'KG',
+                      controller: _load,
+                      decimal: true,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _SetInput(
+                      label: 'REPETITIONS',
+                      unit: 'REPS',
+                      controller: _reps,
+                      decimal: false,
+                    ),
+                  ),
+                ],
+              ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    _error!,
+                    style: GymTypography.body(color: colors.accent),
+                  ),
+                ),
+              const SizedBox(height: 14),
+              if (widget.allowCompletion)
+                _EditorActionButton(
+                  key: const Key('set-editor-complete-toggle'),
+                  text: _completed ? '✓ SET COMPLETED' : 'MARK SET COMPLETE',
+                  filled: false,
+                  onTap: () => _submit(completedOverride: !_completed),
+                ),
+              const SizedBox(height: 8),
+              _EditorActionButton(text: 'DONE', filled: true, onTap: _submit),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _EditorActionButton extends StatelessWidget {
@@ -377,6 +425,7 @@ class _EditorActionButton extends StatelessWidget {
     required this.text,
     required this.filled,
     required this.onTap,
+    super.key,
   });
   final String text;
   final bool filled;
@@ -385,32 +434,35 @@ class _EditorActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(filled ? 16 : 14),
-      child: Container(
-        height: filled ? 52 : 46,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(filled ? 16 : 14),
-          color: filled ? colors.accent : colors.fill,
-          border: filled ? null : Border.all(color: colors.hairline),
-          boxShadow: filled
-              ? [
-                  BoxShadow(
-                    color: colors.accent.withValues(alpha: .35),
-                    blurRadius: 20,
-                  ),
-                ]
-              : null,
-        ),
-        child: Text(
-          text,
-          style: GymTypography.display(
-            fontSize: filled ? 13 : 11,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1,
-            color: filled ? Colors.white : colors.accent,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(filled ? 16 : 14),
+        child: Container(
+          height: filled ? 52 : 48,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(filled ? 16 : 14),
+            color: filled ? colors.accent : colors.fill,
+            border: filled ? null : Border.all(color: colors.hairline),
+            boxShadow: filled
+                ? [
+                    BoxShadow(
+                      color: colors.accent.withValues(alpha: .35),
+                      blurRadius: 20,
+                    ),
+                  ]
+                : null,
+          ),
+          child: Text(
+            text,
+            style: GymTypography.display(
+              fontSize: filled ? 13 : 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1,
+              color: filled ? Colors.white : colors.accent,
+            ),
           ),
         ),
       ),

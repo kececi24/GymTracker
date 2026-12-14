@@ -69,8 +69,7 @@ class PrivacyAccessContent extends StatelessWidget {
         StepTitle(
           eyebrow: 'Privacy & Access',
           title: 'Your privacy, your control',
-          subtitle:
-              'Choose whether GymTracker can record optional app diagnostics or connect you with friends. You can change these anytime in Profile.',
+          subtitle: 'Choose whether GymTracker can record optional app diagnostics or connect you with friends. You can change these anytime in Profile.',
           centered: true,
           scale: s,
         ),

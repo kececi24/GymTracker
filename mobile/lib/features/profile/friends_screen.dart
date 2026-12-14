@@ -359,9 +359,8 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
   }
 
   String _workoutDate(BuildContext context, SharedWorkout workout) =>
-      MaterialLocalizations.of(
-        context,
-      ).formatMediumDate(workout.performedAt.toLocal());
+      MaterialLocalizations.of(context)
+          .formatMediumDate(workout.performedAt.toLocal());
 
   bool _isSameAccount() =>
       ref.read(authControllerProvider).uid == widget.friendCode;

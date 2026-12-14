@@ -52,7 +52,7 @@ class GymColors extends ThemeExtension<GymColors> {
     surface: Color(0xFF10101E),
     card: Color(0xFF13131F),
     text: Color(0xFFF0F0F8),
-    muted: Color(0xFF6B6B88),
+    muted: Color(0xFF9292AE),
     accent: Color(0xFFFF3D00),
     electric: Color(0xFF00E5FF),
     purple: Color(0xFFA855F7),
@@ -63,7 +63,7 @@ class GymColors extends ThemeExtension<GymColors> {
     fill: Color(0x0AFFFFFF),
     chip: Color(0x8C0C0C14),
     track: Color(0x0DFFFFFF),
-    radarLabel: Color(0x4DFFFFFF),
+    radarLabel: Color(0xB3FFFFFF),
   );
 
   static const light = GymColors(
@@ -74,18 +74,18 @@ class GymColors extends ThemeExtension<GymColors> {
     surface: Color(0xFFFFFFFF),
     card: Color(0xFFFFFFFF),
     text: Color(0xFF14141C),
-    muted: Color(0xFF6B6B80),
-    accent: Color(0xFFE63600),
-    electric: Color(0xFF0B8494),
+    muted: Color(0xFF58586E),
+    accent: Color(0xFFCC2E00),
+    electric: Color(0xFF097B8A),
     purple: Color(0xFF7C3AED),
     green: Color(0xFF15803D),
     amber: Color(0xFFC2410C),
-    peach: Color(0xFFE06A2C),
+    peach: Color(0xFFB84810),
     hairline: Color(0x1A141424),
     fill: Color(0x0A141424),
     chip: Color(0xE0FFFFFF),
     track: Color(0x14141424),
-    radarLabel: Color(0x61141424),
+    radarLabel: Color(0xB3141424),
   );
 
   @override
