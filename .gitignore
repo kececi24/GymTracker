@@ -18,6 +18,7 @@ TestResults/
 # Flutter and Android
 .dart_tool/
 .flutter-plugins-dependencies
+mobile/devtools_options.yaml
 mobile/build/
 mobile/android/.gradle/
 mobile/android/.kotlin/

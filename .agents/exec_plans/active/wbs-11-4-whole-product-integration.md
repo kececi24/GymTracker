@@ -44,8 +44,9 @@ Device: `flutter build apk --debug`, install on the emulator, walk the checklist
 
 ## Remaining Work
 
-- [x] Add `WholeProductIntegrationTests`.
-- [x] Run the focused and full backend suites (234/234).
-- [x] Write the device checklist and execute the available emulator steps.
-- [x] Record evidence with the pending physical-device steps.
-- [ ] Owner completes the Firebase sign-in checklist on a physical phone.
+- [x] Add `WholeProductIntegrationTests` (backend) and `whole_product_integration_test.dart` (Flutter cross-screen).
+- [x] Fix two layout overflow defects in `mobile/lib/features/plan/plan_page.dart` surfaced by the cross-screen widget test.
+- [x] Run the focused and full backend (234/234) and mobile (50/50) suites.
+- [x] Execute all 10 live Firebase screen-level steps on the Android 16 emulator against Docker Compose (`step1-home.png`..`step10-isolation.png`).
+- [x] Record evidence (including the observed debug-mode `workout_screen.dart` controller-disposal defect for WBS-11.9).
+- [ ] Optional physical-phone confirmation (with Google Sign-In SHA-1) before final release sign-off.

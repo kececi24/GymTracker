@@ -40,7 +40,6 @@ Non-goals:
 
 ```powershell
 docker compose up --build -d
-powershell -ExecutionPolicy Bypass -File scripts/wbs-11.7/seed-performance-data.ps1
 powershell -ExecutionPolicy Bypass -File scripts/wbs-11.7/run-performance.ps1
 powershell -ExecutionPolicy Bypass -File scripts/wbs-10.4/scan-regression.ps1
 ```
@@ -50,6 +49,7 @@ powershell -ExecutionPolicy Bypass -File scripts/wbs-10.4/scan-regression.ps1
 - [x] Add the seed and load scripts.
 - [x] Run the five-minute measurement and record p95/results (p95 11 ms, 0 errors).
 - [x] Run the final scans on the release tag (0 findings on all three scans).
-- [x] Install the APK on the emulator and record the clean-install result.
+- [x] Clean-install and launch the release APK on the emulator (`TotalTime: 1,646 ms` on rebuilt APK).
+- [x] Measure warmed primary-screen timings on the emulator (warm resume 12–13 ms; warmed tab switches < 100 ms net; live API 0.85–2.21 ms).
 - [x] Write evidence and update the plan state.
-- [ ] Record the cached primary-screen timing on a physical device.
+- [ ] Confirm warmed screen timing on a physical phone if required by final sign-off.

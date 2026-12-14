@@ -243,6 +243,21 @@ if ($dirty) {
     Write-Warning 'Tracked working tree is dirty and -AllowDirty was supplied; the manifest will record this.'
 }
 
+# --- Firebase configuration --------------------------------------------------
+
+$firebaseDir = Join-Path $repoRoot 'mobile\tool\firebase'
+$googleServices = Join-Path $repoRoot 'mobile\android\app\google-services.json'
+$firebaseOptions = Join-Path $repoRoot 'mobile\lib\firebase_options.dart'
+$usedPlaceholders = $false
+if (-not (Test-Path $googleServices)) {
+    Copy-Item (Join-Path $firebaseDir 'google-services.ci.json') $googleServices
+    $usedPlaceholders = $true
+}
+if (-not (Test-Path $firebaseOptions)) {
+    Copy-Item (Join-Path $firebaseDir 'firebase_options.ci.dart') $firebaseOptions
+    $usedPlaceholders = $true
+}
+
 # --- Regression checks -------------------------------------------------------
 
 if (-not $SkipChecks) {
@@ -262,20 +277,8 @@ if ($checksFailed.Count -gt 0) {
     throw "Release checks failed: $($checksFailed.Name -join ', '). Inspect logs/ and fix before packaging."
 }
 
-# --- Firebase configuration --------------------------------------------------
-
-$firebaseDir = Join-Path $repoRoot 'mobile\tool\firebase'
-$googleServices = Join-Path $repoRoot 'mobile\android\app\google-services.json'
-$firebaseOptions = Join-Path $repoRoot 'mobile\lib\firebase_options.dart'
-$usedPlaceholders = $false
-if (-not (Test-Path $googleServices)) {
-    Copy-Item (Join-Path $firebaseDir 'google-services.ci.json') $googleServices
-    $usedPlaceholders = $true
-}
-if (-not (Test-Path $firebaseOptions)) {
-    Copy-Item (Join-Path $firebaseDir 'firebase_options.ci.dart') $firebaseOptions
-    $usedPlaceholders = $true
-}
+$keystoreProperties = Join-Path $repoRoot 'mobile\android\key.properties'
+$hasKeystoreProperties = Test-Path $keystoreProperties
 
 # --- APK ---------------------------------------------------------------------
 
@@ -328,9 +331,10 @@ $manifest = [pscustomobject]@{
     tagCommit            = $tagCommit
     headCommit           = $headCommit
     packagedAtUtc        = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-    workingTreeDirty     = $dirty
+    workingTreeDirty         = $dirty
     usedFirebasePlaceholders = $usedPlaceholders
-    apkMode              = $ApkMode
+    hasKeystoreProperties    = $hasKeystoreProperties
+    apkMode                  = $ApkMode
     checksSkipped        = [bool]$SkipChecks
     checks               = $checks
     toolchain            = [pscustomobject]@{
@@ -366,7 +370,7 @@ $limitations = @()
 if ($usedPlaceholders) {
     $limitations += 'The Firebase configuration files were absent, so the inert CI placeholders from `mobile/tool/firebase/` were used. The resulting APK cannot sign in to the live Firebase project.'
 }
-if ($ApkMode -eq 'Release') {
+if ($ApkMode -eq 'Release' -and -not $hasKeystoreProperties) {
     $limitations += 'No `mobile/android/key.properties` was present, so the APK is signed with the local Android debug key and is not store-distributable. Provide the release keystore and rebuild for a distributable artifact. See the signing certificate in `release-manifest.json`.'
 }
 if ($dirty) {

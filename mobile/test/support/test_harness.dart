@@ -359,6 +359,8 @@ Widget buildTestApp({
   PlanRepository? planRepository,
   FriendSharingRepository? friendSharingRepository,
   ConnectivityMonitor? connectivityMonitor,
+  WorkoutRepository Function(LocalWorkoutRepository local)?
+  workoutRepositoryFactory,
 }) {
   return ProviderScope(
     overrides: [
@@ -401,6 +403,9 @@ Widget buildTestApp({
       inMemoryWorkoutDatabaseOverride(),
       workoutRepositoryProvider.overrideWith(
         (ref) =>
+            workoutRepositoryFactory?.call(
+              ref.watch(localWorkoutRepositoryProvider),
+            ) ??
             FakeWorkoutRepository(ref.watch(localWorkoutRepositoryProvider)),
       ),
     ],

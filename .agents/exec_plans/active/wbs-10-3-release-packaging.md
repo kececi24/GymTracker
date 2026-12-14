@@ -47,9 +47,10 @@ powershell -ExecutionPolicy Bypass -File scripts/release/package-release.ps1 -Ta
 ## Remaining Work
 
 - [x] Write the packaging script and release checklist.
-- [x] Add a release signing configuration (key.properties, debug-key rehearsal fallback).
-- [x] Run the rehearsal against a local release-candidate tag `v0.1.0-rc.1`.
+- [x] Add a release signing configuration (`key.properties`, AGP debug-signing fallback).
+- [x] Fix clean-checkout Firebase placeholder ordering and conditional `key.properties` limitation check in `package-release.ps1`.
+- [x] Run the rehearsal against a local release-candidate tag `v0.1.0-rc.1` and verify Compose startup from the extracted `source.zip` archive.
 - [x] Record checksums, APK details, and limitations in evidence.
-- [x] Commit the packaging work and create the local annotated tag.
+- [x] Commit the initial packaging work and create the local annotated tag.
 - [x] Repeat the Trivy scans on the tagged commit (0 findings).
-- [ ] Provide the release keystore for a store-distributable build (owner).
+- [ ] Provide the release keystore for a store-distributable build, complete Release Checklist sign-off, and cut the final accepted tag after WBS-11.10/12.5 (owner/team).

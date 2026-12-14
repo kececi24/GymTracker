@@ -43,8 +43,9 @@ Output directory: `artifacts/release/v0.1.0-rc.1/` (gitignored).
 Verification performed after the run:
 
 - Both entries in `SHA256SUMS` re-hashed from disk and matched.
-- `release-manifest.json` reports `archiveReproducible: true`; the script exported the source archive twice and compared the digests.
-- No `.env`, `google-services.json`, `firebase_options.dart`, service-account JSON, keystore, `build/`, or `artifacts/` entries in the archive listing.
+- `release-manifest.json` reports `archiveReproducible: true` and `usedFirebasePlaceholders: false` (live local Firebase files for `gymtracker-dd0d6` were present for the APK build and excluded from the source archive); the script exported the source archive twice and compared the digests.
+- Archive listing verified (`373` entries): zero `.env`, `google-services.json`, `firebase_options.dart`, service-account JSON, keystore, `build/`, or `artifacts/` entries.
+- Pilot Compose startup from the extracted `GymTracker-v0.1.0-rc.1-source.zip` archive (Release Checklist Step 5) succeeded in an isolated temporary directory using `.env.example`: `GET http://localhost:8080/health` returned `{"status":"ok"}`, `GET http://localhost:8080/openapi/v1.json` returned HTTP 200 (`5,111` bytes), and `docker compose down -v` tore down cleanly.
 - `release-report.md` lists the toolchain, per-check logs, and limitations.
 
 The packaged APK hash equals the APK that was clean-installed on the Android 16 emulator for WBS-11.7, so the installed artifact is byte-identical to the packaged one.
@@ -59,8 +60,8 @@ This is a rehearsal artifact: it installs and runs, but it is not store-distribu
 
 - The tag is local and the commit is not pushed. The release package corresponds exactly to `00e3510`.
 - The source archive is byte-reproducible. The APK hash was also stable across the two builds on this host, but Gradle metadata and the signing block can differ on another machine; treat only the source archive as cross-machine reproducible.
-- Firebase files are absent on this host, so the build used the inert CI placeholders and cannot authenticate against the live Firebase project.
-- The follow-up evidence commit adds a scan-script path fix and this document; those changes are not part of the tagged archive.
+- Live local Firebase configuration files (`google-services.json` and `firebase_options.dart` for `gymtracker-dd0d6`) were present on this host (`usedFirebasePlaceholders: false`), so the rehearsal APK is configured for the live Firebase project while those gitignored files remain excluded from `source.zip`. On a clean checkout without local Firebase files, `package-release.ps1` applies the inert CI placeholders before running Flutter checks so analysis, tests, and APK packaging still succeed.
+- Follow-up fixes on the working branch (not yet inside the `v0.1.0-rc.1` archive) move Firebase placeholder restoration ahead of Flutter checks in `scripts/release/package-release.ps1`, gate the debug-signing limitation message on `Test-Path mobile/android/key.properties`, and update `mobile/android/app/build.gradle.kts` to fall back to AGP's `debug` signing config on fresh machines without a pre-existing `~/.android/debug.keystore`. Re-tag when cutting the final accepted release after WBS-11.10 and WBS-12.5.
 
 ## Reproduce
 
