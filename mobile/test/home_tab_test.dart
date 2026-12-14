@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +14,8 @@ import 'package:gymtracker/features/dashboard/presentation/muscle_map_screen.dar
 import 'package:gymtracker/features/dashboard/presentation/widgets/body_map_visual.dart';
 import 'package:gymtracker/features/dashboard/presentation/widgets/dashboard_components.dart';
 import 'package:gymtracker/features/dashboard/presentation/widgets/home_bento_cards.dart';
+import 'package:gymtracker/features/goals_preferences/goals_preferences_models.dart';
+import 'package:gymtracker/features/goals_preferences/goals_preferences_repository.dart';
 import 'package:gymtracker/features/history/progress_repository.dart';
 import 'package:gymtracker/features/home/home_page.dart';
 import 'package:gymtracker/features/profile/profile_repository.dart';
@@ -219,6 +222,18 @@ class _SwitchableAuthRepository implements AuthRepository {
   Future<void> signOut() async => emitUser(null);
 }
 
+class _RecordingGoalsPreferencesRepository extends GoalsPreferencesRepository {
+  _RecordingGoalsPreferencesRepository() : super(Dio());
+
+  final List<Map<String, Object?>> updates = [];
+
+  @override
+  Future<UserPreferences> updatePreferences(Map<String, Object?> patch) async {
+    updates.add(Map<String, Object?>.from(patch));
+    return UserPreferences(sex: patch['sex'] as String?);
+  }
+}
+
 void main() {
   test('BodyMapVisual maps statuses to expected colors and leaves decorative paths unmapped', () {
     final startingColors = BodyMapVisual.colors(_sampleStartingMap);
@@ -301,7 +316,27 @@ void main() {
       expect(find.text('GYMTRACKER'), findsOneWidget);
       expect(find.text('AHMET'), findsOneWidget);
       expect(find.text('DAY 3 · Sun Dec 6'), findsOneWidget);
-      expect(find.byType(MuscleMap), findsOneWidget);
+      expect(find.byType(MuscleMap), findsNWidgets(2));
+      final frontMap = tester.widget<MuscleMap>(
+        find.byKey(const Key('home-muscle-map-front')),
+      );
+      final backMap = tester.widget<MuscleMap>(
+        find.byKey(const Key('home-muscle-map-back')),
+      );
+      expect(frontMap.side, BodySide.front);
+      expect(backMap.side, BodySide.back);
+      expect(frontMap.gender, BodyGender.male);
+      expect(backMap.gender, BodyGender.male);
+      final frontRect = tester.getRect(
+        find.byKey(const Key('home-muscle-map-front')),
+      );
+      final backRect = tester.getRect(
+        find.byKey(const Key('home-muscle-map-back')),
+      );
+      expect(frontRect.top, closeTo(backRect.top, 0.5));
+      expect(frontRect.height, closeTo(backRect.height, 0.5));
+      expect(frontRect.height, closeTo(405.12, 1.0));
+      expect(frontRect.right, lessThan(backRect.left));
       expect(find.byKey(const Key('morph-toggle')), findsNothing);
       expect(find.text('SAMPLE PREVIEW'), findsNothing);
 
@@ -377,9 +412,15 @@ void main() {
 
       expect(find.text('TODAY · Sun Dec 6'), findsOneWidget);
       expect(find.text('Muscle map unavailable'), findsOneWidget);
-      final map = tester.widget<MuscleMap>(find.byType(MuscleMap));
-      expect(map.colorsBySlug, isEmpty);
-      expect(map.setsBySlug, isEmpty);
+      final maps = tester
+          .widgetList<MuscleMap>(find.byType(MuscleMap))
+          .toList();
+      expect(maps, hasLength(2));
+      expect(maps.map((m) => m.side), [BodySide.front, BodySide.back]);
+      for (final map in maps) {
+        expect(map.colorsBySlug, isEmpty);
+        expect(map.setsBySlug, isEmpty);
+      }
       expect(tester.takeException(), isNull);
     },
   );
@@ -402,6 +443,45 @@ void main() {
     expect(opens, 2);
   });
 
+  testWidgets('home gender toggle switches both views without opening map', (
+    tester,
+  ) async {
+    var opens = 0;
+    await _pumpHome(tester, onOpenMuscleMap: () => opens++);
+
+    MuscleMap frontMap() => tester.widget<MuscleMap>(
+      find.byKey(const Key('home-muscle-map-front')),
+    );
+    MuscleMap backMap() =>
+        tester.widget<MuscleMap>(find.byKey(const Key('home-muscle-map-back')));
+
+    expect(frontMap().gender, BodyGender.male);
+    expect(backMap().gender, BodyGender.male);
+
+    await tester.tap(find.byKey(const Key('home-muscle-map-gender-female')));
+    await tester.pumpAndSettle();
+
+    expect(frontMap().gender, BodyGender.female);
+    expect(backMap().gender, BodyGender.female);
+    expect(opens, 0);
+
+    final femaleFrontRect = tester.getRect(
+      find.byKey(const Key('home-muscle-map-front')),
+    );
+    final femaleBackRect = tester.getRect(
+      find.byKey(const Key('home-muscle-map-back')),
+    );
+    expect(femaleFrontRect.top, closeTo(femaleBackRect.top, 0.5));
+    expect(femaleFrontRect.height, closeTo(femaleBackRect.height, 0.5));
+    expect(femaleFrontRect.height, closeTo(405.12, 1.0));
+
+    await tester.tap(find.byKey(const Key('home-muscle-map-gender-male')));
+    await tester.pumpAndSettle();
+    expect(frontMap().gender, BodyGender.male);
+    expect(backMap().gender, BodyGender.male);
+    expect(opens, 0);
+  });
+
   for (final brightness in Brightness.values) {
     testWidgets(
       'home has no overflow at 320x568 with SafeArea inset in ${brightness.name} mode',
@@ -414,6 +494,11 @@ void main() {
           summary: _sampleHomeSummary,
           pendingSyncCount: 1,
         );
+        expect(tester.takeException(), isNull);
+        await tester.tap(
+          find.byKey(const Key('home-muscle-map-gender-female')),
+        );
+        await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         await tester.drag(
           find.byKey(const Key('home-screen')),
@@ -503,8 +588,9 @@ void main() {
 
       final progressRepo = FakeProgressRepository(summary: _sampleHomeSummary);
       final profileRepo = FakeProfileRepository(
-        profile: {'displayName': 'Efe Aytemur'},
+        profile: {'displayName': 'Efe Aytemur', 'sex': 'male'},
       );
+      final prefsRepo = _RecordingGoalsPreferencesRepository();
       final homeKey = GlobalKey<HomePageState>();
       String? startedSessionId;
 
@@ -514,6 +600,7 @@ void main() {
             authRepositoryProvider.overrideWithValue(authRepo),
             progressRepositoryProvider.overrideWithValue(progressRepo),
             profileRepositoryProvider.overrideWithValue(profileRepo),
+            goalsPreferencesRepositoryProvider.overrideWithValue(prefsRepo),
             inMemoryWorkoutDatabaseOverride(),
             workoutRepositoryProvider.overrideWith(
               (ref) => FakeWorkoutRepository(
@@ -536,15 +623,44 @@ void main() {
 
       expect(find.text('EFE'), findsOneWidget);
 
+      // Select Female on Home, open expanded map, verify gender syncs both ways and persists.
+      await tester.tap(find.byKey(const Key('home-muscle-map-gender-female')));
+      await tester.pumpAndSettle();
+      expect(prefsRepo.updates.last['sex'], 'female');
+
       // Open expanded muscle map route from HomePage.
       await tester.tap(find.byKey(const Key('muscle-map-preview')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('muscle-map-screen')), findsOneWidget);
       expect(find.byType(MuscleMap), findsOneWidget);
+      expect(
+        tester.widget<MuscleMap>(find.byType(MuscleMap)).gender,
+        BodyGender.female,
+      );
+
+      await tester.tap(find.byKey(const Key('muscle-map-control-male')));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<MuscleMap>(find.byType(MuscleMap)).gender,
+        BodyGender.male,
+      );
+      expect(prefsRepo.updates.last['sex'], 'male');
 
       await tester.tap(find.byKey(const Key('muscle-map-back')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('home-screen')), findsOneWidget);
+      expect(
+        tester
+            .widget<MuscleMap>(find.byKey(const Key('home-muscle-map-front')))
+            .gender,
+        BodyGender.male,
+      );
+      expect(
+        tester
+            .widget<MuscleMap>(find.byKey(const Key('home-muscle-map-back')))
+            .gender,
+        BodyGender.male,
+      );
 
       // Accept pending joint workout invite and start today's scheduled workout.
       await tester.scrollUntilVisible(
@@ -565,8 +681,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(startedSessionId, 'session-1');
 
-      // Switching signed-in account clears prior user's profile and loads the new account.
-      profileRepo.profile = {'displayName': 'Deniz'};
+      // Switching signed-in account clears prior user's profile and loads the new account (including saved sex).
+      profileRepo.profile = {'displayName': 'Deniz', 'sex': 'female'};
       progressRepo.summary = null;
       progressRepo.bodyMap = _sampleRestingMap;
       authRepo.emitUser(
@@ -580,6 +696,18 @@ void main() {
 
       expect(find.text('DENIZ'), findsOneWidget);
       expect(find.text('EFE'), findsNothing);
+      expect(
+        tester
+            .widget<MuscleMap>(find.byKey(const Key('home-muscle-map-front')))
+            .gender,
+        BodyGender.female,
+      );
+      expect(
+        tester
+            .widget<MuscleMap>(find.byKey(const Key('home-muscle-map-back')))
+            .gender,
+        BodyGender.female,
+      );
       expect(tester.takeException(), isNull);
     },
   );

@@ -62,6 +62,7 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
             account.Property(user => user.AuthProvider).HasColumnName("auth_provider").HasMaxLength(64).HasDefaultValue("password");
             account.Property(user => user.DisplayName).HasColumnName("display_name").HasMaxLength(120).HasDefaultValue(string.Empty);
             account.Property(user => user.Age).HasColumnName("age");
+            account.Property(user => user.Sex).HasColumnName("sex").HasMaxLength(16);
             account.Property(user => user.HeightCm).HasColumnName("height_cm").HasPrecision(5, 2);
             account.Property(user => user.WeightKg).HasColumnName("weight_kg").HasPrecision(5, 2);
             account.Property(user => user.ExperienceLevel).HasColumnName("experience_level").HasMaxLength(32);
@@ -241,6 +242,7 @@ public sealed class UserAccount
     public string AuthProvider { get; set; } = "password";
     public string DisplayName { get; set; } = string.Empty;
     public int? Age { get; set; }
+    public string? Sex { get; set; }
     public decimal? HeightCm { get; set; }
     public decimal? WeightKg { get; set; }
     public string? ExperienceLevel { get; set; }

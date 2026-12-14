@@ -1130,6 +1130,11 @@ namespace GymTracker.Api.Data.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("primary_goal");
 
+                    b.Property<string>("Sex")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("sex");
+
                     b.Property<string>("ThemePreference")
                         .IsRequired()
                         .ValueGeneratedOnAdd()

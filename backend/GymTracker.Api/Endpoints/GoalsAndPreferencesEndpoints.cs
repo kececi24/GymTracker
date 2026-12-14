@@ -88,7 +88,8 @@ public static class GoalsAndPreferencesEndpoints
             request.PreferredTrainingStyles,
             request.ThemePreference,
             request.DefaultReminderLeadMinutes,
-            request.DisplayTimezone);
+            request.DisplayTimezone,
+            request.Sex);
 
         if (validationError is not null)
         {
@@ -148,6 +149,11 @@ public static class GoalsAndPreferencesEndpoints
         if (request.AllowWorkoutSharing.HasValue)
         {
             account.AllowWorkoutSharing = request.AllowWorkoutSharing.Value;
+        }
+
+        if (request.Sex is not null)
+        {
+            account.Sex = GoalsAndPreferencesValidator.NormalizeSex(request.Sex);
         }
 
         account.UpdatedAtUtc = timeProvider.GetUtcNow();
@@ -539,7 +545,8 @@ public static class GoalsAndPreferencesEndpoints
             account.AllowTracking,
             account.AllowFriendRequests,
             account.AllowWorkoutSharing,
-            account.UpdatedAtUtc);
+            account.UpdatedAtUtc,
+            account.Sex);
 
     private static UserGoalResponse ToGoalResponse(UserGoal goal) =>
         new(
@@ -564,7 +571,8 @@ public sealed record UpdatePreferencesRequest(
     int? DefaultReminderLeadMinutes = null,
     bool? AllowTracking = null,
     bool? AllowFriendRequests = null,
-    bool? AllowWorkoutSharing = null);
+    bool? AllowWorkoutSharing = null,
+    string? Sex = null);
 
 public sealed record UserPreferencesResponse(
     string FirebaseUid,
@@ -578,7 +586,8 @@ public sealed record UserPreferencesResponse(
     bool AllowTracking,
     bool AllowFriendRequests,
     bool AllowWorkoutSharing,
-    DateTimeOffset UpdatedAtUtc);
+    DateTimeOffset UpdatedAtUtc,
+    string? Sex = null);
 
 public sealed record UpsertGoalRequest(
     string GoalType,

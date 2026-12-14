@@ -177,8 +177,11 @@ public sealed class GoalsAndPreferencesEndpointsTests(PostgresApiFactory factory
                 AllowTracking: false,
                 AllowFriendRequests: true,
                 AllowWorkoutSharing: false,
-                AvatarData: SamplePngBase64));
+                AvatarData: SamplePngBase64,
+                Sex: "Female"));
         Assert.Equal(HttpStatusCode.OK, onboard.StatusCode);
+        var onboardedProfile = await onboard.Content.ReadFromJsonAsync<UserProfileResponse>();
+        Assert.Equal("female", onboardedProfile?.Sex);
 
         var goalsAfterOnboarding = await client.GetFromJsonAsync<List<UserGoalResponse>>($"/api/users/{uid}/goals");
         Assert.NotNull(goalsAfterOnboarding);
@@ -204,6 +207,21 @@ public sealed class GoalsAndPreferencesEndpointsTests(PostgresApiFactory factory
         Assert.Equal("Full Gym", prefs.AvailableEquipment);
         Assert.Equal(15, prefs.DefaultReminderLeadMinutes);
         Assert.Equal("Europe/Istanbul", prefs.DisplayTimezone);
+        Assert.Equal("female", prefs.Sex);
+
+        // Update sex via preferences -> persisted without touching other fields.
+        using var sexUpdate = await client.PutAsJsonAsync(
+            $"/api/users/{uid}/preferences",
+            new UpdatePreferencesRequest(Sex: "Male"));
+        Assert.Equal(HttpStatusCode.OK, sexUpdate.StatusCode);
+        var sexUpdatedPrefs = await sexUpdate.Content.ReadFromJsonAsync<UserPreferencesResponse>();
+        Assert.Equal("male", sexUpdatedPrefs?.Sex);
+
+        // Invalid sex returns 400 and preserves previous value.
+        using var invalidSex = await client.PutAsJsonAsync(
+            $"/api/users/{uid}/preferences",
+            new UpdatePreferencesRequest(Sex: "other"));
+        Assert.Equal(HttpStatusCode.BadRequest, invalidSex.StatusCode);
 
         // UC-02 E1: Invalid preference payload returns 400 and leaves saved values untouched.
         using var invalidPrefs = await client.PutAsJsonAsync(
@@ -222,6 +240,7 @@ public sealed class GoalsAndPreferencesEndpointsTests(PostgresApiFactory factory
         Assert.False(profileAfterInvalid.AllowFriendRequests);
         Assert.True(profileAfterInvalid.AllowWorkoutSharing);
         Assert.Equal(SamplePngBase64, profileAfterInvalid.AvatarData);
+        Assert.Equal("male", profileAfterInvalid.Sex);
 
         // Replace avatar with WebP -> accepted and stored cleanly.
         using var webpAvatar = await client.PutAsJsonAsync(

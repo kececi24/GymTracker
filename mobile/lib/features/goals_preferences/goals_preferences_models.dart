@@ -60,6 +60,7 @@ class UserPreferences {
     this.allowTracking = false,
     this.allowFriendRequests = true,
     this.allowWorkoutSharing = false,
+    this.sex,
   });
 
   final String? experienceLevel;
@@ -72,6 +73,7 @@ class UserPreferences {
   final bool allowTracking;
   final bool allowFriendRequests;
   final bool allowWorkoutSharing;
+  final String? sex;
 
   factory UserPreferences.fromJson(Map<String, dynamic> json) =>
       UserPreferences(
@@ -87,6 +89,7 @@ class UserPreferences {
         allowTracking: json['allowTracking'] as bool? ?? false,
         allowFriendRequests: json['allowFriendRequests'] as bool? ?? true,
         allowWorkoutSharing: json['allowWorkoutSharing'] as bool? ?? false,
+        sex: json['sex'] as String?,
       );
 
   UserPreferences copyWith({
@@ -100,6 +103,7 @@ class UserPreferences {
     bool? allowTracking,
     bool? allowFriendRequests,
     bool? allowWorkoutSharing,
+    String? sex,
   }) => UserPreferences(
     experienceLevel: experienceLevel ?? this.experienceLevel,
     availableEquipment: availableEquipment ?? this.availableEquipment,
@@ -114,5 +118,6 @@ class UserPreferences {
     allowTracking: allowTracking ?? this.allowTracking,
     allowFriendRequests: allowFriendRequests ?? this.allowFriendRequests,
     allowWorkoutSharing: allowWorkoutSharing ?? this.allowWorkoutSharing,
+    sex: sex ?? this.sex,
   );
 }

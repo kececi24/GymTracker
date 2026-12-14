@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/muscle_map.dart';
+
 enum OnboardingStep {
-  age,
-  body,
   goal,
+  body,
+  experienceLevel,
+  gymStory,
+  age,
   equipment,
   trainingStyles,
-  photo,
-  gymStory,
-  summary,
   privacy,
-  notifications,
+  summary,
 }
 
 class ChoiceOption {
@@ -105,6 +106,24 @@ const exercisePreferenceOptions = [
   ChoiceOption('calisthenics', Icons.accessibility_new, 'Calisthenics'),
   ChoiceOption('cardio', Icons.directions_run, 'Cardio & conditioning'),
   ChoiceOption('mixed', Icons.shuffle, 'Mixed training'),
+];
+
+const sexOptions = [
+  ChoiceOption('male', Icons.male_rounded, 'Male'),
+  ChoiceOption('female', Icons.female_rounded, 'Female'),
+];
+
+const gymStoryPromptChips = <(String label, String text)>[
+  (
+    'Returning after a break',
+    'Returning after a break and rebuilding consistency.',
+  ),
+  ('Training 3x / week', 'I plan to train about 3 days a week.'),
+  (
+    'Joint-friendly lifts',
+    'Prefer joint-friendly exercises for my shoulders and knees.',
+  ),
+  ('Form & consistency', 'Looking to build solid form and steady habits.'),
 ];
 
 /// Countries where feet/inches and pounds are the default everyday units.
@@ -215,3 +234,20 @@ ThemeMode themeModeFromBackend(String? value) =>
       'system' => ThemeMode.system,
       _ => ThemeMode.dark,
     };
+
+String sexIdFromBackend(String? value) => switch (value?.trim().toLowerCase()) {
+  'male' => 'male',
+  'female' => 'female',
+  _ => '',
+};
+
+String sexLabelForId(String id) => switch (id.trim().toLowerCase()) {
+  'male' => 'Male',
+  'female' => 'Female',
+  _ => '—',
+};
+
+BodyGender bodyGenderFromBackend(String? value) =>
+    value?.trim().toLowerCase() == 'female'
+    ? BodyGender.female
+    : BodyGender.male;

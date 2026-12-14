@@ -42,6 +42,7 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
   String? _notice;
   bool _showOneTimeGymStory = false;
   bool _gymStoryAcknowledgedThisSession = false;
+  bool _photoPromptDismissed = false;
 
   String get _eightWeekVolume {
     final weeks = _progress?.weeks;
@@ -502,6 +503,87 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                 child: TextButton(onPressed: _load, child: Text(_notice!)),
               ),
+            if (_profile != null &&
+                _avatarBytes == null &&
+                !_photoPromptDismissed)
+              Padding(
+                key: const Key('profile-add-photo-prompt'),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                child: _ProfileCard(
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: colors.accent.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          Icons.add_a_photo_outlined,
+                          color: colors.accent,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Add a profile photo',
+                              style: GymTypography.body(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: colors.text,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Personalize your profile card anytime.',
+                              style: GymTypography.body(
+                                fontSize: 11.5,
+                                color: colors.muted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      TextButton(
+                        key: const Key('profile-dismiss-photo-prompt'),
+                        onPressed: () =>
+                            setState(() => _photoPromptDismissed = true),
+                        child: Text(
+                          'Later',
+                          style: GymTypography.body(
+                            fontSize: 12,
+                            color: colors.muted,
+                          ),
+                        ),
+                      ),
+                      FilledButton(
+                        key: const Key('profile-add-photo-action'),
+                        onPressed: _changeAvatar,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: colors.accent,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(0, 36),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                        ),
+                        child: Text(
+                          'Add',
+                          style: GymTypography.display(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             if (_showOneTimeGymStory &&
                 ((_profile?['gymStory'] as String? ?? '').trim().isNotEmpty))
               Padding(
@@ -715,6 +797,10 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
                       auth.email ?? _profile?['email'] as String? ?? '—',
                     ),
                     _profileValue('Age', '${_profile?['age'] ?? '—'}'),
+                    _profileValue(
+                      'Sex',
+                      sexLabelForId(_profile?['sex'] as String? ?? ''),
+                    ),
                     _profileValue(
                       'Height',
                       _profile?['heightCm'] == null
@@ -1145,6 +1231,7 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
   late final TextEditingController _equipment;
   late final TextEditingController _timezone;
   String? _experience;
+  String? _sex;
   late bool _remindersEnabled;
   late int _reminderLeadMinutes;
   String? _error;
@@ -1176,6 +1263,8 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
     _experience = _experienceOptions.contains(rawExperience)
         ? rawExperience
         : null;
+    final rawSex = sexIdFromBackend(profile['sex'] as String?);
+    _sex = rawSex.isEmpty ? null : rawSex;
     _remindersEnabled = profile['workoutRemindersEnabled'] as bool? ?? true;
     final rawLead = (profile['defaultReminderLeadMinutes'] as num?)?.round();
     _reminderLeadMinutes = const [15, 30, 60].contains(rawLead) ? rawLead! : 30;
@@ -1229,6 +1318,7 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
       final saved = await widget.onSave({
         'displayName': _name.text.trim(),
         'age': parsedAge,
+        if (_sex != null) 'sex': _sex,
         'heightCm': parsedHeight,
         'weightKg': parsedWeight,
         'experienceLevel': _experience,
@@ -1312,6 +1402,18 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
                   decimal: true,
                 ),
                 decoration: const InputDecoration(labelText: 'Weight kg'),
+              ),
+              DropdownButtonFormField<String>(
+                key: const ValueKey('edit-profile-sex'),
+                initialValue: _sex,
+                decoration: const InputDecoration(
+                  labelText: 'Sex (Body map view)',
+                ),
+                items: const [
+                  DropdownMenuItem(value: 'male', child: Text('Male')),
+                  DropdownMenuItem(value: 'female', child: Text('Female')),
+                ],
+                onChanged: (value) => setState(() => _sex = value),
               ),
               DropdownButtonFormField<String>(
                 initialValue: _experience,

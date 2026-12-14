@@ -206,12 +206,14 @@ void main() {
   );
 
   testWidgets(
-    'onboarding keeps Age and Body separate, uses 3-type editable goals, optional photo, and post-summary native privacy scene',
+    'onboarding follows 9-step order (Goal -> Sex & Body -> Level -> Story -> Age -> Equipment -> Styles -> Privacy -> Summary) with atomic final save',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.localeTestValue = const Locale('tr', 'TR');
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearLocaleTestValue);
 
       final fakeProfileRepo = FakeProfileRepository();
       final fakePrefsRepo = FakeGoalsPreferencesRepository();
@@ -220,17 +222,15 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            profileRepositoryProvider.overrideWithValue(fakeProfileRepo),
-            goalsPreferencesRepositoryProvider.overrideWithValue(fakePrefsRepo),
-            devicePushGatewayProvider.overrideWithValue(
-              FakeDevicePushGateway(),
-            ),
-            deviceIdStoreProvider.overrideWithValue(
-              DeviceIdStore(
-                readPersisted: () async => null,
-                writePersisted: (_) async {},
+            onboardingDraftStoreProvider.overrideWithValue(
+              OnboardingDraftStore(
+                readRaw: (_) async => null,
+                writeRaw: (_, _) async {},
+                deleteRaw: (_) async {},
               ),
             ),
+            profileRepositoryProvider.overrideWithValue(fakeProfileRepo),
+            goalsPreferencesRepositoryProvider.overrideWithValue(fakePrefsRepo),
           ],
           child: MaterialApp(
             theme: buildGymTheme(Brightness.dark),
@@ -246,66 +246,46 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Step 1: Age (separate)
-      expect(find.text('HOW OLD ARE YOU?'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
-      await tester.pumpAndSettle();
-
-      // Step 2: Body (separate) — defaults to cm and kg
-      expect(find.text('YOUR HEIGHT AND WEIGHT'), findsOneWidget);
-      expect(find.textContaining('175'), findsOneWidget);
-      expect(find.text('75'), findsOneWidget);
-      expect(find.text('kg'), findsWidgets);
-      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
-      await tester.pumpAndSettle();
-
-      // Step 3: 3-type structured goal track selection (template moves before summary)
+      // Step 1: Default Goal tracks only (no free-text goal title input)
       expect(find.text('CHOOSE YOUR MAIN GOAL'), findsOneWidget);
+      expect(find.byKey(const ValueKey('onboarding-goal-title')), findsNothing);
       await tester.tap(
         find.byKey(const ValueKey('onboarding-goal-hypertrophy')),
       );
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('onboarding-goal-title')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
       await tester.pumpAndSettle();
 
-      // Step 4: Dedicated Available Equipment page (no Experience Level or Styles)
-      expect(find.text('AVAILABLE EQUIPMENT'), findsWidgets);
-      expect(find.text('EXPERIENCE LEVEL'), findsNothing);
-      expect(find.text('PREFERRED STYLES'), findsNothing);
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('onboarding-equip-full-gym')),
-      );
-      await tester.tap(find.byKey(const ValueKey('onboarding-equip-full-gym')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
-      await tester.pumpAndSettle();
-
-      // Step 5: Dedicated Preferred Styles page (separated from Equipment)
-      expect(find.text('PREFERRED STYLES'), findsWidgets);
-      await tester.tap(
-        find.byKey(const ValueKey('onboarding-style-bodybuilding')),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
-      await tester.pumpAndSettle();
-
-      // Step 6: Optional Profile Photo right after Preferred Styles
-      expect(find.text('ADD A PROFILE PHOTO'), findsOneWidget);
+      // Step 2: Sex & Body Size (defaults to cm/kg for TR locale, height slider present)
+      expect(find.text('SEX & BODY SIZE'), findsOneWidget);
+      expect(find.textContaining('175'), findsOneWidget);
+      expect(find.text('75'), findsOneWidget);
+      expect(find.text('kg'), findsWidgets);
       expect(
-        find.byKey(const ValueKey('onboarding-pick-gallery')),
+        find.byKey(const ValueKey('onboarding-height-slider')),
         findsOneWidget,
       );
-      await tester.tap(find.byKey(const ValueKey('onboarding-skip-photo')));
+      await tester.tap(find.byKey(const ValueKey('onboarding-sex-female')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
       await tester.pumpAndSettle();
 
-      // Step 7: Editable Goal Template + Optional Gym History Story before Summary
-      expect(find.text('GOAL & GYM HISTORY'), findsOneWidget);
-      final goalField = find.byKey(const ValueKey('onboarding-goal-title'));
-      expect(goalField, findsOneWidget);
-      await tester.enterText(goalField, 'Upper body hypertrophy');
+      // Step 3: Experience Level (3 levels)
+      expect(find.text('EXPERIENCE LEVEL'), findsOneWidget);
+      await tester.tap(
+        find.byKey(const ValueKey('onboarding-level-intermediate')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
+      await tester.pumpAndSettle();
+
+      // Step 4: Conversational Gym Story (optional: starts as SKIP FOR NOW, switches to CONTINUE when filled)
+      expect(find.text('TELL YOUR COACH'), findsOneWidget);
+      expect(find.text('SKIP FOR NOW'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('onboarding-story-chip-0')));
+      await tester.pumpAndSettle();
+      expect(find.text('CONTINUE'), findsOneWidget);
       final storyField = find.byKey(const ValueKey('onboarding-gym-story'));
-      expect(storyField, findsOneWidget);
       await tester.enterText(
         storyField,
         'Trained 3x/week for 1 year, focusing on shoulder-friendly lifts.',
@@ -314,17 +294,67 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
       await tester.pumpAndSettle();
 
-      // Step 8: Summary
-      expect(find.text('Upper body hypertrophy'), findsOneWidget);
-      expect(find.text('Bodybuilding'), findsOneWidget);
-      expect(find.text('AI review enabled'), findsOneWidget);
+      // Step 5: Age (separate step)
+      expect(find.text('HOW OLD ARE YOU?'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
       await tester.pumpAndSettle();
 
+      // Step 6: Available Equipment
+      expect(find.text('AVAILABLE EQUIPMENT'), findsWidgets);
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('onboarding-equip-full-gym')),
+      );
+      await tester.tap(find.byKey(const ValueKey('onboarding-equip-full-gym')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
+      await tester.pumpAndSettle();
+
+      // Step 7: Preferred Styles (dynamic SKIP FOR NOW -> CONTINUE)
+      expect(find.text('PREFERRED STYLES'), findsWidgets);
+      expect(find.text('SKIP FOR NOW'), findsOneWidget);
+      await tester.tap(
+        find.byKey(const ValueKey('onboarding-style-bodybuilding')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('CONTINUE'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
+      await tester.pumpAndSettle();
+
+      // Step 8: Privacy & Access BEFORE Summary (Back button available, no premature API save)
+      expect(find.text('YOUR PRIVACY, YOUR CONTROL'), findsOneWidget);
+      expect(find.byKey(const ValueKey('onboarding-back')), findsOneWidget);
+      expect(fakeProfileRepo.lastOnboardingPayload, isNull);
+      await tester.tap(
+        find.byKey(const ValueKey('onboarding-keep-all-private')),
+      );
+      await tester.pumpAndSettle();
+
+      // Still no premature API commit before FINISH SETUP!
+      expect(fakeProfileRepo.lastOnboardingPayload, isNull);
+      expect(fakePrefsRepo.preferenceUpdates, isEmpty);
+
+      // Step 9: Review & Finish (honest headline, editable reminder lead time, single atomic commit)
+      expect(find.text("YOU'RE ALL SET"), findsOneWidget);
+      expect(find.text('Build muscle and training volume'), findsOneWidget);
+      expect(find.text('Bodybuilding'), findsOneWidget);
+      expect(find.text('AI review enabled'), findsOneWidget);
+      final lead15 = find.byKey(const ValueKey('onboarding-lead-15'));
+      await tester.scrollUntilVisible(
+        lead15,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(lead15);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('onboarding-finish')));
+      await tester.pumpAndSettle();
+
       expect(fakeProfileRepo.lastOnboardingPayload, isNotNull);
+      expect(fakeProfileRepo.lastOnboardingPayload!['sex'], 'female');
       expect(
-        fakeProfileRepo.lastOnboardingPayload!.containsKey('experienceLevel'),
-        isFalse,
+        fakeProfileRepo.lastOnboardingPayload!['experienceLevel'],
+        'Intermediate',
       );
       expect(
         fakeProfileRepo.lastOnboardingPayload!['preferredTrainingStyles'],
@@ -336,49 +366,88 @@ void main() {
       );
       expect(
         fakeProfileRepo.lastOnboardingPayload!['primaryGoal'],
-        'Upper body hypertrophy',
+        'Build muscle and training volume',
       );
       expect(
         fakeProfileRepo.lastOnboardingPayload!['gymStory'],
         'Trained 3x/week for 1 year, focusing on shoulder-friendly lifts.',
       );
+      expect(fakeProfileRepo.lastOnboardingPayload!['allowTracking'], false);
+      expect(
+        fakeProfileRepo.lastOnboardingPayload!['allowFriendRequests'],
+        false,
+      );
+      expect(
+        fakeProfileRepo.lastOnboardingPayload!['allowWorkoutSharing'],
+        false,
+      );
+      expect(
+        fakeProfileRepo.lastOnboardingPayload!['defaultReminderLeadMinutes'],
+        15,
+      );
+      expect(
+        fakeProfileRepo.lastOnboardingPayload!['workoutRemindersEnabled'],
+        true,
+      );
       expect(fakePrefsRepo.reviewedStories, [
         'Trained 3x/week for 1 year, focusing on shoulder-friendly lifts.',
       ]);
-
-      // Step 7: Native Privacy & Tracking Scene AFTER Summary
-      expect(find.text('YOUR PRIVACY, YOUR CONTROL'), findsOneWidget);
-      await tester.tap(
-        find.byKey(const ValueKey('onboarding-keep-all-private')),
-      );
-      await tester.pumpAndSettle();
-
-      expect(fakePrefsRepo.preferenceUpdates, isNotEmpty);
-      expect(fakePrefsRepo.preferenceUpdates.first['allowTracking'], false);
-      expect(
-        fakePrefsRepo.preferenceUpdates.first['allowFriendRequests'],
-        false,
-      );
-      expect(
-        fakePrefsRepo.preferenceUpdates.first['allowWorkoutSharing'],
-        false,
-      );
-
-      // Step 8: Reminders & OS Permission with dynamic user lead time (15 min)
-      expect(find.text('WORKOUT REMINDERS'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('onboarding-lead-15')));
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('onboarding-enable-notifications')),
-      );
-      await tester.pumpAndSettle();
-
       expect(completedProfile, isNotNull);
-      expect(completedProfile!['defaultReminderLeadMinutes'], 15);
-      expect(completedProfile!['workoutRemindersEnabled'], true);
+      expect(completedProfile!['onboardingCompleted'], true);
+      expect(completedProfile!['sex'], 'female');
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('onboarding initializes imperial units for US locale', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.localeTestValue = const Locale('en', 'US');
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          onboardingDraftStoreProvider.overrideWithValue(
+            OnboardingDraftStore(
+              readRaw: (_) async => null,
+              writeRaw: (_, _) async {},
+              deleteRaw: (_) async {},
+            ),
+          ),
+          profileRepositoryProvider.overrideWithValue(FakeProfileRepository()),
+          goalsPreferencesRepositoryProvider.overrideWithValue(
+            FakeGoalsPreferencesRepository(),
+          ),
+        ],
+        child: MaterialApp(
+          theme: buildGymTheme(Brightness.dark),
+          home: OnboardingScreen(
+            initialProfile: const {},
+            fallbackDisplayName: 'Alex',
+            currentTheme: ThemeMode.dark,
+            onThemePreview: (_) {},
+            onComplete: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('onboarding-goal-strength')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('SEX & BODY SIZE'), findsOneWidget);
+    expect(find.textContaining('ft'), findsWidgets);
+    expect(find.text('lb'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'GoalsPreferencesScreen supports creating structured goals, retry on error, and 200% text scaling',
@@ -584,67 +653,72 @@ void main() {
         ),
       );
 
-      // User A progresses through Age -> Body -> Goal -> Equipment -> Preferred Styles -> Photo -> Goal & Gym History.
+      // User A progresses through Goal -> Body/Sex -> Level -> Gym Story -> Age -> Equipment -> Styles -> Privacy -> Summary.
       await tester.pumpWidget(buildOnboardingFor('user-a'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('onboarding-goal-strength')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('onboarding-sex-male')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('onboarding-level-advanced')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('onboarding-gym-story')),
+        'Two years of barbell strength training.',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
+      await tester.pumpAndSettle();
+      // Age
+      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
+      await tester.pumpAndSettle();
+      // Equipment
       expect(find.text('AVAILABLE EQUIPMENT'), findsWidgets);
       await tester.tap(find.byKey(const ValueKey('onboarding-equip-full-gym')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
       await tester.pumpAndSettle();
+      // Preferred Styles (skip)
       expect(find.text('PREFERRED STYLES'), findsWidgets);
-      await tester.tap(find.byKey(const ValueKey('onboarding-skip-styles')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('onboarding-skip-photo')));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const ValueKey('onboarding-goal-title')),
-        'Bench 120 kg',
-      );
-      await tester.enterText(
-        find.byKey(const ValueKey('onboarding-gym-story')),
-        'Two years of barbell strength training.',
-      );
       await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
       await tester.pumpAndSettle();
-      expect(find.text('Bench 120 kg'), findsOneWidget);
+      // Privacy
+      expect(find.text('YOUR PRIVACY, YOUR CONTROL'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
+      await tester.pumpAndSettle();
+      expect(find.text('Get stronger on main lifts'), findsOneWidget);
 
       // Simulate app termination (unmount entire tree).
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
 
-      // Reopen as User A -> resumes directly on Summary with cached story & goal!
+      // Reopen as User A -> resumes directly on Summary with cached story, level & goal!
       await tester.pumpWidget(buildOnboardingFor('user-a'));
       await tester.pumpAndSettle();
-      expect(find.text('Bench 120 kg'), findsOneWidget);
+      expect(find.text('Get stronger on main lifts'), findsOneWidget);
       expect(
         find.text('Two years of barbell strength training.'),
         findsOneWidget,
       );
+      expect(find.text('Advanced'), findsOneWidget);
 
-      // Go back one step -> custom goal & gym story inputs are intact!
+      // Go back one step -> lands on Privacy (Back always works before FINISH SETUP).
       await tester.tap(find.byKey(const ValueKey('onboarding-back')));
       await tester.pumpAndSettle();
-      expect(find.text('Bench 120 kg'), findsOneWidget);
-      expect(
-        find.text('Two years of barbell strength training.'),
-        findsOneWidget,
-      );
+      expect(find.text('YOUR PRIVACY, YOUR CONTROL'), findsOneWidget);
 
-      // Reopen as User B -> isolated, starts cleanly on Step 1 (Age)!
+      // Reopen as User B -> isolated, starts cleanly on Step 1 (Goal)!
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
       await tester.pumpWidget(buildOnboardingFor('user-b'));
       await tester.pumpAndSettle();
-      expect(find.text('HOW OLD ARE YOU?'), findsOneWidget);
+      expect(find.text('CHOOSE YOUR MAIN GOAL'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -771,9 +845,14 @@ void main() {
         ),
       );
 
-      // First visit shows the gym story card and acknowledges it once.
+      // First visit shows the gym story card and the dismissible Add a profile photo prompt.
       await tester.pumpWidget(buildProfile());
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('profile-add-photo-prompt')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('profile-dismiss-photo-prompt')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('profile-add-photo-prompt')), findsNothing);
+
       expect(find.byKey(const Key('profile-gym-story-card')), findsOneWidget);
       expect(
         find.text('Three years of home dumbbell workouts.'),

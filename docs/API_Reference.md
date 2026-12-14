@@ -61,6 +61,7 @@ Both profile write routes accept this shape:
 | --- | --- |
 | `displayName` | Required; trimmed value must be at most 120 characters. |
 | `age` | `null` or an integer from 16 to 120. |
+| `sex` | Optional `male` or `female` (compared without case, normalized to lowercase in responses). Drives the default Home dual muscle map view; also accepted by `PUT /api/users/{uid}/preferences`. |
 | `heightCm` | `null` or a number greater than 0 and at most 300. |
 | `weightKg` | `null` or a number greater than 0 and at most 500. |
 | `experienceLevel` | Optional for profile updates and onboarding (when omitted on onboarding, preserves any saved level or defaults to `Beginner`). Allowed values: `Beginner`, `Intermediate`, `Advanced`, compared without case and normalized in responses. |
@@ -76,7 +77,7 @@ Both profile write routes accept this shape:
 | `gymStory` | Optional voluntary gym history text (trimmed, up to 1500 characters). Displayed once on Profile (`gymStoryProfileViewed`) and reviewed privately by `/api/ai/review-gym-story`. |
 | `displayTimezone` | Blank or omitted values default to `UTC`; otherwise trimmed, at most 64 characters, and validated against `TimeZoneInfo.TryFindSystemTimeZoneById`. |
 
-Profile updates replace the core profile fields (`displayName`, `age`, `heightCm`, `weightKg`, `experienceLevel`, `primaryGoal`, `availableEquipment`, `displayTimezone`) while optional preference/privacy/avatar/story fields only change when provided; use `PUT /api/users/{uid}/preferences` for partial-category updates without resending demographics. Profile responses include `firebaseUid`, `email`, `authProvider`, demographics, `experienceLevel`, `primaryGoal`, `preferredTrainingStyles`, `availableEquipment`, `themePreference`, `workoutRemindersEnabled`, `defaultReminderLeadMinutes`, `allowTracking`, `allowFriendRequests`, `allowWorkoutSharing`, `avatarData` (base64 WebP/JPEG/PNG or `null`), `gymStory`, `gymStoryProfileViewed`, `displayTimezone`, `onboardingCompleted`, `createdAtUtc`, and `updatedAtUtc`. The internal AI coaching note (`ai_internal_review`) is strictly server-side and is never returned in any user-facing response.
+Profile updates replace the core profile fields (`displayName`, `age`, `heightCm`, `weightKg`, `experienceLevel`, `primaryGoal`, `availableEquipment`, `displayTimezone`) while optional preference/privacy/avatar/story fields only change when provided; use `PUT /api/users/{uid}/preferences` for partial-category updates without resending demographics. Profile responses include `firebaseUid`, `email`, `authProvider`, demographics (including `sex`), `experienceLevel`, `primaryGoal`, `preferredTrainingStyles`, `availableEquipment`, `themePreference`, `workoutRemindersEnabled`, `defaultReminderLeadMinutes`, `allowTracking`, `allowFriendRequests`, `allowWorkoutSharing`, `avatarData` (base64 WebP/JPEG/PNG or `null`), `gymStory`, `gymStoryProfileViewed`, `displayTimezone`, `onboardingCompleted`, `createdAtUtc`, and `updatedAtUtc`. The internal AI coaching note (`ai_internal_review`) is strictly server-side and is never returned in any user-facing response.
 
 ### Manual goals (`user_goals`)
 

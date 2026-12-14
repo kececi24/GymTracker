@@ -116,7 +116,8 @@ public static class IdentityAndProfileEndpoints
             request.AvailableEquipment,
             request.PreferredTrainingStyles,
             request.ThemePreference,
-            request.DefaultReminderLeadMinutes);
+            request.DefaultReminderLeadMinutes,
+            request.Sex);
 
         if (validationError is not null)
         {
@@ -143,6 +144,10 @@ public static class IdentityAndProfileEndpoints
         var account = await GetOrCreateOwnerAccountAsync(uid, principal, db, timeProvider, cancellationToken);
         account.DisplayName = request.DisplayName.Trim();
         account.Age = request.Age;
+        if (request.Sex is not null)
+        {
+            account.Sex = GoalsAndPreferencesValidator.NormalizeSex(request.Sex);
+        }
         account.HeightCm = request.HeightCm;
         account.WeightKg = request.WeightKg;
         account.ExperienceLevel = NormalizeExperienceLevel(request.ExperienceLevel);
@@ -225,7 +230,8 @@ public static class IdentityAndProfileEndpoints
             request.AvailableEquipment,
             request.PreferredTrainingStyles,
             request.ThemePreference,
-            request.DefaultReminderLeadMinutes);
+            request.DefaultReminderLeadMinutes,
+            request.Sex);
 
         if (validationError is not null)
         {
@@ -272,6 +278,10 @@ public static class IdentityAndProfileEndpoints
         var account = await GetOrCreateOwnerAccountAsync(uid, principal, db, timeProvider, cancellationToken);
         account.DisplayName = request.DisplayName.Trim();
         account.Age = request.Age;
+        if (request.Sex is not null)
+        {
+            account.Sex = GoalsAndPreferencesValidator.NormalizeSex(request.Sex);
+        }
         account.HeightCm = request.HeightCm;
         account.WeightKg = request.WeightKg;
         account.ExperienceLevel = string.IsNullOrWhiteSpace(request.ExperienceLevel)
@@ -363,7 +373,8 @@ public static class IdentityAndProfileEndpoints
         string? availableEquipment = null,
         string? preferredTrainingStyles = null,
         string? themePreference = null,
-        int? defaultReminderLeadMinutes = null)
+        int? defaultReminderLeadMinutes = null,
+        string? sex = null)
     {
         if (string.IsNullOrWhiteSpace(displayName))
         {
@@ -418,6 +429,11 @@ public static class IdentityAndProfileEndpoints
         if (defaultReminderLeadMinutes is < 0 or > 1440)
         {
             return "Default reminder lead minutes must be between 0 and 1440.";
+        }
+
+        if (!string.IsNullOrWhiteSpace(sex) && GoalsAndPreferencesValidator.NormalizeSex(sex) is null)
+        {
+            return "Sex must be male or female.";
         }
 
         return null;
@@ -482,7 +498,8 @@ public static class IdentityAndProfileEndpoints
             account.AllowWorkoutSharing,
             account.AvatarBytes is null ? null : Convert.ToBase64String(account.AvatarBytes),
             account.GymStory,
-            account.GymStoryProfileViewed);
+            account.GymStoryProfileViewed,
+            account.Sex);
 }
 
 public sealed record UpdateProfileRequest(
@@ -502,7 +519,8 @@ public sealed record UpdateProfileRequest(
     bool? AllowFriendRequests = null,
     bool? AllowWorkoutSharing = null,
     string? AvatarData = null,
-    string? GymStory = null);
+    string? GymStory = null,
+    string? Sex = null);
 
 public sealed record CompleteOnboardingRequest(
     string DisplayName,
@@ -523,7 +541,8 @@ public sealed record CompleteOnboardingRequest(
     bool? AllowFriendRequests = null,
     bool? AllowWorkoutSharing = null,
     string? AvatarData = null,
-    string? GymStory = null);
+    string? GymStory = null,
+    string? Sex = null);
 
 public sealed record UserProfileResponse(
     string FirebaseUid,
@@ -549,4 +568,5 @@ public sealed record UserProfileResponse(
     bool AllowWorkoutSharing = false,
     string? AvatarData = null,
     string? GymStory = null,
-    bool GymStoryProfileViewed = false);
+    bool GymStoryProfileViewed = false,
+    string? Sex = null);

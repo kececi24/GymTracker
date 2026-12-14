@@ -33,6 +33,12 @@ public static class GoalsAndPreferencesValidator
         "system"
     ];
 
+    public static readonly IReadOnlyList<string> CanonicalSexValues =
+    [
+        "male",
+        "female"
+    ];
+
     public static string? NormalizeGoalType(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -67,6 +73,18 @@ public static class GoalsAndPreferencesValidator
         var trimmed = value.Trim();
         return CanonicalThemePreferences.FirstOrDefault(
             theme => string.Equals(theme, trimmed, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public static string? NormalizeSex(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var trimmed = value.Trim();
+        return CanonicalSexValues.FirstOrDefault(
+            sex => string.Equals(sex, trimmed, StringComparison.OrdinalIgnoreCase));
     }
 
     public static (string? Error, string? GoalType, string? Title, string? TargetMetric) ValidateGoal(
@@ -170,11 +188,17 @@ public static class GoalsAndPreferencesValidator
         string? preferredTrainingStyles,
         string? themePreference,
         int? defaultReminderLeadMinutes,
-        string? displayTimezone)
+        string? displayTimezone,
+        string? sex = null)
     {
         if (!string.IsNullOrWhiteSpace(experienceLevel) && NormalizeExperienceLevel(experienceLevel) is null)
         {
             return "Experience level must be Beginner, Intermediate, or Advanced.";
+        }
+
+        if (!string.IsNullOrWhiteSpace(sex) && NormalizeSex(sex) is null)
+        {
+            return "Sex must be male or female.";
         }
 
         var textError = ValidateProfileTextLimits(null, availableEquipment, preferredTrainingStyles);
