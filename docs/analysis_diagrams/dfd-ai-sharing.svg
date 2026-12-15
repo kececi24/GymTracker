@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 941" width="960" height="941" role="img" aria-labelledby="title desc">
+  <title id="title">Level 1 DFD · AI and sharing</title>
+  <desc id="desc">Each process has named, one-way input and output flows. External entities and stores repeat where needed.</desc>
+  <style>
+    text { fill: #172436; font: 16px Arial, sans-serif; }
+    .title { font-size: 24px; font-weight: bold; }
+    .heading { font-size: 18px; font-weight: bold; }
+    .center { text-anchor: middle; }
+    .note { fill: #41556d; font-size: 14px; }
+    .line { stroke: #41556d; stroke-width: 1.45; fill: none; }
+    .entity, .process, .card { stroke: #41556d; stroke-width: 1.2; fill: #f8fafc; }
+    .process { fill: #e8f1fb; }
+    .header-bg { fill: #e8f1fb; }
+    .attribute { font: 14px Consolas, monospace; }
+  </style>
+  <rect width="960" height="941" fill="#fff"/>
+  <text x="20" y="36" class="title">Level 1 DFD · AI and sharing</text>
+  <text x="300" y="58" class="center heading">Inputs</text>
+  <text x="660" y="58" class="center heading">Outputs</text>
+  <rect class="process" x="412" y="83" width="136" height="380" rx="16"/>
+  <text x="480" y="269.0" class="center heading">6.0 AI</text>
+  <text x="480" y="287.0" class="center heading">assistance</text>
+  <rect class="entity" x="16" y="98.0" width="166" height="48" rx="0"/>
+  <text x="99" y="127.0" class="center">E1 GymTracker user</text>
+  <g aria-label="AI request or cancel">
+  <line x1="182" y1="122.0" x2="412" y2="122.0" class="line"/>
+  <path class="line" d="M403 117.0L412 122.0l-9 5"/>
+  <text x="297" y="114.0" class="center note">AI request or cancel</text>
+  </g>
+  <path class="line" d="M182 178.0H16v44h166M45 178.0v44"/>
+  <text x="30" y="205.0" class="center note">D1</text>
+  <text x="114" y="196.0" class="center">Accounts, goals,</text>
+  <text x="114" y="214.0" class="center">and preferences</text>
+  <g aria-label="Goals, level, and equipment">
+  <line x1="182" y1="200.0" x2="412" y2="200.0" class="line"/>
+  <path class="line" d="M403 195.0L412 200.0l-9 5"/>
+  <text x="297" y="192.0" class="center note">Goals, level, and equipment</text>
+  </g>
+  <path class="line" d="M182 256.0H16v44h166M45 256.0v44"/>
+  <text x="30" y="283.0" class="center note">D2</text>
+  <text x="114" y="283.0" class="center">Catalogue</text>
+  <g aria-label="Exercise references and units">
+  <line x1="182" y1="278.0" x2="412" y2="278.0" class="line"/>
+  <path class="line" d="M403 273.0L412 278.0l-9 5"/>
+  <text x="297" y="270.0" class="center note">Exercise references and units</text>
+  </g>
+  <rect class="process" x="16" y="332.0" width="166" height="48" rx="8"/>
+  <text x="99" y="352.0" class="center">5.0 History and</text>
+  <text x="99" y="370.0" class="center">progress</text>
+  <g aria-label="Computed metrics">
+  <line x1="182" y1="356.0" x2="412" y2="356.0" class="line"/>
+  <path class="line" d="M403 351.0L412 356.0l-9 5"/>
+  <text x="297" y="348.0" class="center note">Computed metrics</text>
+  </g>
+  <rect class="entity" x="16" y="410.0" width="166" height="48" rx="0"/>
+  <text x="99" y="439.0" class="center">E5 AI provider</text>
+  <g aria-label="Structured response or error">
+  <line x1="182" y1="434.0" x2="412" y2="434.0" class="line"/>
+  <path class="line" d="M403 429.0L412 434.0l-9 5"/>
+  <text x="297" y="426.0" class="center note">Structured response or error</text>
+  </g>
+  <rect class="entity" x="778" y="215.0" width="166" height="48" rx="0"/>
+  <text x="861" y="244.0" class="center">E1 GymTracker user</text>
+  <g aria-label="AI progress, review content, or fallback with input">
+  <line x1="548" y1="239.0" x2="778" y2="239.0" class="line"/>
+  <path class="line" d="M769 234.0L778 239.0l-9 5"/>
+  <text x="663" y="214.0" class="center note">AI progress, review content,</text>
+  <text x="663" y="231.0" class="center note">or fallback with input</text>
+  </g>
+  <rect class="entity" x="778" y="293.0" width="166" height="48" rx="0"/>
+  <text x="861" y="322.0" class="center">E5 AI provider</text>
+  <g aria-label="Minimized request data">
+  <line x1="548" y1="317.0" x2="778" y2="317.0" class="line"/>
+  <path class="line" d="M769 312.0L778 317.0l-9 5"/>
+  <text x="663" y="309.0" class="center note">Minimized request data</text>
+  </g>
+  <rect class="process" x="412" y="515" width="136" height="380" rx="16"/>
+  <text x="480" y="701.0" class="center heading">7.0 Connections</text>
+  <text x="480" y="719.0" class="center heading">and shares</text>
+  <rect class="entity" x="16" y="530.0" width="166" height="48" rx="0"/>
+  <text x="99" y="559.0" class="center">E1 GymTracker user</text>
+  <g aria-label="Friendship, share, or revoke action">
+  <line x1="182" y1="554.0" x2="412" y2="554.0" class="line"/>
+  <path class="line" d="M403 549.0L412 554.0l-9 5"/>
+  <text x="297" y="529.0" class="center note">Friendship, share, or revoke</text>
+  <text x="297" y="546.0" class="center note">action</text>
+  </g>
+  <rect class="entity" x="16" y="608.0" width="166" height="48" rx="0"/>
+  <text x="99" y="637.0" class="center">E2 Friend account</text>
+  <g aria-label="Connection actions and shared-read requests">
+  <line x1="182" y1="632.0" x2="412" y2="632.0" class="line"/>
+  <path class="line" d="M403 627.0L412 632.0l-9 5"/>
+  <text x="297" y="607.0" class="center note">Connection actions and</text>
+  <text x="297" y="624.0" class="center note">shared-read requests</text>
+  </g>
+  <path class="line" d="M182 688.0H16v44h166M45 688.0v44"/>
+  <text x="30" y="715.0" class="center note">D1</text>
+  <text x="114" y="706.0" class="center">Accounts, goals,</text>
+  <text x="114" y="724.0" class="center">and preferences</text>
+  <g aria-label="Account and recipient references">
+  <line x1="182" y1="710.0" x2="412" y2="710.0" class="line"/>
+  <path class="line" d="M403 705.0L412 710.0l-9 5"/>
+  <text x="297" y="685.0" class="center note">Account and recipient</text>
+  <text x="297" y="702.0" class="center note">references</text>
+  </g>
+  <path class="line" d="M182 766.0H16v44h166M45 766.0v44"/>
+  <text x="30" y="793.0" class="center note">D5</text>
+  <text x="114" y="793.0" class="center">Workouts</text>
+  <g aria-label="Owned workout summary data">
+  <line x1="182" y1="788.0" x2="412" y2="788.0" class="line"/>
+  <path class="line" d="M403 783.0L412 788.0l-9 5"/>
+  <text x="297" y="780.0" class="center note">Owned workout summary data</text>
+  </g>
+  <path class="line" d="M182 844.0H16v44h166M45 844.0v44"/>
+  <text x="30" y="871.0" class="center note">D6</text>
+  <text x="114" y="862.0" class="center">Connections and</text>
+  <text x="114" y="880.0" class="center">shares</text>
+  <g aria-label="Connections and share permissions">
+  <line x1="182" y1="866.0" x2="412" y2="866.0" class="line"/>
+  <path class="line" d="M403 861.0L412 866.0l-9 5"/>
+  <text x="297" y="841.0" class="center note">Connections and share</text>
+  <text x="297" y="858.0" class="center note">permissions</text>
+  </g>
+  <rect class="entity" x="778" y="608.0" width="166" height="48" rx="0"/>
+  <text x="861" y="637.0" class="center">E1 GymTracker user</text>
+  <g aria-label="Connection status and share or revoke result">
+  <line x1="548" y1="632.0" x2="778" y2="632.0" class="line"/>
+  <path class="line" d="M769 627.0L778 632.0l-9 5"/>
+  <text x="663" y="607.0" class="center note">Connection status and share</text>
+  <text x="663" y="624.0" class="center note">or revoke result</text>
+  </g>
+  <rect class="entity" x="778" y="686.0" width="166" height="48" rx="0"/>
+  <text x="861" y="715.0" class="center">E2 Friend account</text>
+  <g aria-label="Connection status and permitted summaries">
+  <line x1="548" y1="710.0" x2="778" y2="710.0" class="line"/>
+  <path class="line" d="M769 705.0L778 710.0l-9 5"/>
+  <text x="663" y="685.0" class="center note">Connection status and</text>
+  <text x="663" y="702.0" class="center note">permitted summaries</text>
+  </g>
+  <path class="line" d="M944 766.0H778v44h166M807 766.0v44"/>
+  <text x="792" y="793.0" class="center note">D6</text>
+  <text x="876" y="784.0" class="center">Connections and</text>
+  <text x="876" y="802.0" class="center">shares</text>
+  <g aria-label="Connection and share updates">
+  <line x1="548" y1="788.0" x2="778" y2="788.0" class="line"/>
+  <path class="line" d="M769 783.0L778 788.0l-9 5"/>
+  <text x="663" y="780.0" class="center note">Connection and share updates</text>
+  </g>
+</svg>

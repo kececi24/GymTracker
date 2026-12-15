@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 345" width="1000" height="345" role="img" aria-labelledby="title description">
+  <title id="title">Workout logging, offline synchronization, and progress</title>
+  <desc id="description">Offline draft handling extends workout logging when the backend is unreachable. The registered user can view workout history and metrics.</desc>
+  <style>
+    rect, ellipse, circle, path, line { stroke: #263548; stroke-width: 1.5; fill: none; }
+    .background { fill: #fff; stroke: none; }
+    .boundary { fill: #f8fafc; }
+    ellipse { fill: #fff; }
+    .association { stroke: #536376; }
+    .dependency { stroke-dasharray: 6 4; }
+    text { fill: #172436; font: 16px Arial, sans-serif; text-anchor: middle; }
+    .identifier { font-weight: bold; font-size: 13px; }
+    .boundary-label { text-anchor: start; font-weight: bold; }
+    .relation { text-anchor: start; font-size: 14px; }
+  </style>
+  <rect class="background" width="1000" height="345"/>
+  <rect class="boundary" x="208" y="16" width="584" height="313"/>
+  <text x="227" y="42" class="boundary-label">GymTracker</text>
+  <line class="association" x1="121" y1="166" x2="259" y2="85"/>
+  <line class="association" x1="121" y1="166" x2="259" y2="204"/>
+  <line class="association" x1="121" y1="166" x2="259" y2="285"/>
+  <path class="dependency" d="M500 175V114"/>
+  <path d="M494 123L500 114l6 9"/>
+  <text x="515" y="140" class="relation">«extend»</text>
+  <text x="515" y="158" class="relation">[backend unreachable]</text>
+  <g aria-label="UC-11 Record, edit, or delete workout">
+    <ellipse cx="500" cy="85" rx="241" ry="29"/>
+    <text x="500" y="77" class="identifier">UC-11</text>
+    <text x="500" y="95" class="">Record, edit, or delete workout</text>
+  </g>
+  <g aria-label="UC-12 Save offline and synchronize">
+    <ellipse cx="500" cy="204" rx="241" ry="29"/>
+    <text x="500" y="196" class="identifier">UC-12</text>
+    <text x="500" y="214" class="">Save offline and synchronize</text>
+  </g>
+  <g aria-label="UC-13 View history and dashboard">
+    <ellipse cx="500" cy="285" rx="241" ry="29"/>
+    <text x="500" y="277" class="identifier">UC-13</text>
+    <text x="500" y="295" class="">View history and dashboard</text>
+  </g>
+  <g aria-label="UT-01 Registered user">
+    <circle cx="102" cy="147" r="8"/>
+    <path d="M102 155v25m-19-14h38m-19 14l-14 20m14-20 14 20"/>
+    <text x="102" y="219" class="identifier">UT-01</text>
+    <text x="102" y="237" class="">Registered user</text>
+  </g>
+</svg>

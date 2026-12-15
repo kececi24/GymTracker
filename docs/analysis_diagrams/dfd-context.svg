@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 509" width="960" height="509" role="img" aria-labelledby="title desc">
+  <title id="title">Level 0 DFD · System context</title>
+  <desc id="desc">Each process has named, one-way input and output flows. External entities and stores repeat where needed.</desc>
+  <style>
+    text { fill: #172436; font: 16px Arial, sans-serif; }
+    .title { font-size: 24px; font-weight: bold; }
+    .heading { font-size: 18px; font-weight: bold; }
+    .center { text-anchor: middle; }
+    .note { fill: #41556d; font-size: 14px; }
+    .line { stroke: #41556d; stroke-width: 1.45; fill: none; }
+    .entity, .process, .card { stroke: #41556d; stroke-width: 1.2; fill: #f8fafc; }
+    .process { fill: #e8f1fb; }
+    .header-bg { fill: #e8f1fb; }
+    .attribute { font: 14px Consolas, monospace; }
+  </style>
+  <rect width="960" height="509" fill="#fff"/>
+  <text x="20" y="36" class="title">Level 0 DFD · System context</text>
+  <text x="300" y="58" class="center heading">Inputs</text>
+  <text x="660" y="58" class="center heading">Outputs</text>
+  <rect class="process" x="412" y="83" width="136" height="380" rx="16"/>
+  <text x="480" y="278.0" class="center heading">0 GymTracker</text>
+  <rect class="entity" x="16" y="98.0" width="166" height="48" rx="0"/>
+  <text x="99" y="127.0" class="center">E1 GymTracker user</text>
+  <g aria-label="Account, plan, workout, AI, and sharing requests">
+  <line x1="182" y1="122.0" x2="412" y2="122.0" class="line"/>
+  <path class="line" d="M403 117.0L412 122.0l-9 5"/>
+  <text x="297" y="97.0" class="center note">Account, plan, workout, AI,</text>
+  <text x="297" y="114.0" class="center note">and sharing requests</text>
+  </g>
+  <rect class="entity" x="16" y="176.0" width="166" height="48" rx="0"/>
+  <text x="99" y="205.0" class="center">E2 Friend account</text>
+  <g aria-label="Connection actions and shared-read requests">
+  <line x1="182" y1="200.0" x2="412" y2="200.0" class="line"/>
+  <path class="line" d="M403 195.0L412 200.0l-9 5"/>
+  <text x="297" y="175.0" class="center note">Connection actions and</text>
+  <text x="297" y="192.0" class="center note">shared-read requests</text>
+  </g>
+  <rect class="entity" x="16" y="254.0" width="166" height="48" rx="0"/>
+  <text x="99" y="283.0" class="center">E3 Identity provider</text>
+  <g aria-label="Identity tokens and deletion status">
+  <line x1="182" y1="278.0" x2="412" y2="278.0" class="line"/>
+  <path class="line" d="M403 273.0L412 278.0l-9 5"/>
+  <text x="297" y="253.0" class="center note">Identity tokens and deletion</text>
+  <text x="297" y="270.0" class="center note">status</text>
+  </g>
+  <rect class="entity" x="16" y="332.0" width="166" height="48" rx="0"/>
+  <text x="99" y="361.0" class="center">E4 Push service</text>
+  <g aria-label="Dispatch status">
+  <line x1="182" y1="356.0" x2="412" y2="356.0" class="line"/>
+  <path class="line" d="M403 351.0L412 356.0l-9 5"/>
+  <text x="297" y="348.0" class="center note">Dispatch status</text>
+  </g>
+  <rect class="entity" x="16" y="410.0" width="166" height="48" rx="0"/>
+  <text x="99" y="439.0" class="center">E5 AI provider</text>
+  <g aria-label="Structured response or error">
+  <line x1="182" y1="434.0" x2="412" y2="434.0" class="line"/>
+  <path class="line" d="M403 429.0L412 434.0l-9 5"/>
+  <text x="297" y="426.0" class="center note">Structured response or error</text>
+  </g>
+  <rect class="entity" x="778" y="98.0" width="166" height="48" rx="0"/>
+  <text x="861" y="127.0" class="center">E1 GymTracker user</text>
+  <g aria-label="Results, sync status, metrics, and AI review content">
+  <line x1="548" y1="122.0" x2="778" y2="122.0" class="line"/>
+  <path class="line" d="M769 117.0L778 122.0l-9 5"/>
+  <text x="663" y="80.0" class="center note">Results, sync status,</text>
+  <text x="663" y="97.0" class="center note">metrics, and AI review</text>
+  <text x="663" y="114.0" class="center note">content</text>
+  </g>
+  <rect class="entity" x="778" y="176.0" width="166" height="48" rx="0"/>
+  <text x="861" y="205.0" class="center">E2 Friend account</text>
+  <g aria-label="Connection status and permitted summaries">
+  <line x1="548" y1="200.0" x2="778" y2="200.0" class="line"/>
+  <path class="line" d="M769 195.0L778 200.0l-9 5"/>
+  <text x="663" y="175.0" class="center note">Connection status and</text>
+  <text x="663" y="192.0" class="center note">permitted summaries</text>
+  </g>
+  <rect class="entity" x="778" y="254.0" width="166" height="48" rx="0"/>
+  <text x="861" y="283.0" class="center">E3 Identity provider</text>
+  <g aria-label="Authentication and deletion requests">
+  <line x1="548" y1="278.0" x2="778" y2="278.0" class="line"/>
+  <path class="line" d="M769 273.0L778 278.0l-9 5"/>
+  <text x="663" y="253.0" class="center note">Authentication and deletion</text>
+  <text x="663" y="270.0" class="center note">requests</text>
+  </g>
+  <rect class="entity" x="778" y="332.0" width="166" height="48" rx="0"/>
+  <text x="861" y="361.0" class="center">E4 Push service</text>
+  <g aria-label="Reminder payload">
+  <line x1="548" y1="356.0" x2="778" y2="356.0" class="line"/>
+  <path class="line" d="M769 351.0L778 356.0l-9 5"/>
+  <text x="663" y="348.0" class="center note">Reminder payload</text>
+  </g>
+  <rect class="entity" x="778" y="410.0" width="166" height="48" rx="0"/>
+  <text x="861" y="439.0" class="center">E5 AI provider</text>
+  <g aria-label="Minimized request data">
+  <line x1="548" y1="434.0" x2="778" y2="434.0" class="line"/>
+  <path class="line" d="M769 429.0L778 434.0l-9 5"/>
+  <text x="663" y="426.0" class="center note">Minimized request data</text>
+  </g>
+</svg>

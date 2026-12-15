@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 938" width="960" height="938" role="img" aria-labelledby="title desc">
+  <title id="title">ER model · Sessions and workouts</title>
+  <desc id="desc">Entity relationships with multiplicities, followed by entity attributes. Repeated entities refer to the same model.</desc>
+  <style>
+    text { fill: #172436; font: 16px Arial, sans-serif; }
+    .title { font-size: 24px; font-weight: bold; }
+    .heading { font-size: 18px; font-weight: bold; }
+    .center { text-anchor: middle; }
+    .note { fill: #41556d; font-size: 14px; }
+    .line { stroke: #41556d; stroke-width: 1.45; fill: none; }
+    .entity, .process, .card { stroke: #41556d; stroke-width: 1.2; fill: #f8fafc; }
+    .process { fill: #e8f1fb; }
+    .header-bg { fill: #e8f1fb; }
+    .attribute { font: 14px Consolas, monospace; }
+  </style>
+  <rect width="960" height="938" fill="#fff"/>
+  <text x="20" y="36" class="title">ER model · Sessions and workouts</text>
+  <g aria-label="ACCOUNT 1 schedules 0..* PLANNED_SESSION">
+    <rect x="20" y="52" width="227" height="40" rx="3" class="entity"/>
+    <rect x="713" y="52" width="227" height="40" rx="3" class="entity"/>
+  <text x="133" y="77" class="center heading">ACCOUNT</text>
+  <text x="826" y="77" class="center heading">PLANNED_SESSION</text>
+  <line x1="247" y1="72" x2="713" y2="72" class="line"/>
+  <text x="272" y="63" class="center note">1</text>
+  <text x="688" y="63" class="center note">0..*</text>
+  <text x="480" y="63" class="center">schedules</text>
+  </g>
+  <g aria-label="PROGRAM_VERSION 0..1 planned with 0..* PLANNED_SESSION">
+    <rect x="20" y="111" width="227" height="40" rx="3" class="entity"/>
+    <rect x="713" y="111" width="227" height="40" rx="3" class="entity"/>
+  <text x="133" y="136" class="center heading">PROGRAM_VERSION</text>
+  <text x="826" y="136" class="center heading">PLANNED_SESSION</text>
+  <line x1="247" y1="131" x2="713" y2="131" class="line"/>
+  <text x="272" y="122" class="center note">0..1</text>
+  <text x="688" y="122" class="center note">0..*</text>
+  <text x="480" y="122" class="center">planned with</text>
+  </g>
+  <g aria-label="PLANNED_SESSION 1 triggers 0..* REMINDER_ATTEMPT">
+    <rect x="20" y="170" width="227" height="40" rx="3" class="entity"/>
+    <rect x="713" y="170" width="227" height="40" rx="3" class="entity"/>
+  <text x="133" y="195" class="center heading">PLANNED_SESSION</text>
+  <text x="826" y="195" class="center heading">REMINDER_ATTEMPT</text>
+  <line x1="247" y1="190" x2="713" y2="190" class="line"/>
+  <text x="272" y="181" class="center note">1</text>
+  <text x="688" y="181" class="center note">0..*</text>
+  <text x="480" y="181" class="center">triggers</text>
+  </g>
+  <g aria-label="ACCOUNT 1 records 0..* WORKOUT">
+    <rect x="20" y="229" width="227" height="40" rx="3" class="entity"/>
+    <rect x="713" y="229" width="227" height="40" rx="3" class="entity"/>
+  <text x="133" y="254" class="center heading">ACCOUNT</text>
+  <text x="826" y="254" class="center heading">WORKOUT</text>
+  <line x1="247" y1="249" x2="713" y2="249" class="line"/>
+  <text x="272" y="240" class="center note">1</text>
+  <text x="688" y="240" class="center note">0..*</text>
+  <text x="480" y="240" class="center">records</text>
+  </g>
+  <g aria-label="PROGRAM_VERSION 0..1 followed in 0..* WORKOUT">
+    <rect x="20" y="288" width="227" height="40" rx="3" class="entity"/>
+    <rect x="713" y="288" width="227" height="40" rx="3" class="entity"/>
+  <text x="133" y="313" class="center heading">PROGRAM_VERSION</text>
+  <text x="826" y="313" class="center heading">WORKOUT</text>
+  <line x1="247" y1="308" x2="713" y2="308" class="line"/>
+  <text x="272" y="299" class="center note">0..1</text>
+  <text x="688" y="299" class="center note">0..*</text>
+  <text x="480" y="299" class="center">followed in</text>
+  </g>
+  <g aria-label="WORKOUT 1 contains 1..* WORKOUT_SET">
+    <rect x="20" y="347" width="227" height="40" rx="3" class="entity"/>
+    <rect x="713" y="347" width="227" height="40" rx="3" class="entity"/>
+  <text x="133" y="372" class="center heading">WORKOUT</text>
+  <text x="826" y="372" class="center heading">WORKOUT_SET</text>
+  <line x1="247" y1="367" x2="713" y2="367" class="line"/>
+  <text x="272" y="358" class="center note">1</text>
+  <text x="688" y="358" class="center note">1..*</text>
+  <text x="480" y="358" class="center">contains</text>
+  </g>
+  <g aria-label="EXERCISE 1 performed as 0..* WORKOUT_SET">
+    <rect x="20" y="406" width="227" height="40" rx="3" class="entity"/>
+    <rect x="713" y="406" width="227" height="40" rx="3" class="entity"/>
+  <text x="133" y="431" class="center heading">EXERCISE</text>
+  <text x="826" y="431" class="center heading">WORKOUT_SET</text>
+  <line x1="247" y1="426" x2="713" y2="426" class="line"/>
+  <text x="272" y="417" class="center note">1</text>
+  <text x="688" y="417" class="center note">0..*</text>
+  <text x="480" y="417" class="center">performed as</text>
+  </g>
+  <g aria-label="PLANNED_SESSION attributes">
+    <rect x="20" y="496" width="300" height="164" rx="3" class="card"/>
+    <rect x="21" y="497" width="298" height="31" class="header-bg"/>
+  <text x="31" y="518" class="heading">PLANNED_SESSION</text>
+  <text x="31" y="545" class="attribute">uuid session_id PK</text>
+  <text x="31" y="562" class="attribute">uuid owner_id FK</text>
+  <text x="31" y="579" class="attribute">uuid version_id FK</text>
+  <text x="31" y="596" class="attribute">instant start_utc</text>
+  <text x="31" y="613" class="attribute">string scheduled_timezone</text>
+  <text x="31" y="630" class="attribute">int reminder_lead_minutes</text>
+  <text x="31" y="647" class="attribute">string status</text>
+  </g>
+  <g aria-label="REMINDER_ATTEMPT attributes">
+    <rect x="330" y="496" width="300" height="113" rx="3" class="card"/>
+    <rect x="331" y="497" width="298" height="31" class="header-bg"/>
+  <text x="341" y="518" class="heading">REMINDER_ATTEMPT</text>
+  <text x="341" y="545" class="attribute">uuid attempt_id PK</text>
+  <text x="341" y="562" class="attribute">uuid session_id FK</text>
+  <text x="341" y="579" class="attribute">instant attempted_at_utc</text>
+  <text x="341" y="596" class="attribute">string outcome</text>
+  </g>
+  <g aria-label="WORKOUT attributes">
+    <rect x="640" y="496" width="300" height="113" rx="3" class="card"/>
+    <rect x="641" y="497" width="298" height="31" class="header-bg"/>
+  <text x="651" y="518" class="heading">WORKOUT</text>
+  <text x="651" y="545" class="attribute">uuid workout_id PK</text>
+  <text x="651" y="562" class="attribute">uuid owner_id FK</text>
+  <text x="651" y="579" class="attribute">uuid version_id FK</text>
+  <text x="651" y="596" class="attribute">instant workout_time_utc</text>
+  </g>
+  <g aria-label="WORKOUT_SET attributes">
+    <rect x="20" y="707" width="300" height="130" rx="3" class="card"/>
+    <rect x="21" y="708" width="298" height="31" class="header-bg"/>
+  <text x="31" y="729" class="heading">WORKOUT_SET</text>
+  <text x="31" y="756" class="attribute">uuid set_id PK</text>
+  <text x="31" y="773" class="attribute">uuid workout_id FK</text>
+  <text x="31" y="790" class="attribute">uuid exercise_id FK</text>
+  <text x="31" y="807" class="attribute">int repetitions</text>
+  <text x="31" y="824" class="attribute">decimal external_load_kg</text>
+  </g>
+</svg>

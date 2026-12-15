@@ -1,0 +1,241 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 1451" width="960" height="1451" role="img" aria-labelledby="title desc">
+  <title id="title">Level 1 DFD · Training and progress</title>
+  <desc id="desc">Each process has named, one-way input and output flows. External entities and stores repeat where needed.</desc>
+  <style>
+    text { fill: #172436; font: 16px Arial, sans-serif; }
+    .title { font-size: 24px; font-weight: bold; }
+    .heading { font-size: 18px; font-weight: bold; }
+    .center { text-anchor: middle; }
+    .note { fill: #41556d; font-size: 14px; }
+    .line { stroke: #41556d; stroke-width: 1.45; fill: none; }
+    .entity, .process, .card { stroke: #41556d; stroke-width: 1.2; fill: #f8fafc; }
+    .process { fill: #e8f1fb; }
+    .header-bg { fill: #e8f1fb; }
+    .attribute { font: 14px Consolas, monospace; }
+  </style>
+  <rect width="960" height="1451" fill="#fff"/>
+  <text x="20" y="36" class="title">Level 1 DFD · Training and progress</text>
+  <text x="300" y="58" class="center heading">Inputs</text>
+  <text x="660" y="58" class="center heading">Outputs</text>
+  <rect class="process" x="412" y="83" width="136" height="380" rx="16"/>
+  <text x="480" y="269.0" class="center heading">3.0 Sessions</text>
+  <text x="480" y="287.0" class="center heading">and reminders</text>
+  <rect class="entity" x="16" y="98.0" width="166" height="48" rx="0"/>
+  <text x="99" y="127.0" class="center">E1 GymTracker user</text>
+  <g aria-label="Calendar request or session change">
+  <line x1="182" y1="122.0" x2="412" y2="122.0" class="line"/>
+  <path class="line" d="M403 117.0L412 122.0l-9 5"/>
+  <text x="297" y="97.0" class="center note">Calendar request or session</text>
+  <text x="297" y="114.0" class="center note">change</text>
+  </g>
+  <path class="line" d="M182 178.0H16v44h166M45 178.0v44"/>
+  <text x="30" y="205.0" class="center note">D1</text>
+  <text x="114" y="196.0" class="center">Accounts, goals,</text>
+  <text x="114" y="214.0" class="center">and preferences</text>
+  <g aria-label="Timezone, reminder setting, and device token">
+  <line x1="182" y1="200.0" x2="412" y2="200.0" class="line"/>
+  <path class="line" d="M403 195.0L412 200.0l-9 5"/>
+  <text x="297" y="175.0" class="center note">Timezone, reminder setting,</text>
+  <text x="297" y="192.0" class="center note">and device token</text>
+  </g>
+  <path class="line" d="M182 256.0H16v44h166M45 256.0v44"/>
+  <text x="30" y="283.0" class="center note">D3</text>
+  <text x="114" y="283.0" class="center">Programs</text>
+  <g aria-label="Selected program version">
+  <line x1="182" y1="278.0" x2="412" y2="278.0" class="line"/>
+  <path class="line" d="M403 273.0L412 278.0l-9 5"/>
+  <text x="297" y="270.0" class="center note">Selected program version</text>
+  </g>
+  <path class="line" d="M182 334.0H16v44h166M45 334.0v44"/>
+  <text x="30" y="361.0" class="center note">D4</text>
+  <text x="114" y="352.0" class="center">Sessions and</text>
+  <text x="114" y="370.0" class="center">reminders</text>
+  <g aria-label="Planned sessions and due reminder times">
+  <line x1="182" y1="356.0" x2="412" y2="356.0" class="line"/>
+  <path class="line" d="M403 351.0L412 356.0l-9 5"/>
+  <text x="297" y="331.0" class="center note">Planned sessions and due</text>
+  <text x="297" y="348.0" class="center note">reminder times</text>
+  </g>
+  <rect class="entity" x="16" y="410.0" width="166" height="48" rx="0"/>
+  <text x="99" y="439.0" class="center">E4 Push service</text>
+  <g aria-label="Dispatch status">
+  <line x1="182" y1="434.0" x2="412" y2="434.0" class="line"/>
+  <path class="line" d="M403 429.0L412 434.0l-9 5"/>
+  <text x="297" y="426.0" class="center note">Dispatch status</text>
+  </g>
+  <rect class="entity" x="778" y="176.0" width="166" height="48" rx="0"/>
+  <text x="861" y="205.0" class="center">E1 GymTracker user</text>
+  <g aria-label="Calendar, session, or reminder settings result">
+  <line x1="548" y1="200.0" x2="778" y2="200.0" class="line"/>
+  <path class="line" d="M769 195.0L778 200.0l-9 5"/>
+  <text x="663" y="175.0" class="center note">Calendar, session, or</text>
+  <text x="663" y="192.0" class="center note">reminder settings result</text>
+  </g>
+  <path class="line" d="M944 256.0H778v44h166M807 256.0v44"/>
+  <text x="792" y="283.0" class="center note">D4</text>
+  <text x="876" y="274.0" class="center">Sessions and</text>
+  <text x="876" y="292.0" class="center">reminders</text>
+  <g aria-label="Schedule changes and reminder attempts">
+  <line x1="548" y1="278.0" x2="778" y2="278.0" class="line"/>
+  <path class="line" d="M769 273.0L778 278.0l-9 5"/>
+  <text x="663" y="253.0" class="center note">Schedule changes and reminder</text>
+  <text x="663" y="270.0" class="center note">attempts</text>
+  </g>
+  <rect class="entity" x="778" y="332.0" width="166" height="48" rx="0"/>
+  <text x="861" y="361.0" class="center">E4 Push service</text>
+  <g aria-label="Reminder payload">
+  <line x1="548" y1="356.0" x2="778" y2="356.0" class="line"/>
+  <path class="line" d="M769 351.0L778 356.0l-9 5"/>
+  <text x="663" y="348.0" class="center note">Reminder payload</text>
+  </g>
+  <rect class="process" x="412" y="515" width="136" height="458" rx="16"/>
+  <text x="480" y="740.0" class="center heading">4.0 Record and</text>
+  <text x="480" y="758.0" class="center heading">sync</text>
+  <rect class="entity" x="16" y="530.0" width="166" height="48" rx="0"/>
+  <text x="99" y="559.0" class="center">E1 GymTracker user</text>
+  <g aria-label="Workout change">
+  <line x1="182" y1="554.0" x2="412" y2="554.0" class="line"/>
+  <path class="line" d="M403 549.0L412 554.0l-9 5"/>
+  <text x="297" y="546.0" class="center note">Workout change</text>
+  </g>
+  <path class="line" d="M182 610.0H16v44h166M45 610.0v44"/>
+  <text x="30" y="637.0" class="center note">D2</text>
+  <text x="114" y="637.0" class="center">Catalogue</text>
+  <g aria-label="Exercise references and units">
+  <line x1="182" y1="632.0" x2="412" y2="632.0" class="line"/>
+  <path class="line" d="M403 627.0L412 632.0l-9 5"/>
+  <text x="297" y="624.0" class="center note">Exercise references and units</text>
+  </g>
+  <path class="line" d="M182 688.0H16v44h166M45 688.0v44"/>
+  <text x="30" y="715.0" class="center note">D3</text>
+  <text x="114" y="715.0" class="center">Programs</text>
+  <g aria-label="Program version references">
+  <line x1="182" y1="710.0" x2="412" y2="710.0" class="line"/>
+  <path class="line" d="M403 705.0L412 710.0l-9 5"/>
+  <text x="297" y="702.0" class="center note">Program version references</text>
+  </g>
+  <path class="line" d="M182 766.0H16v44h166M45 766.0v44"/>
+  <text x="30" y="793.0" class="center note">D5</text>
+  <text x="114" y="793.0" class="center">Workouts</text>
+  <g aria-label="Owned workout records">
+  <line x1="182" y1="788.0" x2="412" y2="788.0" class="line"/>
+  <path class="line" d="M403 783.0L412 788.0l-9 5"/>
+  <text x="297" y="780.0" class="center note">Owned workout records</text>
+  </g>
+  <path class="line" d="M182 844.0H16v44h166M45 844.0v44"/>
+  <text x="30" y="871.0" class="center note">D7</text>
+  <text x="114" y="871.0" class="center">Device storage</text>
+  <g aria-label="Saved drafts and queued changes">
+  <line x1="182" y1="866.0" x2="412" y2="866.0" class="line"/>
+  <path class="line" d="M403 861.0L412 866.0l-9 5"/>
+  <text x="297" y="841.0" class="center note">Saved drafts and queued</text>
+  <text x="297" y="858.0" class="center note">changes</text>
+  </g>
+  <path class="line" d="M182 922.0H16v44h166M45 922.0v44"/>
+  <text x="30" y="949.0" class="center note">D8</text>
+  <text x="114" y="949.0" class="center">Sync receipts</text>
+  <g aria-label="Prior operation acknowledgement">
+  <line x1="182" y1="944.0" x2="412" y2="944.0" class="line"/>
+  <path class="line" d="M403 939.0L412 944.0l-9 5"/>
+  <text x="297" y="919.0" class="center note">Prior operation</text>
+  <text x="297" y="936.0" class="center note">acknowledgement</text>
+  </g>
+  <rect class="entity" x="778" y="608.0" width="166" height="48" rx="0"/>
+  <text x="861" y="637.0" class="center">E1 GymTracker user</text>
+  <g aria-label="Workout result and sync status">
+  <line x1="548" y1="632.0" x2="778" y2="632.0" class="line"/>
+  <path class="line" d="M769 627.0L778 632.0l-9 5"/>
+  <text x="663" y="607.0" class="center note">Workout result and sync</text>
+  <text x="663" y="624.0" class="center note">status</text>
+  </g>
+  <path class="line" d="M944 688.0H778v44h166M807 688.0v44"/>
+  <text x="792" y="715.0" class="center note">D5</text>
+  <text x="876" y="715.0" class="center">Workouts</text>
+  <g aria-label="Workout writes and deletes">
+  <line x1="548" y1="710.0" x2="778" y2="710.0" class="line"/>
+  <path class="line" d="M769 705.0L778 710.0l-9 5"/>
+  <text x="663" y="702.0" class="center note">Workout writes and deletes</text>
+  </g>
+  <path class="line" d="M944 766.0H778v44h166M807 766.0v44"/>
+  <text x="792" y="793.0" class="center note">D7</text>
+  <text x="876" y="793.0" class="center">Device storage</text>
+  <g aria-label="Draft and queue updates">
+  <line x1="548" y1="788.0" x2="778" y2="788.0" class="line"/>
+  <path class="line" d="M769 783.0L778 788.0l-9 5"/>
+  <text x="663" y="780.0" class="center note">Draft and queue updates</text>
+  </g>
+  <path class="line" d="M944 844.0H778v44h166M807 844.0v44"/>
+  <text x="792" y="871.0" class="center note">D8</text>
+  <text x="876" y="871.0" class="center">Sync receipts</text>
+  <g aria-label="Operation receipt">
+  <line x1="548" y1="866.0" x2="778" y2="866.0" class="line"/>
+  <path class="line" d="M769 861.0L778 866.0l-9 5"/>
+  <text x="663" y="858.0" class="center note">Operation receipt</text>
+  </g>
+  <rect class="process" x="412" y="1025" width="136" height="380" rx="16"/>
+  <text x="480" y="1211.0" class="center heading">5.0 History and</text>
+  <text x="480" y="1229.0" class="center heading">progress</text>
+  <rect class="entity" x="16" y="1040.0" width="166" height="48" rx="0"/>
+  <text x="99" y="1069.0" class="center">E1 GymTracker user</text>
+  <g aria-label="History or progress request">
+  <line x1="182" y1="1064.0" x2="412" y2="1064.0" class="line"/>
+  <path class="line" d="M403 1059.0L412 1064.0l-9 5"/>
+  <text x="297" y="1056.0" class="center note">History or progress request</text>
+  </g>
+  <path class="line" d="M182 1120.0H16v44h166M45 1120.0v44"/>
+  <text x="30" y="1147.0" class="center note">D2</text>
+  <text x="114" y="1147.0" class="center">Catalogue</text>
+  <g aria-label="Exercise names and muscle groups">
+  <line x1="182" y1="1142.0" x2="412" y2="1142.0" class="line"/>
+  <path class="line" d="M403 1137.0L412 1142.0l-9 5"/>
+  <text x="297" y="1117.0" class="center note">Exercise names and muscle</text>
+  <text x="297" y="1134.0" class="center note">groups</text>
+  </g>
+  <path class="line" d="M182 1198.0H16v44h166M45 1198.0v44"/>
+  <text x="30" y="1225.0" class="center note">D3</text>
+  <text x="114" y="1225.0" class="center">Programs</text>
+  <g aria-label="Historical program versions">
+  <line x1="182" y1="1220.0" x2="412" y2="1220.0" class="line"/>
+  <path class="line" d="M403 1215.0L412 1220.0l-9 5"/>
+  <text x="297" y="1212.0" class="center note">Historical program versions</text>
+  </g>
+  <path class="line" d="M182 1276.0H16v44h166M45 1276.0v44"/>
+  <text x="30" y="1303.0" class="center note">D5</text>
+  <text x="114" y="1303.0" class="center">Workouts</text>
+  <g aria-label="Workout records and sets">
+  <line x1="182" y1="1298.0" x2="412" y2="1298.0" class="line"/>
+  <path class="line" d="M403 1293.0L412 1298.0l-9 5"/>
+  <text x="297" y="1290.0" class="center note">Workout records and sets</text>
+  </g>
+  <path class="line" d="M182 1354.0H16v44h166M45 1354.0v44"/>
+  <text x="30" y="1381.0" class="center note">D7</text>
+  <text x="114" y="1381.0" class="center">Device storage</text>
+  <g aria-label="Cached history">
+  <line x1="182" y1="1376.0" x2="412" y2="1376.0" class="line"/>
+  <path class="line" d="M403 1371.0L412 1376.0l-9 5"/>
+  <text x="297" y="1368.0" class="center note">Cached history</text>
+  </g>
+  <rect class="entity" x="778" y="1118.0" width="166" height="48" rx="0"/>
+  <text x="861" y="1147.0" class="center">E1 GymTracker user</text>
+  <g aria-label="Workout history, details, and metrics">
+  <line x1="548" y1="1142.0" x2="778" y2="1142.0" class="line"/>
+  <path class="line" d="M769 1137.0L778 1142.0l-9 5"/>
+  <text x="663" y="1117.0" class="center note">Workout history, details, and</text>
+  <text x="663" y="1134.0" class="center note">metrics</text>
+  </g>
+  <path class="line" d="M944 1198.0H778v44h166M807 1198.0v44"/>
+  <text x="792" y="1225.0" class="center note">D7</text>
+  <text x="876" y="1225.0" class="center">Device storage</text>
+  <g aria-label="History cache update">
+  <line x1="548" y1="1220.0" x2="778" y2="1220.0" class="line"/>
+  <path class="line" d="M769 1215.0L778 1220.0l-9 5"/>
+  <text x="663" y="1212.0" class="center note">History cache update</text>
+  </g>
+  <rect class="process" x="778" y="1274.0" width="166" height="48" rx="8"/>
+  <text x="861" y="1303.0" class="center">6.0 AI assistance</text>
+  <g aria-label="Computed metrics">
+  <line x1="548" y1="1298.0" x2="778" y2="1298.0" class="line"/>
+  <path class="line" d="M769 1293.0L778 1298.0l-9 5"/>
+  <text x="663" y="1290.0" class="center note">Computed metrics</text>
+  </g>
+</svg>

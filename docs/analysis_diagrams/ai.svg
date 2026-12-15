@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 490" width="1000" height="490" role="img" aria-labelledby="title description">
+  <title id="title">AI assistance</title>
+  <desc id="description">The confirmed AI workout flow includes workout saving. An AI progress explanation extends the progress dashboard when requested.</desc>
+  <style>
+    rect, ellipse, circle, path, line { stroke: #263548; stroke-width: 1.5; fill: none; }
+    .background { fill: #fff; stroke: none; }
+    .boundary { fill: #f8fafc; }
+    ellipse { fill: #fff; }
+    .association { stroke: #536376; }
+    .dependency { stroke-dasharray: 6 4; }
+    text { fill: #172436; font: 16px Arial, sans-serif; text-anchor: middle; }
+    .identifier { font-weight: bold; font-size: 13px; }
+    .boundary-label { text-anchor: start; font-weight: bold; }
+    .relation { text-anchor: start; font-size: 14px; }
+  </style>
+  <rect class="background" width="1000" height="490"/>
+  <rect class="boundary" x="208" y="16" width="584" height="458"/>
+  <text x="227" y="42" class="boundary-label">GymTracker</text>
+  <line class="association" x1="121" y1="260" x2="259" y2="180"/>
+  <line class="association" x1="121" y1="260" x2="259" y2="251"/>
+  <line class="association" x1="121" y1="260" x2="259" y2="322"/>
+  <line class="association" x1="881" y1="251" x2="741" y2="180"/>
+  <line class="association" x1="881" y1="251" x2="741" y2="251"/>
+  <line class="association" x1="881" y1="251" x2="741" y2="322"/>
+  <path class="dependency" d="M500 151V111"/>
+  <path d="M494 120L500 111l6 9"/>
+  <text x="515" y="136" class="relation">«include»</text>
+  <path class="dependency" d="M500 351V409"/>
+  <path d="M494 400L500 409l6 -9"/>
+  <text x="515" y="376" class="relation">«extend»</text>
+  <text x="515" y="394" class="relation">[user requests explanation]</text>
+  <g aria-label="UC-11 Record, edit, or delete workout">
+    <ellipse cx="500" cy="82" rx="241" ry="29"/>
+    <text x="500" y="74" class="identifier">UC-11</text>
+    <text x="500" y="92" class="">Record, edit, or delete workout</text>
+  </g>
+  <g aria-label="UC-14 Convert note to workout draft">
+    <ellipse cx="500" cy="180" rx="241" ry="29"/>
+    <text x="500" y="172" class="identifier">UC-14</text>
+    <text x="500" y="190" class="">Convert note to workout draft</text>
+  </g>
+  <g aria-label="UC-15 Request goal or program proposal">
+    <ellipse cx="500" cy="251" rx="241" ry="29"/>
+    <text x="500" y="243" class="identifier">UC-15</text>
+    <text x="500" y="261" class="">Request goal or program proposal</text>
+  </g>
+  <g aria-label="UC-16 Request progress explanation">
+    <ellipse cx="500" cy="322" rx="241" ry="29"/>
+    <text x="500" y="314" class="identifier">UC-16</text>
+    <text x="500" y="332" class="">Request progress explanation</text>
+  </g>
+  <g aria-label="UC-13 View history and dashboard">
+    <ellipse cx="500" cy="438" rx="241" ry="29"/>
+    <text x="500" y="430" class="identifier">UC-13</text>
+    <text x="500" y="448" class="">View history and dashboard</text>
+  </g>
+  <g aria-label="UT-01 Registered user">
+    <circle cx="102" cy="241" r="8"/>
+    <path d="M102 249v25m-19-14h38m-19 14l-14 20m14-20 14 20"/>
+    <text x="102" y="313" class="identifier">UT-01</text>
+    <text x="102" y="331" class="">Registered user</text>
+  </g>
+  <g aria-label="UT-07 AI provider">
+    <circle cx="900" cy="232" r="8"/>
+    <path d="M900 240v25m-19-14h38m-19 14l-14 20m14-20 14 20"/>
+    <text x="900" y="304" class="identifier">UT-07</text>
+    <text x="900" y="322" class="">AI provider</text>
+  </g>
+</svg>

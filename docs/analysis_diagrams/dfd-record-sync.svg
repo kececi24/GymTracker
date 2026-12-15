@@ -1,0 +1,204 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 1259" width="960" height="1259" role="img" aria-labelledby="title desc">
+  <title id="title">Level 2 DFD · Record and synchronize</title>
+  <desc id="desc">Each process has named, one-way input and output flows. External entities and stores repeat where needed.</desc>
+  <style>
+    text { fill: #172436; font: 16px Arial, sans-serif; }
+    .title { font-size: 24px; font-weight: bold; }
+    .heading { font-size: 18px; font-weight: bold; }
+    .center { text-anchor: middle; }
+    .note { fill: #41556d; font-size: 14px; }
+    .line { stroke: #41556d; stroke-width: 1.45; fill: none; }
+    .entity, .process, .card { stroke: #41556d; stroke-width: 1.2; fill: #f8fafc; }
+    .process { fill: #e8f1fb; }
+    .header-bg { fill: #e8f1fb; }
+    .attribute { font: 14px Consolas, monospace; }
+  </style>
+  <rect width="960" height="1259" fill="#fff"/>
+  <text x="20" y="36" class="title">Level 2 DFD · Record and synchronize</text>
+  <text x="300" y="58" class="center heading">Inputs</text>
+  <text x="660" y="58" class="center heading">Outputs</text>
+  <rect class="process" x="412" y="83" width="136" height="146" rx="16"/>
+  <text x="480" y="152.0" class="center heading">4.1 Receive</text>
+  <text x="480" y="170.0" class="center heading">change</text>
+  <rect class="entity" x="16" y="137.0" width="166" height="48" rx="0"/>
+  <text x="99" y="166.0" class="center">E1 GymTracker user</text>
+  <g aria-label="Workout change">
+  <line x1="182" y1="161.0" x2="412" y2="161.0" class="line"/>
+  <path class="line" d="M403 156.0L412 161.0l-9 5"/>
+  <text x="297" y="153.0" class="center note">Workout change</text>
+  </g>
+  <rect class="process" x="778" y="98.0" width="166" height="48" rx="8"/>
+  <text x="861" y="118.0" class="center">4.2 Manage local draft</text>
+  <text x="861" y="136.0" class="center">and replay</text>
+  <g aria-label="Offline change">
+  <line x1="548" y1="122.0" x2="778" y2="122.0" class="line"/>
+  <path class="line" d="M769 117.0L778 122.0l-9 5"/>
+  <text x="663" y="114.0" class="center note">Offline change</text>
+  </g>
+  <rect class="process" x="778" y="176.0" width="166" height="48" rx="8"/>
+  <text x="861" y="205.0" class="center">4.3 Verify and apply</text>
+  <g aria-label="Online change">
+  <line x1="548" y1="200.0" x2="778" y2="200.0" class="line"/>
+  <path class="line" d="M769 195.0L778 200.0l-9 5"/>
+  <text x="663" y="192.0" class="center note">Online change</text>
+  </g>
+  <rect class="process" x="412" y="281" width="136" height="224" rx="16"/>
+  <text x="480" y="380.0" class="center heading">4.2 Manage</text>
+  <text x="480" y="398.0" class="center heading">local draft and</text>
+  <text x="480" y="416.0" class="center heading">replay</text>
+  <rect class="process" x="16" y="296.0" width="166" height="48" rx="8"/>
+  <text x="99" y="325.0" class="center">4.1 Receive change</text>
+  <g aria-label="Offline change">
+  <line x1="182" y1="320.0" x2="412" y2="320.0" class="line"/>
+  <path class="line" d="M403 315.0L412 320.0l-9 5"/>
+  <text x="297" y="312.0" class="center note">Offline change</text>
+  </g>
+  <path class="line" d="M182 376.0H16v44h166M45 376.0v44"/>
+  <text x="30" y="403.0" class="center note">D7</text>
+  <text x="114" y="403.0" class="center">Device storage</text>
+  <g aria-label="Saved drafts and queued changes">
+  <line x1="182" y1="398.0" x2="412" y2="398.0" class="line"/>
+  <path class="line" d="M403 393.0L412 398.0l-9 5"/>
+  <text x="297" y="373.0" class="center note">Saved drafts and queued</text>
+  <text x="297" y="390.0" class="center note">changes</text>
+  </g>
+  <rect class="process" x="16" y="452.0" width="166" height="48" rx="8"/>
+  <text x="99" y="481.0" class="center">4.3 Verify and apply</text>
+  <g aria-label="Acknowledgement or error">
+  <line x1="182" y1="476.0" x2="412" y2="476.0" class="line"/>
+  <path class="line" d="M403 471.0L412 476.0l-9 5"/>
+  <text x="297" y="468.0" class="center note">Acknowledgement or error</text>
+  </g>
+  <path class="line" d="M944 298.0H778v44h166M807 298.0v44"/>
+  <text x="792" y="325.0" class="center note">D7</text>
+  <text x="876" y="325.0" class="center">Device storage</text>
+  <g aria-label="Draft and queue updates">
+  <line x1="548" y1="320.0" x2="778" y2="320.0" class="line"/>
+  <path class="line" d="M769 315.0L778 320.0l-9 5"/>
+  <text x="663" y="312.0" class="center note">Draft and queue updates</text>
+  </g>
+  <rect class="process" x="778" y="374.0" width="166" height="48" rx="8"/>
+  <text x="861" y="403.0" class="center">4.3 Verify and apply</text>
+  <g aria-label="Queued change with operation ID">
+  <line x1="548" y1="398.0" x2="778" y2="398.0" class="line"/>
+  <path class="line" d="M769 393.0L778 398.0l-9 5"/>
+  <text x="663" y="373.0" class="center note">Queued change with operation</text>
+  <text x="663" y="390.0" class="center note">ID</text>
+  </g>
+  <rect class="process" x="778" y="452.0" width="166" height="48" rx="8"/>
+  <text x="861" y="481.0" class="center">4.4 Report outcome</text>
+  <g aria-label="Local save or replay outcome">
+  <line x1="548" y1="476.0" x2="778" y2="476.0" class="line"/>
+  <path class="line" d="M769 471.0L778 476.0l-9 5"/>
+  <text x="663" y="468.0" class="center note">Local save or replay outcome</text>
+  </g>
+  <rect class="process" x="412" y="557" width="136" height="458" rx="16"/>
+  <text x="480" y="782.0" class="center heading">4.3 Verify and</text>
+  <text x="480" y="800.0" class="center heading">apply</text>
+  <rect class="process" x="16" y="572.0" width="166" height="48" rx="8"/>
+  <text x="99" y="601.0" class="center">4.1 Receive change</text>
+  <g aria-label="Online change">
+  <line x1="182" y1="596.0" x2="412" y2="596.0" class="line"/>
+  <path class="line" d="M403 591.0L412 596.0l-9 5"/>
+  <text x="297" y="588.0" class="center note">Online change</text>
+  </g>
+  <rect class="process" x="16" y="650.0" width="166" height="48" rx="8"/>
+  <text x="99" y="670.0" class="center">4.2 Manage local draft</text>
+  <text x="99" y="688.0" class="center">and replay</text>
+  <g aria-label="Queued change with operation ID">
+  <line x1="182" y1="674.0" x2="412" y2="674.0" class="line"/>
+  <path class="line" d="M403 669.0L412 674.0l-9 5"/>
+  <text x="297" y="649.0" class="center note">Queued change with operation</text>
+  <text x="297" y="666.0" class="center note">ID</text>
+  </g>
+  <path class="line" d="M182 730.0H16v44h166M45 730.0v44"/>
+  <text x="30" y="757.0" class="center note">D2</text>
+  <text x="114" y="757.0" class="center">Catalogue</text>
+  <g aria-label="Exercise references and units">
+  <line x1="182" y1="752.0" x2="412" y2="752.0" class="line"/>
+  <path class="line" d="M403 747.0L412 752.0l-9 5"/>
+  <text x="297" y="744.0" class="center note">Exercise references and units</text>
+  </g>
+  <path class="line" d="M182 808.0H16v44h166M45 808.0v44"/>
+  <text x="30" y="835.0" class="center note">D3</text>
+  <text x="114" y="835.0" class="center">Programs</text>
+  <g aria-label="Program version references">
+  <line x1="182" y1="830.0" x2="412" y2="830.0" class="line"/>
+  <path class="line" d="M403 825.0L412 830.0l-9 5"/>
+  <text x="297" y="822.0" class="center note">Program version references</text>
+  </g>
+  <path class="line" d="M182 886.0H16v44h166M45 886.0v44"/>
+  <text x="30" y="913.0" class="center note">D5</text>
+  <text x="114" y="913.0" class="center">Workouts</text>
+  <g aria-label="Owned workout records">
+  <line x1="182" y1="908.0" x2="412" y2="908.0" class="line"/>
+  <path class="line" d="M403 903.0L412 908.0l-9 5"/>
+  <text x="297" y="900.0" class="center note">Owned workout records</text>
+  </g>
+  <path class="line" d="M182 964.0H16v44h166M45 964.0v44"/>
+  <text x="30" y="991.0" class="center note">D8</text>
+  <text x="114" y="991.0" class="center">Sync receipts</text>
+  <g aria-label="Prior operation acknowledgement">
+  <line x1="182" y1="986.0" x2="412" y2="986.0" class="line"/>
+  <path class="line" d="M403 981.0L412 986.0l-9 5"/>
+  <text x="297" y="961.0" class="center note">Prior operation</text>
+  <text x="297" y="978.0" class="center note">acknowledgement</text>
+  </g>
+  <path class="line" d="M944 652.0H778v44h166M807 652.0v44"/>
+  <text x="792" y="679.0" class="center note">D5</text>
+  <text x="876" y="679.0" class="center">Workouts</text>
+  <g aria-label="Workout writes and deletes">
+  <line x1="548" y1="674.0" x2="778" y2="674.0" class="line"/>
+  <path class="line" d="M769 669.0L778 674.0l-9 5"/>
+  <text x="663" y="666.0" class="center note">Workout writes and deletes</text>
+  </g>
+  <path class="line" d="M944 730.0H778v44h166M807 730.0v44"/>
+  <text x="792" y="757.0" class="center note">D8</text>
+  <text x="876" y="757.0" class="center">Sync receipts</text>
+  <g aria-label="Operation receipt">
+  <line x1="548" y1="752.0" x2="778" y2="752.0" class="line"/>
+  <path class="line" d="M769 747.0L778 752.0l-9 5"/>
+  <text x="663" y="744.0" class="center note">Operation receipt</text>
+  </g>
+  <rect class="process" x="778" y="806.0" width="166" height="48" rx="8"/>
+  <text x="861" y="826.0" class="center">4.2 Manage local draft</text>
+  <text x="861" y="844.0" class="center">and replay</text>
+  <g aria-label="Acknowledgement or error">
+  <line x1="548" y1="830.0" x2="778" y2="830.0" class="line"/>
+  <path class="line" d="M769 825.0L778 830.0l-9 5"/>
+  <text x="663" y="822.0" class="center note">Acknowledgement or error</text>
+  </g>
+  <rect class="process" x="778" y="884.0" width="166" height="48" rx="8"/>
+  <text x="861" y="913.0" class="center">4.4 Report outcome</text>
+  <g aria-label="Acknowledgement or error">
+  <line x1="548" y1="908.0" x2="778" y2="908.0" class="line"/>
+  <path class="line" d="M769 903.0L778 908.0l-9 5"/>
+  <text x="663" y="900.0" class="center note">Acknowledgement or error</text>
+  </g>
+  <rect class="process" x="412" y="1067" width="136" height="146" rx="16"/>
+  <text x="480" y="1136.0" class="center heading">4.4 Report</text>
+  <text x="480" y="1154.0" class="center heading">outcome</text>
+  <rect class="process" x="16" y="1082.0" width="166" height="48" rx="8"/>
+  <text x="99" y="1102.0" class="center">4.2 Manage local draft</text>
+  <text x="99" y="1120.0" class="center">and replay</text>
+  <g aria-label="Local save or replay outcome">
+  <line x1="182" y1="1106.0" x2="412" y2="1106.0" class="line"/>
+  <path class="line" d="M403 1101.0L412 1106.0l-9 5"/>
+  <text x="297" y="1098.0" class="center note">Local save or replay outcome</text>
+  </g>
+  <rect class="process" x="16" y="1160.0" width="166" height="48" rx="8"/>
+  <text x="99" y="1189.0" class="center">4.3 Verify and apply</text>
+  <g aria-label="Acknowledgement or error">
+  <line x1="182" y1="1184.0" x2="412" y2="1184.0" class="line"/>
+  <path class="line" d="M403 1179.0L412 1184.0l-9 5"/>
+  <text x="297" y="1176.0" class="center note">Acknowledgement or error</text>
+  </g>
+  <rect class="entity" x="778" y="1121.0" width="166" height="48" rx="0"/>
+  <text x="861" y="1150.0" class="center">E1 GymTracker user</text>
+  <g aria-label="Workout result and sync status">
+  <line x1="548" y1="1145.0" x2="778" y2="1145.0" class="line"/>
+  <path class="line" d="M769 1140.0L778 1145.0l-9 5"/>
+  <text x="663" y="1120.0" class="center note">Workout result and sync</text>
+  <text x="663" y="1137.0" class="center note">status</text>
+  </g>
+</svg>

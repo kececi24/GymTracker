@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 609" width="960" height="609" role="img" aria-labelledby="title desc">
+  <title id="title">ER model · Friendships and shares</title>
+  <desc id="desc">Entity relationships with multiplicities, followed by entity attributes. Repeated entities refer to the same model.</desc>
+  <style>
+    text { fill: #172436; font: 16px Arial, sans-serif; }
+    .title { font-size: 24px; font-weight: bold; }
+    .heading { font-size: 18px; font-weight: bold; }
+    .center { text-anchor: middle; }
+    .note { fill: #41556d; font-size: 14px; }
+    .line { stroke: #41556d; stroke-width: 1.45; fill: none; }
+    .entity, .process, .card { stroke: #41556d; stroke-width: 1.2; fill: #f8fafc; }
+    .process { fill: #e8f1fb; }
+    .header-bg { fill: #e8f1fb; }
+    .attribute { font: 14px Consolas, monospace; }
+  </style>
+  <rect width="960" height="609" fill="#fff"/>
+  <text x="20" y="36" class="title">ER model · Friendships and shares</text>
+  <g aria-label="ACCOUNT 1 requests 0..* FRIEND_CONNECTION">
+    <rect x="20" y="52" width="227" height="40" rx="3" class="entity"/>
+    <rect x="713" y="52" width="227" height="40" rx="3" class="entity"/>
+  <text x="133" y="77" class="center heading">ACCOUNT</text>
+  <text x="826" y="77" class="center heading">FRIEND_CONNECTION</text>
+  <line x1="247" y1="72" x2="713" y2="72" class="line"/>
+  <text x="272" y="63" class="center note">1</text>
+  <text x="688" y="63" class="center note">0..*</text>
+  <text x="480" y="63" class="center">requests</text>
+  </g>
+  <g aria-label="ACCOUNT 1 receives 0..* FRIEND_CONNECTION">
+    <rect x="20" y="111" width="227" height="40" rx="3" class="entity"/>
+    <rect x="713" y="111" width="227" height="40" rx="3" class="entity"/>
+  <text x="133" y="136" class="center heading">ACCOUNT</text>
+  <text x="826" y="136" class="center heading">FRIEND_CONNECTION</text>
+  <line x1="247" y1="131" x2="713" y2="131" class="line"/>
+  <text x="272" y="122" class="center note">1</text>
+  <text x="688" y="122" class="center note">0..*</text>
+  <text x="480" y="122" class="center">receives</text>
+  </g>
+  <g aria-label="FRIEND_CONNECTION 1 permits 0..* WORKOUT_SHARE">
+    <rect x="20" y="170" width="227" height="40" rx="3" class="entity"/>
+    <rect x="713" y="170" width="227" height="40" rx="3" class="entity"/>
+  <text x="133" y="195" class="center heading">FRIEND_CONNECTION</text>
+  <text x="826" y="195" class="center heading">WORKOUT_SHARE</text>
+  <line x1="247" y1="190" x2="713" y2="190" class="line"/>
+  <text x="272" y="181" class="center note">1</text>
+  <text x="688" y="181" class="center note">0..*</text>
+  <text x="480" y="181" class="center">permits</text>
+  </g>
+  <g aria-label="WORKOUT 1 shared as 0..* WORKOUT_SHARE">
+    <rect x="20" y="229" width="227" height="40" rx="3" class="entity"/>
+    <rect x="713" y="229" width="227" height="40" rx="3" class="entity"/>
+  <text x="133" y="254" class="center heading">WORKOUT</text>
+  <text x="826" y="254" class="center heading">WORKOUT_SHARE</text>
+  <line x1="247" y1="249" x2="713" y2="249" class="line"/>
+  <text x="272" y="240" class="center note">1</text>
+  <text x="688" y="240" class="center note">0..*</text>
+  <text x="480" y="240" class="center">shared as</text>
+  </g>
+  <g aria-label="ACCOUNT 1 receives 0..* WORKOUT_SHARE">
+    <rect x="20" y="288" width="227" height="40" rx="3" class="entity"/>
+    <rect x="713" y="288" width="227" height="40" rx="3" class="entity"/>
+  <text x="133" y="313" class="center heading">ACCOUNT</text>
+  <text x="826" y="313" class="center heading">WORKOUT_SHARE</text>
+  <line x1="247" y1="308" x2="713" y2="308" class="line"/>
+  <text x="272" y="299" class="center note">1</text>
+  <text x="688" y="299" class="center note">0..*</text>
+  <text x="480" y="299" class="center">receives</text>
+  </g>
+  <g aria-label="FRIEND_CONNECTION attributes">
+    <rect x="20" y="378" width="300" height="113" rx="3" class="card"/>
+    <rect x="21" y="379" width="298" height="31" class="header-bg"/>
+  <text x="31" y="400" class="heading">FRIEND_CONNECTION</text>
+  <text x="31" y="427" class="attribute">uuid connection_id PK</text>
+  <text x="31" y="444" class="attribute">uuid requester_id FK</text>
+  <text x="31" y="461" class="attribute">uuid recipient_id FK</text>
+  <text x="31" y="478" class="attribute">string status</text>
+  </g>
+  <g aria-label="WORKOUT_SHARE attributes">
+    <rect x="330" y="378" width="300" height="130" rx="3" class="card"/>
+    <rect x="331" y="379" width="298" height="31" class="header-bg"/>
+  <text x="341" y="400" class="heading">WORKOUT_SHARE</text>
+  <text x="341" y="427" class="attribute">uuid share_id PK</text>
+  <text x="341" y="444" class="attribute">uuid connection_id FK</text>
+  <text x="341" y="461" class="attribute">uuid workout_id FK</text>
+  <text x="341" y="478" class="attribute">uuid recipient_id FK</text>
+  <text x="341" y="495" class="attribute">string status</text>
+  </g>
+</svg>

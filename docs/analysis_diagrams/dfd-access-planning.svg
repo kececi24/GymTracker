@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 785" width="960" height="785" role="img" aria-labelledby="title desc">
+  <title id="title">Level 1 DFD · Access and planning</title>
+  <desc id="desc">Each process has named, one-way input and output flows. External entities and stores repeat where needed.</desc>
+  <style>
+    text { fill: #172436; font: 16px Arial, sans-serif; }
+    .title { font-size: 24px; font-weight: bold; }
+    .heading { font-size: 18px; font-weight: bold; }
+    .center { text-anchor: middle; }
+    .note { fill: #41556d; font-size: 14px; }
+    .line { stroke: #41556d; stroke-width: 1.45; fill: none; }
+    .entity, .process, .card { stroke: #41556d; stroke-width: 1.2; fill: #f8fafc; }
+    .process { fill: #e8f1fb; }
+    .header-bg { fill: #e8f1fb; }
+    .attribute { font: 14px Consolas, monospace; }
+  </style>
+  <rect width="960" height="785" fill="#fff"/>
+  <text x="20" y="36" class="title">Level 1 DFD · Access and planning</text>
+  <text x="300" y="58" class="center heading">Inputs</text>
+  <text x="660" y="58" class="center heading">Outputs</text>
+  <rect class="process" x="412" y="83" width="136" height="302" rx="16"/>
+  <text x="480" y="230.0" class="center heading">1.0 Manage</text>
+  <text x="480" y="248.0" class="center heading">access</text>
+  <rect class="entity" x="16" y="98.0" width="166" height="48" rx="0"/>
+  <text x="99" y="127.0" class="center">E1 GymTracker user</text>
+  <g aria-label="Registration, sign-in, profile, logout, or deletion request">
+  <line x1="182" y1="122.0" x2="412" y2="122.0" class="line"/>
+  <path class="line" d="M403 117.0L412 122.0l-9 5"/>
+  <text x="297" y="80.0" class="center note">Registration, sign-in,</text>
+  <text x="297" y="97.0" class="center note">profile, logout, or deletion</text>
+  <text x="297" y="114.0" class="center note">request</text>
+  </g>
+  <rect class="entity" x="16" y="176.0" width="166" height="48" rx="0"/>
+  <text x="99" y="205.0" class="center">E3 Identity provider</text>
+  <g aria-label="Identity tokens and deletion status">
+  <line x1="182" y1="200.0" x2="412" y2="200.0" class="line"/>
+  <path class="line" d="M403 195.0L412 200.0l-9 5"/>
+  <text x="297" y="175.0" class="center note">Identity tokens and deletion</text>
+  <text x="297" y="192.0" class="center note">status</text>
+  </g>
+  <path class="line" d="M182 256.0H16v44h166M45 256.0v44"/>
+  <text x="30" y="283.0" class="center note">D1</text>
+  <text x="114" y="274.0" class="center">Accounts, goals,</text>
+  <text x="114" y="292.0" class="center">and preferences</text>
+  <g aria-label="Account and profile data">
+  <line x1="182" y1="278.0" x2="412" y2="278.0" class="line"/>
+  <path class="line" d="M403 273.0L412 278.0l-9 5"/>
+  <text x="297" y="270.0" class="center note">Account and profile data</text>
+  </g>
+  <path class="line" d="M182 334.0H16v44h166M45 334.0v44"/>
+  <text x="30" y="361.0" class="center note">D7</text>
+  <text x="114" y="361.0" class="center">Device storage</text>
+  <g aria-label="Pending item count">
+  <line x1="182" y1="356.0" x2="412" y2="356.0" class="line"/>
+  <path class="line" d="M403 351.0L412 356.0l-9 5"/>
+  <text x="297" y="348.0" class="center note">Pending item count</text>
+  </g>
+  <rect class="entity" x="778" y="98.0" width="166" height="48" rx="0"/>
+  <text x="861" y="127.0" class="center">E1 GymTracker user</text>
+  <g aria-label="Session, profile, logout warning, or deletion result">
+  <line x1="548" y1="122.0" x2="778" y2="122.0" class="line"/>
+  <path class="line" d="M769 117.0L778 122.0l-9 5"/>
+  <text x="663" y="97.0" class="center note">Session, profile, logout</text>
+  <text x="663" y="114.0" class="center note">warning, or deletion result</text>
+  </g>
+  <rect class="entity" x="778" y="176.0" width="166" height="48" rx="0"/>
+  <text x="861" y="205.0" class="center">E3 Identity provider</text>
+  <g aria-label="Authentication and deletion requests">
+  <line x1="548" y1="200.0" x2="778" y2="200.0" class="line"/>
+  <path class="line" d="M769 195.0L778 200.0l-9 5"/>
+  <text x="663" y="175.0" class="center note">Authentication and deletion</text>
+  <text x="663" y="192.0" class="center note">requests</text>
+  </g>
+  <path class="line" d="M944 256.0H778v44h166M807 256.0v44"/>
+  <text x="792" y="283.0" class="center note">D1</text>
+  <text x="876" y="274.0" class="center">Accounts, goals,</text>
+  <text x="876" y="292.0" class="center">and preferences</text>
+  <g aria-label="Account and profile changes">
+  <line x1="548" y1="278.0" x2="778" y2="278.0" class="line"/>
+  <path class="line" d="M769 273.0L778 278.0l-9 5"/>
+  <text x="663" y="270.0" class="center note">Account and profile changes</text>
+  </g>
+  <path class="line" d="M944 334.0H778v44h166M807 334.0v44"/>
+  <text x="792" y="361.0" class="center note">D7</text>
+  <text x="876" y="361.0" class="center">Device storage</text>
+  <g aria-label="User-scoped data removal request">
+  <line x1="548" y1="356.0" x2="778" y2="356.0" class="line"/>
+  <path class="line" d="M769 351.0L778 356.0l-9 5"/>
+  <text x="663" y="331.0" class="center note">User-scoped data removal</text>
+  <text x="663" y="348.0" class="center note">request</text>
+  </g>
+  <rect class="process" x="412" y="437" width="136" height="302" rx="16"/>
+  <text x="480" y="584.0" class="center heading">2.0 Goals and</text>
+  <text x="480" y="602.0" class="center heading">programs</text>
+  <rect class="entity" x="16" y="452.0" width="166" height="48" rx="0"/>
+  <text x="99" y="481.0" class="center">E1 GymTracker user</text>
+  <g aria-label="Goal, preference, catalogue, or program request">
+  <line x1="182" y1="476.0" x2="412" y2="476.0" class="line"/>
+  <path class="line" d="M403 471.0L412 476.0l-9 5"/>
+  <text x="297" y="451.0" class="center note">Goal, preference, catalogue,</text>
+  <text x="297" y="468.0" class="center note">or program request</text>
+  </g>
+  <path class="line" d="M182 532.0H16v44h166M45 532.0v44"/>
+  <text x="30" y="559.0" class="center note">D1</text>
+  <text x="114" y="550.0" class="center">Accounts, goals,</text>
+  <text x="114" y="568.0" class="center">and preferences</text>
+  <g aria-label="Goals and preferences">
+  <line x1="182" y1="554.0" x2="412" y2="554.0" class="line"/>
+  <path class="line" d="M403 549.0L412 554.0l-9 5"/>
+  <text x="297" y="546.0" class="center note">Goals and preferences</text>
+  </g>
+  <path class="line" d="M182 610.0H16v44h166M45 610.0v44"/>
+  <text x="30" y="637.0" class="center note">D2</text>
+  <text x="114" y="637.0" class="center">Catalogue</text>
+  <g aria-label="Exercises and templates">
+  <line x1="182" y1="632.0" x2="412" y2="632.0" class="line"/>
+  <path class="line" d="M403 627.0L412 632.0l-9 5"/>
+  <text x="297" y="624.0" class="center note">Exercises and templates</text>
+  </g>
+  <path class="line" d="M182 688.0H16v44h166M45 688.0v44"/>
+  <text x="30" y="715.0" class="center note">D3</text>
+  <text x="114" y="715.0" class="center">Programs</text>
+  <g aria-label="Saved programs and versions">
+  <line x1="182" y1="710.0" x2="412" y2="710.0" class="line"/>
+  <path class="line" d="M403 705.0L412 710.0l-9 5"/>
+  <text x="297" y="702.0" class="center note">Saved programs and versions</text>
+  </g>
+  <rect class="entity" x="778" y="491.0" width="166" height="48" rx="0"/>
+  <text x="861" y="520.0" class="center">E1 GymTracker user</text>
+  <g aria-label="Goals, preferences, catalogue, program, or save result">
+  <line x1="548" y1="515.0" x2="778" y2="515.0" class="line"/>
+  <path class="line" d="M769 510.0L778 515.0l-9 5"/>
+  <text x="663" y="473.0" class="center note">Goals, preferences,</text>
+  <text x="663" y="490.0" class="center note">catalogue, program, or save</text>
+  <text x="663" y="507.0" class="center note">result</text>
+  </g>
+  <path class="line" d="M944 571.0H778v44h166M807 571.0v44"/>
+  <text x="792" y="598.0" class="center note">D1</text>
+  <text x="876" y="589.0" class="center">Accounts, goals,</text>
+  <text x="876" y="607.0" class="center">and preferences</text>
+  <g aria-label="Goal and preference updates">
+  <line x1="548" y1="593.0" x2="778" y2="593.0" class="line"/>
+  <path class="line" d="M769 588.0L778 593.0l-9 5"/>
+  <text x="663" y="585.0" class="center note">Goal and preference updates</text>
+  </g>
+  <path class="line" d="M944 649.0H778v44h166M807 649.0v44"/>
+  <text x="792" y="676.0" class="center note">D3</text>
+  <text x="876" y="676.0" class="center">Programs</text>
+  <g aria-label="New program versions">
+  <line x1="548" y1="671.0" x2="778" y2="671.0" class="line"/>
+  <path class="line" d="M769 666.0L778 671.0l-9 5"/>
+  <text x="663" y="663.0" class="center note">New program versions</text>
+  </g>
+</svg>

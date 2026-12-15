@@ -1,0 +1,172 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1270" width="1000" height="1270" role="img" aria-labelledby="title description">
+  <title id="title">GymTracker whole-system use cases</title>
+  <desc id="description">All 18 product use cases are shown with the participating users and the external identity, AI, and push notification services.</desc>
+  <style>
+    rect, ellipse, circle, path, line { stroke: #263548; stroke-width: 1.5; fill: none; }
+    .background { fill: #fff; stroke: none; }
+    .boundary { fill: #f8fafc; }
+    ellipse { fill: #fff; }
+    .association { stroke: #536376; }
+    .dependency { stroke-dasharray: 6 4; }
+    text { fill: #172436; font: 16px Arial, sans-serif; text-anchor: middle; }
+    .identifier { font-weight: bold; font-size: 13px; }
+    .boundary-label { text-anchor: start; font-weight: bold; }
+    .relation { text-anchor: start; font-size: 14px; }
+  </style>
+  <rect class="background" width="1000" height="1270"/>
+  <rect class="boundary" x="208" y="16" width="584" height="1238"/>
+  <text x="227" y="42" class="boundary-label">GymTracker</text>
+  <line class="association" x1="121" y1="103" x2="259" y2="85"/>
+  <line class="association" x1="121" y1="103" x2="259" y2="148"/>
+  <line class="association" x1="121" y1="594" x2="259" y2="85"/>
+  <line class="association" x1="121" y1="594" x2="259" y2="211"/>
+  <line class="association" x1="121" y1="594" x2="259" y2="274"/>
+  <line class="association" x1="121" y1="594" x2="259" y2="337"/>
+  <line class="association" x1="121" y1="594" x2="259" y2="400"/>
+  <line class="association" x1="121" y1="594" x2="259" y2="463"/>
+  <line class="association" x1="121" y1="594" x2="259" y2="526"/>
+  <line class="association" x1="121" y1="594" x2="259" y2="589"/>
+  <line class="association" x1="121" y1="594" x2="259" y2="715"/>
+  <line class="association" x1="121" y1="594" x2="259" y2="778"/>
+  <line class="association" x1="121" y1="594" x2="259" y2="841"/>
+  <line class="association" x1="121" y1="594" x2="259" y2="904"/>
+  <line class="association" x1="121" y1="594" x2="259" y2="967"/>
+  <line class="association" x1="121" y1="594" x2="259" y2="1030"/>
+  <line class="association" x1="121" y1="594" x2="259" y2="1093"/>
+  <line class="association" x1="121" y1="594" x2="259" y2="1156"/>
+  <line class="association" x1="121" y1="1169" x2="259" y2="1093"/>
+  <line class="association" x1="121" y1="1169" x2="259" y2="1219"/>
+  <line class="association" x1="881" y1="180" x2="741" y2="85"/>
+  <line class="association" x1="881" y1="180" x2="741" y2="337"/>
+  <line class="association" x1="881" y1="566" x2="741" y2="589"/>
+  <line class="association" x1="881" y1="969" x2="741" y2="904"/>
+  <line class="association" x1="881" y1="969" x2="741" y2="967"/>
+  <line class="association" x1="881" y1="969" x2="741" y2="1030"/>
+  <g aria-label="UC-01 Register or sign in">
+    <ellipse cx="500" cy="85" rx="241" ry="29"/>
+    <text x="500" y="77" class="identifier">UC-01</text>
+    <text x="500" y="95" class="">Register or sign in</text>
+  </g>
+  <g aria-label="UC-02 Complete onboarding">
+    <ellipse cx="500" cy="148" rx="241" ry="29"/>
+    <text x="500" y="140" class="identifier">UC-02</text>
+    <text x="500" y="158" class="">Complete onboarding</text>
+  </g>
+  <g aria-label="UC-03 Edit profile">
+    <ellipse cx="500" cy="211" rx="241" ry="29"/>
+    <text x="500" y="203" class="identifier">UC-03</text>
+    <text x="500" y="221" class="">Edit profile</text>
+  </g>
+  <g aria-label="UC-04 Log out">
+    <ellipse cx="500" cy="274" rx="241" ry="29"/>
+    <text x="500" y="266" class="identifier">UC-04</text>
+    <text x="500" y="284" class="">Log out</text>
+  </g>
+  <g aria-label="UC-05 Delete account">
+    <ellipse cx="500" cy="337" rx="241" ry="29"/>
+    <text x="500" y="329" class="identifier">UC-05</text>
+    <text x="500" y="347" class="">Delete account</text>
+  </g>
+  <g aria-label="UC-06 Manage goals and preferences">
+    <ellipse cx="500" cy="400" rx="241" ry="29"/>
+    <text x="500" y="392" class="identifier">UC-06</text>
+    <text x="500" y="410" class="">Manage goals and preferences</text>
+  </g>
+  <g aria-label="UC-07 Browse exercises and templates">
+    <ellipse cx="500" cy="463" rx="241" ry="29"/>
+    <text x="500" y="455" class="identifier">UC-07</text>
+    <text x="500" y="473" class="">Browse exercises and templates</text>
+  </g>
+  <g aria-label="UC-08 Create or edit program">
+    <ellipse cx="500" cy="526" rx="241" ry="29"/>
+    <text x="500" y="518" class="identifier">UC-08</text>
+    <text x="500" y="536" class="">Create or edit program</text>
+  </g>
+  <g aria-label="UC-09 Schedule, move, or cancel session">
+    <ellipse cx="500" cy="589" rx="241" ry="29"/>
+    <text x="500" y="581" class="identifier">UC-09</text>
+    <text x="500" y="599" class="">Schedule, move, or cancel session</text>
+  </g>
+  <g aria-label="UC-11 Record, edit, or delete workout">
+    <ellipse cx="500" cy="715" rx="241" ry="29"/>
+    <text x="500" y="707" class="identifier">UC-11</text>
+    <text x="500" y="725" class="">Record, edit, or delete workout</text>
+  </g>
+  <g aria-label="UC-12 Save offline and synchronize">
+    <ellipse cx="500" cy="778" rx="241" ry="29"/>
+    <text x="500" y="770" class="identifier">UC-12</text>
+    <text x="500" y="788" class="">Save offline and synchronize</text>
+  </g>
+  <g aria-label="UC-13 View history and dashboard">
+    <ellipse cx="500" cy="841" rx="241" ry="29"/>
+    <text x="500" y="833" class="identifier">UC-13</text>
+    <text x="500" y="851" class="">View history and dashboard</text>
+  </g>
+  <g aria-label="UC-14 Convert note to workout draft">
+    <ellipse cx="500" cy="904" rx="241" ry="29"/>
+    <text x="500" y="896" class="identifier">UC-14</text>
+    <text x="500" y="914" class="">Convert note to workout draft</text>
+  </g>
+  <g aria-label="UC-15 Request goal or program proposal">
+    <ellipse cx="500" cy="967" rx="241" ry="29"/>
+    <text x="500" y="959" class="identifier">UC-15</text>
+    <text x="500" y="977" class="">Request goal or program proposal</text>
+  </g>
+  <g aria-label="UC-16 Request progress explanation">
+    <ellipse cx="500" cy="1030" rx="241" ry="29"/>
+    <text x="500" y="1022" class="identifier">UC-16</text>
+    <text x="500" y="1040" class="">Request progress explanation</text>
+  </g>
+  <g aria-label="UC-17 Manage friends">
+    <ellipse cx="500" cy="1093" rx="241" ry="29"/>
+    <text x="500" y="1085" class="identifier">UC-17</text>
+    <text x="500" y="1103" class="">Manage friends</text>
+  </g>
+  <g aria-label="UC-18 Share or revoke summary">
+    <ellipse cx="500" cy="1156" rx="241" ry="29"/>
+    <text x="500" y="1148" class="identifier">UC-18</text>
+    <text x="500" y="1166" class="">Share or revoke summary</text>
+  </g>
+  <g aria-label="UC-19 View shared summary">
+    <ellipse cx="500" cy="1219" rx="241" ry="29"/>
+    <text x="500" y="1211" class="identifier">UC-19</text>
+    <text x="500" y="1229" class="">View shared summary</text>
+  </g>
+  <g aria-label="UT-02 Prospective user">
+    <circle cx="102" cy="84" r="8"/>
+    <path d="M102 92v25m-19-14h38m-19 14l-14 20m14-20 14 20"/>
+    <text x="102" y="156" class="identifier">UT-02</text>
+    <text x="102" y="174" class="">Prospective user</text>
+  </g>
+  <g aria-label="UT-01 Registered user">
+    <circle cx="102" cy="575" r="8"/>
+    <path d="M102 583v25m-19-14h38m-19 14l-14 20m14-20 14 20"/>
+    <text x="102" y="647" class="identifier">UT-01</text>
+    <text x="102" y="665" class="">Registered user</text>
+  </g>
+  <g aria-label="UT-03 Connected friend">
+    <circle cx="102" cy="1150" r="8"/>
+    <path d="M102 1158v25m-19-14h38m-19 14l-14 20m14-20 14 20"/>
+    <text x="102" y="1222" class="identifier">UT-03</text>
+    <text x="102" y="1240" class="">Connected friend</text>
+  </g>
+  <g aria-label="UT-06 Identity provider">
+    <circle cx="900" cy="161" r="8"/>
+    <path d="M900 169v25m-19-14h38m-19 14l-14 20m14-20 14 20"/>
+    <text x="900" y="233" class="identifier">UT-06</text>
+    <text x="900" y="251" class="">Identity provider</text>
+  </g>
+  <g aria-label="UT-08 Push notification service">
+    <circle cx="900" cy="547" r="8"/>
+    <path d="M900 555v25m-19-14h38m-19 14l-14 20m14-20 14 20"/>
+    <text x="900" y="619" class="identifier">UT-08</text>
+    <text x="900" y="637" class="">Push notification</text>
+    <text x="900" y="655" class="">service</text>
+  </g>
+  <g aria-label="UT-07 AI provider">
+    <circle cx="900" cy="950" r="8"/>
+    <path d="M900 958v25m-19-14h38m-19 14l-14 20m14-20 14 20"/>
+    <text x="900" y="1022" class="identifier">UT-07</text>
+    <text x="900" y="1040" class="">AI provider</text>
+  </g>
+</svg>
