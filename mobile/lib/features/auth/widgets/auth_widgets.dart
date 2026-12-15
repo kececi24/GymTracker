@@ -450,17 +450,15 @@ class AuthDivider extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Divider(color: colors.hairline)),
-          Flexible(
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 12 * scale),
-              child: Text(
-                label,
-                textAlign: TextAlign.center,
-                style: GymTypography.body(
-                  color: colors.muted,
-                  fontSize: 12 * scale,
-                  letterSpacing: 1.5 * scale,
-                ),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 12 * scale),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: GymTypography.body(
+                color: colors.muted,
+                fontSize: 12 * scale,
+                letterSpacing: 1.5 * scale,
               ),
             ),
           ),

@@ -18,8 +18,24 @@ import 'package:gymtracker/features/profile/profile_page.dart';
 import 'package:gymtracker/features/profile/profile_repository.dart';
 import 'package:gymtracker/features/history/progress_repository.dart';
 import 'package:gymtracker/features/workouts/workout_repository.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import 'support/test_harness.dart' hide FakeProfileRepository;
+
+class FakeLegalUrlLauncher extends UrlLauncherPlatform {
+  final launchedUrls = <String>[];
+  final launchModes = <PreferredLaunchMode>[];
+
+  @override
+  get linkDelegate => null;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    launchedUrls.add(url);
+    launchModes.add(options.mode);
+    return true;
+  }
+}
 
 class FakeProfileRepository extends ProfileRepository {
   FakeProfileRepository({Map<String, dynamic>? initialProfile})
@@ -164,49 +180,58 @@ class FakeGoalsPreferencesRepository extends GoalsPreferencesRepository {
 }
 
 void main() {
-  testWidgets(
-    'register screen displays privacy notice and opens policy sheet',
-    (tester) async {
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets('register screen has inline privacy and terms links', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
-            devicePushGatewayProvider.overrideWithValue(
-              FakeDevicePushGateway(),
-            ),
-            connectivityMonitorProvider.overrideWith((ref) {
-              final monitor = FakeConnectivityMonitor();
-              ref.onDispose(monitor.dispose);
-              return monitor;
-            }),
-            inMemoryWorkoutDatabaseOverride(),
-          ],
-          child: MaterialApp(
-            theme: buildGymTheme(Brightness.dark),
-            home: const AuthScreen(initialRegistering: true),
-          ),
+    final previousLauncher = UrlLauncherPlatform.instance;
+    final launcher = FakeLegalUrlLauncher();
+    UrlLauncherPlatform.instance = launcher;
+    addTearDown(() => UrlLauncherPlatform.instance = previousLauncher);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+          devicePushGatewayProvider.overrideWithValue(FakeDevicePushGateway()),
+          connectivityMonitorProvider.overrideWith((ref) {
+            final monitor = FakeConnectivityMonitor();
+            ref.onDispose(monitor.dispose);
+            return monitor;
+          }),
+          inMemoryWorkoutDatabaseOverride(),
+        ],
+        child: MaterialApp(
+          theme: buildGymTheme(Brightness.dark),
+          home: const AuthScreen(initialRegistering: true),
         ),
-      );
-      await tester.pumpAndSettle();
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      final privacyNotice = find.byKey(const ValueKey('auth-privacy-notice'));
-      expect(privacyNotice, findsOneWidget);
+    final legalNotice = find.byKey(const ValueKey('auth-legal-notice'));
+    expect(legalNotice, findsOneWidget);
+    expect(find.byKey(const ValueKey('auth-privacy-notice')), findsNothing);
+    await tester.ensureVisible(legalNotice);
+    await tester.tapOnText(find.textRange.ofSubstring('Privacy Policy'));
+    await tester.pump();
+    await tester.tapOnText(find.textRange.ofSubstring('Terms of Use'));
+    await tester.pump();
 
-      await tester.ensureVisible(privacyNotice);
-      await tester.tap(privacyNotice);
-      await tester.pumpAndSettle();
-
-      expect(find.text('PRIVACY POLICY & TERMS'), findsOneWidget);
-      expect(find.text('No third-party ad tracking'), findsOneWidget);
-      expect(find.textContaining('Profile > Privacy'), findsNothing);
-      expect(tester.takeException(), isNull);
-    },
-  );
+    expect(launcher.launchedUrls, [
+      'https://gymvia.app/privacy-policy/',
+      'https://gymvia.app/terms-of-use/',
+    ]);
+    expect(launcher.launchModes, [
+      PreferredLaunchMode.platformDefault,
+      PreferredLaunchMode.platformDefault,
+    ]);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'onboarding follows 8-step order (Goal -> Sex & Body -> Level -> Story -> Age -> Equipment -> Styles -> Summary) with no privacy step or premature save',

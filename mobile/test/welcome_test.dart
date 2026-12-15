@@ -1,10 +1,44 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gymtracker/core/theme/gym_theme.dart';
 import 'package:gymtracker/features/auth/widgets/animated_gym_tracker_brand.dart';
 
 import 'support/test_harness.dart';
 
 void main() {
+  testWidgets('compact auth brand keeps the entry shine delay and logo size', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildGymTheme(Brightness.dark),
+        home: const Scaffold(
+          body: AnimatedGymTrackerBrand(
+            logoAsset: 'assets/images/biceps_logo.webp',
+            compact: true,
+          ),
+        ),
+      ),
+    );
+
+    final brand = find.byType(AnimatedGymTrackerBrand);
+    final logo = find
+        .descendant(of: brand, matching: find.byType(Container))
+        .first;
+    final shine = find
+        .descendant(of: brand, matching: find.byType(Opacity))
+        .first;
+    expect(tester.getSize(logo), const Size(86, 86));
+    expect(tester.widget<Opacity>(shine).opacity, 0);
+
+    await tester.pump(const Duration(milliseconds: 1499));
+    expect(tester.widget<Opacity>(shine).opacity, 0);
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.widget<Opacity>(shine).opacity, greaterThan(0));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   Future<void> pumpApp(WidgetTester tester) async {
     await tester.pumpWidget(buildTestApp());
     await tester.pump(const Duration(milliseconds: 300));
