@@ -9,6 +9,7 @@ import '../../core/theme/gym_theme.dart';
 import '../../core/theme/gym_typography.dart';
 import 'auth_controller.dart';
 import 'forgot_password_screen.dart';
+import 'widgets/animated_gym_tracker_brand.dart';
 import 'widgets/auth_widgets.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
@@ -432,7 +433,7 @@ class _BrandHeader extends StatelessWidget {
     return Column(
       children: [
         Stack(
-          alignment: Alignment.center,
+          alignment: Alignment.topCenter,
           children: [
             if (onBackToEntry != null)
               Align(
@@ -452,18 +453,12 @@ class _BrandHeader extends StatelessWidget {
                   icon: Icon(Icons.chevron_left, size: 22 * scale),
                 ),
               ),
-            AuthBrandMark(scale: scale),
+            AnimatedGymTrackerBrand(
+              logoAsset: 'assets/images/biceps_logo.webp',
+              scale: scale,
+              compact: true,
+            ),
           ],
-        ),
-        SizedBox(height: 14 * scale),
-        Text(
-          'GymTracker',
-          style: GymTypography.display(
-            color: colors.accent,
-            fontSize: 13 * scale,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 2.9 * scale,
-          ),
         ),
         SizedBox(height: 4 * scale),
         Text(

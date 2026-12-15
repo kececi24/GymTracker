@@ -9,13 +9,15 @@ import '../../../core/theme/gym_theme.dart';
 class AnimatedGymTrackerBrand extends StatefulWidget {
   const AnimatedGymTrackerBrand({
     required this.logoAsset,
-    required this.onLogoTap,
+    this.onLogoTap,
+    this.compact = false,
     this.scale = 1.0,
     super.key,
   });
 
   final String logoAsset;
-  final VoidCallback onLogoTap;
+  final VoidCallback? onLogoTap;
+  final bool compact;
   final double scale;
 
   @override
@@ -80,37 +82,50 @@ class _AnimatedGymTrackerBrandState extends State<AnimatedGymTrackerBrand>
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Semantics(
-              button: true,
-              label: 'Create a GymTracker account',
-              child: GestureDetector(
-                onTap: widget.onLogoTap,
-                child: _AnimatedLogo(
-                  asset: widget.logoAsset,
-                  shinePosition: logoShinePosition,
-                  shineOpacity: _logoShineOpacity(progress),
-                  scale: s,
+            if (widget.onLogoTap == null)
+              _AnimatedLogo(
+                asset: widget.logoAsset,
+                shinePosition: logoShinePosition,
+                shineOpacity: _logoShineOpacity(progress),
+                scale: s,
+                compact: widget.compact,
+              )
+            else
+              Semantics(
+                button: true,
+                label: 'Create a GymTracker account',
+                child: GestureDetector(
+                  onTap: widget.onLogoTap,
+                  child: _AnimatedLogo(
+                    asset: widget.logoAsset,
+                    shinePosition: logoShinePosition,
+                    shineOpacity: _logoShineOpacity(progress),
+                    scale: s,
+                    compact: widget.compact,
+                  ),
                 ),
               ),
-            ),
-            SizedBox(height: 26 * s),
-            Text(
-              'TRAIN · TRACK · TRANSFORM',
-              style: TextStyle(
-                fontFamily: 'Oswald',
-                color: context.gym.accent,
-                fontSize: 12 * s,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 3.3 * s,
+            SizedBox(height: (widget.compact ? 14 : 26) * s),
+            if (!widget.compact) ...[
+              Text(
+                'TRAIN · TRACK · TRANSFORM',
+                style: TextStyle(
+                  fontFamily: 'Oswald',
+                  color: context.gym.accent,
+                  fontSize: 12 * s,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 3.3 * s,
+                ),
               ),
-            ),
-            SizedBox(height: 7 * s),
+              SizedBox(height: 7 * s),
+            ],
             FittedBox(
               fit: BoxFit.scaleDown,
               child: _AnimatedTitle(
                 shinePosition: titleShinePosition,
                 shineOpacity: _textShineOpacity(progress),
                 scale: s,
+                compact: widget.compact,
               ),
             ),
           ],
@@ -125,44 +140,53 @@ class _AnimatedTitle extends StatelessWidget {
     required this.shinePosition,
     required this.shineOpacity,
     required this.scale,
+    required this.compact,
   });
 
   final double shinePosition;
   final double shineOpacity;
   final double scale;
+  final bool compact;
 
   TextStyle _style(BuildContext context) => TextStyle(
     fontFamily: 'Oswald',
-    color: context.gym.text,
-    fontSize: 52.8 * scale,
+    color: compact ? context.gym.accent : context.gym.text,
+    fontSize: (compact ? 13 : 52.8) * scale,
     fontWeight: FontWeight.w700,
-    height: 1,
-    letterSpacing: -1.3 * scale,
+    height: compact ? null : 1,
+    letterSpacing: (compact ? 2.9 : -1.3) * scale,
   );
 
   Widget _text(BuildContext context, {required bool shineLayer}) => RichText(
     text: TextSpan(
       style: _style(context),
-      children: [
-        TextSpan(
-          text: 'GYM',
-          style: shineLayer ? const TextStyle(color: Colors.white) : null,
-        ),
-        TextSpan(
-          text: 'TRACKER',
-          style: TextStyle(
-            color: shineLayer ? Colors.white : context.gym.accent,
-            shadows: shineLayer
-                ? null
-                : [
-                    Shadow(
-                      color: context.gym.accent.withValues(alpha: .5),
-                      blurRadius: 20 * scale,
-                    ),
-                  ],
-          ),
-        ),
-      ],
+      children: compact
+          ? [
+              TextSpan(
+                text: 'GymTracker',
+                style: shineLayer ? const TextStyle(color: Colors.white) : null,
+              ),
+            ]
+          : [
+              TextSpan(
+                text: 'GYM',
+                style: shineLayer ? const TextStyle(color: Colors.white) : null,
+              ),
+              TextSpan(
+                text: 'TRACKER',
+                style: TextStyle(
+                  color: shineLayer ? Colors.white : context.gym.accent,
+                  shadows: shineLayer
+                      ? null
+                      : [
+                          Shadow(
+                            color: context.gym.accent.withValues(alpha: .5),
+                            blurRadius: 20 * scale,
+                          ),
+                        ],
+                ),
+              ),
+            ],
     ),
   );
 
@@ -200,28 +224,34 @@ class _AnimatedLogo extends StatelessWidget {
     required this.shinePosition,
     required this.shineOpacity,
     required this.scale,
+    required this.compact,
   });
 
   final String asset;
   final double shinePosition;
   final double shineOpacity;
   final double scale;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
-    final size = 188 * scale;
+    final size = (compact ? 86 : 188) * scale;
     return Container(
       width: size,
       height: size,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: context.gym.accent.withValues(alpha: .055),
-        border: Border.all(color: context.gym.accent, width: 5 * scale),
+        color: context.gym.accent.withValues(alpha: compact ? .08 : .055),
+        border: Border.all(
+          color: context.gym.accent.withValues(alpha: compact ? .75 : 1),
+          width: (compact ? 2 : 5) * scale,
+        ),
         boxShadow: [
           BoxShadow(
-            color: context.gym.accent.withValues(alpha: .26),
-            blurRadius: 34 * scale,
+            color: context.gym.accent.withValues(alpha: compact ? .2 : .26),
+            blurRadius: (compact ? 26 : 34) * scale,
+            offset: compact ? Offset(0, 10 * scale) : Offset.zero,
           ),
         ],
       ),
@@ -229,7 +259,7 @@ class _AnimatedLogo extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           Padding(
-            padding: EdgeInsets.all(14 * scale),
+            padding: EdgeInsets.all((compact ? 10 : 14) * scale),
             child: Image.asset(asset, fit: BoxFit.contain),
           ),
           Opacity(
