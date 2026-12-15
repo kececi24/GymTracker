@@ -310,6 +310,19 @@ public sealed class AccountDeletionTests(PostgresApiFactory baseFactory)
         Assert.Contains(ownerUid, firebaseStub.RevokedUids);
         Assert.Contains(ownerUid, firebaseStub.DeletedUids);
 
+        // Confirmation email is sent with no audit log/receipt ID and welcomes the user back anytime.
+        var sentEmail = Assert.Single(emailStub.Sent);
+        Assert.Equal(AuthEmailKind.AccountDeleted, sentEmail.Kind);
+        Assert.Equal(ownerEmail, sentEmail.Email);
+        Assert.Equal(string.Empty, sentEmail.ActionUrl);
+        var renderedHtml = AuthEmailTemplates.RenderHtml(AuthEmailKind.AccountDeleted, sentEmail.ActionUrl);
+        var renderedText = AuthEmailTemplates.RenderText(AuthEmailKind.AccountDeleted, sentEmail.ActionUrl);
+        Assert.DoesNotContain(receipt.DeletionId.ToString("D"), renderedHtml, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("audit", renderedHtml, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("receipt", renderedHtml, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("return", renderedHtml, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("return", renderedText, StringComparison.OrdinalIgnoreCase);
+
         // Verify zero remaining rows across all 17 user-owned tables, friend's data preserved,
         // auth_email_rate_limits untouched, and audit record contains zero raw PII.
         await using (var verifyScope = factory.Services.CreateAsyncScope())
@@ -507,7 +520,8 @@ public sealed class AccountDeletionTests(PostgresApiFactory baseFactory)
                     ["AccountDeletion:ComplianceApiKey"] = TestComplianceKey,
                     ["AccountDeletion:AllowLocalStubFirebaseDeletion"] = "false",
                     ["AccountDeletion:EnforceRecentReauth"] = "true",
-                    ["AccountDeletion:ReauthMaxAgeSeconds"] = "300"
+                    ["AccountDeletion:ReauthMaxAgeSeconds"] = "300",
+                    ["AuthEmail:ResendApiKey"] = "re_test_account_deleted"
                 });
             });
             builder.ConfigureServices(services =>

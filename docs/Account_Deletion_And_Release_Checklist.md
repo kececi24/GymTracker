@@ -32,7 +32,7 @@ Account deletion is **backend-driven** (`DELETE /api/users/{uid}` in `backend/Gy
    - Pauses `WorkoutSyncService` to prevent offline queue writes from racing with deletion.
    - Prompts for brief confirmation + **password-only re-authentication** (or **Google re-authentication** for Google-only accounts that have no password).
    - Obtains a force-refreshed Firebase ID token (`getIdToken(true)`) with a fresh `auth_time` and calls `DELETE /api/users/{uid}`.
-   - On `200 OK`, wipes all local artifacts: FCM registration, Drift SQLite drafts/outbox (`clearAccountData`), onboarding draft JSON, `PasswordResetCooldownStore` (disk + static memory), exported transformation collage (`gymtracker-transformation.png`), Flutter `imageCache`, local theme state, and Google/Firebase sessions, then displays the copyable `deletionId` legal receipt.
+   - On `200 OK`, wipes all local artifacts: FCM registration, Drift SQLite drafts/outbox (`clearAccountData`), onboarding draft JSON, `PasswordResetCooldownStore` (disk + static memory), exported transformation collage (`gymtracker-transformation.png`), Flutter `imageCache`, local theme state, and Google/Firebase sessions, then displays a simple `ACCOUNT DELETED` confirmation dialog (without exposing internal audit log IDs).
 2. **PostgreSQL Topological Erasure (Preserving `ON DELETE RESTRICT`):**
    - `scheduled_sessions` and `workout_records` intentionally keep `DeleteBehavior.Restrict` on `program_version_id` and `completed_workout_id` so normal program edits can never silently destroy workout history.
    - `AccountDeletionService` acquires a per-user transactional advisory lock (`pg_advisory_xact_lock`) and executes ordered set-based `ExecuteDeleteAsync()` across all **17 user-owned tables** inside one ACID transaction:
@@ -52,7 +52,7 @@ Account deletion is **backend-driven** (`DELETE /api/users/{uid}` in `backend/Gy
 
 The `account_deletion_audit_logs` table has **no foreign key to `user_accounts`** and stores **zero raw PII** (no email, UID, display name, health metrics, photos, coach messages, or workout content). Each completed record contains:
 
-- `deletion_id` (UUID receipt returned to user and optionally emailed via Resend if `AuthEmail:ResendApiKey` is set)
+- `deletion_id` (unique UUID stored strictly in the server-side legal audit ledger; never shown in the app UI or included in the confirmation email — the optional Resend email simply confirms deletion and welcomes the user back anytime)
 - `subject_uid_hash` & `email_hash` (keyed `HMAC-SHA256` digests using `AccountDeletion:AuditHmacKey`)
 - `auth_provider`, `request_channel`, `actor_type`, `legal_basis`, `policy_version`
 - `reauthenticated_at_utc`, `requested_at_utc`, `db_erased_at_utc`, `firebase_deleted_at_utc`, `completed_at_utc`
