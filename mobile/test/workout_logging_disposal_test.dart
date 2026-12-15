@@ -296,4 +296,127 @@ void main() {
       expect(repo.savedPrograms.first['name'], 'Upper Strength');
     },
   );
+
+  // WBS-11.9: the reported '_dependents.isEmpty' crash happened on Android
+  // while the soft keyboard was still visible, a condition the exit-animation
+  // tests above do not model. Simulate the keyboard insets at dismissal time.
+  testWidgets(
+    'showWorkoutSetEditor closes cleanly while the soft keyboard is visible',
+    (tester) async {
+      addTearDown(tester.view.resetViewInsets);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildGymTheme(Brightness.dark),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Center(
+                child: ElevatedButton(
+                  onPressed: () => showWorkoutSetEditor(
+                    context,
+                    exerciseName: 'Bench Press',
+                    setNumber: 1,
+                    initial: const WorkoutSetView(reps: 10, loadKg: 60),
+                  ),
+                  child: const Text('OPEN EDITOR'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('OPEN EDITOR'));
+      await tester.pumpAndSettle();
+
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), '82.5');
+      await tester.enterText(fields.at(1), '6');
+      await tester.pump();
+
+      tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+      await tester.pump();
+
+      await tester.tap(find.text('DONE'));
+      await pumpThroughExitAnimation(tester);
+    },
+  );
+
+  testWidgets(
+    'rename dialog and program editor close cleanly while the soft keyboard is visible',
+    (tester) async {
+      tester.view.physicalSize = const Size(430, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            inMemoryWorkoutDatabaseOverride(),
+            workoutRepositoryProvider.overrideWith(
+              (ref) => _RecordingWorkoutRepository(
+                ref.watch(localWorkoutRepositoryProvider),
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            theme: buildGymTheme(Brightness.dark),
+            home: const Scaffold(body: WorkoutScreen()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('ADD EXERCISE'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bench Press'));
+      await tester.pumpAndSettle();
+
+      // Rename dialog: keyboard visible when Save is pressed.
+      await tester.tap(find.byTooltip('Rename workout'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Push Day');
+      await tester.pump();
+
+      tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+      await tester.pump();
+
+      await tester.tap(find.text('Save'));
+      await pumpThroughExitAnimation(tester);
+      expect(find.text('Push Day'), findsOneWidget);
+
+      tester.view.resetViewInsets();
+      await tester.pump();
+
+      // Program editor: keyboard visible when the sheet is dismissed.
+      await tester.tap(find.byKey(const Key('workout-library-launcher')));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('CREATE PROGRAM'),
+        250,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const Key('workout-library-screen')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.tap(find.text('CREATE PROGRAM'));
+      await tester.pumpAndSettle();
+
+      final programFields = find.byType(TextField);
+      await tester.enterText(programFields.at(0), 'Upper Strength');
+      await tester.enterText(programFields.at(1), 'Heavy presses');
+      await tester.pump();
+
+      tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+      await tester.pump();
+
+      // Dismiss through the modal barrier instead of the save action.
+      await tester.tapAt(const Offset(5, 5));
+      await pumpThroughExitAnimation(tester);
+    },
+  );
 }
