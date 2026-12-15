@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/gym_theme.dart';
 import '../../core/theme/gym_typography.dart';
@@ -31,9 +33,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   late bool _isRegistering = widget.initialRegistering;
   bool _obscurePassword = true;
+  late final TapGestureRecognizer _privacyRecognizer = TapGestureRecognizer()
+    ..onTap = () => _openLegalPage('https://gymvia.app/privacy-policy/');
+  late final TapGestureRecognizer _termsRecognizer = TapGestureRecognizer()
+    ..onTap = () => _openLegalPage('https://gymvia.app/terms-of-use/');
 
   @override
   void dispose() {
+    _privacyRecognizer.dispose();
+    _termsRecognizer.dispose();
     _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
@@ -113,107 +121,22 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     return null;
   }
 
-  Future<void> _showPrivacyPolicySheet(BuildContext context) async {
-    final colors = context.gym;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: colors.background,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.verified_user_outlined, color: colors.accent),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'PRIVACY POLICY & TERMS',
-                        style: GymTypography.display(
-                          fontSize: 20,
-                          color: colors.text,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.pop(sheetContext),
-                      icon: Icon(Icons.close, color: colors.muted),
-                      tooltip: 'Close',
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                _policyItem(
-                  colors,
-                  'Private by default',
-                  'Your profile, goals, workouts, and progress metrics are scoped strictly to your Firebase account.',
-                ),
-                _policyItem(
-                  colors,
-                  'No third-party ad tracking',
-                  'GymTracker does not sell your training data or track you across third-party apps.',
-                ),
-                _policyItem(
-                  colors,
-                  'Explicit sharing control',
-                  'Friend requests and workout summary shares start off, require explicit opt-in at the point of use, and can be paused or revoked anytime from Friends & Sharing or the workout share sheet.',
-                ),
-                _policyItem(
-                  colors,
-                  'Local data & sign-out',
-                  'Offline drafts stay scoped to your account on this device and are cleared upon confirmed sign-out.',
-                ),
-                _policyItem(
-                  colors,
-                  'Not medical advice',
-                  'GymTracker is a fitness planning tool for users aged 16+ and does not provide medical or clinical advice.',
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: () => Navigator.pop(sheetContext),
-                    child: const Text('GOT IT'),
-                  ),
-                ),
-              ],
-            ),
-          ),
+  Future<void> _openLegalPage(String url) async {
+    try {
+      if (await launchUrl(Uri.parse(url))) {
+        return;
+      }
+    } catch (_) {
+      // Show the same feedback when the device cannot open a browser.
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not open the page. Please try again.'),
         ),
-      ),
-    );
+      );
+    }
   }
-
-  Widget _policyItem(GymColors colors, String heading, String body) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          heading,
-          style: GymTypography.body(
-            color: colors.text,
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          body,
-          style: GymTypography.body(
-            color: colors.muted,
-            fontSize: 12,
-            height: 1.4,
-          ),
-        ),
-      ],
-    ),
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -241,7 +164,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                 constraints: BoxConstraints(
                   minHeight: math.max(0, constraints.maxHeight - 48 * s),
                 ),
-                child: Center(
+                child: Align(
+                  alignment: Alignment.topCenter,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 440),
                     child: Form(
@@ -427,41 +351,30 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                             ),
                             if (_isRegistering) ...[
                               SizedBox(height: 10 * s),
-                              Center(
-                                child: TextButton(
-                                  key: const ValueKey('auth-privacy-notice'),
-                                  onPressed: () =>
-                                      _showPrivacyPolicySheet(context),
-                                  style: TextButton.styleFrom(
-                                    minimumSize: const Size(48, 48),
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: 8 * s,
-                                      vertical: 6 * s,
-                                    ),
-                                  ),
-                                  child: Text.rich(
+                              Text.rich(
+                                key: const ValueKey('auth-legal-notice'),
+                                TextSpan(
+                                  text: 'By creating an account, you agree to GymTracker\'s ',
+                                  children: [
                                     TextSpan(
-                                      text: 'By creating an account, you agree to GymTracker\'s ',
-                                      style: GymTypography.body(
-                                        color: colors.muted,
-                                        fontSize: 11.5 * s,
-                                        height: 1.4,
-                                      ),
-                                      children: [
-                                        TextSpan(
-                                          text: 'Privacy Policy & Terms',
-                                          style: GymTypography.body(
-                                            color: colors.accent,
-                                            fontSize: 11.5 * s,
-                                            fontWeight: FontWeight.w700,
-                                            height: 1.4,
-                                          ),
-                                        ),
-                                        const TextSpan(text: '.'),
-                                      ],
+                                      text: 'Privacy Policy',
+                                      style: TextStyle(color: colors.accent),
+                                      recognizer: _privacyRecognizer,
                                     ),
-                                    textAlign: TextAlign.center,
-                                  ),
+                                    const TextSpan(text: ' and '),
+                                    TextSpan(
+                                      text: 'Terms of Use',
+                                      style: TextStyle(color: colors.accent),
+                                      recognizer: _termsRecognizer,
+                                    ),
+                                    const TextSpan(text: '.'),
+                                  ],
+                                ),
+                                textAlign: TextAlign.center,
+                                style: GymTypography.body(
+                                  color: colors.muted,
+                                  fontSize: 11.5 * s,
+                                  height: 1.4,
                                 ),
                               ),
                             ],
