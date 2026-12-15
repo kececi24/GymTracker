@@ -17,14 +17,15 @@
 
 ## 1. Introduction
 
-GymTracker is an Android-first application for beginners, recreational athletes, and fitness trainers aged 16 and above. It brings training plans, workout records, progress review, and private sharing between connected users into one workflow. Users can enter records directly or ask an AI assistant to prepare editable suggestions. AI output is only a proposal and is not saved until the user confirms it. GymTracker does not provide medical or clinical advice, and it shows a disclaimer saying so. The pilot also includes offline workout drafts, calendar reminders, a database-backed API, deployment assets, and verification evidence.
+GymTracker is an Android-first application for beginners, recreational athletes, and fitness trainers aged 16 and above. It brings training plans, workout records, progress review, and private sharing between connected users into one workflow. Users can enter records directly or ask an AI assistant to prepare editable suggestions. AI output is only a proposal and is not saved until the user confirms it. GymTracker does not provide medical or clinical advice, and it shows a disclaimer saying so. The pilot also supports offline workout drafts and calendar reminders.
 
-This document specifies **what** the pilot must do and how each requirement will be accepted. Requirements link to the Project Plan's task (`T-##`), deliverable (`D-##`), and work-breakdown (`WBS-#.#`) identifiers. Tasks T-01 to T-12 form the baseline. The optional tasks T-13 to T-17 are deferred, as are web and iOS clients, nutrition diaries, GPS cardio tracking, and wearable imports.
+This document specifies **what** the pilot must do and how each requirement will be accepted. Requirements link to the Project Plan's task (`T-##`), deliverable (`D-##`), and work-breakdown (`WBS-#.#`) identifiers. The product scope covers tasks T-01 to T-09. Section 4 maps the remaining baseline tasks T-10 to T-12 to the Project Plan. The optional tasks T-13 to T-17 are deferred, as are web and iOS clients, nutrition diaries, GPS cardio tracking, and wearable imports.
 
 The rest of the document is organised as follows:
 
-- **Section 2** gives the functional requirements (§2.1), the non-functional requirements (§2.2), and the platform constraints and project-delivery requirements (§2.3).
+- **Section 2** gives the functional requirements (§2.1), the non-functional requirements (§2.2), and the platform constraints (§2.3).
 - **Section 3** gives the user types (§3.1), the personas, scenarios, and user stories (§3.2), the use case diagrams (§3.3), and the detailed use cases with a coverage matrix (§3.4).
+- **Section 4** records traceability for platform setup, verification, and project delivery.
 
 ### 1.1 Definitions and Abbreviations
 
@@ -40,10 +41,7 @@ The rest of the document is organised as follows:
 | Display timezone | The IANA timezone (e.g., `Europe/Istanbul`) used to display a user's dates and times. |
 | Primary flows | Sign-in, onboarding, program creation, scheduling, workout recording, history, dashboard, AI draft review, and sharing. |
 | Transient failure | A synchronization failure caused by lost connectivity, a timeout, or a server response in the 5xx range. |
-| FCM | Firebase Cloud Messaging, the push-notification service. |
-| App Check | A Firebase service that attests that requests come from the genuine application. |
 | dp | Density-independent pixel (Android layout unit). |
-| OpenAPI | A machine-readable specification format for REST APIs. |
 | CI | Continuous integration (automated build and test pipeline). |
 | KVKK / GDPR | Turkish Personal Data Protection Law No. 6698 / EU General Data Protection Regulation. |
 | WCAG | Web Content Accessibility Guidelines. |
@@ -69,7 +67,7 @@ The rest of the document is organised as follows:
 | FR-06 | T-01 | D-01, D-08 | The system shall let a signed-in user view and edit their own profile, and shall refuse access to any other user's profile. | Must | Edited values persist after restart. A request for another user's profile is rejected. |
 | FR-07 | T-01, T-06 | D-01, D-04 | When a user chooses to log out while unsynchronized drafts or queued operations exist, the system shall show how many items would be deleted and offer three options: *Sync first* (only when online), *Log out anyway*, and *Cancel*. | Must | With pending items, the warning shows the correct count and the options. With no pending items, logout proceeds without a warning. |
 | FR-08 | T-01, T-06 | D-01, D-04 | When logout is confirmed, the system shall delete the current user's local drafts, queued operations, and cached data before ending the local session. | Must | After a confirmed logout, none of the user's local data remain. *Cancel* leaves the session and data unchanged. A different account that signs in on the same device sees none of the previous user's data. |
-| FR-09 | T-01 | D-01, D-08 | When a signed-in user requests account deletion and re-confirms it, the system shall permanently delete the user's account, profile, goals, programs, schedules, workouts, friend connections, and shares from the live database. It shall also delete the identity-provider account, clear local data, and end the session. | Must | After deletion, the API returns none of the user's records, former friends can no longer open the user's shares, and signing in with the same email creates a new, empty account. |
+| FR-09 | T-01 | D-01, D-08 | When a signed-in user requests account deletion and re-confirms it, the system shall permanently delete the user's account, profile, goals, programs, schedules, workouts, friend connections, and shares from the live system. It shall also delete the identity-provider account, clear local data, and end the session. | Must | After deletion, the API returns none of the user's records, former friends can no longer open the user's shares, and signing in with the same email creates a new, empty account. |
 
 #### Goals and preferences (T-02)
 
@@ -96,7 +94,7 @@ The rest of the document is organised as follows:
 | FR-18 | T-04 | D-03 | The system shall display the user's planned sessions in weekly and monthly calendar views in the user's display timezone. | Must | Both views show the sessions, and timezone cases TZ-1 to TZ-4 (see the rules below) pass. |
 | FR-19 | T-04 | D-03 | The system shall let a user create, move, and cancel their own planned sessions. | Must | Each operation is reflected in both calendar views after restart. Another user's session cannot be changed. |
 | FR-20 | T-04 | D-03 | The system shall let a user set a reminder lead time for each planned session, defaulting to 30 minutes. | Must | A new session has a 30-minute lead time. A changed value is stored and used by FR-21. |
-| FR-21 | T-04 | D-03 | The system shall dispatch a push reminder at the session start time minus its lead time. It shall not dispatch one if the session has been cancelled, if the session was moved (in which case it reminds at the new time instead), or if the user has disabled reminders. | Must | The reminder job log shows dispatch at the configured time, and a controlled-device test records delivery. Cancelled sessions, the original time of moved sessions, and users with reminders disabled produce no dispatch. |
+| FR-21 | T-04 | D-03 | The system shall dispatch a push reminder at the session start time minus its lead time. It shall not dispatch one if the session has been cancelled, if the session was moved (in which case it reminds at the new time instead), or if the user has disabled reminders. | Must | Dispatch records show that the reminder was sent at the configured time, and a controlled-device test records delivery. Cancelled sessions, the original time of moved sessions, and users with reminders disabled produce no dispatch. |
 
 #### Workout logging (T-05)
 
@@ -153,7 +151,7 @@ The rest of the document is organised as follows:
 
 **Functional rules and assumptions**
 
-- **Identity.** Account identity is always derived from a verified identity token on the server. Client-side attestation (App Check) supplements but does not replace server-side authorization.
+- **Identity.** Account identity is always derived from a verified identity token on the server. Server-side authorization is required even when the client attests to the authenticity of the application.
 - **Units and time.** Timestamps are stored in UTC together with the user's display timezone. External load is normalized to kilograms. Bodyweight exercises contribute repetitions only and never contribute volume.
 - **Program versions.** Editing a program creates a new version and does not change historical workouts.
 - **Reviewed catalogue.** A catalogue entry counts as *reviewed* when two team members have checked its name, primary muscle, category (resistance or bodyweight), and required equipment.
@@ -169,59 +167,42 @@ The rest of the document is organised as follows:
 
 ### 2.2 Non-functional Requirements
 
-Measurement results belong in the Software Test Report. Performance measurements use the following set-up: the development host running Docker Compose (its CPU, memory, and OS are recorded in the test report), one physical Android device, 100 seeded users, and 10,000 seeded workout sets.
+Measurement results belong in the Software Test Report. Performance measurements use the following set-up: the host running the pilot backend (its CPU, memory, and OS are recorded in the test report), one physical Android device, 100 seeded users, and 10,000 seeded workout sets.
 
 | Requirement ID | Quality attribute | Non-functional requirement | Applies to | Verification / measurement |
 |---|---|---|---|---|
 | NFR-01 | Security — authorization | Every private endpoint shall derive identity from a verified token and enforce record ownership. Shared summaries shall additionally require an active friendship and an active share. | FR-03, FR-06–FR-35, FR-45–FR-49 | Positive and negative API tests for unauthenticated, expired-token, non-owner, non-friend, and revoked-share requests. |
-| NFR-02 | Security — confidentiality | AI-provider credentials shall remain on the server. Private workout data shall be excluded from logs. All network traffic outside the developer's machine shall use TLS. Local caches shall be scoped to the user and cleared on confirmed logout. | Whole system | CI secret scan, sanitized-log inspection, TLS configuration check, and the account-switch and logout tests. |
+| NFR-02 | Security — confidentiality | AI-provider credentials shall remain on the server. Private workout data shall be excluded from logs. All network traffic outside the local development environment shall use TLS. Local caches shall be scoped to the user and cleared on confirmed logout. | Whole system | CI secret scan, sanitized-log inspection, TLS configuration check, and the account-switch and logout tests. |
 | NFR-03 | Privacy and data protection | Personal data shall be processed only to provide the features in §2.1. AI requests shall contain only the data a request needs and no direct identifiers (name, email). The provider's option to exclude request data from model training shall be enabled where available. Users shall be able to erase their data (FR-09), in line with KVKK and GDPR. | Whole system, FR-09, FR-36–FR-41 | Inspection of recorded AI request payloads, the provider settings record from WBS-8.1, and the account-deletion test. |
 | NFR-04 | Security — AI integrity | Structured AI output shall be validated against the expected schema, catalogue references, units, and allowed value ranges before it is shown. Prompts shall contain only the current user's data. | FR-36–FR-44 | Stub tests with malformed JSON, prompt injection, foreign IDs, negative loads, invented exercises, missing units, and the no-confirmation case. |
 | NFR-05 | Performance | Non-AI API requests shall achieve a 95th-percentile latency of at most 1 second with 10 concurrent simulated users over five minutes. Cached primary screens shall load in at most 2 seconds on the test device. | FR-01–FR-35, FR-45–FR-49 | Record the endpoint mix, sample counts, and latency distribution under the stated set-up, excluding AI and sign-in latency. |
 | NFR-06 | AI responsiveness | The progress indicator shall appear when an AI request starts. Requests shall be cancellable and shall time out after 30 seconds. | FR-42–FR-44 | Delayed, cancelled, and failed-provider tests using stubs. |
-| NFR-07 | Usability and accessibility | Primary flows shall support 200% text scaling without clipped or overlapping content. Text contrast shall be at least 4.5:1 (3:1 for large text and UI components), per WCAG 2.1 AA. All interactive controls shall have accessibility labels and touch targets of at least 48 × 48 dp. Save, synchronization, and error states shall be visible. | Primary flows, UT-01, UT-02, UT-03 | Checklist review by a team member who did not build the screens, contrast measurement with a contrast checker, and Flutter widget tests. |
+| NFR-07 | Usability and accessibility | Primary flows shall support 200% text scaling without clipped or overlapping content. Text contrast shall be at least 4.5:1 (3:1 for large text and UI components), per WCAG 2.1 AA. All interactive controls shall have accessibility labels and touch targets of at least 48 × 48 dp. Save, synchronization, and error states shall be visible. | Primary flows, UT-01, UT-02, UT-03 | Checklist review by a team member who did not build the screens, contrast measurement with a contrast checker, and automated widget tests. |
 | NFR-08 | Reliability and synchronization | A draft acknowledged as saved shall survive app termination and restart. Synchronization shall be idempotent. A cancelled session shall not dispatch a reminder. | FR-21, FR-24–FR-28 | App-kill and restart, disconnect and reconnect, duplicate-operation, overwrite, and reminder-cancellation scenarios. |
-| NFR-09 | Availability (degraded operation) | No uptime target is set for the pilot. While the backend is unreachable, manual workout recording (FR-22, FR-24) and viewing of cached history shall remain usable. | FR-22, FR-24, FR-29 | With the backend container stopped, record a workout and open cached history. Both succeed, and the workout syncs after restart. |
+| NFR-09 | Availability (degraded operation) | No uptime target is set for the pilot. While the backend is unreachable, manual workout recording (FR-22, FR-24) and viewing of cached history shall remain usable. | FR-22, FR-24, FR-29 | With the backend stopped, record a workout and open cached history. Both succeed, and the workout syncs after restart. |
 | NFR-10 | Calculation correctness | Derived metrics shall use the units in §1.1 and only eligible stored sets. Edits and deletions shall propagate to derived values. | FR-30–FR-35 | Comparison with hand-computed fixtures covering empty history, deleted sets, zero external load, mixed exercise categories, and both PR types. |
-| NFR-11 | Recoverability | The pilot dataset shall be restorable from backup within 60 minutes. | CON-08 | Restore rehearsal in an isolated instance, with row-count and sample-record comparison and the elapsed time recorded. |
-| NFR-12 | Maintainability | Changes shall pass lint and format checks and peer review before merging. Schema changes shall be applied only through version-controlled migrations. AI-provider access shall be isolated behind a single adapter interface. | D-08, D-09 | CI results and review evidence. No merge with a failing mandatory check. |
 | NFR-13 | Cost control | AI request counts and input/output sizes shall be capped by configuration. The limits and the approved budget are recorded in the WBS-8.1 provider decision record. When the budget is reached, AI features shall be disabled with an explanatory message while manual functions remain available. | FR-36–FR-44 | Simulated quota-exhaustion test and inspection of the configured limits against the decision record. |
 | NFR-14 | Compatibility | The Android client shall run on Android 8.0 (API level 26) or later on phone-sized screens in portrait orientation. | Android client | Primary end-to-end flows are executed on the physical test device and on an API 26 emulator. |
 | NFR-15 | Localization | The user interface shall be in English for the pilot. Dates and times shall follow the user's display timezone. User-visible text shall be held in resource files rather than in code, so that later translation does not require code changes. | Android client | UI review and a code check confirming that no user-visible text is hard-coded. |
 
 **Non-functional requirement notes and assumptions**
 
-- **Supported environment.** The supported environment is a single Docker Compose host for the pilot plus Android devices that meet NFR-14. iOS, the web, and tablets are out of scope.
+- **Supported environment.** The supported environment is a single host for the pilot backend and Android devices that meet NFR-14. iOS, the web, and tablets are out of scope.
 - **Stubs.** "Stub" means a controllable fake AI provider or server used to produce delays, failures, and malformed output on demand.
 - **Unmet targets.** If a performance or accessibility target is not met, the measurement and an acceptance decision are recorded (PR-03), and the requirement is not reported as passed.
 
-### 2.3 Platform Constraints and Project-delivery Requirements
+### 2.3 Platform Constraints
 
-The items below are **not system functionality**. The constraints (CON) record technology and operational decisions agreed in the Project Plan's technical baseline (§1.5). The project-delivery requirements (PR) cover verification and documentation work. They are kept here because the template requires every Project Plan task to be covered by at least one requirement.
+The Project Plan defines the technical baseline (§1.5). The detailed technology choices belong in the Software Design Report.
 
-#### 2.3.1 Platform and Operational Constraints
-
-| Requirement ID | Related task ID(s) | Related deliverable ID(s) | Constraint | Verification / acceptance condition |
+| Constraint ID | Related task ID(s) | Related deliverable ID(s) | Constraint | Verification / acceptance condition |
 |---|---|---|---|---|
-| CON-01 | T-01, T-10 | D-01, D-08 | Identity shall be provided by Firebase Authentication and Google Sign-In. The backend verifies Firebase ID tokens, and Firebase App Check supplements server-side authorization. | Email and Google sign-in work in the documented Android environments, and the backend rejects forged tokens. |
-| CON-02 | T-04 | D-03 | Push reminders shall be delivered through Firebase Cloud Messaging. | A reminder is received on the controlled test device. |
-| CON-03 | T-10 | D-08 | PostgreSQL shall be the only persistent database. Schema changes shall be applied through version-controlled migrations. | A clean PostgreSQL instance migrates to the current schema, and integration tests run against PostgreSQL. |
-| CON-04 | T-10 | D-08 | The backend shall expose REST endpoints documented with OpenAPI, and the documented contracts shall match the implementation. | A contract check finds no difference between the OpenAPI document and the implemented endpoints. |
-| CON-05 | T-10 | D-01, D-08 | The client shall be built with Flutter/Dart and the backend with C#/ASP.NET Core, as stated in the Project Plan's technical baseline. | Inspection of the repository and the build configuration. |
-| CON-06 | T-08 | D-05 | A single AI provider shall be used through an adapter. The provider and exact model identifier are recorded in WBS-8.1. | The decision record exists, and swapping in the stub provider requires no domain-logic change. |
-| CON-07 | T-10 | D-08, D-09 | The pilot shall run in Docker Compose. CI shall build and test the backend and Flutter code. The accepted release tag shall reproducibly produce the Android APK and a source archive from a clean checkout. | Compose starts the backend and PostgreSQL, CI passes, and a clean rebuild of the tag produces the documented artefacts. |
-| CON-08 | T-10 | D-08 | A documented backup and restore procedure shall exist for the pilot PostgreSQL database. | The procedure is rehearsed and meets NFR-11. |
-
-#### 2.3.2 Project-delivery Requirements
-
-| Requirement ID | Related task ID(s) | Related deliverable ID(s) | Project-delivery requirement | Verification / acceptance condition |
-|---|---|---|---|---|
-| PR-01 | T-11 | D-01–D-09 | The team shall produce security, migration, API, client, and end-to-end verification evidence for the mandatory workflows, including negative authorization and failure-path cases. | The test evidence names the commit, environment, cases, outcomes, and limitations, and identifies any unresolved release-blocking defects. |
-| PR-02 | T-11 | D-01–D-09 | The team shall measure the NFR-05 performance targets and the NFR-07 accessibility targets, and record release-scan results. | The measurements follow the set-up in §2.2 and are recorded in the Software Test Report. |
-| PR-03 | T-11 | D-01–D-10 | A release shall require all of the following: mandatory deliverables meet their acceptance criteria; the primary end-to-end scenarios pass; there is no open severity-1 defect (private-data exposure, data loss, or application-wide failure); there is no open severity-2 defect (a mandatory workflow unusable without a workaround); and there is no unreviewed critical or high scan finding. | A completed release checklist. Any unmet NFR target has a recorded acceptance decision. |
-| PR-04 | T-12 | D-10 | The team shall produce the requirements, analysis, design, and test reports, the user and administrator guides, and an AI-use record. | The required sections and traceability links are present, and a second team member reproduces the setup from the guide (UC-20, UC-21, §3.4.23). |
-| PR-05 | T-12 | D-10 | The team shall demonstrate the pilot from a known seed dataset, with an acceptance record and a screen-recording fallback. | The demonstration shows the planning–logging–progress cycle, a confirmed natural-language draft, and a two-user sharing and revocation scenario (§3.4.23). |
-| PR-06 | T-12 | D-10 | The team shall deliver a presentation covering the problem, requirements, design, results, limitations, and next stages. | The presentation package has been reviewed by the team, and the delivery outcome is recorded. |
+| CON-01 | T-01, T-10 | D-01, D-08 | The backend shall verify tokens issued by the identity provider. Application attestation shall supplement server-side authorization. | Email and Google sign-in work in the documented Android environments, and the backend rejects forged tokens. |
+| CON-02 | T-04 | D-03 | Scheduled push reminders shall use an external push notification service. | A reminder is received on the controlled test device. |
+| CON-03 | T-10 | D-08 | The backend shall use a single persistent relational database. | Integration tests use the same database engine as the pilot. |
+| CON-04 | T-10 | D-08 | The backend shall expose a REST API with a machine-readable contract. | A contract check confirms that the documented endpoints match the implementation. |
+| CON-05 | T-10 | D-01, D-08 | The pilot shall provide an Android client and a server-side API. | Inspect the build configuration and verify that the Android client can connect to the API. |
+| CON-06 | T-08 | D-05 | A single external AI provider shall be used through an adapter. The provider and model choice are recorded in WBS-8.1 and the Software Design Report. | The decision record exists, and swapping in the stub provider requires no domain-logic change. |
 
 ---
 
@@ -233,15 +214,13 @@ The items below are **not system functionality**. The constraints (CON) record t
 |---|---|---|---|---|
 | UT-01 | Registered user | A person (beginner, recreational athlete, or fitness trainer) who uses GymTracker to plan training, keep workout records, and review progress. Trainers use the same role and permissions as other users. | Manage their own account, goals, preferences, programs, schedule, workout logs, metrics, AI proposals, and friend shares; delete their own account. | FR-02–FR-49 |
 | UT-02 | Prospective user | A person aged 16 or above who has installed the application and is setting up an account. | Register with email or sign in with Google, acknowledge the medical disclaimer, and complete onboarding. | FR-01, FR-02, FR-04, FR-05 |
-| UT-03 | Connected friend | A registered user acting as the recipient of a friend request or, once a friendship is accepted, as the recipient of shared workout summaries. This is a role taken by a UT-01 account in a given interaction, not a separate account type.. | Accept or reject friend requests, remove connections, and view active workout summaries shared with them. | FR-45–FR-49 |
-| UT-04 | Project operator / maintainer | A development team member who builds, deploys, backs up, restores, tests, and documents the pilot environment. This is an operational role, not an in-app administrator account. | Start the Docker Compose environment, run migrations, execute backups and restores, verify release gates, and produce project deliverables. | CON-01–CON-08, PR-01–PR-06, NFR-11, NFR-12 |
-| UT-05 | Project stakeholder / reviewer | An instructor, teaching assistant, or peer evaluator who reviews project deliverables, setup reproducibility, demonstrations, and presentations. | Inspect project reports, verify setup guides, observe the pilot demonstration, and evaluate the final presentation. | PR-03–PR-06 |
-| UT-06 | Identity provider | External authentication services (Firebase Authentication and Google Sign-In). | Authenticate users, issue identity tokens for backend verification, and delete identity records on account removal. | FR-01–FR-03, FR-09, CON-01 |
+| UT-03 | Connected friend | A registered user acting as the recipient of a friend request or, once a friendship is accepted, as the recipient of shared workout summaries. This is a role taken by a UT-01 account in a given interaction, not a separate account type. | Accept or reject friend requests, remove connections, and view active workout summaries shared with them. | FR-45–FR-49 |
+| UT-06 | Identity provider | External authentication services that support email and Google sign-in. | Authenticate users, issue identity tokens for backend verification, and delete identity records on account removal. | FR-01–FR-03, FR-09, CON-01 |
 | UT-07 | AI provider | The external large-language-model service accessed through the backend's provider adapter. | Return structured JSON proposals for workout drafts, goals, and programs, or grounded explanations of computed metrics. | FR-36–FR-44, CON-06 |
-| UT-08 | Push notification service | External notification service (Firebase Cloud Messaging). | Deliver scheduled workout reminders to the user's Android device. | FR-21, CON-02 |
+| UT-08 | Push notification service | External service for delivering push notifications. | Deliver scheduled workout reminders to the user's Android device. | FR-21, CON-02 |
 
 **Access or role distinctions:**  
-Users can read and modify only their own private records. A connected friend (UT-03) can read only the specific completed-workout summaries that the owner has explicitly shared and has not revoked, and only while the friendship remains active. Fitness trainers do not have privileged access to client accounts; they interact through the same friend and summary-sharing mechanisms as ordinary users. The application has no in-app administrator role. Operational access (UT-04) to containers, databases, and CI pipelines is controlled at the host and repository level.
+Users can read and modify only their own private records. A connected friend (UT-03) can read only the specific completed-workout summaries that the owner has explicitly shared and has not revoked, and only while the friendship remains active. Fitness trainers do not have privileged access to client accounts; they interact through the same friend and summary-sharing mechanisms as ordinary users. The application has no in-app administrator role.
 
 ---
 
@@ -255,7 +234,6 @@ Users can read and modify only their own private records. A connected friend (UT
 | P-02 | **Mert (27) — Returning recreational lifter** | Software developer returning to strength training after a six-month break. Trains in a basement gym with weak cellular reception. | Log sets quickly during or right after training, convert rough notes into structured logs, and survive signal drops without losing work. | Losing typed sets when an app crashes or drops connection; tedious set-by-set form entry after a tiring session. | UT-01 |
 | P-03 | **Zeynep (24) — Goal-oriented intermediate athlete** | Trains four days a week focusing on progressive overload. Tracks muscle-group balance and personal records across mesocycles. | Adapt her program as equipment availability changes, inspect volume and PR trends, and get clear explanations of plateaus without surrendering control of her plan. | Apps that silently overwrite historical workout logs when she edits a routine template, or opaque AI tools that alter plans without consent. | UT-01, UT-03 |
 | P-04 | **Burak (32) — Independent fitness trainer** | Coaches recreational trainees part-time and trains alongside two regular gym partners. Uses standard user permissions within the pilot. | Build clean, reusable templates, review workout summaries that his training partners explicitly share with him, and keep his own logs private. | Public-by-default social feeds that expose all workouts; inability to revoke access once a coaching or training arrangement ends. | UT-01, UT-03 |
-| P-05 | **Can (22) — Senior SE student & project maintainer** | Member of Group CSHA responsible for backend infrastructure, database migrations, CI checks, and release verification on the development host. | Bring up a clean PostgreSQL and backend environment via Docker Compose, rehearse database restores within 60 minutes, and collect reproducible test evidence. | Environment drift between teammates' machines, unverified backups, and last-minute demo failures caused by external API outages. | UT-04 |
 
 #### 3.2.2 Scenario Narratives
 
@@ -269,7 +247,7 @@ Elif installs GymTracker on her Android phone before her first week at the campu
 **Persona:** P-01 — Elif (Beginner student trainee)  
 **Related requirements:** FR-10–FR-21, NFR-05, NFR-07
 
-At the start of the semester, Elif wants a manageable two-day full-body plan. She opens Goals and Preferences, records a goal to train twice a week, and sets her notification preference to allow reminders. She then browses the reviewed exercise catalogue filtered by primary muscle group (such as quadriceps and back) and inspects one of the three predefined beginner templates. Choosing to customize the template, she adjusts the target sets and repetitions and saves her program as Version 1. Next, she opens the weekly calendar view, schedules sessions for Tuesday and Friday at 18:00 local time, and keeps the default 30-minute reminder lead time. When Friday's lecture runs late, she moves the Friday session by an hour; the system updates the stored UTC timestamp, suppresses the old reminder slot, and dispatches a push notification via FCM 30 minutes before the new start time.
+At the start of the semester, Elif wants a manageable two-day full-body plan. She opens Goals and Preferences, records a goal to train twice a week, and sets her notification preference to allow reminders. She then browses the reviewed exercise catalogue filtered by primary muscle group (such as quadriceps and back) and inspects one of the three predefined beginner templates. Choosing to customize the template, she adjusts the target sets and repetitions and saves her program as Version 1. Next, she opens the weekly calendar view, schedules sessions for Tuesday and Friday at 18:00 local time, and keeps the default 30-minute reminder lead time. When Friday's lecture runs late, she moves the Friday session by an hour; the system updates the stored UTC timestamp, suppresses the old reminder slot, and dispatches a push notification 30 minutes before the new start time.
 
 **SC-03 — Log workouts offline, synchronize safely, and inspect progress metrics**  
 **Persona:** P-02 — Mert (Returning recreational lifter)  
@@ -295,22 +273,16 @@ Zeynep wants to adjust her training split after her gym adds new cable machines.
 
 Burak and his training partner Zeynep want to review each other's heavy sessions without making their accounts public. Zeynep sends Burak a friend request inside GymTracker, which Burak accepts. After completing a lower-body workout, Zeynep selects that workout's summary and explicitly shares it with Burak. Burak opens his shared-with-me list and inspects the summary. When an unconnected third user attempts to query the same summary endpoint, the backend rejects the request. A month later, when their joint training block finishes, Zeynep revokes the share (or removes the connection); when Burak tries to open the summary again, access is immediately denied while Zeynep's own workout history remains untouched.
 
-**SC-07 — Deploy, back up, verify, and demonstrate the pilot release**  
-**Persona:** P-05 — Can (Project maintainer)  
-**Related requirements:** CON-01–CON-08, PR-01–PR-06, NFR-11, NFR-12
-
-Preparing for the milestone evaluation, Can checks out the accepted release tag on a clean machine, configures the environment variables, and starts the PostgreSQL and ASP.NET Core containers via Docker Compose. The database migrations apply cleanly, and the OpenAPI contract check passes in CI. Can then rehearses the database recovery procedure: he takes a backup of the seeded pilot dataset, restores it into an isolated PostgreSQL container in under 60 minutes, and verifies that row counts and sample records match. Next, the team runs the full verification suite—covering authorization negative tests, offline sync replay, AI failure stubs, accessibility checks, and the 10-user load test—and records the commit hash, environment details, and outcomes in the Software Test Report. Finally, a teammate reproduces the setup from the administrator guide, and the team delivers the live demonstration using the seeded dataset with a pre-recorded video of the same tagged build standing by as a fallback.
-
 #### 3.2.3 User Stories Linked to the Project Plan
 
-Every mandatory WBS activity from Project Plan Section 2 is mapped below. User-facing activities are expressed as standard user stories (`As a <role>, I want to <goal> so that <benefit>`). Purely technical, verification, or project-delivery activities are marked as internal engineering tasks with a clear explanation of why no end-user story applies and how they support the system requirements. Optional activities `WBS-13.1` through `WBS-17.2` are deferred.
+WBS activities for T-01 to T-09 are mapped below. Section 4 gives the traceability for T-10 to T-12. User-facing activities are expressed as standard user stories (`As a <role>, I want to <goal> so that <benefit>`). Internal engineering activities are linked to the system requirements they support. Optional activities `WBS-13.1` through `WBS-17.2` are deferred.
 
 | User story ID | Scenario ID(s) | Project Plan WBS activity ID | User story or internal activity explanation | Related requirement ID(s) |
 |---|---|---|---|---|
 | US-01 | SC-01, SC-02 | WBS-1.1 | As a registered user, I want a consistent navigation bar and screen layout so that I can move between planning, logging, progress, and sharing without confusion. | FR-04, FR-06, NFR-07 |
 | US-02 | SC-01 | WBS-1.2 | As a prospective or registered user, I want sign-up, sign-in, onboarding (with the medical disclaimer), profile editing, logout warning, and account deletion screens so that I can set up and control my account and personal data. | FR-01, FR-02, FR-04–FR-09 |
 | US-03 | SC-01 | WBS-1.3 | *Internal backend task (no direct UI goal):* Implement server-side identity token verification, owner-scoped profile endpoints, and cascading account deletion so that private records cannot be accessed or retained without authorization. | FR-03, FR-06, FR-09, NFR-01, NFR-03 |
-| US-04 | SC-01 | WBS-1.4 | *Internal configuration task (no direct UI goal):* Configure Firebase Authentication, Google Sign-In SHA fingerprints, and App Check for the documented Android environments so that client authentication succeeds reliably. | FR-01–FR-03, CON-01 |
+| US-04 | SC-01 | WBS-1.4 | *Internal configuration task (no direct UI goal):* Configure email authentication, Google sign-in, and application attestation for the documented Android environments so that client authentication succeeds reliably. | FR-01–FR-03, CON-01 |
 | US-05 | SC-02 | WBS-2.1 | As a registered user, I want to create, edit, and delete my fitness goals and set my experience level, available equipment, and notification/privacy preferences so that my plans and reminders match my situation. | FR-10–FR-12 |
 | US-06 | SC-02 | WBS-3.1 | *Internal data-modelling task (no direct UI goal):* Define the database schema for ownership, normalized units, and immutable program versions, and seed at least 20 reviewed exercises and three templates so that catalogue and program features have a consistent data foundation. | FR-13–FR-16, CON-03 |
 | US-07 | SC-02 | WBS-3.2 | As a registered user, I want to browse exercises by primary muscle group and inspect predefined program templates so that I can pick appropriate exercises for my routine. | FR-13, FR-14 |
@@ -318,7 +290,7 @@ Every mandatory WBS activity from Project Plan Section 2 is mapped below. User-f
 | US-09 | SC-02 | WBS-3.4 | As a registered user, I want to create, edit, and reuse training programs from templates or catalogue exercises so that I can follow a repeatable workout structure. | FR-15–FR-17 |
 | US-10 | SC-02 | WBS-4.1 | As a registered user, I want weekly and monthly calendar views in my local timezone where I can schedule, move, or cancel sessions and set reminder lead times so that I can organize my training week. | FR-18–FR-20 |
 | US-11 | SC-02 | WBS-4.2 | *Internal backend task (no direct UI goal):* Store session timestamps in UTC alongside the user's display timezone and validate create, move, and cancel operations against the timezone test cases so that schedules never shift unexpectedly across timezones or DST boundaries. | FR-18, FR-19 |
-| US-12 | SC-02 | WBS-4.3 | *Internal background-service task (no direct UI goal):* Dispatch push reminders via FCM at the configured lead time and re-check session cancellation, rescheduling, and notification preferences before sending so that users only receive accurate reminders. | FR-20, FR-21, CON-02 |
+| US-12 | SC-02 | WBS-4.3 | *Internal background-service task (no direct UI goal):* Dispatch push reminders at the configured lead time and re-check session cancellation, rescheduling, and notification preferences before sending so that users only receive accurate reminders. | FR-20, FR-21, CON-02 |
 | US-13 | SC-03 | WBS-5.1 | As a registered user, I want to log exercises, sets, repetitions, and load during or after a workout, and edit or delete my saved workouts with confirmation, so that my training log stays accurate. | FR-22, FR-23 |
 | US-14 | SC-03 | WBS-5.2 | *Internal backend task (no direct UI goal):* Provide transactional, owner-scoped workout logging endpoints that validate units, catalogue exercise references, and program-version IDs so that invalid or unauthorized workout data cannot corrupt the database. | FR-22, FR-23, NFR-01 |
 | US-15 | SC-01, SC-03 | WBS-6.1 | As a registered user training with poor reception, I want my workout drafts and pending edits saved locally across app restarts, and a clear warning with a *Sync first* option before logout deletes unsynchronized items, so that I do not lose my work by accident. | FR-07, FR-08, FR-24, NFR-08 |
@@ -327,307 +299,55 @@ Every mandatory WBS activity from Project Plan Section 2 is mapped below. User-f
 | US-18 | SC-03 | WBS-7.1 | *Internal specification and test-fixture task (no direct UI goal):* Define deterministic metric formulas and hand-computed test fixtures covering empty history, deleted sets, zero load, bodyweight sets, and personal records so that progress calculations can be objectively verified. | FR-30–FR-33, NFR-10 |
 | US-19 | SC-03 | WBS-7.2 | *Internal backend task (no direct UI goal):* Compute training volume, session frequency, exercise-specific load and repetition PRs, and primary-muscle set counts on the server, and recalculate them when records change, so that the client displays accurate analytics. | FR-30–FR-33, FR-35, NFR-10 |
 | US-20 | SC-03 | WBS-7.3 | As a registered user, I want to browse my workout history, inspect session details, and view a progress dashboard with at least two metric charts so that I can see how my training is progressing. | FR-29, FR-34 |
-| US-21 | SC-04, SC-05 | WBS-8.1 | *Internal architecture task (no direct UI goal):* Select one AI provider, document its model ID, cost limits, and privacy settings, and encapsulate it behind a server-side adapter with a 30-second timeout and budget cap so that domain logic remains independent of the vendor. | FR-43, NFR-02–NFR-04, NFR-12, NFR-13, CON-06 |
+| US-21 | SC-04, SC-05 | WBS-8.1 | *Internal architecture task (no direct UI goal):* Select one AI provider, document its model ID, cost limits, and privacy settings, and encapsulate it behind a server-side adapter with a 30-second timeout and budget cap so that domain logic remains independent of the vendor. | FR-43, NFR-02–NFR-04, NFR-13, CON-06 |
 | US-22 | SC-04 | WBS-8.2 | As a registered user, I want my natural-language workout note converted into a schema-validated workout draft mapped to catalogue exercises so that I can log a session quickly without filling out every row by hand. | FR-36, NFR-04 |
 | US-23 | SC-04 | WBS-8.3 | As a registered user, I want to see progress, cancel a slow AI request, review and edit the generated workout draft alongside my original text, or fall back to manual entry on failure, so that nothing is saved without my confirmation. | FR-36, FR-37, FR-42–FR-44, NFR-06 |
 | US-24 | SC-05 | WBS-8.4 | As a registered user, I want editable AI goal and program proposals tailored to my goals, experience, and equipment, as well as grounded explanations of my computed progress metrics, so that I get helpful suggestions while staying in control. | FR-38–FR-41, NFR-03, NFR-04 |
 | US-25 | SC-05 | WBS-8.5 | As a registered user, I want to see the medical disclaimer on AI program proposals, edit or reject any suggestion before it is saved, and use manual planning whenever the AI service is unavailable, so that I can plan safely and without interruption. | FR-37–FR-40, FR-42–FR-44 |
 | US-26 | SC-06 | WBS-9.1 | *Internal backend task (no direct UI goal):* Enforce friend-request state transitions, active-friendship checks, explicit share permissions, and immediate revocation in the API so that private workout summaries are never exposed to unauthorized users. | FR-45–FR-49, NFR-01 |
 | US-27 | SC-06 | WBS-9.2 | As a registered user, I want to send and manage friend requests, share selected completed-workout summaries with a friend, and revoke shares at any time so that I can coordinate with a training partner or trainer privately. | FR-45–FR-49 |
-| US-28 | SC-07 | WBS-10.1 | *Internal DevOps task (no end-user UI):* Set up the repository structure, GitHub Actions CI pipeline, Docker Compose environment, and PostgreSQL migration/rollback checks so that all team members build and test against an identical baseline. | CON-03–CON-05, CON-07, NFR-12 |
-| US-29 | SC-07 | WBS-10.2 | *Internal operations task (supports maintainer UT-04):* Document and rehearse the PostgreSQL backup and isolated restore procedure so that the pilot database can be recovered within 60 minutes. | CON-08, NFR-11 |
-| US-30 | SC-07 | WBS-10.3 | *Internal release-engineering task (supports maintainer UT-04):* Build the Android release APK and source archive reproducibly from the accepted git tag on a clean checkout so that the evaluated build is verifiable. | CON-07 |
-| US-31 | SC-07 | WBS-10.4 | *Internal verification task (no end-user UI):* Re-run backup/restore verification and dependency/container vulnerability scans on the feature-complete release candidate so that regressions are caught before release. | CON-07, CON-08, NFR-11, PR-01–PR-03 |
-| US-32 | SC-07 | WBS-11.1 | *Internal testing task (no end-user UI):* Configure automated CI secret/vulnerability scans and reusable authorization test fixtures so that security rules are checked on every pull request. | NFR-01, NFR-02, PR-01 |
-| US-33 | SC-03, SC-07 | WBS-11.2 | *Internal testing task (no end-user UI):* Execute integration tests for idempotent operation replay, app restart with queued drafts, offline edit overwrite, and reminder cancellation so that reliability rules are proven. | FR-21, FR-24–FR-28, NFR-08, PR-01 |
-| US-34 | SC-04, SC-06, SC-07 | WBS-11.3 | *Internal security-testing task (no end-user UI):* Run adversarial AI stub tests (malformed JSON, prompt injection, foreign IDs, invented exercises) and cross-account sharing/revocation tests so that AI integrity and privacy boundaries hold. | FR-36–FR-49, NFR-01, NFR-03, NFR-04, PR-01 |
-| US-35 | SC-02, SC-03, SC-06, SC-07 | WBS-11.4 | *Internal integration-testing task (no end-user UI):* Verify the end-to-end chain from scheduling and logging through metric recalculation, sharing, and revocation on the integrated stack so that cross-module defects are caught. | FR-18–FR-35, FR-45–FR-49, PR-01 |
-| US-36 | SC-01, SC-07 | WBS-11.5 | *Internal quality-assurance task (no end-user UI):* Audit primary screens against the WCAG 2.1 AA contrast, 200% text scaling, and 48 dp touch-target rules, and have a second teammate reproduce the environment setup from the documentation. | NFR-07, NFR-14, NFR-15, PR-02, PR-04 |
-| US-37 | SC-07 | WBS-11.6 | *Internal testing task (no end-user UI):* Execute the full API, PostgreSQL migration, and AI regression suites and record the commit hash, environment, and outcomes for the test report. | PR-01 |
-| US-38 | SC-07 | WBS-11.7 | *Internal performance-testing task (no end-user UI):* Run the 10-user concurrent load test and screen-load measurements on the seeded dataset and verify release gates on the candidate build. | NFR-05, PR-02, PR-03 |
-| US-39 | SC-07 | WBS-11.8 | *Internal rehearsal task (no end-user UI):* Rehearse the end-to-end acceptance scenarios and the two-user sharing demonstration on the seeded dataset so that the final demo runs smoothly. | PR-03, PR-05 |
-| US-40 | SC-07 | WBS-11.9 | *Internal bug-fixing task (no end-user UI):* Resolve remaining low-severity UI defects found during acceptance rehearsals and re-run affected tests without introducing new scope. | PR-01, PR-03 |
-| US-41 | SC-07 | WBS-11.10 | *Internal documentation task (no end-user UI):* Record post-test-report defect fixes, commit IDs, and regression outcomes in a verification addendum. | PR-01, PR-04 |
-| US-42 | SC-07 | WBS-12.1 | *Internal project-delivery activity:* Prepare, peer-review, and submit the Requirements Specification Report with full traceability to the Project Plan. | PR-04 |
-| US-43 | SC-07 | WBS-12.2 | *Internal project-delivery activity:* Prepare, peer-review, and submit the Requirements Analysis Report documenting domain models, workflows, metric rules, and privacy constraints. | PR-04 |
-| US-44 | SC-07 | WBS-12.3 | *Internal project-delivery activity:* Prepare, peer-review, and submit the Software Design Report covering architecture, database schema, OpenAPI contracts, offline state, and security design. | PR-04 |
-| US-45 | SC-07 | WBS-12.4 | *Internal project-delivery activity:* Prepare, peer-review, and submit the Software Test Report containing executed test cases, performance/accessibility measurements, defects, and limitations. | PR-01–PR-04 |
-| US-46 | SC-07 | WBS-12.5 | *Internal project-delivery activity:* Write the user guide, administrator setup/restore guide, and AI-use record so that users and maintainers can operate and reproduce the pilot. | PR-04 |
-| US-47 | SC-07 | WBS-12.6 | *Internal project-delivery activity:* Prepare and review the final presentation slides covering the problem, requirements, design, verification results, limitations, and future work. | PR-06 |
-| US-48 | SC-07 | WBS-12.7 | *Internal project-delivery activity:* Prepare the deterministic demo seed dataset, acceptance checklist, and pre-recorded fallback video of the tagged release build. | PR-05 |
-| US-49 | SC-07 | WBS-12.8 | *Internal project-delivery activity:* Deliver the live pilot demonstration to the course evaluators and record the acceptance outcome. | PR-05 |
-| US-50 | SC-07 | WBS-12.9 | *Internal project-delivery activity:* Deliver the final project presentation to the course evaluators and record feedback. | PR-06 |
 
 ---
 
 ### 3.3 Use Case Diagrams
 
-The diagrams below use Mermaid flowchart notation to represent UML use case diagrams. Primary actors appear on the left with directed associations to the use cases they initiate; secondary/supporting external systems appear on the right with undirected links (`---`) to show participation without initiation. Internal inclusion and extension relationships between use cases are labelled with `«include»` and `«extend»`.
+Stick figures represent people or external services that interact with GymTracker. Ovals represent use cases inside the system boundary, and solid lines show actor participation. A dashed «include» arrow points to required behavior that a use case reuses. A dashed «extend» arrow points to the base use case whose behavior is extended under the stated condition.
 
 #### 3.3.1 Whole-System Use Case Diagram
 
-```mermaid
-flowchart LR
-    UT02["UT-02: Prospective user"]
-    UT01["UT-01: Registered user"]
-    UT03["UT-03: Connected friend"]
-    UT04["UT-04: Project operator / maintainer"]
+![GymTracker whole-system UML use case diagram showing UC-01–UC-19 and their actors](diagrams/requirements-overview.svg)
 
-    subgraph System["GymTracker System Boundary"]
-        UC01(["UC-01: Register or sign in"])
-        UC02(["UC-02: Complete onboarding"])
-        UC03(["UC-03: Edit user profile"])
-        UC04(["UC-04: Log out of account"])
-        UC05(["UC-05: Delete user account"])
-        UC06(["UC-06: Manage goals and preferences"])
-        UC07(["UC-07: Browse exercises and templates"])
-        UC08(["UC-08: Create or edit training program"])
-        UC09(["UC-09: Schedule, move, or cancel session"])
-        UC10(["UC-10: Dispatch workout reminder"])
-        UC11(["UC-11: Record, edit, or delete workout"])
-        UC12(["UC-12: Save offline draft and synchronize queue"])
-        UC13(["UC-13: View workout history and progress dashboard"])
-        UC14(["UC-14: Convert natural-language workout into draft"])
-        UC15(["UC-15: Request AI goal or program proposal"])
-        UC16(["UC-16: Request AI progress explanation"])
-        UC17(["UC-17: Manage friend connections"])
-        UC18(["UC-18: Share workout summary or revoke share"])
-        UC19(["UC-19: View shared workout summary"])
-        UC20(["UC-20: Deploy and verify pilot environment"])
-        UC21(["UC-21: Back up and restore pilot database"])
-    end
-
-    UT06["UT-06: Identity provider"]
-    UT07["UT-07: AI provider"]
-    UT08["UT-08: Push notification service"]
-
-    UT02 --> UC01
-    UT02 --> UC02
-
-    UT01 --> UC01
-    UT01 --> UC03
-    UT01 --> UC04
-    UT01 --> UC05
-    UT01 --> UC06
-    UT01 --> UC07
-    UT01 --> UC08
-    UT01 --> UC09
-    UT01 --> UC11
-    UT01 --> UC12
-    UT01 --> UC13
-    UT01 --> UC14
-    UT01 --> UC15
-    UT01 --> UC16
-    UT01 --> UC17
-    UT01 --> UC18
-
-    UT03 --> UC17
-    UT03 --> UC19
-
-    UT04 --> UC20
-    UT04 --> UC21
-
-    UC01 --- UT06
-    UC05 --- UT06
-    UC10 --- UT08
-    UC14 --- UT07
-    UC15 --- UT07
-    UC16 --- UT07
-```
-
-**Whole-system diagram notes:**  
-The whole-system diagram shows all 21 system and operational use cases across the four primary human actors (`UT-01` to `UT-04`) and three external system actors (`UT-06` to `UT-08`). Prospective users (`UT-02`) register or sign in (`UC-01`) and complete onboarding (`UC-02`). Registered users (`UT-01`) perform all personal planning, logging, offline synchronization, analytics, AI-assisted workflows, and outgoing social actions. Connected friends (`UT-03`) respond to friend requests (`UC-17`) and view summaries explicitly shared with them (`UC-19`). Operational maintenance (`UC-20`, `UC-21`) is performed by the project maintainer (`UT-04`). Purely human project-delivery activities for Tasks T-11 and T-12 (running test suites, writing reports, and presenting) are documented in §3.4.23 rather than depicted as software use cases.
+**Diagram notes.** Prospective users register and complete onboarding. Registered users manage their accounts, plan training, log workouts, review progress, and share summaries. Connected friends respond to friend requests and view shared summaries. External actors support authentication, notifications, and AI assistance. The following diagrams show the dependencies within each workflow.
 
 #### 3.3.2 Functionality-Specific Use Case Diagram — Access, Onboarding, and Account Lifecycle
 
-```mermaid
-flowchart LR
-    UT02["UT-02: Prospective user"]
-    UT01["UT-01: Registered user"]
+![UML use case diagram for access, onboarding, and account lifecycle](diagrams/requirements-access.svg)
 
-    subgraph Boundary1["Access and Account Lifecycle (T-01, T-06)"]
-        UC01(["UC-01: Register or sign in"])
-        UC02(["UC-02: Complete onboarding"])
-        UC03(["UC-03: Edit user profile"])
-        UC04(["UC-04: Log out of account"])
-        UC05(["UC-05: Delete user account"])
-        UC12(["UC-12: Save offline draft and synchronize queue"])
-        AckMed(["Acknowledge medical disclaimer"])
-        ClearLocal(["Clear user-scoped local cache and queue"])
-    end
-
-    UT06["UT-06: Identity provider"]
-
-    UT02 --> UC01
-    UT02 --> UC02
-    UT01 --> UC01
-    UT01 --> UC03
-    UT01 --> UC04
-    UT01 --> UC05
-
-    UC02 -.->|"«include»"| AckMed
-    UC04 -.->|"«include»"| ClearLocal
-    UC05 -.->|"«include»"| ClearLocal
-    UC12 -.->|"«extend» (if user selects Sync first)"| UC04
-
-    UC01 --- UT06
-    UC05 --- UT06
-```
-
-**Functionality covered:** T-01, T-06 / FR-01–FR-09 / UC-01–UC-05, UC-12  
-**Diagram notes:**  
-Account lifecycle goals are separated into five distinct use cases (`UC-01` through `UC-05`). Completing onboarding (`UC-02`) mandatory includes acknowledging the non-medical disclaimer (`FR-05`). Both logging out (`UC-04`) and deleting an account (`UC-05`) include clearing user-scoped local drafts and queued operations (`FR-08`, `FR-09`). If the user attempts to log out while unsynchronized items exist and chooses *Sync first* (`FR-07`), synchronization (`UC-12`) extends `UC-04` before local cleanup proceeds.
+**Diagram notes.** First-time sign-in triggers onboarding (UC-02 extends UC-01), including the medical disclaimer acknowledgement in FR-05. Confirmed logout and account deletion clear the user's local data. If the user chooses *Sync first* during logout, UC-12 extends UC-04 (FR-07–FR-09).
 
 #### 3.3.3 Functionality-Specific Use Case Diagram — Training Planning and Scheduling
 
-```mermaid
-flowchart LR
-    UT01["UT-01: Registered user"]
+![UML use case diagram for training planning and scheduling](diagrams/requirements-planning.svg)
 
-    subgraph Boundary2["Planning, Programs, and Scheduling (T-02, T-03, T-04)"]
-        UC06(["UC-06: Manage goals and preferences"])
-        UC07(["UC-07: Browse exercises and templates"])
-        UC08(["UC-08: Create or edit training program"])
-        UC09(["UC-09: Schedule, move, or cancel session"])
-        UC10(["UC-10: Dispatch workout reminder"])
-        Snap(["Create immutable program version"])
-    end
-
-    UT08["UT-08: Push notification service"]
-
-    UT01 --> UC06
-    UT01 --> UC07
-    UT01 --> UC08
-    UT01 --> UC09
-
-    UC08 -.->|"«include»"| UC07
-    UC08 -.->|"«include»"| Snap
-    UC09 -.->|"«include»"| UC10
-    UC10 --- UT08
-```
-
-**Functionality covered:** T-02, T-03, T-04 / FR-10–FR-21 / UC-06–UC-10  
-**Diagram notes:**  
-Creating or editing a program (`UC-08`) includes selecting exercises or templates (`UC-07`) and saving an immutable program version snapshot (`FR-16`). Scheduling or moving a workout session (`UC-09`) schedules or updates the corresponding reminder job (`UC-10`), which interacts with the external push notification service (`UT-08`) at the configured lead time unless the session has been cancelled or reminders are disabled (`FR-21`).
+**Diagram notes.** Users can browse exercises and templates while building a program (UC-07 extends UC-08 when the user opens the catalogue or template list). Saving a program creates a version that preserves earlier workout references (FR-16). Reminder delivery (UC-10) occurs later, at the configured lead time for an active session when reminders are enabled (FR-21).
 
 #### 3.3.4 Functionality-Specific Use Case Diagram — Workout Logging, Offline Sync, and Progress
 
-```mermaid
-flowchart LR
-    UT01["UT-01: Registered user"]
+![UML use case diagram for workout logging, offline synchronization, and progress](diagrams/requirements-workouts.svg)
 
-    subgraph Boundary3["Workout Logging, Sync, and Analytics (T-05, T-06, T-07)"]
-        UC11(["UC-11: Record, edit, or delete workout"])
-        UC12(["UC-12: Save offline draft and synchronize queue"])
-        UC13(["UC-13: View workout history and progress dashboard"])
-        Recalc(["Recalculate volume, frequency, PRs, and muscle sets"])
-    end
-
-    UT01 --> UC11
-    UT01 --> UC12
-    UT01 --> UC13
-
-    UC12 -.->|"«extend» (when offline)"| UC11
-    UC11 -.->|"«include»"| Recalc
-    UC13 -.->|"«include»"| Recalc
-```
-
-**Functionality covered:** T-05, T-06, T-07 / FR-22–FR-35 / UC-11–UC-13  
-**Diagram notes:**  
-Recording, editing, or deleting a workout (`UC-11`) triggers server-side recalculation of derived progress metrics (`FR-30`–`FR-35`), which are presented in the history and dashboard view (`UC-13`). When the backend is unreachable during `UC-11`, offline draft storage and queued synchronization (`UC-12`) extends `UC-11` (`FR-24`–`FR-28`).
+**Diagram notes.** UC-12 extends UC-11 when the backend cannot be reached during a workout save. Once a workout change is accepted, GymTracker recalculates the affected metrics that the user can inspect in UC-13 (FR-30–FR-35).
 
 #### 3.3.5 Functionality-Specific Use Case Diagram — AI Assistance
 
-```mermaid
-flowchart LR
-    UT01["UT-01: Registered user"]
+![UML use case diagram for AI assistance](diagrams/requirements-ai.svg)
 
-    subgraph Boundary4["AI Assistance Workflows (T-08)"]
-        UC14(["UC-14: Convert natural-language workout into draft"])
-        UC15(["UC-15: Request AI goal or program proposal"])
-        UC16(["UC-16: Request AI progress explanation"])
-        UC08(["UC-08: Create or edit training program"])
-        UC11(["UC-11: Record, edit, or delete workout"])
-        Validate(["Validate schema and catalogue references"])
-        Confirm(["Review, edit, and explicitly confirm proposal"])
-        MedDisc(["Display medical disclaimer"])
-    end
-
-    UT07["UT-07: AI provider"]
-
-    UT01 --> UC14
-    UT01 --> UC15
-    UT01 --> UC16
-
-    UC14 -.->|"«include»"| Validate
-    UC14 -.->|"«include»"| Confirm
-    UC15 -.->|"«include»"| Validate
-    UC15 -.->|"«include»"| MedDisc
-    UC15 -.->|"«include»"| Confirm
-    UC16 -.->|"«include»"| Validate
-
-    Confirm -.->|"«extend» (on workout confirmation)"| UC11
-    Confirm -.->|"«extend» (on program confirmation)"| UC08
-
-    UC14 --- UT07
-    UC15 --- UT07
-    UC16 --- UT07
-```
-
-**Functionality covered:** T-08 / FR-36–FR-44 / UC-14–UC-16  
-**Diagram notes:**  
-The three AI capabilities are separated into distinct use cases (`UC-14`, `UC-15`, `UC-16`). All three validate the provider's structured response (`NFR-04`). `UC-14` and `UC-15` require explicit user confirmation (`FR-37`) before persisting data via `UC-11` or `UC-08`, and `UC-15` additionally displays the medical disclaimer (`FR-40`). `UC-16` produces a read-only explanation grounded in computed metrics (`FR-41`) and never writes to workout history.
+**Diagram notes.** GymTracker validates responses from the AI provider before displaying them (NFR-04). The successful AI workout flow (UC-14) includes the workout-saving behavior of UC-11 after the user confirms the draft (FR-37). The user can also confirm a goal or program proposal in UC-15. UC-16 extends UC-13 when the user requests a read-only explanation of their progress (FR-41).
 
 #### 3.3.6 Functionality-Specific Use Case Diagram — Friends and Private Sharing
 
-```mermaid
-flowchart LR
-    UT01["UT-01: Registered user (Owner)"]
-    UT03["UT-03: Connected friend"]
+![UML use case diagram for friends and private sharing](diagrams/requirements-sharing.svg)
 
-    subgraph Boundary5["Social Connections and Private Sharing (T-09)"]
-        UC17(["UC-17: Manage friend connections"])
-        UC18(["UC-18: Share workout summary or revoke share"])
-        UC19(["UC-19: View shared workout summary"])
-        VerifyShare(["Verify active friendship and share permission"])
-    end
-
-    UT01 --> UC17
-    UT03 --> UC17
-    UT01 --> UC18
-    UT03 --> UC19
-
-    UC18 -.->|"«include»"| VerifyShare
-    UC19 -.->|"«include»"| VerifyShare
-```
-
-**Functionality covered:** T-09 / FR-45–FR-49 / UC-17–UC-19  
-**Diagram notes:**  
-Friend management (`UC-17`), owner share control (`UC-18`), and recipient viewing (`UC-19`) are modelled as separate goals. Only actors who genuinely interact with the system are shown; unauthorized third users are rejected by the included authorization check (`VerifyShare`, `FR-49`, `NFR-01`) as documented in `UC-19` Exception E1 rather than drawn as a non-UML "denied" actor.
-
-#### 3.3.7 Functionality-Specific Use Case Diagram — Platform Operations
-
-```mermaid
-flowchart LR
-    UT04["UT-04: Project operator / maintainer"]
-
-    subgraph Boundary6["Pilot Operations and Maintenance (T-10)"]
-        UC20(["UC-20: Deploy and verify pilot environment"])
-        UC21(["UC-21: Back up and restore pilot database"])
-        Migrate(["Apply version-controlled PostgreSQL migrations"])
-        VerifyRestore(["Compare row counts and sample records"])
-    end
-
-    UT04 --> UC20
-    UT04 --> UC21
-
-    UC20 -.->|"«include»"| Migrate
-    UC21 -.->|"«include»"| VerifyRestore
-```
-
-**Functionality covered:** T-10 / CON-01–CON-08, NFR-11, NFR-12 / UC-20–UC-21  
-**Diagram notes:**  
-This diagram covers the operator's direct technical interactions with the deployed system and database (`UC-20`, `UC-21`). Deploying the pilot (`UC-20`) includes applying version-controlled PostgreSQL migrations (`CON-03`). Restoring a backup (`UC-21`) includes verifying row counts and sample records within the 60-minute recovery target (`NFR-11`).
+**Diagram notes.** The owner controls who can read a completed-workout summary. GymTracker checks the recipient, friendship, and share when the recipient opens it. Unauthorized requests are handled by UC-19 Exception E1 (FR-49, NFR-01).
 
 ---
 
@@ -640,21 +360,18 @@ This diagram covers the operator's direct technical interactions with the deploy
 | T-01 | FR-01–FR-09, CON-01 | UC-01, UC-02, UC-03, UC-04, UC-05 | SC-01 |
 | T-02 | FR-10–FR-12 | UC-06 | SC-02 |
 | T-03 | FR-13–FR-17 | UC-07, UC-08 | SC-02, SC-03 |
-| T-04 | FR-18–FR-21, CON-02 | UC-09, UC-10 | SC-02 |
+| T-04 | FR-12, FR-18–FR-21, CON-02 | UC-09, UC-10 | SC-02 |
 | T-05 | FR-22, FR-23 | UC-11 | SC-03 |
 | T-06 | FR-07, FR-08, FR-24–FR-28 | UC-04, UC-12 | SC-01, SC-03 |
-| T-07 | FR-29–FR-35 | UC-13 | SC-03 |
+| T-07 | FR-29–FR-35, NFR-10 | UC-13 | SC-03 |
 | T-08 | FR-36–FR-44, CON-06 | UC-14, UC-15, UC-16 | SC-04, SC-05 |
 | T-09 | FR-45–FR-49 | UC-17, UC-18, UC-19 | SC-06 |
-| T-10 | CON-01, CON-03–CON-05, CON-07, CON-08, NFR-11, NFR-12 | UC-20, UC-21 | SC-07 |
-| T-11 | PR-01–PR-03 (project verification activities; see §3.4.23) | Operational / §3.4.23 (supported by UC-20, UC-21) | SC-07 |
-| T-12 | PR-04–PR-06 (project documentation & demo activities; see §3.4.23) | Operational / §3.4.23 (demonstrates UC-01–UC-19) | SC-07 |
 
 *Note:* Optional tasks T-13 through T-17 are outside the agreed pilot baseline and are excluded from this matrix.
 
 ---
 
-#### 3.4.2 UC-01 — Register or sign in
+#### 3.4.2 UC-01 — Register an account or sign in
 
 | Field | Description |
 |---|---|
@@ -693,7 +410,7 @@ An authenticated session is active for the verified account, and all subsequent 
 
 ---
 
-#### 3.4.3 UC-02 — Complete onboarding
+#### 3.4.3 UC-02 — Complete first-time user onboarding
 
 | Field | Description |
 |---|---|
@@ -729,7 +446,7 @@ The user's display name, timezone, and disclaimer acknowledgement timestamp are 
 
 ---
 
-#### 3.4.4 UC-03 — Edit user profile
+#### 3.4.4 UC-03 — View and edit user profile
 
 | Field | Description |
 |---|---|
@@ -765,7 +482,7 @@ Updated profile values are persisted for the authenticated user and survive appl
 
 ---
 
-#### 3.4.5 UC-04 — Log out of account
+#### 3.4.5 UC-04 — Log out and clear user-scoped local data
 
 | Field | Description |
 |---|---|
@@ -807,7 +524,7 @@ When logout completes, the session is closed and no local drafts, queued operati
 
 ---
 
-#### 3.4.6 UC-05 — Delete user account
+#### 3.4.6 UC-05 — Permanently delete user account and personal data
 
 | Field | Description |
 |---|---|
@@ -826,7 +543,7 @@ The user is signed in (`UC-01`) and has network connectivity.
 1. **Actor:** Opens Account Settings and selects *Delete account*.
 2. **System:** Explains that account deletion permanently erases all profile data, goals, programs, schedules, workouts, friendships, and shared summaries, and asks for explicit re-confirmation.
 3. **Actor:** Re-confirms deletion.
-4. **System:** Deletes all records owned by the user (and any shares/friendships referencing the user) from the PostgreSQL database in a transaction, requests account removal from `UT-06` (Identity provider), clears all local data for the user, and returns to the welcome screen.
+4. **System:** Deletes all records owned by the user (and any shares/friendships referencing the user) from the live database, requests account removal from `UT-06` (Identity provider), clears all local data for the user, and returns to the welcome screen.
 
 **Alternative flows:**
 
@@ -843,7 +560,7 @@ All live database records, active shares, local caches, and identity credentials
 
 ---
 
-#### 3.4.7 UC-06 — Manage goals and preferences
+#### 3.4.7 UC-06 — Manage fitness goals, equipment, and preferences
 
 | Field | Description |
 |---|---|
@@ -879,7 +596,7 @@ Updated goals, equipment, experience level, and preferences are stored and used 
 
 ---
 
-#### 3.4.8 UC-07 — Browse exercises and templates
+#### 3.4.8 UC-07 — Browse exercise catalogue and predefined program templates
 
 | Field | Description |
 |---|---|
@@ -915,7 +632,7 @@ The user has viewed the filtered exercises or template structure and may select 
 
 ---
 
-#### 3.4.9 UC-08 — Create or edit training program
+#### 3.4.9 UC-08 — Create or edit a reusable training program
 
 | Field | Description |
 |---|---|
@@ -952,7 +669,7 @@ A new immutable program version is stored for the owner; any previously logged w
 
 ---
 
-#### 3.4.10 UC-09 — Schedule, move, or cancel session
+#### 3.4.10 UC-09 — Schedule, reschedule, or cancel a planned training session
 
 | Field | Description |
 |---|---|
@@ -991,14 +708,14 @@ The session is stored in UTC with an accurate reminder schedule, or marked cance
 
 ---
 
-#### 3.4.11 UC-10 — Dispatch workout reminder
+#### 3.4.11 UC-10 — Dispatch scheduled workout push reminder
 
 | Field | Description |
 |---|---|
 | **Use case ID** | UC-10 |
 | **Use case name** | Dispatch scheduled workout push reminder |
 | **Goal / Purpose** | Notify the user ahead of a planned workout session if the session is still active and reminders are enabled. |
-| **Actor(s)** | Primary (time-triggered): System scheduler for UT-01 Registered user; Supporting: UT-08 Push notification service |
+| **Actor(s)** | Recipient: UT-01 Registered user; Supporting: UT-08 Push notification service |
 | **Related Project Plan task(s)** | T-04 |
 | **Related functional requirement(s)** | FR-12, FR-20, FR-21, CON-02 |
 
@@ -1009,7 +726,7 @@ A planned session exists with a scheduled reminder time (`session_start_utc − 
 
 1. **System:** Reaches the scheduled reminder timestamp for a planned session.
 2. **System:** Re-checks the database to confirm that the session is still active (not cancelled and not moved to a different time) and that the user's notification preference (`FR-12`) allows reminders (`FR-21`).
-3. **System:** Dispatches the push notification payload to `UT-08` (FCM) for the user's registered device token and logs the dispatch outcome.
+3. **System:** Dispatches the push notification payload to `UT-08` (push notification service) for the user's registered device token and logs the dispatch outcome.
 
 **Alternative flows:**
 
@@ -1019,14 +736,14 @@ A planned session exists with a scheduled reminder time (`session_start_utc − 
 
 **Exception / error flows:**
 
-- **E1 — FCM delivery failure or revoked device permission (occurs at step 3):** **System** logs the delivery error, retries transient transport failures within its job bound, and leaves the planned session's calendar state intact.
+- **E1 — Push delivery failure or revoked device permission (occurs at step 3):** **System** logs the delivery error, retries transient transport failures within its job bound, and leaves the planned session's calendar state intact.
 
 **Post-condition(s):**  
 An active session with enabled notifications triggers one push dispatch at its configured lead time; cancelled or moved slots trigger none.
 
 ---
 
-#### 3.4.12 UC-11 — Record, edit, or delete workout
+#### 3.4.12 UC-11 — Record, edit, or delete a workout log
 
 | Field | Description |
 |---|---|
@@ -1056,6 +773,8 @@ The user is signed in (`UC-01`).
 - **A2 — User deletes an existing workout (branches from step 1):**
   1. **Actor:** Selects *Delete workout* on an owned record and confirms the deletion prompt (`FR-23`).
   2. **System:** Removes the workout and recalculates derived metrics (`FR-35`).
+- **A3 — User confirms an AI workout draft (`UC-14`):**
+  1. **System:** Uses the confirmed draft as the workout input and proceeds to step 4.
 
 **Exception / error flows:**
 
@@ -1067,7 +786,7 @@ The workout creation, edit, or deletion is persisted on the server (or queued lo
 
 ---
 
-#### 3.4.13 UC-12 — Save offline draft and synchronize queue
+#### 3.4.13 UC-12 — Save workout draft offline and synchronize queued operations
 
 | Field | Description |
 |---|---|
@@ -1107,7 +826,7 @@ Every queued operation is applied at most once on the server in creation order, 
 
 ---
 
-#### 3.4.14 UC-13 — View workout history and progress dashboard
+#### 3.4.14 UC-13 — Browse workout history and inspect progress dashboard
 
 | Field | Description |
 |---|---|
@@ -1145,7 +864,7 @@ The user views accurate history details and deterministic metrics matching the r
 
 ---
 
-#### 3.4.15 UC-14 — Convert natural-language workout into draft
+#### 3.4.15 UC-14 — Convert a natural-language workout description into an editable draft
 
 | Field | Description |
 |---|---|
@@ -1166,7 +885,7 @@ The user is signed in (`UC-01`).
 3. **System:** Receives the structured response within 30 seconds (`FR-43`) and validates it against the JSON schema, reviewed catalogue exercise IDs, units, and non-negative value rules (`NFR-04`).
 4. **System:** Displays the editable workout draft side-by-side with the user's original text (`FR-36`).
 5. **Actor:** Reviews the draft, edits any exercise, set, repetition, or load value as needed, and taps *Confirm workout* (`FR-37`).
-6. **System:** Saves the confirmed workout via `UC-11` and updates history and progress metrics.
+6. **System:** Saves the confirmed workout using `UC-11` (A3). The saved workout appears in history and contributes to progress metrics.
 
 **Alternative flows:**
 
@@ -1184,7 +903,7 @@ A workout record is persisted if and only if the user explicitly confirms the va
 
 ---
 
-#### 3.4.16 UC-15 — Request AI goal or program proposal
+#### 3.4.16 UC-15 — Request and review an AI goal or training program proposal
 
 | Field | Description |
 |---|---|
@@ -1222,7 +941,7 @@ An AI-suggested goal or program is saved only after explicit user confirmation a
 
 ---
 
-#### 3.4.17 UC-16 — Request AI progress explanation
+#### 3.4.17 UC-16 — Request an AI explanation of computed progress patterns
 
 | Field | Description |
 |---|---|
@@ -1258,7 +977,7 @@ The user has viewed the grounded explanation, and no workout record or metric va
 
 ---
 
-#### 3.4.18 UC-17 — Manage friend connections
+#### 3.4.18 UC-17 — Send, accept, reject, or remove a friend connection
 
 | Field | Description |
 |---|---|
@@ -1274,18 +993,18 @@ Both users have registered accounts and are signed in (`UC-01`).
 
 **Main success flow:**
 
-1. **Actor (UT-01):** Searches for another user's handle/email in the Friends screen and sends a friend request.
+1. **Actor:** (UT-01) Searches for another user's handle/email in the Friends screen and sends a friend request.
 2. **System:** Records a pending friend request between the two accounts.
-3. **Actor (UT-03):** Opens incoming friend requests and selects *Accept* (`FR-45`).
+3. **Actor:** (UT-03) Opens incoming friend requests and selects *Accept* (`FR-45`).
 4. **System:** Marks the friendship as active for both accounts.
 
 **Alternative flows:**
 
 - **A1 — Recipient rejects the friend request (branches from step 3):**
-  1. **Actor (UT-03):** Selects *Reject*.
+  1. **Actor:** (UT-03) Selects *Reject*.
   2. **System:** Removes the pending request; no friendship is created (`FR-45`).
 - **A2 — Either user removes an active friend connection (branches after step 4):**
-  1. **Actor (UT-01 or UT-03):** Selects *Remove friend* and confirms (`FR-46`).
+  1. **Actor:** (UT-01 or UT-03) Selects *Remove friend* and confirms (`FR-46`).
   2. **System:** Deletes the active friendship and immediately invalidates all shared workout summaries between the two accounts (`FR-46`).
 
 **Exception / error flows:**
@@ -1297,7 +1016,7 @@ The friendship state is accurately recorded, and removing a friendship revokes a
 
 ---
 
-#### 3.4.19 UC-18 — Share workout summary or revoke share
+#### 3.4.19 UC-18 — Share a completed-workout summary with a friend or revoke access
 
 | Field | Description |
 |---|---|
@@ -1333,7 +1052,7 @@ An explicit share record is active for the selected friend, or marked revoked so
 
 ---
 
-#### 3.4.20 UC-19 — View shared workout summary
+#### 3.4.20 UC-19 — View a workout summary shared by a connected friend
 
 | Field | Description |
 |---|---|
@@ -1365,86 +1084,22 @@ The recipient is signed in (`UC-01`) and has an active friendship with the owner
 **Post-condition(s):**  
 The recipient views the summary if and only if both the friendship and the share permission are currently active.
 
----
-
-#### 3.4.21 UC-20 — Deploy and verify pilot environment
-
-| Field | Description |
-|---|---|
-| **Use case ID** | UC-20 |
-| **Use case name** | Build, deploy, and smoke-test the reproducible pilot environment |
-| **Goal / Purpose** | Start the PostgreSQL database and ASP.NET Core backend via Docker Compose, apply migrations, and build the Android client from a clean checkout. |
-| **Actor(s)** | Primary: UT-04 Project operator / maintainer |
-| **Related Project Plan task(s)** | T-10, T-11 |
-| **Related functional requirement(s)** | CON-01, CON-03, CON-04, CON-05, CON-07, NFR-12, PR-01 |
-
-**Pre-condition(s):**  
-The operator has a clean checkout of the repository and the documented toolchain (Docker Compose, .NET SDK, Flutter SDK).
-
-**Main success flow:**
-
-1. **Actor:** Copies the environment template, supplies configuration values, and starts the pilot stack with Docker Compose (`CON-07`).
-2. **System:** Starts the PostgreSQL container and the ASP.NET Core backend container.
-3. **System:** Applies version-controlled database migrations to the clean PostgreSQL instance (`CON-03`) and exposes the health and OpenAPI endpoints (`CON-04`).
-4. **Actor:** Queries the health endpoint, runs the OpenAPI contract check, and triggers the Android APK build from the accepted git tag (`CON-07`).
-5. **System:** Completes the contract verification and outputs the reproducible Android APK and source archive.
-
-**Alternative flows:**
-
-- **A1 — Automated execution in CI pipeline (branches from step 1):**
-  1. **System (CI):** Checks out the commit in GitHub Actions, runs lint/format checks, migrates a test PostgreSQL service container, executes unit/integration tests and vulnerability scans, and builds the client and server (`CON-07`, `NFR-12`).
-
-**Exception / error flows:**
-
-- **E1 — Migration error, contract mismatch, or failing CI check (occurs at step 3 or 4):** **System** halts the build with a non-zero exit code and logs the failing step; the build is not marked ready for release.
-
-**Post-condition(s):**  
-The PostgreSQL database is migrated, the backend API is running and matches its OpenAPI specification, and the tagged Android APK is built.
 
 ---
 
-#### 3.4.22 UC-21 — Back up and restore pilot database
+## 4. Project Plan Traceability
 
-| Field | Description |
-|---|---|
-| **Use case ID** | UC-21 |
-| **Use case name** | Back up the pilot PostgreSQL database and verify isolated restore |
-| **Goal / Purpose** | Ensure that the pilot dataset can be backed up and restored within the 60-minute recovery objective without data corruption. |
-| **Actor(s)** | Primary: UT-04 Project operator / maintainer |
-| **Related Project Plan task(s)** | T-10 |
-| **Related functional requirement(s)** | CON-08, NFR-11, FR-09 |
+| Task | WBS activities | Deliverable or verification evidence |
+|---|---|---|
+| T-10 — Platform setup | WBS-10.1–WBS-10.4 | D-08 and D-09 cover the pilot environment, automated build and test pipeline, migration checks, backup and restore, reproducible release artefacts, and release scans. A clean checkout of the accepted tag produces the Android APK and source archive. An isolated restore rehearsal compares row counts and sample records and records the elapsed time against the 60-minute project target. Platform and recovery procedures belong in the Software Design Report and setup guide. |
+| T-11 — Verification and release readiness | WBS-11.1–WBS-11.10 | PR-01–PR-03 cover checks across the product use cases (UC-01–UC-19), including negative authorization, offline replay, AI failure handling, and performance and accessibility measurements. Results are recorded in the Software Test Report. |
+| T-12 — Documentation, demonstration, and presentation | WBS-12.1–WBS-12.9 | PR-04–PR-06 cover the course reports, guides, AI-use record, pilot demonstration, and final presentation. |
 
-**Pre-condition(s):**  
-The pilot PostgreSQL database is running with the seeded or operational dataset (`UC-20`).
-
-**Main success flow:**
-
-1. **Actor:** Executes the documented PostgreSQL backup script against the pilot database (`CON-08`).
-2. **System:** Produces a timestamped backup archive and records its checksum.
-3. **Actor:** Starts an isolated PostgreSQL container and runs the documented restore script using the backup archive.
-4. **System:** Restores the schema and data into the isolated instance, re-applies any post-backup account deletion records (`FR-09`), and reports the elapsed time.
-5. **Actor:** Runs the verification query comparing table row counts and sample records between the source and restored databases.
-6. **System:** Confirms that row counts and sample records match and that total elapsed time is at most 60 minutes (`NFR-11`).
-
-**Alternative flows:**
-
-- **A1 — Restore is executed for actual recovery after a host failure (branches from step 3):**
-  1. **Actor:** Restores the latest verified backup archive onto the replacement pilot database instance and reconnects the backend container.
-
-**Exception / error flows:**
-
-- **E1 — Checksum mismatch, restore error, or elapsed time exceeds 60 minutes (occurs at step 4 or 6):** **System** flags the restore verification as failed; **Actor** preserves the backup file, logs the defect, and investigates before relying on the procedure (`PR-03`).
-
-**Post-condition(s):**  
-The isolated database matches the source dataset (with any subsequent account deletions enforced) and the measured restore duration is recorded for the Software Test Report.
-
----
-
-#### 3.4.23 Project Verification and Delivery Activities (Tasks T-11 and T-12)
-
-In standard UML, use cases represent interactions between an actor and the **software system under design**. The Project Plan also includes two project-level tasks—**T-11 (Verification and release readiness)** and **T-12 (Documentation, demonstration, and presentation)**—whose outputs are reports, test logs, and live presentations rather than software features. To maintain full traceability without misrepresenting team workflows as software use cases, these activities are mapped to the project-delivery requirements (`PR-01`–`PR-06`) and exercise the system use cases (`UC-01`–`UC-21`) as follows:
-
-| Project Plan task | Project-delivery requirement(s) | Primary actor(s) | How the activity exercises the system use cases and verifies acceptance |
-|---|---|---|---|
-| **T-11: Verification and release readiness** (`WBS-11.1`–`WBS-11.10`) | PR-01, PR-02, PR-03 | UT-04 Project operator / maintainer | The team deploys the candidate via `UC-20`, rehearses recovery via `UC-21`, and executes automated and manual test suites across `UC-01`–`UC-19` (including negative authorization checks for `NFR-01`, offline sync/restart tests for `UC-12`/`NFR-08`, adversarial AI stub tests for `UC-14`–`UC-16`/`NFR-04`, the 10-user load test for `NFR-05`, and the WCAG 2.1 AA accessibility audit for `NFR-07`). Release acceptance (`PR-03`) requires zero open severity-1 or severity-2 defects and zero unreviewed critical/high scan findings. |
-| **T-12: Documentation, demonstration, and presentation** (`WBS-12.1`–`WBS-12.9`) | PR-04, PR-05, PR-06 | UT-04 Project operator / maintainer; UT-05 Project stakeholder / reviewer | The team authors the four course reports, user/administrator guides, and AI-use record (`PR-04`), verified by having a second team member reproduce `UC-20` and `UC-21` solely from the guide. For the live demonstration (`PR-05`), the team loads the deterministic seed dataset (`UC-20`) and walks `UT-05` through the planning–logging–progress cycle (`UC-06`–`UC-13`), a confirmed natural-language workout draft (`UC-14`), and two-user sharing and revocation (`UC-17`–`UC-19`), backed by a screen recording of the same tagged build in case of external network or AI provider outages. |
+| Project obligation ID | Related task ID(s) | Related deliverable ID(s) | Project obligation | Verification / acceptance condition |
+|---|---|---|---|---|
+| PR-01 | T-11 | D-01–D-09 | The team shall produce security, migration, API, client, and end-to-end verification evidence for the mandatory workflows, including negative authorization and failure-path cases. | The test evidence names the commit, environment, cases, outcomes, and limitations, and identifies any unresolved release-blocking defects. |
+| PR-02 | T-11 | D-01–D-09 | The team shall measure the NFR-05 performance targets and the NFR-07 accessibility targets, and record release-scan results. | The measurements follow the set-up in §2.2 and are recorded in the Software Test Report. |
+| PR-03 | T-11 | D-01–D-10 | The release requires accepted mandatory deliverables and passing primary end-to-end scenarios. Resolve all severity-1 defects (private-data exposure, data loss, or application-wide failure) and severity-2 defects (a mandatory workflow unusable without a workaround) before release. Review all critical and high scan findings. | A completed release checklist. Any unmet NFR target has a recorded acceptance decision. |
+| PR-04 | T-12 | D-10 | The team shall produce the requirements, analysis, design, and test reports, the user and administrator guides, and an AI-use record. | The required sections and traceability links are present, and a second team member reproduces the setup and restore procedure from the guide. |
+| PR-05 | T-12 | D-10 | The team shall demonstrate the pilot from a known seed dataset, with an acceptance record and a screen-recording fallback. | The demonstration shows the planning–logging–progress cycle, a confirmed natural-language draft, and a two-user sharing and revocation scenario. |
+| PR-06 | T-12 | D-10 | The team shall deliver a presentation covering the problem, requirements, design, results, limitations, and next stages. | The presentation package has been reviewed by the team, and the delivery outcome is recorded. |

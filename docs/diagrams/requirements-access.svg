@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 575" width="1000" height="575" role="img" aria-labelledby="title description">
+  <title id="title">Access, onboarding, and account lifecycle</title>
+  <desc id="description">Onboarding extends registration or sign-in for first-time users. Offline synchronization extends logout when the user chooses Sync first.</desc>
+  <style>
+    rect, ellipse, circle, path, line { stroke: #263548; stroke-width: 1.5; fill: none; }
+    .background { fill: #fff; stroke: none; }
+    .boundary { fill: #f8fafc; }
+    ellipse { fill: #fff; }
+    .association { stroke: #536376; }
+    .dependency { stroke-dasharray: 6 4; }
+    text { fill: #172436; font: 16px Arial, sans-serif; text-anchor: middle; }
+    .identifier { font-weight: bold; font-size: 13px; }
+    .boundary-label { text-anchor: start; font-weight: bold; }
+    .relation { text-anchor: start; font-size: 14px; }
+  </style>
+  <rect class="background" width="1000" height="575"/>
+  <rect class="boundary" x="208" y="16" width="584" height="543"/>
+  <text x="227" y="42" class="boundary-label">GymTracker</text>
+  <line class="association" x1="121" y1="112" x2="259" y2="83"/>
+  <line class="association" x1="121" y1="112" x2="259" y2="189"/>
+  <line class="association" x1="121" y1="323" x2="259" y2="83"/>
+  <line class="association" x1="121" y1="323" x2="259" y2="265"/>
+  <line class="association" x1="121" y1="323" x2="259" y2="341"/>
+  <line class="association" x1="121" y1="323" x2="259" y2="523"/>
+  <line class="association" x1="881" y1="294" x2="741" y2="83"/>
+  <line class="association" x1="881" y1="294" x2="741" y2="523"/>
+  <path class="dependency" d="M500 160V112"/>
+  <path d="M494 121L500 112l6 9"/>
+  <text x="515" y="132" class="relation">«extend»</text>
+  <text x="515" y="150" class="relation">[first sign-in]</text>
+  <path class="dependency" d="M500 418V370"/>
+  <path d="M494 379L500 370l6 9"/>
+  <text x="515" y="390" class="relation">«extend»</text>
+  <text x="515" y="408" class="relation">[user chooses Sync first]</text>
+  <g aria-label="UC-01 Register an account or sign in">
+    <ellipse cx="500" cy="83" rx="241" ry="29"/>
+    <text x="500" y="75" class="identifier">UC-01</text>
+    <text x="500" y="93" class="">Register an account or sign in</text>
+  </g>
+  <g aria-label="UC-02 Complete first-time user onboarding">
+    <ellipse cx="500" cy="189" rx="241" ry="29"/>
+    <text x="500" y="181" class="identifier">UC-02</text>
+    <text x="500" y="199" class="">Complete first-time user onboarding</text>
+  </g>
+  <g aria-label="UC-03 View and edit user profile">
+    <ellipse cx="500" cy="265" rx="241" ry="29"/>
+    <text x="500" y="257" class="identifier">UC-03</text>
+    <text x="500" y="275" class="">View and edit user profile</text>
+  </g>
+  <g aria-label="UC-04 Log out and clear user-scoped local data">
+    <ellipse cx="500" cy="341" rx="241" ry="29"/>
+    <text x="500" y="333" class="identifier">UC-04</text>
+    <text x="500" y="351" class="">Log out and clear user-scoped local data</text>
+  </g>
+  <g aria-label="UC-12 Save workout draft offline and synchronize queued operations">
+    <ellipse cx="500" cy="447" rx="241" ry="29"/>
+    <text x="500" y="432" class="identifier">UC-12</text>
+    <text x="500" y="450" class="">Save workout draft offline and synchronize queued</text>
+    <text x="500" y="467" class="">operations</text>
+  </g>
+  <g aria-label="UC-05 Permanently delete user account and personal data">
+    <ellipse cx="500" cy="523" rx="241" ry="29"/>
+    <text x="500" y="508" class="identifier">UC-05</text>
+    <text x="500" y="526" class="">Permanently delete user account and personal</text>
+    <text x="500" y="543" class="">data</text>
+  </g>
+  <g aria-label="UT-02 Prospective user">
+    <circle cx="102" cy="93" r="8"/>
+    <path d="M102 101v25m-19-14h38m-19 14l-14 20m14-20 14 20"/>
+    <text x="102" y="165" class="identifier">UT-02</text>
+    <text x="102" y="183" class="">Prospective user</text>
+  </g>
+  <g aria-label="UT-01 Registered user">
+    <circle cx="102" cy="304" r="8"/>
+    <path d="M102 312v25m-19-14h38m-19 14l-14 20m14-20 14 20"/>
+    <text x="102" y="376" class="identifier">UT-01</text>
+    <text x="102" y="394" class="">Registered user</text>
+  </g>
+  <g aria-label="UT-06 Identity provider">
+    <circle cx="900" cy="275" r="8"/>
+    <path d="M900 283v25m-19-14h38m-19 14l-14 20m14-20 14 20"/>
+    <text x="900" y="347" class="identifier">UT-06</text>
+    <text x="900" y="365" class="">Identity provider</text>
+  </g>
+</svg>

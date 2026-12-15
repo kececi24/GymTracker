@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 474" width="1000" height="474" role="img" aria-labelledby="title description">
+  <title id="title">Training planning and scheduling</title>
+  <desc id="description">Opening the catalogue or templates can extend program editing. The push notification service supports reminder delivery.</desc>
+  <style>
+    rect, ellipse, circle, path, line { stroke: #263548; stroke-width: 1.5; fill: none; }
+    .background { fill: #fff; stroke: none; }
+    .boundary { fill: #f8fafc; }
+    ellipse { fill: #fff; }
+    .association { stroke: #536376; }
+    .dependency { stroke-dasharray: 6 4; }
+    text { fill: #172436; font: 16px Arial, sans-serif; text-anchor: middle; }
+    .identifier { font-weight: bold; font-size: 13px; }
+    .boundary-label { text-anchor: start; font-weight: bold; }
+    .relation { text-anchor: start; font-size: 14px; }
+  </style>
+  <rect class="background" width="1000" height="474"/>
+  <rect class="boundary" x="208" y="16" width="584" height="442"/>
+  <text x="227" y="42" class="boundary-label">GymTracker</text>
+  <line class="association" x1="121" y1="213" x2="259" y2="85"/>
+  <line class="association" x1="121" y1="213" x2="259" y2="162"/>
+  <line class="association" x1="121" y1="213" x2="259" y2="278"/>
+  <line class="association" x1="121" y1="213" x2="259" y2="344"/>
+  <line class="association" x1="121" y1="213" x2="259" y2="418"/>
+  <line class="association" x1="881" y1="345" x2="741" y2="418"/>
+  <path class="dependency" d="M500 191V249"/>
+  <path d="M494 240L500 249l6 -9"/>
+  <text x="515" y="216" class="relation">«extend»</text>
+  <text x="515" y="234" class="relation">[browse catalogue or templates]</text>
+  <g aria-label="UC-06 Manage fitness goals, equipment, and preferences">
+    <ellipse cx="500" cy="85" rx="241" ry="29"/>
+    <text x="500" y="77" class="identifier">UC-06</text>
+    <text x="500" y="95" class="">Manage fitness goals, equipment, and preferences</text>
+  </g>
+  <g aria-label="UC-07 Browse exercise catalogue and predefined program templates">
+    <ellipse cx="500" cy="162" rx="241" ry="29"/>
+    <text x="500" y="147" class="identifier">UC-07</text>
+    <text x="500" y="165" class="">Browse exercise catalogue and predefined</text>
+    <text x="500" y="182" class="">program templates</text>
+  </g>
+  <g aria-label="UC-08 Create or edit a reusable training program">
+    <ellipse cx="500" cy="278" rx="241" ry="29"/>
+    <text x="500" y="270" class="identifier">UC-08</text>
+    <text x="500" y="288" class="">Create or edit a reusable training program</text>
+  </g>
+  <g aria-label="UC-09 Schedule, reschedule, or cancel a planned training session">
+    <ellipse cx="500" cy="344" rx="241" ry="29"/>
+    <text x="500" y="329" class="identifier">UC-09</text>
+    <text x="500" y="347" class="">Schedule, reschedule, or cancel a planned training</text>
+    <text x="500" y="364" class="">session</text>
+  </g>
+  <g aria-label="UC-10 Dispatch scheduled workout push reminder">
+    <ellipse cx="500" cy="418" rx="241" ry="29"/>
+    <text x="500" y="410" class="identifier">UC-10</text>
+    <text x="500" y="428" class="">Dispatch scheduled workout push reminder</text>
+  </g>
+  <g aria-label="UT-01 Registered user">
+    <circle cx="102" cy="194" r="8"/>
+    <path d="M102 202v25m-19-14h38m-19 14l-14 20m14-20 14 20"/>
+    <text x="102" y="266" class="identifier">UT-01</text>
+    <text x="102" y="284" class="">Registered user</text>
+  </g>
+  <g aria-label="UT-08 Push notification service">
+    <circle cx="900" cy="326" r="8"/>
+    <path d="M900 334v25m-19-14h38m-19 14l-14 20m14-20 14 20"/>
+    <text x="900" y="398" class="identifier">UT-08</text>
+    <text x="900" y="416" class="">Push notification</text>
+    <text x="900" y="434" class="">service</text>
+  </g>
+</svg>
