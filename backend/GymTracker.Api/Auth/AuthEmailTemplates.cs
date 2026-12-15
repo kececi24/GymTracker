@@ -94,7 +94,7 @@ public static class AuthEmailTemplates
         AuthEmailKind.VerifyEmail => $"Verify your GymVia email: {actionUrl}",
         AuthEmailKind.ResetPassword => $"Reset your GymVia password: {actionUrl}",
         AuthEmailKind.AccountDeleted =>
-            "Your GymVia account and associated personal workout data have been permanently deleted.",
+            "Your GymVia account and personal workout data have been permanently deleted. Thank you for training with us — if you ever want to return, feel free to create a new account and use GymVia again anytime.",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unsupported auth email kind.")
     };
 
@@ -110,7 +110,8 @@ public static class AuthEmailTemplates
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:560px;background:#ffffff;border-radius:18px;overflow:hidden">
 <tr><td style="background:#080810;padding:28px 32px;color:#f0f0f8;font-size:24px;font-weight:800;letter-spacing:3px">GYMVIA</td></tr>
 <tr><td style="padding:36px 32px 12px;font-size:26px;font-weight:700;line-height:1.25;color:#14141c">Account deleted</td></tr>
-<tr><td style="padding:0 32px 32px;font-size:16px;line-height:1.6;color:#515166">Your GymVia account and associated personal workout data have been permanently deleted.</td></tr>
+<tr><td style="padding:0 32px 24px;font-size:16px;line-height:1.6;color:#515166">Your GymVia account and associated personal workout data have been permanently deleted.</td></tr>
+<tr><td style="padding:0 32px 32px"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td style="background:#f3f3f7;border-radius:10px;padding:16px 18px;color:#515166;font-size:14px;line-height:1.55">Thank you for training with GymVia. If you ever want to return, feel free to create a new account and use the app again anytime.</td></tr></table></td></tr>
 <tr><td style="background:#eef0f5;padding:20px 32px;color:#6b6b80;font-size:12px;line-height:1.5">GymVia · Track your evolution.</td></tr>
 </table></td></tr></table></body></html>
 """;

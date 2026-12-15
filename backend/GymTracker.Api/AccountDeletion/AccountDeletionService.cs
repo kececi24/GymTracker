@@ -295,7 +295,7 @@ public sealed class AccountDeletionService(
             uid,
             cancellationToken);
 
-        // Step 4: Best-effort confirmation receipt email (discard email from memory immediately after).
+        // Step 4: Best-effort account deletion confirmation email (no audit log or receipt ID exposed).
         if (firebaseSucceeded &&
             !string.IsNullOrWhiteSpace(effectiveEmail) &&
             !string.IsNullOrWhiteSpace(authEmailOptionsAccessor.Value.ResendApiKey))
@@ -305,7 +305,7 @@ public sealed class AccountDeletionService(
                 await authEmailSender.SendAsync(
                     AuthEmailKind.AccountDeleted,
                     effectiveEmail,
-                    deletionId.ToString("D"),
+                    string.Empty,
                     cancellationToken);
             }
             catch (Exception error)
