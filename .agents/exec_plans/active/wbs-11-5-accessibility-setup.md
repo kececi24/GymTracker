@@ -70,9 +70,13 @@ Non-goals:
   light `muted` (`#58586E`, 5.47:1) and dark `muted` (`#9292AE`, 6.73:1) are
   kept; this work's AA-passing light `accent`/`electric`/`purple`/`green`/
   `amber`/`peach` are kept because `main`'s values are 3.94–4.51:1 on `page`.
-- `mobile/test/whole_product_integration_test.dart` fails at the friends step
+- `mobile/test/whole_product_integration_test.dart` failed at the friends step
   on unmodified `main` too (first-visit friend-request prompt blocks "Add
-  friend"); recorded as a pre-existing defect, not caused by this work.
+  friend"), and it still tapped the pre-privacy "Sharing" label. The test now
+  answers the prompt, uses the current `workout-share-button` action, continues
+  past the sharing explanation, and scrolls the friends list before asserting
+  below-the-fold rows; the suite is 119/119 green on this branch. This also
+  clears the CI `android` job failure that the earlier revision produced.
 
 ## Validation Plan & Evidence
 
@@ -115,5 +119,8 @@ Evidence: `docs/evidence/WBS-11.5-accessibility-setup.md`.
       (first pull reset by registry), `/health` ok, OpenAPI served,
       `docker compose down -v` clean.
 - [x] Reproduce the clean mobile setup: pub get --enforce-lockfile, format,
-      analyze, 118/119 tests (one pre-existing `main` failure), debug APK built.
+      analyze, 119/119 tests, debug APK built.
+- [x] Align `whole_product_integration_test.dart` with the point-of-use
+      privacy prompts and the current share action so the CI `flutter test`
+      gate passes.
 - [x] Record final evidence outcome and update `current_plan.md`.

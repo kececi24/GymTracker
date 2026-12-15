@@ -61,5 +61,6 @@ ExecPlan: [wbs-11-5-accessibility-setup.md](exec_plans/active/wbs-11-5-accessibi
 
 - Re-applied the WBS-11.5 delta (`71fc0a0..27f4f38`) onto `main` (`4868bbd`) with a 3-way merge; `main`'s newer layouts kept, AA colours/semantics ported (`GymColors.onAccent`, 48 dp targets, `Wrap` headers, period chips, `activeFill`).
 - `mobile/pubspec.yaml` raised to `sdk: ^3.13.0` / `flutter: ^3.47.0` (matches `pubspec.lock` and CI); formatter style follows the declared language version, so `^3.12.0` broke CI's format gate.
-- Verified: Dart 3.13.2 and CI's 3.13.7 both report 0 changed; `flutter analyze` clean; `flutter test` 118 pass, 1 pre-existing `main` failure (`whole_product_integration_test.dart` friend-request prompt); clean-copy `pub get --enforce-lockfile` and `flutter build apk --debug` succeed.
-- Next: review the uncommitted diff; decide whether to also fix the pre-existing friends-prompt test failure; commit/push only after explicit approval.
+- Verified: Dart 3.13.2 and CI's 3.13.7 both report 0 changed; `flutter analyze` clean; `flutter test` 119/119 pass; clean-copy `pub get --enforce-lockfile` and `flutter build apk --debug` succeed.
+- Fixed the CI `flutter test` failure in `whole_product_integration_test.dart`: it answers the first-visit friend-request prompt, uses the current `workout-share-button` action (the old `Sharing` label is gone), continues past the sharing explanation, and scrolls the friends list before below-the-fold assertions.
+- Next: review the diff with the user; commit/push only after explicit approval.

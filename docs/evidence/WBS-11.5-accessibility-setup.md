@@ -161,8 +161,7 @@ analysis or build.
 Succeeded. `flutter pub get --enforce-lockfile` resolved entirely from the
 committed `pubspec.lock`; `dart format --output=none --set-exit-if-changed`
 reported 0 changed files; `flutter analyze` reported no issues; `flutter test`
-reported 118 passing tests and one failure that also fails on the untouched
-`main` tree (see Limitations); and `flutter build apk --debug` produced
+reported all 119 tests passing; and `flutter build apk --debug` produced
 `build/app/outputs/flutter-apk/app-debug.apk` (171 MB). The only manual steps
 were copying the two inert Firebase placeholders documented for CI; no other
 undocumented setup was required.
@@ -186,11 +185,15 @@ report 0 changed files.
   remains under WBS-11.6.
 - TalkBack traversal was reviewed from the semantics tree and labels, not on a
   physical device.
-- `mobile/test/whole_product_integration_test.dart` fails at the friends step
-  because the first-visit "Allow incoming friend requests?" prompt opens over
-  the "Add friend" action; the test never answers it. The same failure occurs
-  on an untouched `main` checkout (`4868bbd`) with a fresh `pub get`, so it is
-  a pre-existing defect of that test, not of this work.
+- `mobile/test/whole_product_integration_test.dart` failed at the friends step
+  on this branch and on an untouched `main` checkout (`4868bbd`): the
+  first-visit "Allow incoming friend requests?" prompt opened over the
+  "Add friend" action and the test never answered it. The test was written
+  against the pre-privacy UI and also tapped a since-removed "Sharing" label.
+  It now answers the point-of-use prompt, opens the current `Share` action
+  (`workout-share-button`) and continues past the sharing explanation, and
+  scrolls the friends list before asserting rows that sit below the fold.
+  `flutter test` then reports 119/119 passing on this branch.
 
 ## Acceptance decision
 

@@ -49,6 +49,24 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(link);
         await tester.pumpAndSettle();
+        // The first visit asks whether incoming friend requests are allowed
+        // (privacy point of use). Enable them so both accounts can exchange
+        // and accept requests later in this scenario.
+        final firstVisitPrompt = find.byKey(const Key('friend-prompt-enable'));
+        if (firstVisitPrompt.evaluate().isNotEmpty) {
+          await tester.tap(firstVisitPrompt);
+          await tester.pumpAndSettle();
+        }
+      }
+
+      Future<void> openSharingDialog() async {
+        await tester.tap(find.byKey(const Key('workout-share-button')));
+        await tester.pumpAndSettle();
+        // The first share shows the point-of-use explanation; continue past it.
+        if (find.text('Continue to sharing').evaluate().isNotEmpty) {
+          await tester.tap(find.text('Continue to sharing'));
+          await tester.pumpAndSettle();
+        }
       }
 
       Future<void> openWorkoutDetail(String dateLabel) async {
@@ -58,6 +76,15 @@ void main() {
         await tester.scrollUntilVisible(entry.hitTestable(), 250);
         await tester.pumpAndSettle();
         await tester.tap(entry);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> reveal(Finder finder) async {
+        await tester.scrollUntilVisible(
+          finder,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
         await tester.pumpAndSettle();
       }
 
@@ -121,19 +148,21 @@ void main() {
       await tester.enterText(find.byType(TextField), 'bob');
       await tester.tap(find.text('Send request'));
       await tester.pumpAndSettle();
+      await reveal(find.text('Bob'));
       expect(find.text('Bob'), findsOneWidget);
 
       await useAccount('bob');
       await openFriends();
+      await reveal(find.text('Accept'));
       await tester.tap(find.text('Accept'));
       await tester.pumpAndSettle();
+      await reveal(find.byTooltip('Remove Alice'));
       expect(find.byTooltip('Remove Alice'), findsOneWidget);
 
       await useAccount('alice');
       await openWorkoutDetail(loggedDate);
-      await tester.tap(find.text('Sharing'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Choose a friend'));
+      await openSharingDialog();
+      await tester.tap(find.byType(DropdownButtonFormField<String>));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Bob').last);
       await tester.pumpAndSettle();
@@ -143,6 +172,7 @@ void main() {
 
       await useAccount('bob');
       await openFriends();
+      await reveal(find.text('Shared with you'));
       final received = find.widgetWithText(ListTile, 'Alice').last;
       await tester.ensureVisible(received);
       await tester.pumpAndSettle();
@@ -162,6 +192,7 @@ void main() {
       );
       expect(find.textContaining('No completed workouts yet.'), findsOneWidget);
       await openFriends();
+      await reveal(find.text('No workout summaries shared with you.'));
       expect(
         find.text('No workout summaries shared with you.'),
         findsOneWidget,
@@ -170,8 +201,7 @@ void main() {
       // 4. Alice revokes Bob's share; Bob loses access immediately.
       await useAccount('alice');
       await openWorkoutDetail(loggedDate);
-      await tester.tap(find.text('Sharing'));
-      await tester.pumpAndSettle();
+      await openSharingDialog();
       await tester.tap(find.byTooltip('Revoke access for Bob'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Revoke access'));
@@ -180,6 +210,7 @@ void main() {
 
       await useAccount('bob');
       await openFriends();
+      await reveal(find.text('No workout summaries shared with you.'));
       expect(
         find.text('No workout summaries shared with you.'),
         findsOneWidget,
@@ -228,6 +259,7 @@ void main() {
 
       // 6. Alice unfriends Bob; both accounts lose the connection.
       await openFriends();
+      await reveal(find.byTooltip('Remove Bob'));
       await tester.tap(find.byTooltip('Remove Bob'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Remove friend'));
