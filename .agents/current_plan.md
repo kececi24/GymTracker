@@ -54,3 +54,12 @@ ExecPlan: [move-privacy-out-of-onboarding.md](exec_plans/active/move-privacy-out
 - Implemented end-to-end across backend (`20261214153038_MovePrivacyToPointOfUse` migration, endpoints, raw SQL), mobile (8-step onboarding, deleted `privacy_access_scene.dart`, point-of-use `FriendsScreen` & `WorkoutSharingDialog`, offline `Sync to share`), tests, and docs.
 - Verified: `dotnet format` exit 0, `dotnet test` 254/254 passed, EF migration upgrade/data-preservation/rollback/re-upgrade passed, `dart format` 0 changed, `flutter analyze` clean, `flutter test` 109/109 passed (including fixed `home_tab_test.dart` date-format expectations and Home date-rollover hardening).
 - Next: review uncommitted diff with user (unrelated `gym_story_step.dart` edits preserved untouched); Git remains read-only until commit approval.
+
+## WBS-11.5 accessibility review and setup validation
+
+ExecPlan: [wbs-11-5-accessibility-setup.md](exec_plans/active/wbs-11-5-accessibility-setup.md)
+
+- Re-applied the WBS-11.5 delta (`71fc0a0..27f4f38`) onto `main` (`4868bbd`) with a 3-way merge; `main`'s newer layouts kept, AA colours/semantics ported (`GymColors.onAccent`, 48 dp targets, `Wrap` headers, period chips, `activeFill`).
+- `mobile/pubspec.yaml` raised to `sdk: ^3.13.0` / `flutter: ^3.47.0` (matches `pubspec.lock` and CI); formatter style follows the declared language version, so `^3.12.0` broke CI's format gate.
+- Verified: Dart 3.13.2 and CI's 3.13.7 both report 0 changed; `flutter analyze` clean; `flutter test` 118 pass, 1 pre-existing `main` failure (`whole_product_integration_test.dart` friend-request prompt); clean-copy `pub get --enforce-lockfile` and `flutter build apk --debug` succeed.
+- Next: review the uncommitted diff; decide whether to also fix the pre-existing friends-prompt test failure; commit/push only after explicit approval.

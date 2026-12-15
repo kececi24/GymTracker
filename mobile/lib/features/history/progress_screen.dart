@@ -1228,29 +1228,28 @@ class _ProgressDetailView extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Tooltip(
-                  message: 'Back',
-                  child: Semantics(
-                    button: true,
-                    label: 'Back',
-                    child: Material(
-                      color: colors.fill,
-                      shape: RoundedRectangleBorder(
-                        side: BorderSide(color: colors.hairline),
-                        borderRadius: BorderRadius.circular(13),
-                      ),
-                      child: InkWell(
-                        key: const Key('progress-detail-back'),
-                        onTap: onBack,
-                        borderRadius: BorderRadius.circular(13),
-                        child: SizedBox(
-                          width: 48,
-                          height: 48,
-                          child: Icon(
-                            Icons.chevron_left,
-                            size: 22,
-                            color: colors.text,
-                          ),
+                Semantics(
+                  button: true,
+                  container: true,
+                  excludeSemantics: true,
+                  label: 'Back to progress',
+                  child: Material(
+                    color: colors.fill,
+                    shape: RoundedRectangleBorder(
+                      side: BorderSide(color: colors.hairline),
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: InkWell(
+                      key: const Key('progress-detail-back'),
+                      onTap: onBack,
+                      borderRadius: BorderRadius.circular(13),
+                      child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Icon(
+                          Icons.chevron_left,
+                          size: 22,
+                          color: colors.text,
                         ),
                       ),
                     ),

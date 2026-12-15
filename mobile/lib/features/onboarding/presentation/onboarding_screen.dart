@@ -1495,7 +1495,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                 child: Text(
                   initials,
                   style: GymTypography.display(
-                    color: Colors.white,
+                    color: colors.onAccent,
                     fontSize: 17 * s,
                     fontWeight: FontWeight.w700,
                   ),

@@ -146,7 +146,7 @@ class HomeSmartBanners extends StatelessWidget {
                               ),
                         style: FilledButton.styleFrom(
                           backgroundColor: colors.accent,
-                          foregroundColor: Colors.white,
+                          foregroundColor: colors.onAccent,
                           minimumSize: const Size(0, 36),
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                         ),
@@ -155,7 +155,7 @@ class HomeSmartBanners extends StatelessWidget {
                           style: GymTypography.display(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: Colors.white,
+                            color: colors.onAccent,
                             letterSpacing: .8,
                           ),
                         ),
@@ -396,7 +396,7 @@ class TodayWorkoutCard extends StatelessWidget {
                         : onStartProgram(current),
                     style: FilledButton.styleFrom(
                       backgroundColor: colors.accent,
-                      foregroundColor: Colors.white,
+                      foregroundColor: colors.onAccent,
                       minimumSize: const Size(0, 44),
                     ),
                     icon: const Icon(Icons.play_arrow_rounded, size: 18),
@@ -405,7 +405,7 @@ class TodayWorkoutCard extends StatelessWidget {
                       style: GymTypography.display(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: Colors.white,
+                        color: colors.onAccent,
                         letterSpacing: 1,
                       ),
                     ),
@@ -479,7 +479,7 @@ class TodayWorkoutCard extends StatelessWidget {
                   onPressed: onOpenWorkouts,
                   style: FilledButton.styleFrom(
                     backgroundColor: colors.accent,
-                    foregroundColor: Colors.white,
+                    foregroundColor: colors.onAccent,
                     minimumSize: const Size(0, 42),
                   ),
                   icon: const Icon(Icons.play_arrow_rounded, size: 18),
@@ -488,7 +488,7 @@ class TodayWorkoutCard extends StatelessWidget {
                     style: GymTypography.display(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: Colors.white,
+                      color: colors.onAccent,
                       letterSpacing: .8,
                     ),
                   ),

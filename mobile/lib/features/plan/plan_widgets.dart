@@ -45,7 +45,7 @@ Widget planIconButton(
   Key? key,
   String? tooltip,
   bool accent = false,
-  double size = 43,
+  double size = 48,
 }) => Tooltip(
   message: tooltip ?? '',
   child: InkWell(
