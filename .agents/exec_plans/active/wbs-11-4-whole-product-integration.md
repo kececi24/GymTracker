@@ -48,5 +48,5 @@ Device: `flutter build apk --debug`, install on the emulator, walk the checklist
 - [x] Fix two layout overflow defects in `mobile/lib/features/plan/plan_page.dart` surfaced by the cross-screen widget test.
 - [x] Run the focused and full backend (234/234) and mobile (50/50) suites.
 - [x] Execute all 10 live Firebase screen-level steps on the Android 16 emulator against Docker Compose (`step1-home.png`..`step10-isolation.png`).
-- [x] Record evidence (including the observed debug-mode `workout_screen.dart` controller-disposal defect for WBS-11.9).
+- [x] Record evidence (including the observed debug-mode `workout_screen.dart` controller-disposal defect for WBS-11.9; resolved and pinned by WBS-11.9 regression cases).
 - [ ] Optional physical-phone confirmation (with Google Sign-In SHA-1) before final release sign-off.

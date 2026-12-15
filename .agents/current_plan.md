@@ -54,3 +54,16 @@ ExecPlan: [move-privacy-out-of-onboarding.md](exec_plans/active/move-privacy-out
 - Implemented end-to-end across backend (`20261214153038_MovePrivacyToPointOfUse` migration, endpoints, raw SQL), mobile (8-step onboarding, deleted `privacy_access_scene.dart`, point-of-use `FriendsScreen` & `WorkoutSharingDialog`, offline `Sync to share`), tests, and docs.
 - Verified: `dotnet format` exit 0, `dotnet test` 254/254 passed, EF migration upgrade/data-preservation/rollback/re-upgrade passed, `dart format` 0 changed, `flutter analyze` clean, `flutter test` 109/109 passed (including fixed `home_tab_test.dart` date-format expectations and Home date-rollover hardening).
 - Next: review uncommitted diff with user (unrelated `gym_story_step.dart` edits preserved untouched); Git remains read-only until commit approval.
+
+
+## WBS-11.9 final defect fixes and regression
+
+ExecPlan: [wbs-11-9-final-defect-fixes.md](exec_plans/active/wbs-11-9-final-defect-fixes.md)
+
+- Base: rebased onto `main` (`aa1e026`) after WBS-11.5 was merged as PR #83; the earlier stack on `feat/WBS-11.5` was dropped.
+- Recorded `'_dependents.isEmpty'` crash no longer reproduces: controllers are owned by `State` since `56fa528`; owner audit of `mobile/lib` shows no caller-dispose pattern left.
+- Added keyboard-visible regression cases (set editor, rename dialog, program editor via barrier dismiss) to `workout_logging_disposal_test.dart`.
+- Verified on the rebased base: `dart format` 0 changed, `flutter analyze` clean, disposal suite 5/5, full mobile suite 129/129.
+- Blockers: no running emulator/phone for a live IME pass and no .NET SDK on this host, so backend regression stays with CI.
+- Pushed as `5217de5` on `feat/WBS-11.9` (force-with-lease; the pre-rebase stack `04018a5` was replaced) and rebased onto `main`, so the PR merges without conflicts.
+- Next: open the WBS-11.9 PR against `main`; then move the ExecPlan to `exec_plans/closed/` after merge.
