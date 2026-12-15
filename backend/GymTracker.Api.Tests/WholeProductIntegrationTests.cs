@@ -182,6 +182,9 @@ public sealed class WholeProductIntegrationTests(PostgresApiFactory factory)
 
     private static async Task ConnectAsync(HttpClient owner, HttpClient recipient, string recipientUid)
     {
+        // Incoming requests became opt-in with the point-of-use privacy change:
+        // the recipient must allow requests before a request can be delivered.
+        await SetPreferencesAsync(recipient, recipientUid, new { allowFriendRequests = true });
         using (var request = await owner.PostAsJsonAsync("/api/friend-requests", new { friendCode = recipientUid }))
         {
             Assert.Equal(HttpStatusCode.OK, request.StatusCode);
