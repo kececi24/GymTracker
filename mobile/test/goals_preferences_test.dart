@@ -1130,6 +1130,8 @@ void main() {
   testWidgets(
     'ProfilePage editing height and tapping SAVE PROFILE closes sheet cleanly without disposal assertion',
     (tester) async {
+      tester.platformDispatcher.localeTestValue = const Locale('tr', 'TR');
+      addTearDown(tester.platformDispatcher.clearLocaleTestValue);
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -1217,6 +1219,31 @@ void main() {
       expect(fakeProfileRepo.lastSavedProfile?['heightCm'], 182.0);
       expect(find.textContaining('182'), findsWidgets);
       expect(tester.takeException(), isNull);
+
+      tester.platformDispatcher.localeTestValue = const Locale('en', 'US');
+      await tester.pumpAndSettle();
+      expect(find.text('6 ft 0 in'), findsOneWidget);
+      expect(find.text('165 lb'), findsOneWidget);
+
+      await tester.ensureVisible(editBtn);
+      await tester.tap(editBtn);
+      await tester.pumpAndSettle();
+      expect(find.text('Feet'), findsOneWidget);
+      expect(find.text('Inches'), findsOneWidget);
+      await tester.enterText(heightField, '6');
+      await tester.enterText(
+        find.byKey(const ValueKey('edit-profile-height-inches')),
+        '0',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('edit-profile-weight')),
+        '180',
+      );
+      await tester.ensureVisible(saveBtn);
+      await tester.tap(saveBtn);
+      await tester.pumpAndSettle();
+      expect(fakeProfileRepo.lastSavedProfile?['heightCm'], 182.9);
+      expect(fakeProfileRepo.lastSavedProfile?['weightKg'], 81.6);
     },
   );
 }

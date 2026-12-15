@@ -180,6 +180,29 @@ bool usesImperialUnitsForCountry(String? countryCode) {
   return imperialCountryCodes.contains(countryCode.trim().toUpperCase());
 }
 
+String _wholeOrDecimal(num value) {
+  final number = value.toDouble();
+  return number == number.roundToDouble()
+      ? number.toStringAsFixed(0)
+      : number.toString();
+}
+
+String displayHeight(num? heightCm, {required bool imperial}) {
+  if (heightCm == null) return imperial ? '— ft · in' : '— cm';
+  if (imperial) {
+    final totalInches = (heightCm / 2.54).round();
+    return '${totalInches ~/ 12} ft ${totalInches % 12} in';
+  }
+  return '${_wholeOrDecimal(heightCm)} cm';
+}
+
+String displayWeight(num? weightKg, {required bool imperial}) {
+  if (weightKg == null) return imperial ? '— lb' : '— kg';
+  return imperial
+      ? '${(weightKg * 2.20462).round()} lb'
+      : '${_wholeOrDecimal(weightKg)} kg';
+}
+
 double cmFromFeetAndInches(int feet, int inches) {
   final totalInches = (feet * 12) + inches;
   return ((totalInches * 2.54) * 10).round() / 10;

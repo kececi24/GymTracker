@@ -7,9 +7,11 @@ import '../../../core/theme/gym_typography.dart';
 import '../../../core/widgets/gym_hero_backdrop.dart';
 import '../../../core/widgets/muscle_map.dart';
 import '../../history/progress_repository.dart';
+import 'home_widget_detail_screens.dart';
 import 'widgets/body_map_visual.dart';
 import 'widgets/dashboard_components.dart';
 import 'widgets/home_bento_cards.dart';
+import 'widgets/home_widget_zoom_route.dart';
 
 class HomeTab extends StatelessWidget {
   const HomeTab({
@@ -31,8 +33,13 @@ class HomeTab extends StatelessWidget {
     this.onOpenWorkouts,
     this.onOpenPlan,
     this.onOpenProgress,
+    this.onOpenMuscleFocus,
+    this.onOpenVolume,
+    this.onOpenTrainingOutput,
+    this.onOpenWeekActivity,
+    this.onOpenConsistency,
+    this.accountCreatedAtUtc,
     this.bodyGender = BodyGender.male,
-    this.onBodyGenderChanged,
     this.now,
     super.key,
   });
@@ -56,9 +63,28 @@ class HomeTab extends StatelessWidget {
   final VoidCallback? onOpenWorkouts;
   final VoidCallback? onOpenPlan;
   final VoidCallback? onOpenProgress;
+  final ValueChanged<Rect?>? onOpenMuscleFocus;
+  final ValueChanged<Rect?>? onOpenVolume;
+  final ValueChanged<Rect?>? onOpenTrainingOutput;
+  final ValueChanged<Rect?>? onOpenWeekActivity;
+  final ValueChanged<Rect?>? onOpenConsistency;
+  final DateTime? accountCreatedAtUtc;
   final BodyGender bodyGender;
-  final ValueChanged<BodyGender>? onBodyGenderChanged;
   final DateTime? now;
+
+  void _pushZoomDetail(
+    BuildContext context,
+    Rect? sourceRect,
+    WidgetBuilder builder,
+  ) {
+    Navigator.of(context).push(
+      HomeWidgetZoomRoute<void>(
+        sourceRect: sourceRect,
+        sourceColor: context.gym.card,
+        builder: builder,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -77,7 +103,6 @@ class HomeTab extends StatelessWidget {
             streak: streak,
             now: effectiveNow,
             bodyGender: bodyGender,
-            onBodyGenderChanged: onBodyGenderChanged,
             onOpenMuscleMap: onOpenMuscleMap,
           ),
         ),
@@ -106,7 +131,20 @@ class HomeTab extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               _MuscleFocusCard(
-                onTap: onOpenMuscleMap,
+                onTap: (rect) {
+                  if (onOpenMuscleFocus != null) {
+                    onOpenMuscleFocus!(rect);
+                    return;
+                  }
+                  _pushZoomDetail(
+                    context,
+                    rect,
+                    (_) => MuscleFocusDetailScreen(
+                      data: bodyMap,
+                      unavailable: bodyMapUnavailable,
+                    ),
+                  );
+                },
                 data: bodyMap,
                 unavailable: bodyMapUnavailable,
               ),
@@ -114,19 +152,80 @@ class HomeTab extends StatelessWidget {
               WeeklyBentoRow(
                 summary: summary?.weeklySummary,
                 unavailable: summaryUnavailable,
-                onOpenProgress: onOpenProgress ?? () {},
+                onOpenVolume: (rect) {
+                  if (onOpenVolume != null) {
+                    onOpenVolume!(rect);
+                    return;
+                  }
+                  _pushZoomDetail(
+                    context,
+                    rect,
+                    (_) => VolumeDetailScreen(
+                      summary: summary?.weeklySummary,
+                      unavailable: summaryUnavailable,
+                      now: effectiveNow,
+                      onOpenWorkouts: onOpenProgress,
+                    ),
+                  );
+                },
+                onOpenTrainingOutput: (rect) {
+                  if (onOpenTrainingOutput != null) {
+                    onOpenTrainingOutput!(rect);
+                    return;
+                  }
+                  _pushZoomDetail(
+                    context,
+                    rect,
+                    (_) => TrainingOutputDetailScreen(
+                      summary: summary?.weeklySummary,
+                      unavailable: summaryUnavailable,
+                    ),
+                  );
+                },
               ),
               const SizedBox(height: 12),
               ThisWeekActivityCard(
                 summary: summary?.weeklySummary,
                 unavailable: summaryUnavailable,
                 now: effectiveNow,
+                onOpenWeekActivity: (rect) {
+                  if (onOpenWeekActivity != null) {
+                    onOpenWeekActivity!(rect);
+                    return;
+                  }
+                  _pushZoomDetail(
+                    context,
+                    rect,
+                    (_) => ThisWeekSetsDetailScreen(
+                      summary: summary?.weeklySummary,
+                      unavailable: summaryUnavailable,
+                      now: effectiveNow,
+                    ),
+                  );
+                },
               ),
               const SizedBox(height: 12),
               ConsistencyCard(
                 consistency: summary?.consistency,
                 unavailable: summaryUnavailable,
-                onOpenProgress: onOpenProgress ?? () {},
+                accountCreatedAtUtc: accountCreatedAtUtc,
+                now: effectiveNow,
+                onOpenConsistency: (rect) {
+                  if (onOpenConsistency != null) {
+                    onOpenConsistency!(rect);
+                    return;
+                  }
+                  _pushZoomDetail(
+                    context,
+                    rect,
+                    (_) => Last30DaysDetailScreen(
+                      consistency: summary?.consistency,
+                      unavailable: summaryUnavailable,
+                      accountCreatedAtUtc: accountCreatedAtUtc,
+                      now: effectiveNow,
+                    ),
+                  );
+                },
               ),
             ],
           ),
@@ -136,7 +235,7 @@ class HomeTab extends StatelessWidget {
   }
 }
 
-class _HomeHero extends StatefulWidget {
+class _HomeHero extends StatelessWidget {
   const _HomeHero({
     required this.displayName,
     required this.motivation,
@@ -144,7 +243,6 @@ class _HomeHero extends StatefulWidget {
     required this.bodyMapUnavailable,
     required this.streak,
     required this.bodyGender,
-    required this.onBodyGenderChanged,
     required this.onOpenMuscleMap,
     this.now,
   });
@@ -155,34 +253,11 @@ class _HomeHero extends StatefulWidget {
   final bool bodyMapUnavailable;
   final int? streak;
   final BodyGender bodyGender;
-  final ValueChanged<BodyGender>? onBodyGenderChanged;
   final DateTime? now;
   final VoidCallback onOpenMuscleMap;
 
-  @override
-  State<_HomeHero> createState() => _HomeHeroState();
-}
-
-class _HomeHeroState extends State<_HomeHero> {
-  late BodyGender _gender = widget.bodyGender;
-
-  @override
-  void didUpdateWidget(covariant _HomeHero oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.bodyGender != oldWidget.bodyGender) {
-      _gender = widget.bodyGender;
-    }
-  }
-
-  void _selectGender(BodyGender gender) {
-    if (_gender != gender) {
-      setState(() => _gender = gender);
-    }
-    widget.onBodyGenderChanged?.call(gender);
-  }
-
   String get _dateLabel {
-    final today = (widget.now ?? DateTime.now()).toLocal();
+    final today = (now ?? DateTime.now()).toLocal();
     const weekdays = [
       'Monday',
       'Tuesday',
@@ -226,7 +301,7 @@ class _HomeHeroState extends State<_HomeHero> {
             MuscleMap(
               key: const Key('home-muscle-map-front'),
               side: BodySide.front,
-              gender: _gender,
+              gender: bodyGender,
               tightBounds: true,
               setsBySlug: setsBySlug,
               colorsBySlug: colorsBySlug,
@@ -236,7 +311,7 @@ class _HomeHeroState extends State<_HomeHero> {
             MuscleMap(
               key: const Key('home-muscle-map-back'),
               side: BodySide.back,
-              gender: _gender,
+              gender: bodyGender,
               tightBounds: true,
               setsBySlug: setsBySlug,
               colorsBySlug: colorsBySlug,
@@ -254,7 +329,7 @@ class _HomeHeroState extends State<_HomeHero> {
     final neutralColor = BodyMapVisual.neutralFor(Theme.of(context).brightness);
     final screenSize = MediaQuery.sizeOf(context);
     final compact = screenSize.width <= 340;
-    final trimmedName = widget.displayName.trim();
+    final trimmedName = displayName.trim();
     final firstName = trimmedName.isEmpty
         ? 'Athlete'
         : trimmedName.split(RegExp(r'\s+')).first;
@@ -263,7 +338,7 @@ class _HomeHeroState extends State<_HomeHero> {
         .clamp(130.0, 210.0)
         .toDouble();
     final mapHeight = mapWidth * 2;
-    final bodyMap = widget.bodyMap;
+    final bodyMap = this.bodyMap;
     final setsBySlug = bodyMap == null
         ? const <String, num>{}
         : BodyMapVisual.sets(bodyMap);
@@ -390,7 +465,7 @@ class _HomeHeroState extends State<_HomeHero> {
                           ),
                           // const SizedBox(height: 12),
                           // Text(
-                          //   widget.motivation,
+                          //   motivation,
                           //   style: GymTypography.body(
                           //     fontSize: compact ? 10 : 11,
                           //     color: colors.muted,
@@ -413,11 +488,11 @@ class _HomeHeroState extends State<_HomeHero> {
                         label: 'Open expanded weekly muscle map',
                         child: InkWell(
                           key: const Key('muscle-map-preview'),
-                          onTap: widget.onOpenMuscleMap,
+                          onTap: onOpenMuscleMap,
                           borderRadius: BorderRadius.circular(12),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 4),
-                            child: bodyMap != null || widget.bodyMapUnavailable
+                            child: bodyMap != null || bodyMapUnavailable
                                 ? dualMaps
                                 : Stack(
                                     alignment: Alignment.center,
@@ -442,7 +517,7 @@ class _HomeHeroState extends State<_HomeHero> {
                             excludeSemantics: true,
                             label: 'Open muscle map',
                             child: InkWell(
-                              onTap: widget.onOpenMuscleMap,
+                              onTap: onOpenMuscleMap,
                               borderRadius: BorderRadius.circular(8),
                               child: ConstrainedBox(
                                 constraints: const BoxConstraints(
@@ -470,13 +545,9 @@ class _HomeHeroState extends State<_HomeHero> {
                               ),
                             ),
                           ),
-                          _BodyGenderToggle(
-                            selected: _gender,
-                            onChanged: _selectGender,
-                          ),
                         ],
                       ),
-                      if (bodyMap == null && widget.bodyMapUnavailable) ...[
+                      if (bodyMap == null && bodyMapUnavailable) ...[
                         const SizedBox(height: 4),
                         Text(
                           'Muscle map unavailable',
@@ -504,205 +575,155 @@ class _HomeHeroState extends State<_HomeHero> {
   }
 }
 
-class _BodyGenderToggle extends StatelessWidget {
-  const _BodyGenderToggle({required this.selected, required this.onChanged});
-
-  final BodyGender selected;
-  final ValueChanged<BodyGender> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.gym;
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: colors.fill,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: colors.hairline),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _option(context, 'Male', BodyGender.male),
-          const SizedBox(width: 4),
-          _option(context, 'Female', BodyGender.female),
-        ],
-      ),
-    );
-  }
-
-  Widget _option(BuildContext context, String label, BodyGender value) {
-    final colors = context.gym;
-    final isSelected = selected == value;
-    return Semantics(
-      button: true,
-      selected: isSelected,
-      label: '$label muscle map',
-      child: InkWell(
-        key: Key('home-muscle-map-gender-${value.name}'),
-        onTap: () => onChanged(value),
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? colors.accent.withValues(alpha: .22)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: isSelected ? colors.accent : Colors.transparent,
-            ),
-          ),
-          child: Text(
-            label,
-            style: GymTypography.body(
-              fontSize: 11,
-              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-              color: isSelected ? colors.text : colors.muted,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _MuscleFocusCard extends StatelessWidget {
   const _MuscleFocusCard({
     required this.onTap,
     required this.data,
     required this.unavailable,
   });
-  final VoidCallback onTap;
+  final ValueChanged<Rect?> onTap;
   final BodyMapData? data;
   final bool unavailable;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
-    return DashboardCard(
-      key: const Key('muscle-focus-card'),
-      onTap: onTap,
-      semanticLabel: 'Open expanded weekly muscle map',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const DashboardSectionLabel(label: 'Muscle Focus This Week'),
-          const SizedBox(height: 10),
-          if (data == null)
-            Text(
-              unavailable
-                  ? 'Could not load muscle focus.'
-                  : 'Loading muscle focus…',
-              style: TextStyle(color: colors.muted),
-            )
-          else ...[
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final largeText =
-                    MediaQuery.textScalerOf(context).scale(1) >= 1.5;
-                final columns = largeText
-                    ? (constraints.maxWidth < 290 ? 1 : 2)
-                    : (constraints.maxWidth < 290 ? 2 : 3);
-                final itemWidth =
-                    (constraints.maxWidth - 8 * (columns - 1)) / columns;
-                return Wrap(
-                  spacing: 8,
-                  runSpacing: 10,
-                  children: data!.groups.map((item) {
-                    final color = BodyMapVisual.colorFor(item.status);
-                    final isRest = item.status == 'rest';
-                    final labelColor = isRest ? colors.muted : color;
-                    final max = data!.groups.fold<int>(
-                      0,
-                      (n, group) => group.sets > n ? group.sets : n,
-                    );
-                    return SizedBox(
-                      width: itemWidth,
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 7,
-                            height: 7,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: color,
-                              border: isRest
-                                  ? Border.all(
-                                      color: colors.muted.withValues(alpha: .5),
-                                    )
-                                  : null,
-                            ),
+    final brightness = Theme.of(context).brightness;
+    return Builder(
+      builder: (cardContext) => DashboardCard(
+        key: const Key('muscle-focus-card'),
+        onTap: () => onTap(captureWidgetRect(cardContext)),
+        padding: const EdgeInsets.all(18),
+        semanticLabel: 'Open weekly muscle focus details',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            DashboardSectionLabel(
+              label: 'Muscle Focus This Week',
+              trailing: Icon(
+                Icons.chevron_right_rounded,
+                size: 16,
+                color: colors.muted,
+              ),
+            ),
+            const SizedBox(height: 14),
+            if (data == null)
+              Text(
+                unavailable
+                    ? 'Could not load muscle focus.'
+                    : 'Loading muscle focus…',
+                style: TextStyle(color: colors.muted),
+              )
+            else ...[
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final largeText =
+                      MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+                  final columns = largeText
+                      ? (constraints.maxWidth < 290 ? 1 : 2)
+                      : (constraints.maxWidth < 290 ? 2 : 3);
+                  const spacing = 10.0;
+                  final itemWidth =
+                      (constraints.maxWidth - spacing * (columns - 1)) /
+                      columns;
+                  final maxSets = data!.groups.fold<int>(
+                    0,
+                    (n, group) => group.sets > n ? group.sets : n,
+                  );
+                  return Wrap(
+                    spacing: spacing,
+                    runSpacing: 14,
+                    children: data!.groups.map((item) {
+                      final color = BodyMapVisual.muscleColor(
+                        item.label,
+                        brightness,
+                      );
+                      final setsColor = item.sets > 0
+                          ? color
+                          : color.withValues(alpha: 0.78);
+                      return Container(
+                        key: Key(
+                          'muscle-focus-item-${item.label.toLowerCase()}',
+                        ),
+                        width: itemWidth,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 11,
+                        ),
+                        decoration: BoxDecoration(
+                          color: color.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: color.withValues(alpha: 0.24),
                           ),
-                          const SizedBox(width: 5),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
                               children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Expanded(
-                                      flex: largeText ? 1 : 3,
-                                      child: Text(
-                                        item.label.toUpperCase(),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: GymTypography.display(
-                                          fontSize: 8,
-                                          color: colors.text,
-                                        ),
-                                      ),
-                                    ),
-                                    Flexible(
-                                      flex: largeText ? 1 : 2,
-                                      child: Padding(
-                                        padding: const EdgeInsets.only(left: 4),
-                                        child: Text(
-                                          '${item.sets} sets',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          textAlign: TextAlign.end,
-                                          style: GymTypography.display(
-                                            fontSize: 8,
-                                            color: labelColor,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 3),
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(3),
-                                  child: LinearProgressIndicator(
-                                    value: max == 0 ? 0 : item.sets / max,
-                                    minHeight: 3,
+                                Container(
+                                  width: 9,
+                                  height: 9,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
                                     color: color,
-                                    backgroundColor: colors.track,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    item.label.toUpperCase(),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GymTypography.display(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: colors.text,
+                                      letterSpacing: 0.5,
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }).toList(),
-                );
-              },
-            ),
-            const SizedBox(height: 10),
-            Text(
-              muscleFocusNudge(data!),
-              key: const Key('muscle-focus-nudge'),
-              style: GymTypography.body(fontSize: 11, color: colors.muted),
-            ),
+                            const SizedBox(height: 7),
+                            Text(
+                              '${item.sets} sets',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GymTypography.display(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: setsColor,
+                                height: 1.05,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(99),
+                              child: LinearProgressIndicator(
+                                value: maxSets == 0 ? 0 : item.sets / maxSets,
+                                minHeight: 6,
+                                color: color,
+                                backgroundColor: color.withValues(alpha: 0.18),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  );
+                },
+              ),
+              const SizedBox(height: 14),
+              Text(
+                muscleFocusNudge(data!),
+                key: const Key('muscle-focus-nudge'),
+                style: GymTypography.body(fontSize: 12, color: colors.muted),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

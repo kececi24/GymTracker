@@ -114,12 +114,14 @@ class ProgressData {
     required this.metrics,
     required this.history,
     this.currentWeightKg,
+    this.previousMuscles = const [],
   });
   final List<ProgressWeek> weeks;
   final List<MuscleCount> muscles;
   final List<ExerciseMetric> metrics;
   final List<WorkoutHistory> history;
   final double? currentWeightKg;
+  final List<MuscleCount> previousMuscles;
 
   factory ProgressData.fromJson(Map<String, dynamic> json) => ProgressData(
     weeks: (json['weeks'] as List)
@@ -135,6 +137,9 @@ class ProgressData {
         .map((x) => WorkoutHistory.fromJson(x))
         .toList(),
     currentWeightKg: (json['currentWeightKg'] as num?)?.toDouble(),
+    previousMuscles: (json['previousMuscles'] as List? ?? const [])
+        .map((x) => MuscleCount.fromJson(x))
+        .toList(),
   );
 }
 
@@ -175,13 +180,21 @@ class MuscleCount {
 }
 
 class BodyMapData {
-  const BodyMapData({required this.hasWorkoutHistory, required this.groups});
+  const BodyMapData({
+    required this.hasWorkoutHistory,
+    required this.groups,
+    this.previousWeekGroups = const [],
+  });
   final bool hasWorkoutHistory;
   final List<BodyMapGroup> groups;
+  final List<BodyMapGroup> previousWeekGroups;
 
   factory BodyMapData.fromJson(Map<String, dynamic> json) => BodyMapData(
     hasWorkoutHistory: json['hasWorkoutHistory'] as bool,
     groups: (json['groups'] as List)
+        .map((item) => BodyMapGroup.fromJson(item as Map<String, dynamic>))
+        .toList(),
+    previousWeekGroups: (json['previousWeekGroups'] as List? ?? const [])
         .map((item) => BodyMapGroup.fromJson(item as Map<String, dynamic>))
         .toList(),
   );
@@ -425,6 +438,31 @@ class HomeDailyActivity {
       );
 }
 
+class HomeWeeklyTrendPoint {
+  const HomeWeeklyTrendPoint({
+    required this.startDate,
+    required this.volumeKg,
+    required this.bodyweightReps,
+    required this.sessions,
+    required this.sets,
+  });
+
+  final DateTime startDate;
+  final double volumeKg;
+  final int bodyweightReps;
+  final int sessions;
+  final int sets;
+
+  factory HomeWeeklyTrendPoint.fromJson(Map<String, dynamic> json) =>
+      HomeWeeklyTrendPoint(
+        startDate: DateTime.parse(json['startDate'] as String),
+        volumeKg: (json['volumeKg'] as num).toDouble(),
+        bodyweightReps: (json['bodyweightReps'] as num).toInt(),
+        sessions: (json['sessions'] as num).toInt(),
+        sets: (json['sets'] as num).toInt(),
+      );
+}
+
 class HomeWeeklySummary {
   const HomeWeeklySummary({
     required this.sessions,
@@ -440,6 +478,7 @@ class HomeWeeklySummary {
     required this.dailyActivity,
     required this.weeklyVolumeTrend,
     this.weeklyBodyweightTrend = const [],
+    this.weeklyTrend = const [],
   });
 
   final int sessions;
@@ -455,30 +494,34 @@ class HomeWeeklySummary {
   final List<HomeDailyActivity> dailyActivity;
   final List<double> weeklyVolumeTrend;
   final List<int> weeklyBodyweightTrend;
+  final List<HomeWeeklyTrendPoint> weeklyTrend;
 
-  factory HomeWeeklySummary.fromJson(Map<String, dynamic> json) =>
-      HomeWeeklySummary(
-        sessions: json['sessions'] as int,
-        previousSessions: json['previousSessions'] as int,
-        totalSets: json['totalSets'] as int,
-        previousTotalSets: json['previousTotalSets'] as int,
-        totalReps: json['totalReps'] as int,
-        previousTotalReps: json['previousTotalReps'] as int,
-        volumeKg: (json['volumeKg'] as num).toDouble(),
-        previousVolumeKg: (json['previousVolumeKg'] as num).toDouble(),
-        bodyweightReps: json['bodyweightReps'] as int,
-        previousBodyweightReps: json['previousBodyweightReps'] as int,
-        dailyActivity: (json['dailyActivity'] as List)
-            .map((x) => HomeDailyActivity.fromJson(x as Map<String, dynamic>))
-            .toList(),
-        weeklyVolumeTrend: (json['weeklyVolumeTrend'] as List)
-            .map((x) => (x as num).toDouble())
-            .toList(),
-        weeklyBodyweightTrend:
-            (json['weeklyBodyweightTrend'] as List? ?? const [])
-                .map((x) => (x as num).toInt())
-                .toList(),
-      );
+  factory HomeWeeklySummary.fromJson(
+    Map<String, dynamic> json,
+  ) => HomeWeeklySummary(
+    sessions: json['sessions'] as int,
+    previousSessions: json['previousSessions'] as int,
+    totalSets: json['totalSets'] as int,
+    previousTotalSets: json['previousTotalSets'] as int,
+    totalReps: json['totalReps'] as int,
+    previousTotalReps: json['previousTotalReps'] as int,
+    volumeKg: (json['volumeKg'] as num).toDouble(),
+    previousVolumeKg: (json['previousVolumeKg'] as num).toDouble(),
+    bodyweightReps: json['bodyweightReps'] as int,
+    previousBodyweightReps: json['previousBodyweightReps'] as int,
+    dailyActivity: (json['dailyActivity'] as List)
+        .map((x) => HomeDailyActivity.fromJson(x as Map<String, dynamic>))
+        .toList(),
+    weeklyVolumeTrend: (json['weeklyVolumeTrend'] as List)
+        .map((x) => (x as num).toDouble())
+        .toList(),
+    weeklyBodyweightTrend: (json['weeklyBodyweightTrend'] as List? ?? const [])
+        .map((x) => (x as num).toInt())
+        .toList(),
+    weeklyTrend: (json['weeklyTrend'] as List? ?? const [])
+        .map((x) => HomeWeeklyTrendPoint.fromJson(x as Map<String, dynamic>))
+        .toList(),
+  );
 }
 
 class HomeConsistency {
@@ -489,6 +532,7 @@ class HomeConsistency {
     required this.sessionsThisWeek,
     required this.sessionsLastWeek,
     required this.last30Days,
+    this.daysSinceStart,
   });
 
   final int currentStreakDays;
@@ -497,6 +541,7 @@ class HomeConsistency {
   final int sessionsThisWeek;
   final int sessionsLastWeek;
   final List<bool> last30Days;
+  final int? daysSinceStart;
 
   factory HomeConsistency.fromJson(Map<String, dynamic> json) =>
       HomeConsistency(
@@ -506,6 +551,7 @@ class HomeConsistency {
         sessionsThisWeek: json['sessionsThisWeek'] as int,
         sessionsLastWeek: json['sessionsLastWeek'] as int,
         last30Days: (json['last30Days'] as List).cast<bool>(),
+        daysSinceStart: json['daysSinceStart'] as int?,
       );
 }
 

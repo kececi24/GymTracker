@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,8 +13,6 @@ import 'package:gymtracker/features/dashboard/presentation/muscle_map_screen.dar
 import 'package:gymtracker/features/dashboard/presentation/widgets/body_map_visual.dart';
 import 'package:gymtracker/features/dashboard/presentation/widgets/dashboard_components.dart';
 import 'package:gymtracker/features/dashboard/presentation/widgets/home_bento_cards.dart';
-import 'package:gymtracker/features/goals_preferences/goals_preferences_models.dart';
-import 'package:gymtracker/features/goals_preferences/goals_preferences_repository.dart';
 import 'package:gymtracker/features/history/progress_repository.dart';
 import 'package:gymtracker/features/home/home_page.dart';
 import 'package:gymtracker/features/profile/profile_repository.dart';
@@ -227,18 +224,6 @@ class _SwitchableAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() async => emitUser(null);
-}
-
-class _RecordingGoalsPreferencesRepository extends GoalsPreferencesRepository {
-  _RecordingGoalsPreferencesRepository() : super(Dio());
-
-  final List<Map<String, Object?>> updates = [];
-
-  @override
-  Future<UserPreferences> updatePreferences(Map<String, Object?> patch) async {
-    updates.add(Map<String, Object?>.from(patch));
-    return UserPreferences(sex: patch['sex'] as String?);
-  }
 }
 
 void main() {
@@ -469,16 +454,26 @@ void main() {
       200,
       scrollable: find.byType(Scrollable),
     );
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
     await tester.tap(card);
-    await tester.pump();
-    expect(opens, 2);
+    await tester.pumpAndSettle();
+    expect(opens, 1);
+    expect(find.byKey(const Key('muscle-focus-detail-screen')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('muscle-focus-detail-back')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('muscle-focus-detail-screen')), findsNothing);
   });
 
-  testWidgets('home gender toggle switches both views without opening map', (
+  testWidgets('home shows the supplied body map view without gender controls', (
     tester,
   ) async {
     var opens = 0;
-    await _pumpHome(tester, onOpenMuscleMap: () => opens++);
+    await _pumpHome(
+      tester,
+      onOpenMuscleMap: () => opens++,
+      bodyGender: BodyGender.female,
+    );
 
     MuscleMap frontMap() => tester.widget<MuscleMap>(
       find.byKey(const Key('home-muscle-map-front')),
@@ -486,15 +481,14 @@ void main() {
     MuscleMap backMap() =>
         tester.widget<MuscleMap>(find.byKey(const Key('home-muscle-map-back')));
 
-    expect(frontMap().gender, BodyGender.male);
-    expect(backMap().gender, BodyGender.male);
-
-    await tester.tap(find.byKey(const Key('home-muscle-map-gender-female')));
-    await tester.pumpAndSettle();
-
     expect(frontMap().gender, BodyGender.female);
     expect(backMap().gender, BodyGender.female);
     expect(opens, 0);
+    expect(find.byKey(const Key('home-muscle-map-gender-male')), findsNothing);
+    expect(
+      find.byKey(const Key('home-muscle-map-gender-female')),
+      findsNothing,
+    );
 
     final femaleFrontRect = tester.getRect(
       find.byKey(const Key('home-muscle-map-front')),
@@ -505,12 +499,6 @@ void main() {
     expect(femaleFrontRect.top, closeTo(femaleBackRect.top, 0.5));
     expect(femaleFrontRect.height, closeTo(femaleBackRect.height, 0.5));
     expect(femaleFrontRect.height, closeTo(405.12, 1.0));
-
-    await tester.tap(find.byKey(const Key('home-muscle-map-gender-male')));
-    await tester.pumpAndSettle();
-    expect(frontMap().gender, BodyGender.male);
-    expect(backMap().gender, BodyGender.male);
-    expect(opens, 0);
   });
 
   for (final brightness in Brightness.values) {
@@ -525,11 +513,6 @@ void main() {
           summary: _sampleHomeSummary,
           pendingSyncCount: 1,
         );
-        expect(tester.takeException(), isNull);
-        await tester.tap(
-          find.byKey(const Key('home-muscle-map-gender-female')),
-        );
-        await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         await tester.drag(
           find.byKey(const Key('home-screen')),
@@ -558,24 +541,92 @@ void main() {
   }
 
   testWidgets(
-    'expanded muscle map defaults to front male and toggles back/female',
+    'expanded muscle map keeps its supplied view while switching sides',
     (tester) async {
-      await _pumpExpandedMap(tester, data: _sampleActiveMap);
+      await _pumpExpandedMap(
+        tester,
+        data: _sampleActiveMap,
+        bodyGender: BodyGender.female,
+      );
 
       MuscleMap currentMap() =>
           tester.widget<MuscleMap>(find.byType(MuscleMap));
       expect(currentMap().side, BodySide.front);
-      expect(currentMap().gender, BodyGender.male);
+      expect(currentMap().gender, BodyGender.female);
 
       await tester.tap(find.byKey(const Key('muscle-map-control-back')));
       await tester.pumpAndSettle();
       expect(currentMap().side, BodySide.back);
 
-      await tester.tap(find.byKey(const Key('muscle-map-control-female')));
-      await tester.pumpAndSettle();
       expect(currentMap().gender, BodyGender.female);
+      expect(find.byKey(const Key('muscle-map-control-male')), findsNothing);
+      expect(find.byKey(const Key('muscle-map-control-female')), findsNothing);
     },
   );
+
+  testWidgets('expanded map places profile measurements around the figure', (
+    tester,
+  ) async {
+    tester.platformDispatcher.localeTestValue = const Locale('tr', 'TR');
+    addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+    await _pumpExpandedMap(
+      tester,
+      data: _sampleActiveMap,
+      profileName: 'Efe Aytemur',
+      heightCm: 180,
+      weightKg: 78.5,
+    );
+
+    expect(find.text('Efe'), findsOneWidget);
+    expect(find.text('Efe Aytemur'), findsNothing);
+    expect(find.text('180 cm'), findsOneWidget);
+    expect(find.text('78.5 kg'), findsOneWidget);
+    final map = tester.getRect(find.byType(MuscleMap));
+    final ruler = tester.getRect(
+      find.byKey(const Key('muscle-map-height-ruler')),
+    );
+    final weight = tester.getRect(find.byKey(const Key('muscle-map-weight')));
+    final screenWidth = tester.view.physicalSize.width;
+    expect(map.center.dx, closeTo(screenWidth / 2, 1));
+    expect(ruler.left, greaterThanOrEqualTo(map.right));
+    expect(ruler.right, closeTo(screenWidth - 16, 1));
+    expect(ruler.center.dy, closeTo(map.center.dy, 1));
+    expect(ruler.bottom, closeTo(map.bottom, 1));
+    expect(weight.top, greaterThan(map.bottom));
+    expect(weight.center.dx, closeTo(map.center.dx, 1));
+    final weightDecoration =
+        tester
+                .widget<Container>(find.byKey(const Key('muscle-map-weight')))
+                .decoration!
+            as BoxDecoration;
+    final heightDecoration =
+        tester
+                .widget<Container>(find.byKey(const Key('muscle-map-height')))
+                .decoration!
+            as BoxDecoration;
+    expect(weightDecoration.borderRadius, heightDecoration.borderRadius);
+    expect(weightDecoration.border, heightDecoration.border);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('expanded map uses feet and pounds for a US region', (
+    tester,
+  ) async {
+    tester.platformDispatcher.localeTestValue = const Locale('en', 'US');
+    addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+    await _pumpExpandedMap(
+      tester,
+      data: _sampleActiveMap,
+      profileName: 'Alex',
+      heightCm: 180,
+      weightKg: 78,
+    );
+
+    expect(find.text('5 ft 11 in'), findsOneWidget);
+    expect(find.text('172 lb'), findsOneWidget);
+    expect(find.text('180 cm'), findsNothing);
+    expect(find.text('78 kg'), findsNothing);
+  });
 
   testWidgets(
     'expanded muscle map shows neutral map with retry when unavailable and recovers on retry',
@@ -608,6 +659,8 @@ void main() {
   testWidgets(
     'HomePage navigates to expanded map, refreshes updates, responds to invites, and clears on account switch',
     (tester) async {
+      tester.platformDispatcher.localeTestValue = const Locale('tr', 'TR');
+      addTearDown(tester.platformDispatcher.clearLocaleTestValue);
       final authRepo = _SwitchableAuthRepository(
         const AuthUser(
           uid: 'user-a',
@@ -619,9 +672,13 @@ void main() {
 
       final progressRepo = FakeProgressRepository(summary: _sampleHomeSummary);
       final profileRepo = FakeProfileRepository(
-        profile: {'displayName': 'Efe Aytemur', 'sex': 'male'},
+        profile: {
+          'displayName': 'Efe Aytemur',
+          'sex': 'male',
+          'heightCm': 180,
+          'weightKg': 78,
+        },
       );
-      final prefsRepo = _RecordingGoalsPreferencesRepository();
       final homeKey = GlobalKey<HomePageState>();
       String? startedSessionId;
 
@@ -631,7 +688,6 @@ void main() {
             authRepositoryProvider.overrideWithValue(authRepo),
             progressRepositoryProvider.overrideWithValue(progressRepo),
             profileRepositoryProvider.overrideWithValue(profileRepo),
-            goalsPreferencesRepositoryProvider.overrideWithValue(prefsRepo),
             inMemoryWorkoutDatabaseOverride(),
             workoutRepositoryProvider.overrideWith(
               (ref) => FakeWorkoutRepository(
@@ -654,28 +710,21 @@ void main() {
 
       expect(find.text('EFE'), findsOneWidget);
 
-      // Select Female on Home, open expanded map, verify gender syncs both ways and persists.
-      await tester.tap(find.byKey(const Key('home-muscle-map-gender-female')));
-      await tester.pumpAndSettle();
-      expect(prefsRepo.updates.last['sex'], 'female');
-
-      // Open expanded muscle map route from HomePage.
+      // The expanded map uses the signed-in user's saved profile view.
       await tester.tap(find.byKey(const Key('muscle-map-preview')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('muscle-map-screen')), findsOneWidget);
       expect(find.byType(MuscleMap), findsOneWidget);
-      expect(
-        tester.widget<MuscleMap>(find.byType(MuscleMap)).gender,
-        BodyGender.female,
-      );
-
-      await tester.tap(find.byKey(const Key('muscle-map-control-male')));
-      await tester.pumpAndSettle();
+      expect(find.text('Efe'), findsOneWidget);
+      expect(find.text('Efe Aytemur'), findsNothing);
+      expect(find.text('180 cm'), findsOneWidget);
+      expect(find.text('78 kg'), findsOneWidget);
       expect(
         tester.widget<MuscleMap>(find.byType(MuscleMap)).gender,
         BodyGender.male,
       );
-      expect(prefsRepo.updates.last['sex'], 'male');
+      expect(find.byKey(const Key('muscle-map-control-male')), findsNothing);
+      expect(find.byKey(const Key('muscle-map-control-female')), findsNothing);
 
       await tester.tap(find.byKey(const Key('muscle-map-back')));
       await tester.pumpAndSettle();
@@ -718,8 +767,41 @@ void main() {
       await tester.pumpAndSettle();
       expect(startedSessionId, 'session-1');
 
+      // Refreshing after a profile edit updates both maps and the expanded view.
+      profileRepo.profile = {
+        'displayName': 'Efe Aytemur',
+        'sex': 'female',
+        'heightCm': 181,
+        'weightKg': 77.5,
+      };
+      await homeKey.currentState!.refresh();
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('muscle-map-preview')),
+        -300,
+        scrollable: find.byType(Scrollable),
+      );
+      await tester.ensureVisible(find.byKey(const Key('muscle-map-preview')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<MuscleMap>(find.byKey(const Key('home-muscle-map-front')))
+            .gender,
+        BodyGender.female,
+      );
+      await tester.tap(find.byKey(const Key('muscle-map-preview')));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<MuscleMap>(find.byType(MuscleMap)).gender,
+        BodyGender.female,
+      );
+      expect(find.text('181 cm'), findsOneWidget);
+      expect(find.text('77.5 kg'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('muscle-map-back')));
+      await tester.pumpAndSettle();
+
       // Switching signed-in account clears prior user's profile and loads the new account (including saved sex).
-      profileRepo.profile = {'displayName': 'Deniz', 'sex': 'female'};
+      profileRepo.profile = {'displayName': 'Deniz', 'sex': 'male'};
       progressRepo.summary = null;
       progressRepo.bodyMap = _sampleRestingMap;
       authRepo.emitUser(
@@ -737,13 +819,1000 @@ void main() {
         tester
             .widget<MuscleMap>(find.byKey(const Key('home-muscle-map-front')))
             .gender,
-        BodyGender.female,
+        BodyGender.male,
       );
       expect(
         tester
             .widget<MuscleMap>(find.byKey(const Key('home-muscle-map-back')))
             .gender,
-        BodyGender.female,
+        BodyGender.male,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  test('BodyMapVisual.muscleColor assigns 6 distinct non-red colors in dark and light themes', () {
+    const groups = ['Back', 'Chest', 'Shoulders', 'Arms', 'Core', 'Legs'];
+    for (final brightness in const [Brightness.dark, Brightness.light]) {
+      final mapped = [
+        for (final g in groups) BodyMapVisual.muscleColor(g, brightness),
+      ];
+      expect(mapped.toSet().length, 6);
+      for (final color in mapped) {
+        expect(color, isNot(BodyMapVisual.red));
+      }
+    }
+  });
+
+  test(
+    'resolveConsistencyWindow handles Day 1, Day 5, Day 30+, and fallback',
+    () {
+      final full30 = List<bool>.generate(30, (i) => i == 25 || i == 29);
+
+      final day1 = resolveConsistencyWindow(
+        HomeConsistency(
+          currentStreakDays: 1,
+          bestStreakDays: 1,
+          sessionsLast30Days: 1,
+          sessionsThisWeek: 1,
+          sessionsLastWeek: 0,
+          last30Days: full30,
+          daysSinceStart: 1,
+        ),
+      );
+      expect(day1.isColdStart, isTrue);
+      expect(day1.headerLabel, 'DAY 1 OF 30');
+      expect(day1.days, [true]);
+      expect(day1.todayIndex, 0);
+
+      final day5 = resolveConsistencyWindow(
+        HomeConsistency(
+          currentStreakDays: 1,
+          bestStreakDays: 1,
+          sessionsLast30Days: 2,
+          sessionsThisWeek: 2,
+          sessionsLastWeek: 0,
+          last30Days: full30,
+          daysSinceStart: 5,
+        ),
+      );
+      expect(day5.isColdStart, isTrue);
+      expect(day5.headerLabel, 'DAY 5 OF 30');
+      expect(day5.days, [true, false, false, false, true]);
+      expect(day5.todayIndex, 4);
+
+      final mature = resolveConsistencyWindow(
+        HomeConsistency(
+          currentStreakDays: 1,
+          bestStreakDays: 4,
+          sessionsLast30Days: 2,
+          sessionsThisWeek: 1,
+          sessionsLastWeek: 1,
+          last30Days: full30,
+          daysSinceStart: 35,
+        ),
+      );
+      expect(mature.isColdStart, isFalse);
+      expect(mature.headerLabel, 'LAST 30 DAYS');
+      expect(mature.days.length, 30);
+      expect(mature.todayIndex, 29);
+
+      // Fallback to accountCreatedAtUtc when backend omits daysSinceStart.
+      final fallback = resolveConsistencyWindow(
+        HomeConsistency(
+          currentStreakDays: 1,
+          bestStreakDays: 1,
+          sessionsLast30Days: 1,
+          sessionsThisWeek: 1,
+          sessionsLastWeek: 0,
+          last30Days: List<bool>.generate(30, (i) => i == 29),
+        ),
+        accountCreatedAtUtc: DateTime.utc(2026, 12, 4, 10, 0),
+        now: DateTime.utc(2026, 12, 6, 12, 0),
+      );
+      expect(fallback.isColdStart, isTrue);
+      expect(fallback.daysSinceStart, 3);
+      expect(fallback.headerLabel, 'DAY 3 OF 30');
+      expect(fallback.days, [false, false, true]);
+      expect(fallback.todayIndex, 2);
+    },
+  );
+
+  testWidgets(
+    'lower Home analytics cards zoom into dedicated detail screens without navigating to Progress',
+    (tester) async {
+      var progressCalls = 0;
+      await _pumpHome(
+        tester,
+        now: DateTime(2026, 12, 6, 12, 0),
+        summary: _sampleHomeSummary,
+        onOpenProgress: () => progressCalls++,
+      );
+
+      // 1. Volume card -> VolumeDetailScreen
+      final volumeCard = find.byKey(const Key('home-volume-card'));
+      await tester.scrollUntilVisible(
+        volumeCard,
+        200,
+        scrollable: find.byType(Scrollable),
+      );
+      await tester.ensureVisible(volumeCard);
+      await tester.pumpAndSettle();
+      await tester.tap(volumeCard);
+      await tester.pumpAndSettle();
+      final volumeScreen = find.byKey(const Key('volume-detail-screen'));
+      expect(volumeScreen, findsOneWidget);
+      expect(find.text('Volume'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('volume-hero-value'))).data,
+        '12.4k',
+      );
+      expect(
+        find.byKey(const Key('volume-selected-week-range')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('volume-y-axis-zero')), findsOneWidget);
+      expect(progressCalls, 0);
+      await tester.tap(find.byKey(const Key('volume-detail-back')));
+      await tester.pumpAndSettle();
+      expect(volumeScreen, findsNothing);
+
+      // 2. Training output card -> TrainingOutputDetailScreen
+      final kpiCard = find.byKey(const Key('home-kpi-card'));
+      await tester.ensureVisible(kpiCard);
+      await tester.pumpAndSettle();
+      await tester.tap(kpiCard);
+      await tester.pumpAndSettle();
+      final outputScreen = find.byKey(
+        const Key('training-output-detail-screen'),
+      );
+      expect(outputScreen, findsOneWidget);
+      expect(
+        find.descendant(
+          of: outputScreen,
+          matching: find.text('Training output'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: outputScreen, matching: find.text('Workouts')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: outputScreen, matching: find.text('Sets')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: outputScreen, matching: find.text('Reps')),
+        findsOneWidget,
+      );
+      expect(progressCalls, 0);
+      await tester.tap(find.byKey(const Key('training-output-detail-back')));
+      await tester.pumpAndSettle();
+      expect(outputScreen, findsNothing);
+
+      // 3. This Week sets card -> ThisWeekSetsDetailScreen with detailed per-day counts
+      final weekCard = find.byKey(const Key('home-week-activity-card'));
+      await tester.scrollUntilVisible(
+        weekCard,
+        200,
+        scrollable: find.byType(Scrollable),
+      );
+      await tester.ensureVisible(weekCard);
+      await tester.pumpAndSettle();
+      await tester.tap(weekCard);
+      await tester.pumpAndSettle();
+      final weekScreen = find.byKey(const Key('week-activity-detail-screen'));
+      expect(weekScreen, findsOneWidget);
+      expect(
+        find.descendant(
+          of: weekScreen,
+          matching: find.text('DAILY SET BREAKDOWN'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: weekScreen, matching: find.text('Monday')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: weekScreen, matching: find.text('12 sets')),
+        findsAtLeastNWidgets(1),
+      );
+      expect(
+        find.descendant(of: weekScreen, matching: find.text('Wednesday')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: weekScreen, matching: find.text('10 sets')),
+        findsOneWidget,
+      );
+      expect(progressCalls, 0);
+      await tester.tap(find.byKey(const Key('week-activity-detail-back')));
+      await tester.pumpAndSettle();
+      expect(weekScreen, findsNothing);
+
+      // 4. Consistency card -> Last30DaysDetailScreen
+      final consistencyCard = find.byKey(const Key('home-consistency-card'));
+      await tester.scrollUntilVisible(
+        consistencyCard,
+        250,
+        scrollable: find.byType(Scrollable),
+      );
+      await tester.ensureVisible(consistencyCard);
+      await tester.pumpAndSettle();
+      await tester.tap(consistencyCard);
+      await tester.pumpAndSettle();
+      final consistencyScreen = find.byKey(
+        const Key('consistency-detail-screen'),
+      );
+      expect(consistencyScreen, findsOneWidget);
+      expect(
+        find.descendant(
+          of: consistencyScreen,
+          matching: find.text('3 day streak'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: consistencyScreen, matching: find.text('BEST: 9')),
+        findsOneWidget,
+      );
+      expect(progressCalls, 0);
+      await tester.tap(find.byKey(const Key('consistency-detail-back')));
+      await tester.pumpAndSettle();
+      expect(consistencyScreen, findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'cold-start consistency displays Day 1..N pills on Home and in detail screen',
+    (tester) async {
+      final coldStartSummary = HomeSummaryData(
+        bodyMap: _sampleStartingMap,
+        todaySession: null,
+        weeklySummary: _sampleHomeSummary.weeklySummary,
+        consistency: HomeConsistency(
+          currentStreakDays: 1,
+          bestStreakDays: 1,
+          sessionsLast30Days: 2,
+          sessionsThisWeek: 2,
+          sessionsLastWeek: 0,
+          last30Days: List<bool>.generate(30, (i) => i == 25 || i == 29),
+          daysSinceStart: 5,
+        ),
+        pendingInvitations: const [],
+      );
+
+      await _pumpHome(
+        tester,
+        now: DateTime(2026, 12, 6, 12, 0),
+        bodyMap: _sampleStartingMap,
+        summary: coldStartSummary,
+      );
+
+      final consistencyCard = find.byKey(const Key('home-consistency-card'));
+      await tester.scrollUntilVisible(
+        consistencyCard,
+        250,
+        scrollable: find.byType(Scrollable),
+      );
+      await tester.ensureVisible(consistencyCard);
+      await tester.pumpAndSettle();
+
+      expect(find.text('DAY 5 OF 30'), findsOneWidget);
+      expect(find.text('LAST 30 DAYS'), findsNothing);
+      for (var i = 0; i < 5; i++) {
+        expect(find.byKey(Key('consistency-day-pill-$i')), findsOneWidget);
+      }
+      expect(find.byKey(const Key('consistency-day-pill-5')), findsNothing);
+
+      await tester.tap(consistencyCard);
+      await tester.pumpAndSettle();
+      final detailScreen = find.byKey(const Key('consistency-detail-screen'));
+      expect(detailScreen, findsOneWidget);
+      expect(
+        find.byKey(const Key('consistency-detail-header-label')),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<Text>(
+              find.byKey(const Key('consistency-detail-header-label')),
+            )
+            .data,
+        'DAY 5 OF 30',
+      );
+      expect(
+        find.descendant(
+          of: detailScreen,
+          matching: find.text(
+            'Day 5 of your first 30 days — building from Day 1.',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'enlarged Muscle Focus card and all 4 detail screens render cleanly at 320x568 in dark and light modes',
+    (tester) async {
+      for (final brightness in const [Brightness.dark, Brightness.light]) {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await _pumpHome(
+          tester,
+          brightness: brightness,
+          size: const Size(320, 568),
+          now: DateTime(2026, 12, 6, 12, 0),
+          summary: _sampleHomeSummary,
+        );
+
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('muscle-focus-card')),
+          200,
+          scrollable: find.byType(Scrollable),
+        );
+        expect(find.byKey(const Key('muscle-focus-item-back')), findsOneWidget);
+        expect(find.byKey(const Key('muscle-focus-item-legs')), findsOneWidget);
+
+        for (final entry in const [
+          ('muscle-focus-card', 'muscle-focus-detail-back'),
+          ('home-volume-card', 'volume-detail-back'),
+          ('home-kpi-card', 'training-output-detail-back'),
+          ('home-week-activity-card', 'week-activity-detail-back'),
+          ('home-consistency-card', 'consistency-detail-back'),
+        ]) {
+          final cardFinder = find.byKey(Key(entry.$1));
+          if (cardFinder.evaluate().isEmpty) {
+            await tester.scrollUntilVisible(
+              cardFinder,
+              200,
+              scrollable: find.byType(Scrollable),
+            );
+          }
+          await tester.ensureVisible(cardFinder);
+          await tester.pumpAndSettle();
+          await tester.tap(cardFinder);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          final backFinder = find.byKey(Key(entry.$2));
+          expect(backFinder, findsOneWidget);
+          final backSize = tester.getSize(backFinder);
+          expect(backSize.width, greaterThanOrEqualTo(48));
+          expect(backSize.height, greaterThanOrEqualTo(48));
+          await tester.tap(backFinder);
+          await tester.pumpAndSettle();
+        }
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
+
+  testWidgets(
+    'MuscleMapScreen opens zoomed Height and Weight detail screens with metric, imperial, and BMI info',
+    (tester) async {
+      tester.platformDispatcher.localeTestValue = const Locale('tr', 'TR');
+      addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+      await _pumpExpandedMap(
+        tester,
+        data: _sampleActiveMap,
+        profileName: 'Efe',
+        heightCm: 180,
+        weightKg: 75,
+      );
+
+      // Tap small height badge -> HeightDetailScreen
+      final heightBadge = find.byKey(const Key('muscle-map-height'));
+      await tester.ensureVisible(heightBadge);
+      await tester.pumpAndSettle();
+      await tester.tap(heightBadge);
+      await tester.pumpAndSettle();
+
+      final heightScreen = find.byKey(const Key('height-detail-screen'));
+      expect(heightScreen, findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('height-detail-value'))).data,
+        '180 cm',
+      );
+      expect(
+        find.descendant(of: heightScreen, matching: find.text('5 ft 11 in')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: heightScreen, matching: find.text('23.1')),
+        findsOneWidget,
+      );
+      final heightBack = find.byKey(const Key('height-detail-back'));
+      expect(tester.getSize(heightBack).width, greaterThanOrEqualTo(48));
+      expect(tester.getSize(heightBack).height, greaterThanOrEqualTo(48));
+      await tester.tap(heightBack);
+      await tester.pumpAndSettle();
+      expect(heightScreen, findsNothing);
+
+      // Tap small weight badge -> WeightDetailScreen
+      final weightBadge = find.byKey(const Key('muscle-map-weight'));
+      await tester.ensureVisible(weightBadge);
+      await tester.pumpAndSettle();
+      await tester.tap(weightBadge);
+      await tester.pumpAndSettle();
+
+      final weightScreen = find.byKey(const Key('weight-detail-screen'));
+      expect(weightScreen, findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('weight-detail-value'))).data,
+        '75 kg',
+      );
+      expect(
+        find.descendant(of: weightScreen, matching: find.text('165 lb')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: weightScreen, matching: find.text('NORMAL')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: weightScreen, matching: find.text('23.1')),
+        findsOneWidget,
+      );
+      final weightBack = find.byKey(const Key('weight-detail-back'));
+      expect(tester.getSize(weightBack).width, greaterThanOrEqualTo(48));
+      expect(tester.getSize(weightBack).height, greaterThanOrEqualTo(48));
+      await tester.tap(weightBack);
+      await tester.pumpAndSettle();
+      expect(weightScreen, findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'MuscleMapScreen Height and Weight detail screens handle imperial US locale, unset values, and 320x568 dark/light',
+    (tester) async {
+      tester.platformDispatcher.localeTestValue = const Locale('en', 'US');
+      addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+
+      // US imperial with real measurements at 320x568 in dark and light modes.
+      for (final brightness in const [Brightness.dark, Brightness.light]) {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await _pumpExpandedMap(
+          tester,
+          brightness: brightness,
+          size: const Size(320, 568),
+          data: _sampleActiveMap,
+          profileName: 'Alex',
+          heightCm: 180,
+          weightKg: 78,
+        );
+
+        await tester.ensureVisible(find.byKey(const Key('muscle-map-height')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('muscle-map-height')));
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<Text>(find.byKey(const Key('height-detail-value')))
+              .data,
+          '5 ft 11 in',
+        );
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.byKey(const Key('height-detail-back')));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.byKey(const Key('muscle-map-weight')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('muscle-map-weight')));
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<Text>(find.byKey(const Key('weight-detail-value')))
+              .data,
+          '172 lb',
+        );
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.byKey(const Key('weight-detail-back')));
+        await tester.pumpAndSettle();
+      }
+
+      // Unset (null) measurements render clean guidance without crashing.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _pumpExpandedMap(
+        tester,
+        data: _sampleActiveMap,
+        heightCm: null,
+        weightKg: null,
+      );
+      await tester.ensureVisible(find.byKey(const Key('muscle-map-height')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('muscle-map-height')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Add your height in Profile to see your scale marker.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('height-detail-back')));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.byKey(const Key('muscle-map-weight')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('muscle-map-weight')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Add your weight in Profile to see your scale marker.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('weight-detail-back')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'MuscleFocusDetailScreen displays enlarged RadarChart and percentage legend first, then 6 colorful ordered rows below',
+    (tester) async {
+      await _pumpHome(
+        tester,
+        now: DateTime(2026, 12, 6, 12, 0),
+        bodyMap: _sampleActiveMap,
+        summary: _sampleHomeSummary,
+      );
+
+      final card = find.byKey(const Key('muscle-focus-card'));
+      await tester.scrollUntilVisible(
+        card,
+        200,
+        scrollable: find.byType(Scrollable),
+      );
+      await tester.ensureVisible(card);
+      await tester.pumpAndSettle();
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+
+      final detailScreen = find.byKey(const Key('muscle-focus-detail-screen'));
+      expect(detailScreen, findsOneWidget);
+
+      // 1. Radar card appears FIRST, with enlarged RadarChart + non-zero visual floor.
+      final radarCardFinder = find.byKey(
+        const Key('muscle-focus-detail-radar-card'),
+      );
+      final radarFinder = find.byKey(const Key('muscle-focus-detail-radar'));
+      expect(radarCardFinder, findsOneWidget);
+      expect(radarFinder, findsOneWidget);
+      final radarWidget = tester.widget<RadarChart>(radarFinder);
+      expect(radarWidget.pointColors, hasLength(6));
+      expect(radarWidget.pointColors!.toSet().length, 6);
+      expect(radarWidget.minVisualFraction, greaterThan(0));
+      expect(radarWidget.size, greaterThanOrEqualTo(220));
+
+      // 2. All 6 percentage legend items render below the radar chart inside the radar card.
+      const ordered = ['back', 'chest', 'shoulders', 'arms', 'core', 'legs'];
+      final radarRect = tester.getRect(radarFinder);
+      for (final slug in ordered) {
+        final legendFinder = find.byKey(Key('muscle-focus-radar-legend-$slug'));
+        expect(legendFinder, findsOneWidget);
+        expect(
+          tester.getRect(legendFinder).top,
+          greaterThanOrEqualTo(radarRect.bottom),
+        );
+      }
+
+      // 3. The 6 colorful single rows card appears BELOW the radar card in exact order.
+      final rowsCardFinder = find.byKey(
+        const Key('muscle-focus-detail-rows-card'),
+      );
+      expect(rowsCardFinder, findsOneWidget);
+      expect(
+        tester.getRect(rowsCardFinder).top,
+        greaterThan(tester.getRect(radarCardFinder).bottom),
+      );
+
+      final rowRects = <Rect>[];
+      for (final slug in ordered) {
+        final rowFinder = find.byKey(Key('muscle-focus-detail-row-$slug'));
+        expect(rowFinder, findsOneWidget);
+        rowRects.add(tester.getRect(rowFinder));
+      }
+      for (var i = 1; i < rowRects.length; i++) {
+        expect(rowRects[i].top, greaterThanOrEqualTo(rowRects[i - 1].bottom));
+      }
+
+      final backButton = find.byKey(const Key('muscle-focus-detail-back'));
+      expect(tester.getSize(backButton).width, greaterThanOrEqualTo(48));
+      expect(tester.getSize(backButton).height, greaterThanOrEqualTo(48));
+      await tester.tap(backButton);
+      await tester.pumpAndSettle();
+      expect(detailScreen, findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'MuscleFocusDetailScreen handles single-muscle workout with target-scaled percentages, smooth curve, last-week ghost outline, and interactive tap-to-highlight callout',
+    (tester) async {
+      const singleMuscleMap = BodyMapData(
+        hasWorkoutHistory: true,
+        groups: [
+          BodyMapGroup('Back', 0, 'rest'),
+          BodyMapGroup('Chest', 6, 'building'),
+          BodyMapGroup('Shoulders', 0, 'rest'),
+          BodyMapGroup('Arms', 0, 'rest'),
+          BodyMapGroup('Core', 0, 'rest'),
+          BodyMapGroup('Legs', 0, 'rest'),
+        ],
+        previousWeekGroups: [
+          BodyMapGroup('Back', 6, 'building'),
+          BodyMapGroup('Chest', 8, 'building'),
+          BodyMapGroup('Shoulders', 4, 'low'),
+          BodyMapGroup('Arms', 6, 'building'),
+          BodyMapGroup('Core', 4, 'low'),
+          BodyMapGroup('Legs', 8, 'building'),
+        ],
+      );
+
+      await _pumpHome(
+        tester,
+        now: DateTime(2026, 12, 6, 12, 0),
+        bodyMap: singleMuscleMap,
+        summary: _sampleHomeSummary,
+      );
+
+      final card = find.byKey(const Key('muscle-focus-card'));
+      await tester.scrollUntilVisible(
+        card,
+        200,
+        scrollable: find.byType(Scrollable),
+      );
+      await tester.ensureVisible(card);
+      await tester.pumpAndSettle();
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+
+      final chestLegend = find.byKey(
+        const Key('muscle-focus-radar-legend-chest'),
+      );
+      expect(
+        find.descendant(of: chestLegend, matching: find.text('50%')),
+        findsOneWidget,
+      );
+      final backLegend = find.byKey(
+        const Key('muscle-focus-radar-legend-back'),
+      );
+      expect(
+        find.descendant(of: backLegend, matching: find.text('0%')),
+        findsOneWidget,
+      );
+      final radar = tester.widget<RadarChart>(
+        find.byKey(const Key('muscle-focus-detail-radar')),
+      );
+      expect(radar.minVisualFraction, greaterThan(0));
+      expect(radar.smoothCurve, isTrue);
+      expect(radar.ghostValues, hasLength(6));
+      expect(radar.data.singleWhere((v) => v.label == 'CHEST').value, 50);
+      expect(
+        find.byKey(const Key('muscle-focus-ghost-legend')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('muscle-focus-selection-callout')),
+        findsNothing,
+      );
+
+      // Tap Chest row -> highlights Chest spoke and shows callout + tip + last-week sets.
+      final chestRow = find.byKey(const Key('muscle-focus-detail-row-chest'));
+      await tester.ensureVisible(chestRow);
+      await tester.pumpAndSettle();
+      await tester.tap(chestRow);
+      await tester.pumpAndSettle();
+
+      final callout = find.byKey(const Key('muscle-focus-selection-callout'));
+      expect(callout, findsOneWidget);
+      expect(
+        find.descendant(
+          of: callout,
+          matching: find.text('Chest · 6 / 12 sets · Building'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: callout,
+          matching: find.text('6 more sets to reach Strong.'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: callout, matching: find.text('Last week: 8 sets')),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<RadarChart>(
+              find.byKey(const Key('muscle-focus-detail-radar')),
+            )
+            .selectedIndex,
+        1,
+      );
+
+      // Tap Back legend item -> switches highlight to Back (index 0).
+      await tester.ensureVisible(backLegend);
+      await tester.pumpAndSettle();
+      await tester.tap(backLegend);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<RadarChart>(
+              find.byKey(const Key('muscle-focus-detail-radar')),
+            )
+            .selectedIndex,
+        0,
+      );
+
+      // Tapping Back again toggles selection off.
+      await tester.tap(backLegend);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('muscle-focus-selection-callout')),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  test(
+    'formatWeekRange formats same-month and cross-month Monday-Sunday ranges',
+    () {
+      expect(formatWeekRange(DateTime(2026, 11, 16)), 'Nov 16–22');
+      expect(formatWeekRange(DateTime(2026, 11, 30)), 'Nov 30–Dec 6');
+    },
+  );
+
+  testWidgets(
+    'VolumeDetailScreen uses zero baseline, real week ranges, updates hero & stats on tap, opens workouts, and has explicit bodyweight toggle',
+    (tester) async {
+      final detailedSummary = HomeSummaryData(
+        bodyMap: _sampleActiveMap,
+        todaySession: null,
+        weeklySummary: HomeWeeklySummary(
+          sessions: 3,
+          previousSessions: 2,
+          totalSets: 30,
+          previousTotalSets: 24,
+          totalReps: 260,
+          previousTotalReps: 220,
+          volumeKg: 12400,
+          previousVolumeKg: 11000,
+          bodyweightReps: 45,
+          previousBodyweightReps: 30,
+          dailyActivity: _sampleHomeSummary.weeklySummary.dailyActivity,
+          weeklyVolumeTrend: const [
+            6000,
+            7200,
+            8100,
+            9000,
+            9500,
+            10200,
+            11000,
+            12400,
+          ],
+          weeklyBodyweightTrend: const [10, 15, 20, 25, 30, 35, 30, 45],
+          weeklyTrend: [
+            HomeWeeklyTrendPoint(
+              startDate: DateTime(2026, 10, 12),
+              volumeKg: 6000,
+              bodyweightReps: 10,
+              sessions: 1,
+              sets: 12,
+            ),
+            HomeWeeklyTrendPoint(
+              startDate: DateTime(2026, 10, 19),
+              volumeKg: 7200,
+              bodyweightReps: 15,
+              sessions: 2,
+              sets: 16,
+            ),
+            HomeWeeklyTrendPoint(
+              startDate: DateTime(2026, 10, 26),
+              volumeKg: 8100,
+              bodyweightReps: 20,
+              sessions: 2,
+              sets: 18,
+            ),
+            HomeWeeklyTrendPoint(
+              startDate: DateTime(2026, 11, 2),
+              volumeKg: 9000,
+              bodyweightReps: 25,
+              sessions: 2,
+              sets: 20,
+            ),
+            HomeWeeklyTrendPoint(
+              startDate: DateTime(2026, 11, 9),
+              volumeKg: 9500,
+              bodyweightReps: 30,
+              sessions: 3,
+              sets: 22,
+            ),
+            HomeWeeklyTrendPoint(
+              startDate: DateTime(2026, 11, 16),
+              volumeKg: 10200,
+              bodyweightReps: 35,
+              sessions: 3,
+              sets: 25,
+            ),
+            HomeWeeklyTrendPoint(
+              startDate: DateTime(2026, 11, 23),
+              volumeKg: 11000,
+              bodyweightReps: 30,
+              sessions: 2,
+              sets: 24,
+            ),
+            HomeWeeklyTrendPoint(
+              startDate: DateTime(2026, 11, 30),
+              volumeKg: 12400,
+              bodyweightReps: 45,
+              sessions: 3,
+              sets: 30,
+            ),
+          ],
+        ),
+        consistency: _sampleHomeSummary.consistency,
+        pendingInvitations: const [],
+      );
+
+      var openWorkoutsCalls = 0;
+      await _pumpHome(
+        tester,
+        now: DateTime(2026, 12, 6, 12, 0),
+        summary: detailedSummary,
+        onOpenProgress: () => openWorkoutsCalls++,
+      );
+
+      final volumeCard = find.byKey(const Key('home-volume-card'));
+      await tester.scrollUntilVisible(
+        volumeCard,
+        200,
+        scrollable: find.byType(Scrollable),
+      );
+      await tester.ensureVisible(volumeCard);
+      await tester.pumpAndSettle();
+
+      // Home card clearly labels Training volume (kg-reps).
+      expect(
+        find.descendant(of: volumeCard, matching: find.text('Training volume')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: volumeCard, matching: find.text('kg-reps')),
+        findsOneWidget,
+      );
+
+      await tester.tap(volumeCard);
+      await tester.pumpAndSettle();
+
+      // Initial state: current week (Nov 30–Dec 6), zero baseline label, no W-7/Now labels.
+      expect(find.byKey(const Key('volume-y-axis-zero')), findsOneWidget);
+      expect(find.text('W-7'), findsNothing);
+      expect(find.text('Now'), findsNothing);
+      expect(
+        tester
+            .widget<Text>(find.byKey(const Key('volume-selected-week-range')))
+            .data,
+        'THIS WEEK · NOV 30–DEC 6',
+      );
+      expect(
+        tester.widget<Text>(find.byKey(const Key('volume-hero-value'))).data,
+        '12.4k',
+      );
+
+      // Tap far left of chart -> selects Oct 12–18 and updates LARGE hero number + breakdown.
+      final chartFinder = find.byKey(const Key('volume-chart-gesture'));
+      final chartRect = tester.getRect(chartFinder);
+      await tester.tapAt(Offset(chartRect.left + 12, chartRect.center.dy));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<Text>(find.byKey(const Key('volume-selected-week-range')))
+            .data,
+        'OCT 12–18',
+      );
+      expect(
+        tester.widget<Text>(find.byKey(const Key('volume-hero-value'))).data,
+        '6.0k',
+      );
+      final breakdown = find.byKey(const Key('volume-selected-week-breakdown'));
+      expect(
+        find.descendant(
+          of: breakdown,
+          matching: find.text('1 workout, 12 sets'),
+        ),
+        findsOneWidget,
+      );
+
+      // Explicit toggle to Bodyweight (reps) updates hero to selected week's bw reps (10).
+      await tester.tap(find.byKey(const Key('volume-mode-bodyweight')));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(find.byKey(const Key('volume-hero-value'))).data,
+        '10',
+      );
+
+      // Tapping View workouts closes detail screen and opens workout history.
+      final openBtn = find.byKey(const Key('volume-detail-open-workouts'));
+      await tester.ensureVisible(openBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(openBtn);
+      await tester.pumpAndSettle();
+      expect(openWorkoutsCalls, 1);
+      expect(find.byKey(const Key('volume-detail-screen')), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'zero-resistance bodyweight-only summary explains metric instead of silently switching',
+    (tester) async {
+      final bwOnlySummary = HomeSummaryData(
+        bodyMap: _sampleActiveMap,
+        todaySession: null,
+        weeklySummary: HomeWeeklySummary(
+          sessions: 2,
+          previousSessions: 1,
+          totalSets: 10,
+          previousTotalSets: 5,
+          totalReps: 45,
+          previousTotalReps: 25,
+          volumeKg: 0,
+          previousVolumeKg: 0,
+          bodyweightReps: 45,
+          previousBodyweightReps: 25,
+          dailyActivity: _sampleHomeSummary.weeklySummary.dailyActivity,
+          weeklyVolumeTrend: const [0, 0, 0, 0, 0, 0, 0, 0],
+          weeklyBodyweightTrend: const [0, 0, 0, 10, 15, 20, 25, 45],
+        ),
+        consistency: _sampleHomeSummary.consistency,
+        pendingInvitations: const [],
+      );
+
+      await _pumpHome(
+        tester,
+        now: DateTime(2026, 12, 6, 12, 0),
+        summary: bwOnlySummary,
+      );
+
+      final volumeCard = find.byKey(const Key('home-volume-card'));
+      await tester.scrollUntilVisible(
+        volumeCard,
+        200,
+        scrollable: find.byType(Scrollable),
+      );
+      await tester.ensureVisible(volumeCard);
+      await tester.pumpAndSettle();
+
+      // Still labeled Training volume (not silently switched to Bodyweight), with explicit note.
+      expect(
+        find.descendant(of: volumeCard, matching: find.text('Training volume')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: volumeCard,
+          matching: find.text('No weighted sets · 45 bw reps'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(volumeCard);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('volume-bodyweight-notice')), findsOneWidget);
+
+      // Explicitly switching to Bodyweight (reps) reveals 45 bw reps and clears notice.
+      await tester.tap(find.byKey(const Key('volume-mode-bodyweight')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('volume-bodyweight-notice')), findsNothing);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('volume-hero-value'))).data,
+        '45',
       );
       expect(tester.takeException(), isNull);
     },
@@ -754,6 +1823,7 @@ Future<void> _pumpHome(
   WidgetTester tester, {
   Brightness brightness = Brightness.dark,
   VoidCallback? onOpenMuscleMap,
+  VoidCallback? onOpenProgress,
   Size size = const Size(390, 844),
   double topInset = 0,
   BodyMapData? bodyMap = _sampleActiveMap,
@@ -763,6 +1833,8 @@ Future<void> _pumpHome(
   int pendingSyncCount = 0,
   int? streak = 3,
   DateTime? now,
+  DateTime? accountCreatedAtUtc,
+  BodyGender bodyGender = BodyGender.male,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -782,6 +1854,7 @@ Future<void> _pumpHome(
           child: Scaffold(
             body: HomeTab(
               onOpenMuscleMap: onOpenMuscleMap ?? () {},
+              onOpenProgress: onOpenProgress,
               displayName: 'Ahmet',
               motivation: "Ready for today's planned workout?",
               streak: streak,
@@ -791,6 +1864,8 @@ Future<void> _pumpHome(
               summaryUnavailable: summaryUnavailable,
               pendingSyncCount: pendingSyncCount,
               now: now,
+              accountCreatedAtUtc: accountCreatedAtUtc,
+              bodyGender: bodyGender,
             ),
           ),
         ),
@@ -807,6 +1882,10 @@ Future<void> _pumpExpandedMap(
   BodyMapData? data,
   bool unavailable = false,
   ProgressRepository? progressRepository,
+  BodyGender bodyGender = BodyGender.male,
+  String? profileName,
+  num? heightCm,
+  num? weightKg,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -827,6 +1906,10 @@ Future<void> _pumpExpandedMap(
         home: MuscleMapScreen(
           data: data,
           unavailable: unavailable,
+          initialGender: bodyGender,
+          profileName: profileName,
+          heightCm: heightCm,
+          weightKg: weightKg,
           onBack: () {},
         ),
       ),

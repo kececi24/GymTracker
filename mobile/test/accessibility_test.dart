@@ -1213,16 +1213,6 @@ void main() {
             )
             .first;
         _expectMinTouchTarget(tester, muscleMapButton, 'MUSCLE MAP button');
-        _expectMinTouchTarget(
-          tester,
-          find.byKey(const Key('home-muscle-map-gender-male')),
-          'gender toggle male',
-        );
-        _expectMinTouchTarget(
-          tester,
-          find.byKey(const Key('home-muscle-map-gender-female')),
-          'gender toggle female',
-        );
 
         final scrollable = find.byType(Scrollable).first;
         for (final (keyName, finder) in [

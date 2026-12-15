@@ -16,6 +16,7 @@ import '../goals_preferences/goals_preferences_repository.dart';
 import '../goals_preferences/goals_preferences_screen.dart';
 import '../history/progress_repository.dart';
 import '../onboarding/data/onboarding_options.dart';
+import '../onboarding/presentation/widgets/onboarding_widgets.dart';
 import '../workouts/workout_repository.dart';
 import 'friends_screen.dart';
 import 'profile_repository.dart';
@@ -34,7 +35,8 @@ class ProfilePage extends ConsumerStatefulWidget {
   ConsumerState<ProfilePage> createState() => ProfilePageState();
 }
 
-class ProfilePageState extends ConsumerState<ProfilePage> {
+class ProfilePageState extends ConsumerState<ProfilePage>
+    with WidgetsBindingObserver {
   Map<String, dynamic>? _profile;
   ProgressData? _progress;
   Map<String, String> _exerciseNames = {};
@@ -59,7 +61,19 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
+  }
+
+  @override
+  void didChangeLocales(List<Locale>? locales) {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -312,6 +326,9 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
+    final imperial = usesImperialUnitsForCountry(
+      WidgetsBinding.instance.platformDispatcher.locale.countryCode,
+    );
     final dark = Theme.of(context).brightness == Brightness.dark;
     final auth = ref.watch(authControllerProvider);
     final textScale = MediaQuery.textScalerOf(context).scale(1);
@@ -833,15 +850,17 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
                     ),
                     _profileValue(
                       'Height',
-                      _profile?['heightCm'] == null
-                          ? '—'
-                          : '${_profile?['heightCm']} cm',
+                      displayHeight(
+                        _profile?['heightCm'] as num?,
+                        imperial: imperial,
+                      ),
                     ),
                     _profileValue(
                       'Weight',
-                      _profile?['weightKg'] == null
-                          ? '—'
-                          : '${_profile?['weightKg']} kg',
+                      displayWeight(
+                        _profile?['weightKg'] as num?,
+                        imperial: imperial,
+                      ),
                     ),
                     _profileValue(
                       'Equipment',
@@ -1346,7 +1365,10 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
   late final TextEditingController _name;
   late final TextEditingController _age;
   late final TextEditingController _height;
+  late final TextEditingController _heightInches;
   late final TextEditingController _weight;
+  late String _heightUnit;
+  late String _weightUnit;
   late final TextEditingController _goal;
   late final TextEditingController _styles;
   late final TextEditingController _equipment;
@@ -1366,8 +1388,29 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
       text: profile['displayName'] as String? ?? '',
     );
     _age = TextEditingController(text: '${profile['age'] ?? ''}');
-    _height = TextEditingController(text: '${profile['heightCm'] ?? ''}');
-    _weight = TextEditingController(text: '${profile['weightKg'] ?? ''}');
+    final imperial = usesImperialUnitsForCountry(
+      WidgetsBinding.instance.platformDispatcher.locale.countryCode,
+    );
+    _heightUnit = imperial ? 'ft' : 'cm';
+    _weightUnit = imperial ? 'lb' : 'kg';
+    final heightCm = profile['heightCm'] as num?;
+    final totalInches = heightCm == null ? null : (heightCm / 2.54).round();
+    _height = TextEditingController(
+      text: heightCm == null
+          ? ''
+          : (imperial ? '${totalInches! ~/ 12}' : heightCm.toString()),
+    );
+    _heightInches = TextEditingController(
+      text: totalInches == null ? '' : '${totalInches % 12}',
+    );
+    final weightKg = profile['weightKg'] as num?;
+    _weight = TextEditingController(
+      text: weightKg == null
+          ? ''
+          : (imperial
+                ? '${(weightKg * 2.20462).round()}'
+                : weightKg.toString()),
+    );
     _goal = TextEditingController(
       text: profile['primaryGoal'] as String? ?? '',
     );
@@ -1396,6 +1439,7 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
     _name.dispose();
     _age.dispose();
     _height.dispose();
+    _heightInches.dispose();
     _weight.dispose();
     _goal.dispose();
     _styles.dispose();
@@ -1404,25 +1448,71 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
     super.dispose();
   }
 
+  void _changeHeightUnit(String unit) {
+    if (unit == _heightUnit) return;
+    final height = double.tryParse(_height.text.trim());
+    if (unit == 'ft') {
+      final totalInches = height == null ? null : (height / 2.54).round();
+      _height.text = totalInches == null ? '' : '${totalInches ~/ 12}';
+      _heightInches.text = totalInches == null ? '' : '${totalInches % 12}';
+    } else {
+      final feet = int.tryParse(_height.text.trim());
+      final inches = int.tryParse(_heightInches.text.trim());
+      _height.text = feet == null || inches == null
+          ? ''
+          : cmFromFeetAndInches(feet, inches).toString();
+    }
+    setState(() => _heightUnit = unit);
+  }
+
+  void _changeWeightUnit(String unit) {
+    if (unit == _weightUnit) return;
+    final value = double.tryParse(_weight.text.trim());
+    _weight.text = value == null
+        ? ''
+        : (unit == 'lb'
+              ? '${(value * 2.20462).round()}'
+              : '${((value / 2.20462) * 10).round() / 10}');
+    setState(() => _weightUnit = unit);
+  }
+
   Future<void> _submit() async {
     FocusManager.instance.primaryFocus?.unfocus();
     final parsedAge = _age.text.trim().isEmpty
         ? null
         : int.tryParse(_age.text.trim());
-    final parsedHeight = _height.text.trim().isEmpty
+    final heightInput = _height.text.trim();
+    final inchesInput = _heightInches.text.trim();
+    double? parsedHeight;
+    if (heightInput.isNotEmpty) {
+      if (_heightUnit == 'cm') {
+        parsedHeight = double.tryParse(heightInput);
+      } else {
+        final feet = int.tryParse(heightInput);
+        final inches = int.tryParse(inchesInput);
+        if (feet != null && inches != null && inches >= 0 && inches < 12) {
+          parsedHeight = cmFromFeetAndInches(feet, inches);
+        }
+      }
+    }
+    final weightInput = _weight.text.trim();
+    final inputWeight = double.tryParse(weightInput);
+    final parsedWeight = inputWeight == null
         ? null
-        : double.tryParse(_height.text.trim());
-    final parsedWeight = _weight.text.trim().isEmpty
-        ? null
-        : double.tryParse(_weight.text.trim());
+        : _weightUnit == 'kg'
+        ? inputWeight
+        : ((inputWeight / 2.20462) * 10).round() / 10;
     if (_name.text.trim().isEmpty ||
         (_age.text.trim().isNotEmpty &&
             (parsedAge == null || parsedAge < 16 || parsedAge > 120)) ||
-        (_height.text.trim().isNotEmpty &&
+        (heightInput.isNotEmpty &&
             (parsedHeight == null ||
                 parsedHeight <= 0 ||
                 parsedHeight > 300)) ||
-        (_weight.text.trim().isNotEmpty &&
+        (_heightUnit == 'ft' &&
+            heightInput.isEmpty &&
+            inchesInput.isNotEmpty) ||
+        (weightInput.isNotEmpty &&
             (parsedWeight == null ||
                 parsedWeight <= 0 ||
                 parsedWeight > 500))) {
@@ -1493,17 +1583,25 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
                 maxLength: 120,
                 decoration: const InputDecoration(labelText: 'Display name'),
               ),
+              TextField(
+                key: const ValueKey('edit-profile-age'),
+                controller: _age,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Age'),
+              ),
+              const SizedBox(height: 10),
               Row(
                 children: [
-                  Expanded(
-                    child: TextField(
-                      key: const ValueKey('edit-profile-age'),
-                      controller: _age,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Age'),
-                    ),
+                  const Expanded(child: Text('Height')),
+                  InlineUnitToggle(
+                    values: const ['cm', 'ft'],
+                    selected: _heightUnit,
+                    onSelected: _changeHeightUnit,
                   ),
-                  const SizedBox(width: 10),
+                ],
+              ),
+              Row(
+                children: [
                   Expanded(
                     child: TextField(
                       key: const ValueKey('edit-profile-height'),
@@ -1511,8 +1609,32 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: const InputDecoration(labelText: 'Height cm'),
+                      decoration: InputDecoration(
+                        labelText: _heightUnit == 'cm' ? 'Height cm' : 'Feet',
+                      ),
                     ),
+                  ),
+                  if (_heightUnit == 'ft') ...[
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        key: const ValueKey('edit-profile-height-inches'),
+                        controller: _heightInches,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Inches'),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  const Expanded(child: Text('Weight')),
+                  InlineUnitToggle(
+                    values: const ['kg', 'lb'],
+                    selected: _weightUnit,
+                    onSelected: _changeWeightUnit,
                   ),
                 ],
               ),
@@ -1522,7 +1644,7 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                decoration: const InputDecoration(labelText: 'Weight kg'),
+                decoration: InputDecoration(labelText: 'Weight $_weightUnit'),
               ),
               DropdownButtonFormField<String>(
                 key: const ValueKey('edit-profile-sex'),

@@ -9,7 +9,6 @@ import '../../core/widgets/muscle_map.dart';
 import '../auth/auth_controller.dart';
 import '../dashboard/presentation/home_tab.dart';
 import '../dashboard/presentation/muscle_map_screen.dart';
-import '../goals_preferences/goals_preferences_repository.dart';
 import '../history/progress_repository.dart';
 import '../onboarding/data/onboarding_options.dart';
 import '../profile/profile_repository.dart';
@@ -65,8 +64,10 @@ class HomePageState extends ConsumerState<HomePage>
   BodyMapData? _bodyMap;
   bool _bodyMapUnavailable = false;
   BodyGender _bodyGender = BodyGender.male;
-  bool _bodyGenderOverridden = false;
   String? _profileName;
+  num? _profileHeightCm;
+  num? _profileWeightKg;
+  DateTime? _accountCreatedAtUtc;
   int? _streak;
   int _pendingSyncCount = 0;
   bool _syncing = false;
@@ -203,30 +204,28 @@ class HomePageState extends ConsumerState<HomePage>
       final profile = await ref.read(profileRepositoryProvider).load();
       if (!mounted || generation != _refreshGeneration) return;
       final savedSex = sexIdFromBackend(profile['sex'] as String?);
+      final createdAtRaw = profile['createdAtUtc'] as String?;
+      final parsedCreatedAt = createdAtRaw == null
+          ? null
+          : DateTime.tryParse(createdAtRaw);
       setState(() {
         _profileName = profile['displayName'] as String?;
-        if (savedSex.isNotEmpty && !_bodyGenderOverridden) {
+        _profileHeightCm = profile['heightCm'] as num?;
+        _profileWeightKg = profile['weightKg'] as num?;
+        _accountCreatedAtUtc = parsedCreatedAt;
+        if (savedSex.isNotEmpty) {
           _bodyGender = bodyGenderFromBackend(savedSex);
         }
       });
     } catch (_) {
       if (!mounted || generation != _refreshGeneration) return;
-      setState(() => _profileName = null);
+      setState(() {
+        _profileName = null;
+        _profileHeightCm = null;
+        _profileWeightKg = null;
+        _accountCreatedAtUtc = null;
+      });
     }
-  }
-
-  void _updateBodyGender(BodyGender gender) {
-    if (_bodyGender == gender) return;
-    setState(() {
-      _bodyGender = gender;
-      _bodyGenderOverridden = true;
-    });
-    unawaited(
-      ref
-          .read(goalsPreferencesRepositoryProvider)
-          .updatePreferences({'sex': gender.name})
-          .then((_) {}, onError: (_) {}),
-    );
   }
 
   Future<void> _syncNow() async {
@@ -329,10 +328,11 @@ class HomePageState extends ConsumerState<HomePage>
               data: _bodyMap,
               unavailable: _bodyMapUnavailable,
               initialGender: _bodyGender,
-              onGenderChanged: (gender) {
-                if (!mounted) return;
-                _updateBodyGender(gender);
-              },
+              profileName: _profileName?.trim().isNotEmpty == true
+                  ? _profileName!.trim()
+                  : ref.read(authControllerProvider).displayName,
+              heightCm: _profileHeightCm,
+              weightKg: _profileWeightKg,
               onDataLoaded: (data) {
                 if (!mounted) return;
                 setState(() {
@@ -368,8 +368,10 @@ class HomePageState extends ConsumerState<HomePage>
         _bodyMap = null;
         _bodyMapUnavailable = false;
         _bodyGender = BodyGender.male;
-        _bodyGenderOverridden = false;
         _profileName = null;
+        _profileHeightCm = null;
+        _profileWeightKg = null;
+        _accountCreatedAtUtc = null;
         _streak = null;
         _pendingSyncCount = 0;
       });
@@ -402,10 +404,10 @@ class HomePageState extends ConsumerState<HomePage>
         bodyMap: _bodyMap,
         bodyMapUnavailable: _bodyMapUnavailable,
         bodyGender: _bodyGender,
-        onBodyGenderChanged: _updateBodyGender,
         streak: _streak,
         summary: _summary,
         summaryUnavailable: _summaryUnavailable,
+        accountCreatedAtUtc: _accountCreatedAtUtc,
         pendingSyncCount: _pendingSyncCount,
         syncing: _syncing,
         respondingInvitationId: _respondingInvitationId,
