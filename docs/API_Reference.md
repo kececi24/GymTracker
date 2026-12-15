@@ -334,10 +334,10 @@ The client maps these six group statuses onto detailed anatomical regions and ke
 
 `GET /api/progress/home-summary` returns five owner-scoped sections calculated in the caller's profile `displayTimezone` (default `UTC`), excluding future-dated workouts (`performedAtUtc > nowUtc`) from completed-workout metrics, body map, and streaks:
 
-- `bodyMap`: same shape and status rules as `GET /api/progress/body-map/current-week`.
+- `bodyMap`: same shape and status rules as `GET /api/progress/body-map/current-week`, plus optional `previousWeekGroups` (previous Monday–Sunday set counts per muscle group for radar ghost comparison).
 - `todaySession`: today's next non-cancelled scheduled session (`source: "scheduled"`), today's completed session (`source: "completed"` with `completedSets` and `completedVolumeKg`), or the caller's most recently updated active program (`source: "recent_program"`), including its ordered `exercises`; `null` when none exist.
-- `weeklySummary`: current vs. previous Monday–Sunday `sessions`, `totalSets`, `totalReps`, resistance `volumeKg`, `bodyweightReps`, seven `dailyActivity` entries (`M`–`S`, with `sets`, `reps`, `sessions`, `isToday`), `weeklyVolumeTrend` (eight Monday-based resistance volumes, oldest to current), and `weeklyBodyweightTrend` (eight Monday-based bodyweight rep totals, oldest to current).
-- `consistency`: `currentStreakDays`, `bestStreakDays`, `sessionsLast30Days`, `sessionsThisWeek`, `sessionsLastWeek`, and `last30Days` (30 booleans ending on today).
+- `weeklySummary`: current vs. previous Monday–Sunday `sessions`, `totalSets`, `totalReps`, resistance `volumeKg` (kg-reps), `bodyweightReps`, seven `dailyActivity` entries (`M`–`S`, with `sets`, `reps`, `sessions`, `isToday`), `weeklyVolumeTrend` (eight Monday-based resistance volumes, oldest to current), `weeklyBodyweightTrend` (eight Monday-based bodyweight rep totals, oldest to current), and `weeklyTrend` (eight structured weekly points with `startDate`, `volumeKg`, `bodyweightReps`, `sessions`, and `sets`).
+- `consistency`: `currentStreakDays`, `bestStreakDays`, `sessionsLast30Days`, `sessionsThisWeek`, `sessionsLastWeek`, `last30Days` (30 booleans ending on today), and `daysSinceStart` (1-indexed local calendar days since the earlier of account creation or first logged workout, enabling cold-start Day 1-to-today progression before Day 30).
 - `pendingInvitations`: up to three pending, non-cancelled, uncompleted joint workout invitations starting today or later addressed to the caller (`invitationId`, `sessionId`, `ownerUid`, `ownerDisplayName`, `programName`, `startAtUtc`, `displayTimezone`). Clients accept or decline via `PUT /api/joint-workout-invitations/{invitationId}/response`.
 
 ## Workout records

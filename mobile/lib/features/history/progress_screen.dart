@@ -232,6 +232,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
       return MuscleMapScreen(
         onBack: closeDetail,
         values: _radarValues,
+        previousMuscles: _data?.previousMuscles,
         periodLabel: 'LAST ${_loadedWeeks ?? _selectedWeeks} WEEKS',
         backLabel: 'Back to progress',
         showSummary: false,
@@ -622,6 +623,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
                     child: RadarChart(
                       data: radar,
                       size: 220,
+                      minVisualFraction: 0.18,
                       semanticLabel:
                           'Sets by muscle group radar chart: $radarSummary',
                     ),

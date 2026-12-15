@@ -10,14 +10,16 @@ import '../../history/progress_formatters.dart';
 import '../../history/progress_repository.dart';
 import '../../onboarding/data/onboarding_options.dart';
 import '../domain/home_models.dart';
+import 'home_widget_detail_screens.dart';
 import 'widgets/body_map_visual.dart';
-import 'widgets/dashboard_components.dart';
+import 'widgets/home_widget_zoom_route.dart';
 
 class MuscleMapScreen extends ConsumerStatefulWidget {
   const MuscleMapScreen({
     required this.onBack,
     this.data,
     this.values,
+    this.previousMuscles,
     this.periodLabel = 'THIS WEEK',
     this.backLabel = 'Back to home',
     this.showSummary = true,
@@ -36,6 +38,7 @@ class MuscleMapScreen extends ConsumerStatefulWidget {
   final VoidCallback onBack;
   final BodyMapData? data;
   final List<MuscleFocusValue>? values;
+  final List<MuscleCount>? previousMuscles;
   final String periodLabel;
   final String backLabel;
   final bool showSummary;
@@ -123,6 +126,38 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
     return '$base. $summary';
   }
 
+  void _openHeightDetail(BuildContext badgeContext, bool imperial) {
+    Navigator.of(context).push(
+      HomeWidgetZoomRoute<void>(
+        sourceRect: captureWidgetRect(badgeContext),
+        sourceBorderRadius: 8,
+        sourceColor: context.gym.card,
+        builder: (_) => HeightDetailScreen(
+          heightCm: widget.heightCm,
+          weightKg: widget.weightKg,
+          imperial: imperial,
+          profileName: widget.profileName,
+        ),
+      ),
+    );
+  }
+
+  void _openWeightDetail(BuildContext badgeContext, bool imperial) {
+    Navigator.of(context).push(
+      HomeWidgetZoomRoute<void>(
+        sourceRect: captureWidgetRect(badgeContext),
+        sourceBorderRadius: 8,
+        sourceColor: context.gym.card,
+        builder: (_) => WeightDetailScreen(
+          weightKg: widget.weightKg,
+          heightCm: widget.heightCm,
+          imperial: imperial,
+          profileName: widget.profileName,
+        ),
+      ),
+    );
+  }
+
   Widget _heightRuler(BuildContext context, bool imperial) {
     final colors = context.gym;
     return SizedBox(
@@ -142,21 +177,37 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
           Expanded(child: Container(width: 2, color: colors.accent)),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Container(
-              key: const Key('muscle-map-height'),
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 8),
-              decoration: BoxDecoration(
-                color: colors.fill,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: colors.accent),
-              ),
-              child: Text(
-                displayHeight(widget.heightCm, imperial: imperial),
-                textAlign: TextAlign.center,
-                style: GymTypography.body(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: colors.text,
+            child: Builder(
+              builder: (badgeContext) => Semantics(
+                button: true,
+                label: 'Open height details',
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => _openHeightDetail(badgeContext, imperial),
+                    child: Container(
+                      key: const Key('muscle-map-height'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.fill,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: colors.accent),
+                      ),
+                      child: Text(
+                        displayHeight(widget.heightCm, imperial: imperial),
+                        textAlign: TextAlign.center,
+                        style: GymTypography.body(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: colors.text,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -355,26 +406,40 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
                             ),
                           ),
                           const SizedBox(height: 12),
-                          Container(
-                            key: const Key('muscle-map-weight'),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 10,
-                            ),
-                            decoration: BoxDecoration(
-                              color: colors.fill,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: colors.accent),
-                            ),
-                            child: Text(
-                              displayWeight(
-                                widget.weightKg,
-                                imperial: imperial,
-                              ),
-                              style: GymTypography.body(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: colors.text,
+                          Builder(
+                            builder: (badgeContext) => Semantics(
+                              button: true,
+                              label: 'Open weight details',
+                              child: Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(8),
+                                  onTap: () =>
+                                      _openWeightDetail(badgeContext, imperial),
+                                  child: Container(
+                                    key: const Key('muscle-map-weight'),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 10,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: colors.fill,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: colors.accent),
+                                    ),
+                                    child: Text(
+                                      displayWeight(
+                                        widget.weightKg,
+                                        imperial: imperial,
+                                      ),
+                                      style: GymTypography.body(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: colors.text,
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -418,6 +483,32 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
 
   Widget _legacyRadar(BuildContext context) {
     final colors = context.gym;
+    final values = widget.values!;
+    final orderedGroups = [
+      for (final item in values)
+        BodyMapGroup(
+          item.label[0].toUpperCase() + item.label.substring(1).toLowerCase(),
+          item.sets,
+          item.sets == 0
+              ? 'rest'
+              : item.sets <= 5
+              ? 'low'
+              : item.sets <= 11
+              ? 'building'
+              : 'strong',
+        ),
+    ];
+    final prevCounts = {
+      for (final m in widget.previousMuscles ?? const <MuscleCount>[])
+        m.label.trim().toLowerCase(): m.sets,
+    };
+    final previousSets = prevCounts.isEmpty
+        ? null
+        : [
+            for (final g in orderedGroups)
+              prevCounts[g.label.toLowerCase()] ?? 0,
+          ];
+
     return Scaffold(
       backgroundColor: colors.background,
       body: SafeArea(
@@ -463,19 +554,6 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 30),
-              LayoutBuilder(
-                builder: (context, constraints) => RadarChart(
-                  data: widget.values!,
-                  size: (constraints.maxWidth - 12)
-                      .clamp(0.0, 342.0)
-                      .toDouble(),
-                  centerLabel: widget.radarCenterLabel,
-                  semanticLabel: widget.radarCenterLabel == 'VOLUME'
-                      ? null
-                      : 'Muscle ${widget.radarCenterLabel.toLowerCase()} radar chart',
-                ),
-              ),
               if (widget.statusMessage != null) ...[
                 const SizedBox(height: 12),
                 Text(
@@ -495,6 +573,16 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
                   ),
                 ],
               ],
+              const SizedBox(height: 16),
+              InteractiveMuscleRadarBody(
+                groups: orderedGroups,
+                previousSets: previousSets,
+                ghostLabel: 'Previous period',
+                weeklyTargetSets: null,
+                centerLabel: widget.radarCenterLabel,
+                sectionTitle: 'Muscle Group Volume',
+                rowsTitle: 'Sets by Muscle Group',
+              ),
               if (widget.showSummary) ...[
                 const SizedBox(height: 16),
                 Wrap(

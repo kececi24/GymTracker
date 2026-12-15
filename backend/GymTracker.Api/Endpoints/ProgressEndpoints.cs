@@ -57,9 +57,10 @@ public static class ProgressEndpoints
         GymTrackerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
     {
         var uid = principal.GetFirebaseUid()!;
-        var timezoneId = await db.UserAccounts.AsNoTracking().Where(x => x.FirebaseUid == uid)
-            .Select(x => x.DisplayTimezone).SingleOrDefaultAsync(cancellationToken);
-        var timezone = ResolveTimezone(timezoneId);
+        var account = await db.UserAccounts.AsNoTracking().Where(x => x.FirebaseUid == uid)
+            .Select(x => new { x.DisplayTimezone, x.CreatedAtUtc })
+            .SingleOrDefaultAsync(cancellationToken);
+        var timezone = ResolveTimezone(account?.DisplayTimezone);
         var nowUtc = clock.GetUtcNow();
         var localNow = TimeZoneInfo.ConvertTime(nowUtc, timezone).Date;
         var monday = localNow.AddDays(-(((int)localNow.DayOfWeek + 6) % 7));
@@ -83,9 +84,10 @@ public static class ProgressEndpoints
         GymTrackerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
     {
         var uid = principal.GetFirebaseUid()!;
-        var timezoneId = await db.UserAccounts.AsNoTracking().Where(x => x.FirebaseUid == uid)
-            .Select(x => x.DisplayTimezone).SingleOrDefaultAsync(cancellationToken);
-        var timezone = ResolveTimezone(timezoneId);
+        var account = await db.UserAccounts.AsNoTracking().Where(x => x.FirebaseUid == uid)
+            .Select(x => new { x.DisplayTimezone, x.CreatedAtUtc })
+            .SingleOrDefaultAsync(cancellationToken);
+        var timezone = ResolveTimezone(account?.DisplayTimezone);
         var nowUtc = clock.GetUtcNow();
         var localNow = TimeZoneInfo.ConvertTime(nowUtc, timezone).Date;
         var monday = localNow.AddDays(-(((int)localNow.DayOfWeek + 6) % 7));
@@ -117,9 +119,10 @@ public static class ProgressEndpoints
         GymTrackerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
     {
         var uid = principal.GetFirebaseUid()!;
-        var timezoneId = await db.UserAccounts.AsNoTracking().Where(x => x.FirebaseUid == uid)
-            .Select(x => x.DisplayTimezone).SingleOrDefaultAsync(cancellationToken);
-        var timezone = ResolveTimezone(timezoneId);
+        var account = await db.UserAccounts.AsNoTracking().Where(x => x.FirebaseUid == uid)
+            .Select(x => new { x.DisplayTimezone, x.CreatedAtUtc })
+            .SingleOrDefaultAsync(cancellationToken);
+        var timezone = ResolveTimezone(account?.DisplayTimezone);
 
         var nowUtc = clock.GetUtcNow();
         var localNow = TimeZoneInfo.ConvertTime(nowUtc, timezone).Date;
@@ -159,7 +162,17 @@ public static class ProgressEndpoints
                 sets <= 5 ? "low" : sets <= 11 ? "building" : "strong";
             return new BodyMapMuscle(label, sets, status);
         }).ToList();
-        var bodyMap = new BodyMapResponse(hasWorkoutHistory, bodyMapGroups);
+        var previousWeekGroups = MuscleGroups.Select(label =>
+        {
+            var sets = previousWeekWorkouts
+                .SelectMany(x => x.Workout.Sets)
+                .Count(s => exercises.TryGetValue(s.ExerciseId, out var ex)
+                    && ex.PrimaryMuscleGroup.Equals(label, StringComparison.OrdinalIgnoreCase));
+            var status = !hasWorkoutHistory ? "starting" : sets == 0 ? "rest" :
+                sets <= 5 ? "low" : sets <= 11 ? "building" : "strong";
+            return new BodyMapMuscle(label, sets, status);
+        }).ToList();
+        var bodyMap = new BodyMapResponse(hasWorkoutHistory, bodyMapGroups, previousWeekGroups);
 
         // 2. Weekly summary + daily Mon-Sun activity + 8-week volume trend
         decimal VolumeOf(IEnumerable<WorkoutRecord> list) => list
@@ -185,25 +198,24 @@ public static class ProgressEndpoints
             return new HomeDailyActivity(dayLabels[offset], sets, reps, entries.Count, day == todayDate);
         }).ToList();
 
-        var weeklyVolumeTrend = Enumerable.Range(0, 8).Select(index =>
+        var weeklyTrend = Enumerable.Range(0, 8).Select(index =>
         {
             var start = firstTrendMonday.AddDays(index * 7);
             var end = start.AddDays(7);
             var entries = localWorkouts
                 .Where(x => x.LocalDay >= start && x.LocalDay < end)
-                .Select(x => x.Workout);
-            return VolumeOf(entries);
+                .Select(x => x.Workout)
+                .ToList();
+            return new HomeWeeklyTrendPoint(
+                StartDate: start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                VolumeKg: VolumeOf(entries),
+                BodyweightReps: BodyweightRepsOf(entries),
+                Sessions: entries.Count,
+                Sets: entries.Sum(w => w.Sets.Count));
         }).ToList();
 
-        var weeklyBodyweightTrend = Enumerable.Range(0, 8).Select(index =>
-        {
-            var start = firstTrendMonday.AddDays(index * 7);
-            var end = start.AddDays(7);
-            var entries = localWorkouts
-                .Where(x => x.LocalDay >= start && x.LocalDay < end)
-                .Select(x => x.Workout);
-            return BodyweightRepsOf(entries);
-        }).ToList();
+        var weeklyVolumeTrend = weeklyTrend.Select(x => x.VolumeKg).ToList();
+        var weeklyBodyweightTrend = weeklyTrend.Select(x => x.BodyweightReps).ToList();
 
         var weeklySummary = new HomeWeeklySummary(
             Sessions: currentRecords.Count,
@@ -218,7 +230,8 @@ public static class ProgressEndpoints
             PreviousBodyweightReps: BodyweightRepsOf(previousRecords),
             DailyActivity: dailyActivity,
             WeeklyVolumeTrend: weeklyVolumeTrend,
-            WeeklyBodyweightTrend: weeklyBodyweightTrend);
+            WeeklyBodyweightTrend: weeklyBodyweightTrend,
+            WeeklyTrend: weeklyTrend);
 
         // 3. Real consistency (current streak, best streak, last 30 days)
         var workoutDaySet = localWorkouts.Select(x => x.LocalDay).ToHashSet();
@@ -249,13 +262,27 @@ public static class ProgressEndpoints
             .ToList();
         var sessionsLast30Days = localWorkouts.Count(x => x.LocalDay >= last30Start && x.LocalDay <= todayDate);
 
+        var journeyStartDate = account is not null
+            ? DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(account.CreatedAtUtc, timezone).Date)
+            : todayDate;
+        if (orderedDays.Count > 0 && orderedDays[0] < journeyStartDate)
+        {
+            journeyStartDate = orderedDays[0];
+        }
+        if (journeyStartDate > todayDate)
+        {
+            journeyStartDate = todayDate;
+        }
+        var daysSinceStart = Math.Max(1, todayDate.DayNumber - journeyStartDate.DayNumber + 1);
+
         var consistency = new HomeConsistency(
             CurrentStreakDays: currentStreak,
             BestStreakDays: bestStreak,
             SessionsLast30Days: sessionsLast30Days,
             SessionsThisWeek: currentRecords.Count,
             SessionsLastWeek: previousRecords.Count,
-            Last30Days: last30Days);
+            Last30Days: last30Days,
+            DaysSinceStart: daysSinceStart);
 
         // 4. Today's workout or recent active program fallback
         var todayStartUtc = ToUtcStart(localNow, timezone);
@@ -451,6 +478,14 @@ public static class ProgressEndpoints
                 && exercise.PrimaryMuscleGroup.Equals(group, StringComparison.OrdinalIgnoreCase))))
             .ToList();
 
+        var previousPeriodFrom = ToUtcStart(firstWeek.AddDays(-7 * periodWeeks).ToDateTime(TimeOnly.MinValue), timezone);
+        var previousPeriodWorkouts = historyRecords.Where(x => x.PerformedAtUtc >= previousPeriodFrom
+            && x.PerformedAtUtc < from && x.PerformedAtUtc <= nowUtc).ToList();
+        var previousMuscles = MuscleGroups.Select(group => new MuscleCount(group,
+            previousPeriodWorkouts.SelectMany(x => x.Sets).Count(x => exercises.TryGetValue(x.ExerciseId, out var exercise)
+                && exercise.PrimaryMuscleGroup.Equals(group, StringComparison.OrdinalIgnoreCase))))
+            .ToList();
+
         var exerciseIds = workouts.SelectMany(x => x.Sets).Select(x => x.ExerciseId)
             .Distinct(StringComparer.Ordinal).Where(exercises.ContainsKey).ToList();
         var exerciseSetsByWeek = entriesByWeek.Select(entries => entries.SelectMany(x => x.Sets)
@@ -478,7 +513,7 @@ public static class ProgressEndpoints
         var history = historyRecords.Select(x => new WorkoutHistory(x.Id, x.PerformedAtUtc, x.ProgramVersionId,
             x.Sets.OrderBy(s => s.DisplayOrder).Select(s => new HistorySet(s.ExerciseId,
                 s.Repetitions, s.LoadKg)).ToList())).ToList();
-        return Results.Ok(new ProgressResponse(progressWeeks, muscle, metrics, history, account?.WeightKg));
+        return Results.Ok(new ProgressResponse(progressWeeks, muscle, metrics, history, account?.WeightKg, previousMuscles));
     }
 
     private static async Task<IResult> ListPhotosAsync(ClaimsPrincipal principal, GymTrackerDbContext db,
@@ -547,18 +582,21 @@ public static class ProgressEndpoints
 public sealed record ProgressWeek(string StartDate, int Sessions, decimal VolumeKg, int BodyweightRepetitions);
 public sealed record MuscleCount(string Label, int Sets);
 public sealed record BodyMapMuscle(string Label, int Sets, string Status);
-public sealed record BodyMapResponse(bool HasWorkoutHistory, IReadOnlyList<BodyMapMuscle> Groups);
+public sealed record BodyMapResponse(bool HasWorkoutHistory, IReadOnlyList<BodyMapMuscle> Groups,
+    IReadOnlyList<BodyMapMuscle>? PreviousWeekGroups = null);
 public sealed record HomePlannedExercise(string ExerciseId, string ExerciseName, int TargetSets, int TargetReps, decimal? TargetLoadKg);
 public sealed record HomeTodaySession(string Source, Guid? SessionId, Guid? ProgramId, Guid? ProgramVersionId,
     string ProgramName, string? LocalStart, Guid? CompletedWorkoutId, int CompletedSets, decimal CompletedVolumeKg,
     IReadOnlyList<HomePlannedExercise> Exercises);
 public sealed record HomeDailyActivity(string Label, int Sets, int Reps, int Sessions, bool IsToday);
+public sealed record HomeWeeklyTrendPoint(string StartDate, decimal VolumeKg, int BodyweightReps, int Sessions, int Sets);
 public sealed record HomeWeeklySummary(int Sessions, int PreviousSessions, int TotalSets, int PreviousTotalSets,
     int TotalReps, int PreviousTotalReps, decimal VolumeKg, decimal PreviousVolumeKg,
     int BodyweightReps, int PreviousBodyweightReps, IReadOnlyList<HomeDailyActivity> DailyActivity,
-    IReadOnlyList<decimal> WeeklyVolumeTrend, IReadOnlyList<int> WeeklyBodyweightTrend);
+    IReadOnlyList<decimal> WeeklyVolumeTrend, IReadOnlyList<int> WeeklyBodyweightTrend,
+    IReadOnlyList<HomeWeeklyTrendPoint>? WeeklyTrend = null);
 public sealed record HomeConsistency(int CurrentStreakDays, int BestStreakDays, int SessionsLast30Days,
-    int SessionsThisWeek, int SessionsLastWeek, IReadOnlyList<bool> Last30Days);
+    int SessionsThisWeek, int SessionsLastWeek, IReadOnlyList<bool> Last30Days, int DaysSinceStart = 30);
 public sealed record HomePendingInvitation(Guid InvitationId, Guid SessionId, string OwnerUid,
     string OwnerDisplayName, string? ProgramName, DateTimeOffset StartAtUtc, string DisplayTimezone);
 public sealed record HomeSummaryResponse(BodyMapResponse BodyMap, HomeTodaySession? TodaySession,
@@ -570,7 +608,8 @@ public sealed record HistorySet(string ExerciseId, int Repetitions, decimal? Loa
 public sealed record WorkoutHistory(Guid Id, DateTimeOffset PerformedAtUtc, Guid? ProgramVersionId,
     IReadOnlyList<HistorySet> Sets);
 public sealed record ProgressResponse(IReadOnlyList<ProgressWeek> Weeks, IReadOnlyList<MuscleCount> Muscles,
-    IReadOnlyList<ExerciseMetric> Metrics, IReadOnlyList<WorkoutHistory> History, decimal? CurrentWeightKg);
+    IReadOnlyList<ExerciseMetric> Metrics, IReadOnlyList<WorkoutHistory> History, decimal? CurrentWeightKg,
+    IReadOnlyList<MuscleCount>? PreviousMuscles = null);
 public sealed record PhotoInput(DateTimeOffset TakenAtUtc, decimal? WeightKg, decimal? FatPercent,
     int? Score, string? ImageData);
 public sealed record PhotoResponse(string Pose, int Slot, DateTimeOffset TakenAtUtc, decimal? WeightKg,

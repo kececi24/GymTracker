@@ -35,7 +35,8 @@ class ProfilePage extends ConsumerStatefulWidget {
   ConsumerState<ProfilePage> createState() => ProfilePageState();
 }
 
-class ProfilePageState extends ConsumerState<ProfilePage> {
+class ProfilePageState extends ConsumerState<ProfilePage>
+    with WidgetsBindingObserver {
   Map<String, dynamic>? _profile;
   ProgressData? _progress;
   Map<String, String> _exerciseNames = {};
@@ -60,7 +61,19 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
+  }
+
+  @override
+  void didChangeLocales(List<Locale>? locales) {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -1496,7 +1509,9 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
             (parsedHeight == null ||
                 parsedHeight <= 0 ||
                 parsedHeight > 300)) ||
-        (_heightUnit == 'ft' && heightInput.isEmpty && inchesInput.isNotEmpty) ||
+        (_heightUnit == 'ft' &&
+            heightInput.isEmpty &&
+            inchesInput.isNotEmpty) ||
         (weightInput.isNotEmpty &&
             (parsedWeight == null ||
                 parsedWeight <= 0 ||

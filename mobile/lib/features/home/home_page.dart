@@ -67,6 +67,7 @@ class HomePageState extends ConsumerState<HomePage>
   String? _profileName;
   num? _profileHeightCm;
   num? _profileWeightKg;
+  DateTime? _accountCreatedAtUtc;
   int? _streak;
   int _pendingSyncCount = 0;
   bool _syncing = false;
@@ -203,10 +204,15 @@ class HomePageState extends ConsumerState<HomePage>
       final profile = await ref.read(profileRepositoryProvider).load();
       if (!mounted || generation != _refreshGeneration) return;
       final savedSex = sexIdFromBackend(profile['sex'] as String?);
+      final createdAtRaw = profile['createdAtUtc'] as String?;
+      final parsedCreatedAt = createdAtRaw == null
+          ? null
+          : DateTime.tryParse(createdAtRaw);
       setState(() {
         _profileName = profile['displayName'] as String?;
         _profileHeightCm = profile['heightCm'] as num?;
         _profileWeightKg = profile['weightKg'] as num?;
+        _accountCreatedAtUtc = parsedCreatedAt;
         if (savedSex.isNotEmpty) {
           _bodyGender = bodyGenderFromBackend(savedSex);
         }
@@ -217,6 +223,7 @@ class HomePageState extends ConsumerState<HomePage>
         _profileName = null;
         _profileHeightCm = null;
         _profileWeightKg = null;
+        _accountCreatedAtUtc = null;
       });
     }
   }
@@ -364,6 +371,7 @@ class HomePageState extends ConsumerState<HomePage>
         _profileName = null;
         _profileHeightCm = null;
         _profileWeightKg = null;
+        _accountCreatedAtUtc = null;
         _streak = null;
         _pendingSyncCount = 0;
       });
@@ -399,6 +407,7 @@ class HomePageState extends ConsumerState<HomePage>
         streak: _streak,
         summary: _summary,
         summaryUnavailable: _summaryUnavailable,
+        accountCreatedAtUtc: _accountCreatedAtUtc,
         pendingSyncCount: _pendingSyncCount,
         syncing: _syncing,
         respondingInvitationId: _respondingInvitationId,

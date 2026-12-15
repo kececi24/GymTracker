@@ -664,6 +664,7 @@ void main() {
 
       final previewRadar = tester.widget<RadarChart>(find.byType(RadarChart));
       expect(previewRadar.centerLabel, 'VOLUME');
+      expect(previewRadar.minVisualFraction, greaterThan(0));
 
       await tester.tap(find.byKey(const Key('progress-muscle-map-preview')));
       await tester.pumpAndSettle();
@@ -671,6 +672,25 @@ void main() {
       expect(find.byKey(const Key('muscle-map-screen')), findsOneWidget);
       expect(find.text('LAST 8 WEEKS'), findsOneWidget);
       expect(find.text('CHEST · 3 sets'), findsNothing);
+
+      final expandedRadar = tester.widget<RadarChart>(
+        find.byKey(const Key('muscle-focus-detail-radar')),
+      );
+      expect(expandedRadar.smoothCurve, isTrue);
+      expect(expandedRadar.minVisualFraction, greaterThan(0));
+      expect(expandedRadar.pointColors, hasLength(6));
+
+      final chestLegend = find.byKey(
+        const Key('muscle-focus-radar-legend-chest'),
+      );
+      await tester.ensureVisible(chestLegend);
+      await tester.pumpAndSettle();
+      await tester.tap(chestLegend);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('muscle-focus-selection-callout')),
+        findsOneWidget,
+      );
 
       // Simulate a refresh failure while viewing the muscle map and verify retry.
       failLoad = true;
@@ -683,6 +703,8 @@ void main() {
       expect(find.byKey(const Key('muscle-map-retry')), findsOneWidget);
       final callsBeforeRetry = repo.loadCalls;
       failLoad = false;
+      await tester.ensureVisible(find.byKey(const Key('muscle-map-retry')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('muscle-map-retry')));
       await tester.pumpAndSettle();
 

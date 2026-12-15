@@ -39,6 +39,21 @@ abstract final class BodyMapVisual {
     _ => neutral,
   };
 
+  /// Distinct per-muscle hue used on the Home "Muscle Focus This Week" card
+  /// so every muscle group has its own color instead of default heatmap red.
+  static Color muscleColor(String label, Brightness brightness) {
+    final dark = brightness == Brightness.dark;
+    return switch (label.trim().toLowerCase()) {
+      'back' => dark ? const Color(0xFF00E5FF) : const Color(0xFF0891B2),
+      'chest' => dark ? const Color(0xFF3B82F6) : const Color(0xFF2563EB),
+      'shoulders' => dark ? const Color(0xFFF59E0B) : const Color(0xFFD97706),
+      'arms' => dark ? const Color(0xFFA855F7) : const Color(0xFF7C3AED),
+      'core' => dark ? const Color(0xFF22C55E) : const Color(0xFF16A34A),
+      'legs' => dark ? const Color(0xFFFF8C42) : const Color(0xFFEA580C),
+      _ => neutralFor(brightness),
+    };
+  }
+
   static String statusLabel(String status) => switch (status) {
     'starting' => 'Starting',
     'low' => 'Low',

@@ -1,6 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
+using GymTracker.Api.Data;
 using GymTracker.Api.Endpoints;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace GymTracker.Api.Tests;
@@ -278,10 +281,15 @@ public sealed class ProgressEndpointsTests(PostgresApiFactory factory)
         Assert.Equal(7, ownerSummary.WeeklySummary.DailyActivity.Count);
         Assert.Equal(8, ownerSummary.WeeklySummary.WeeklyVolumeTrend.Count);
         Assert.Equal(8, ownerSummary.WeeklySummary.WeeklyBodyweightTrend.Count);
+        Assert.NotNull(ownerSummary.WeeklySummary.WeeklyTrend);
+        Assert.Equal(8, ownerSummary.WeeklySummary.WeeklyTrend!.Count);
+        Assert.True(ownerSummary.WeeklySummary.WeeklyTrend[^1].Sets >= 2);
+        Assert.True(ownerSummary.WeeklySummary.WeeklyTrend[^1].Sessions >= 1);
         Assert.True(ownerSummary.WeeklySummary.TotalSets >= 2);
         Assert.Equal(2, ownerSummary.Consistency.CurrentStreakDays);
         Assert.Equal(2, ownerSummary.Consistency.BestStreakDays);
         Assert.Equal(30, ownerSummary.Consistency.Last30Days.Count);
+        Assert.Equal(2, ownerSummary.Consistency.DaysSinceStart);
         Assert.True(ownerSummary.Consistency.Last30Days[^1]);
         Assert.True(ownerSummary.Consistency.Last30Days[^2]);
         Assert.Empty(ownerSummary.PendingInvitations);
@@ -291,7 +299,46 @@ public sealed class ProgressEndpointsTests(PostgresApiFactory factory)
         Assert.NotNull(inviteeSummary);
         Assert.False(inviteeSummary.BodyMap.HasWorkoutHistory);
         Assert.Equal(0, inviteeSummary.Consistency.CurrentStreakDays);
+        Assert.Equal(1, inviteeSummary.Consistency.DaysSinceStart);
         Assert.Single(inviteeSummary.PendingInvitations);
         Assert.Equal("Upper Power", inviteeSummary.PendingInvitations[0].ProgramName);
+    }
+
+    [Fact]
+    public async Task HomeSummaryComputesDaysSinceStartForColdStartAndMatureAccounts()
+    {
+        var uid = $"days-since-{Guid.NewGuid():N}";
+        using var client = factory.CreateAuthenticatedClient(uid);
+        using var session = await client.PostAsync("/api/auth/session", null);
+        Assert.Equal(HttpStatusCode.OK, session.StatusCode);
+
+        // Brand-new account created today -> Day 1.
+        var day1 = await client.GetFromJsonAsync<HomeSummaryResponse>("/api/progress/home-summary");
+        Assert.NotNull(day1);
+        Assert.Equal(1, day1.Consistency.DaysSinceStart);
+
+        // Move account CreatedAtUtc back 4 days -> Day 5 (cold start).
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<GymTrackerDbContext>();
+            var user = await db.UserAccounts.SingleAsync(x => x.FirebaseUid == uid);
+            user.CreatedAtUtc = DateTimeOffset.UtcNow.AddDays(-4);
+            await db.SaveChangesAsync();
+        }
+        var day5 = await client.GetFromJsonAsync<HomeSummaryResponse>("/api/progress/home-summary");
+        Assert.NotNull(day5);
+        Assert.Equal(5, day5.Consistency.DaysSinceStart);
+
+        // Move account CreatedAtUtc back 34 days -> Day 35 (mature rolling 30-day window).
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<GymTrackerDbContext>();
+            var user = await db.UserAccounts.SingleAsync(x => x.FirebaseUid == uid);
+            user.CreatedAtUtc = DateTimeOffset.UtcNow.AddDays(-34);
+            await db.SaveChangesAsync();
+        }
+        var day35 = await client.GetFromJsonAsync<HomeSummaryResponse>("/api/progress/home-summary");
+        Assert.NotNull(day35);
+        Assert.Equal(35, day35.Consistency.DaysSinceStart);
     }
 }
