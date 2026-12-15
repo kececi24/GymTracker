@@ -8,6 +8,7 @@ import '../../../core/theme/gym_typography.dart';
 import '../../../core/widgets/muscle_map.dart';
 import '../../history/progress_formatters.dart';
 import '../../history/progress_repository.dart';
+import '../../onboarding/data/onboarding_options.dart';
 import '../domain/home_models.dart';
 import 'widgets/body_map_visual.dart';
 import 'widgets/dashboard_components.dart';
@@ -26,7 +27,9 @@ class MuscleMapScreen extends ConsumerStatefulWidget {
     this.onRetry,
     this.radarCenterLabel = 'VOLUME',
     this.initialGender = BodyGender.male,
-    this.onGenderChanged,
+    this.profileName,
+    this.heightCm,
+    this.weightKg,
     super.key,
   });
 
@@ -42,7 +45,9 @@ class MuscleMapScreen extends ConsumerStatefulWidget {
   final VoidCallback? onRetry;
   final String radarCenterLabel;
   final BodyGender initialGender;
-  final ValueChanged<BodyGender>? onGenderChanged;
+  final String? profileName;
+  final num? heightCm;
+  final num? weightKg;
 
   @override
   ConsumerState<MuscleMapScreen> createState() => _MuscleMapScreenState();
@@ -58,7 +63,6 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
       (widget.unavailable ? _defaultUnavailableMessage : null);
   bool _loading = false;
   BodySide _side = BodySide.front;
-  late BodyGender _gender = widget.initialGender;
 
   @override
   void initState() {
@@ -102,7 +106,9 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
 
   String _muscleMapSemanticsLabel() {
     final sideLabel = _side == BodySide.front ? 'Front' : 'Back';
-    final genderLabel = _gender == BodyGender.male ? 'male' : 'female';
+    final genderLabel = widget.initialGender == BodyGender.male
+        ? 'male'
+        : 'female';
     final base = '$sideLabel $genderLabel weekly muscle map';
     final data = _data;
     if (data == null) {
@@ -117,11 +123,58 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
     return '$base. $summary';
   }
 
+  Widget _heightRuler(BuildContext context, bool imperial) {
+    final colors = context.gym;
+    return SizedBox(
+      key: const Key('muscle-map-height-ruler'),
+      width: 70,
+      child: Column(
+        children: [
+          Text(
+            'HEIGHT',
+            style: GymTypography.display(
+              fontSize: 10,
+              color: colors.muted,
+              letterSpacing: 1,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Expanded(child: Container(width: 2, color: colors.accent)),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Container(
+              key: const Key('muscle-map-height'),
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 8),
+              decoration: BoxDecoration(
+                color: colors.fill,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: colors.accent),
+              ),
+              child: Text(
+                displayHeight(widget.heightCm, imperial: imperial),
+                textAlign: TextAlign.center,
+                style: GymTypography.body(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: colors.text,
+                ),
+              ),
+            ),
+          ),
+          Expanded(child: Container(width: 2, color: colors.accent)),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.values != null) return _legacyRadar(context);
     final colors = context.gym;
     final neutralColor = BodyMapVisual.neutralFor(Theme.of(context).brightness);
+    final imperial = usesImperialUnitsForCountry(
+      WidgetsBinding.instance.platformDispatcher.locale.countryCode,
+    );
     return Scaffold(
       backgroundColor: colors.background,
       body: Stack(
@@ -203,22 +256,24 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
                         _side == BodySide.back,
                         () => setState(() => _side = BodySide.back),
                       ),
-                      _choice(context, 'Male', _gender == BodyGender.male, () {
-                        setState(() => _gender = BodyGender.male);
-                        widget.onGenderChanged?.call(BodyGender.male);
-                      }),
-                      _choice(
-                        context,
-                        'Female',
-                        _gender == BodyGender.female,
-                        () {
-                          setState(() => _gender = BodyGender.female);
-                          widget.onGenderChanged?.call(BodyGender.female);
-                        },
-                      ),
                     ],
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 16),
+                  Text(
+                    widget.profileName?.trim().isNotEmpty == true
+                        ? widget.profileName!.trim().split(RegExp(r'\s+')).first
+                        : 'Athlete',
+                    key: const Key('muscle-map-profile-name'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: GymTypography.display(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: colors.text,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   LayoutBuilder(
                     builder: (context, constraints) {
                       final screenHeight = MediaQuery.sizeOf(context).height;
@@ -227,11 +282,11 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
                         240.0,
                       );
                       final width = math
-                          .min(constraints.maxWidth, targetWidth)
+                          .min(constraints.maxWidth - 140, targetWidth)
                           .toDouble();
                       final map = MuscleMap(
                         side: _side,
-                        gender: _gender,
+                        gender: widget.initialGender,
                         setsBySlug: _data == null
                             ? const {}
                             : BodyMapVisual.sets(_data!),
@@ -268,22 +323,62 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
                             : 'Tap a muscle group for weekly set details',
                         child: map,
                       );
-                      return Center(
-                        child: SizedBox(
-                          width: width,
-                          child: _loading && _data == null
-                              ? Stack(
-                                  alignment: Alignment.center,
-                                  children: [
-                                    Opacity(
-                                      opacity: 0.45,
-                                      child: interactiveMap,
-                                    ),
-                                    const CircularProgressIndicator(),
-                                  ],
-                                )
-                              : interactiveMap,
-                        ),
+                      return Column(
+                        children: [
+                          SizedBox(
+                            width: constraints.maxWidth,
+                            child: Stack(
+                              alignment: Alignment.topCenter,
+                              children: [
+                                SizedBox(
+                                  width: width,
+                                  child: _loading && _data == null
+                                      ? Stack(
+                                          alignment: Alignment.center,
+                                          children: [
+                                            Opacity(
+                                              opacity: 0.45,
+                                              child: interactiveMap,
+                                            ),
+                                            const CircularProgressIndicator(),
+                                          ],
+                                        )
+                                      : interactiveMap,
+                                ),
+                                Positioned(
+                                  top: 0,
+                                  bottom: 0,
+                                  right: 0,
+                                  child: _heightRuler(context, imperial),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Container(
+                            key: const Key('muscle-map-weight'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.fill,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: colors.accent),
+                            ),
+                            child: Text(
+                              displayWeight(
+                                widget.weightKg,
+                                imperial: imperial,
+                              ),
+                              style: GymTypography.body(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: colors.text,
+                              ),
+                            ),
+                          ),
+                        ],
                       );
                     },
                   ),

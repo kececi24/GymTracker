@@ -32,7 +32,6 @@ class HomeTab extends StatelessWidget {
     this.onOpenPlan,
     this.onOpenProgress,
     this.bodyGender = BodyGender.male,
-    this.onBodyGenderChanged,
     this.now,
     super.key,
   });
@@ -57,7 +56,6 @@ class HomeTab extends StatelessWidget {
   final VoidCallback? onOpenPlan;
   final VoidCallback? onOpenProgress;
   final BodyGender bodyGender;
-  final ValueChanged<BodyGender>? onBodyGenderChanged;
   final DateTime? now;
 
   @override
@@ -77,7 +75,6 @@ class HomeTab extends StatelessWidget {
             streak: streak,
             now: effectiveNow,
             bodyGender: bodyGender,
-            onBodyGenderChanged: onBodyGenderChanged,
             onOpenMuscleMap: onOpenMuscleMap,
           ),
         ),
@@ -136,7 +133,7 @@ class HomeTab extends StatelessWidget {
   }
 }
 
-class _HomeHero extends StatefulWidget {
+class _HomeHero extends StatelessWidget {
   const _HomeHero({
     required this.displayName,
     required this.motivation,
@@ -144,7 +141,6 @@ class _HomeHero extends StatefulWidget {
     required this.bodyMapUnavailable,
     required this.streak,
     required this.bodyGender,
-    required this.onBodyGenderChanged,
     required this.onOpenMuscleMap,
     this.now,
   });
@@ -155,34 +151,11 @@ class _HomeHero extends StatefulWidget {
   final bool bodyMapUnavailable;
   final int? streak;
   final BodyGender bodyGender;
-  final ValueChanged<BodyGender>? onBodyGenderChanged;
   final DateTime? now;
   final VoidCallback onOpenMuscleMap;
 
-  @override
-  State<_HomeHero> createState() => _HomeHeroState();
-}
-
-class _HomeHeroState extends State<_HomeHero> {
-  late BodyGender _gender = widget.bodyGender;
-
-  @override
-  void didUpdateWidget(covariant _HomeHero oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.bodyGender != oldWidget.bodyGender) {
-      _gender = widget.bodyGender;
-    }
-  }
-
-  void _selectGender(BodyGender gender) {
-    if (_gender != gender) {
-      setState(() => _gender = gender);
-    }
-    widget.onBodyGenderChanged?.call(gender);
-  }
-
   String get _dateLabel {
-    final today = (widget.now ?? DateTime.now()).toLocal();
+    final today = (now ?? DateTime.now()).toLocal();
     const weekdays = [
       'Monday',
       'Tuesday',
@@ -226,7 +199,7 @@ class _HomeHeroState extends State<_HomeHero> {
             MuscleMap(
               key: const Key('home-muscle-map-front'),
               side: BodySide.front,
-              gender: _gender,
+              gender: bodyGender,
               tightBounds: true,
               setsBySlug: setsBySlug,
               colorsBySlug: colorsBySlug,
@@ -236,7 +209,7 @@ class _HomeHeroState extends State<_HomeHero> {
             MuscleMap(
               key: const Key('home-muscle-map-back'),
               side: BodySide.back,
-              gender: _gender,
+              gender: bodyGender,
               tightBounds: true,
               setsBySlug: setsBySlug,
               colorsBySlug: colorsBySlug,
@@ -254,7 +227,7 @@ class _HomeHeroState extends State<_HomeHero> {
     final neutralColor = BodyMapVisual.neutralFor(Theme.of(context).brightness);
     final screenSize = MediaQuery.sizeOf(context);
     final compact = screenSize.width <= 340;
-    final trimmedName = widget.displayName.trim();
+    final trimmedName = displayName.trim();
     final firstName = trimmedName.isEmpty
         ? 'Athlete'
         : trimmedName.split(RegExp(r'\s+')).first;
@@ -263,7 +236,7 @@ class _HomeHeroState extends State<_HomeHero> {
         .clamp(130.0, 210.0)
         .toDouble();
     final mapHeight = mapWidth * 2;
-    final bodyMap = widget.bodyMap;
+    final bodyMap = this.bodyMap;
     final setsBySlug = bodyMap == null
         ? const <String, num>{}
         : BodyMapVisual.sets(bodyMap);
@@ -390,7 +363,7 @@ class _HomeHeroState extends State<_HomeHero> {
                           ),
                           // const SizedBox(height: 12),
                           // Text(
-                          //   widget.motivation,
+                          //   motivation,
                           //   style: GymTypography.body(
                           //     fontSize: compact ? 10 : 11,
                           //     color: colors.muted,
@@ -413,11 +386,11 @@ class _HomeHeroState extends State<_HomeHero> {
                         label: 'Open expanded weekly muscle map',
                         child: InkWell(
                           key: const Key('muscle-map-preview'),
-                          onTap: widget.onOpenMuscleMap,
+                          onTap: onOpenMuscleMap,
                           borderRadius: BorderRadius.circular(12),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 4),
-                            child: bodyMap != null || widget.bodyMapUnavailable
+                            child: bodyMap != null || bodyMapUnavailable
                                 ? dualMaps
                                 : Stack(
                                     alignment: Alignment.center,
@@ -442,7 +415,7 @@ class _HomeHeroState extends State<_HomeHero> {
                             excludeSemantics: true,
                             label: 'Open muscle map',
                             child: InkWell(
-                              onTap: widget.onOpenMuscleMap,
+                              onTap: onOpenMuscleMap,
                               borderRadius: BorderRadius.circular(8),
                               child: ConstrainedBox(
                                 constraints: const BoxConstraints(
@@ -470,13 +443,9 @@ class _HomeHeroState extends State<_HomeHero> {
                               ),
                             ),
                           ),
-                          _BodyGenderToggle(
-                            selected: _gender,
-                            onChanged: _selectGender,
-                          ),
                         ],
                       ),
-                      if (bodyMap == null && widget.bodyMapUnavailable) ...[
+                      if (bodyMap == null && bodyMapUnavailable) ...[
                         const SizedBox(height: 4),
                         Text(
                           'Muscle map unavailable',
@@ -499,71 +468,6 @@ class _HomeHeroState extends State<_HomeHero> {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _BodyGenderToggle extends StatelessWidget {
-  const _BodyGenderToggle({required this.selected, required this.onChanged});
-
-  final BodyGender selected;
-  final ValueChanged<BodyGender> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.gym;
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: colors.fill,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: colors.hairline),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _option(context, 'Male', BodyGender.male),
-          const SizedBox(width: 4),
-          _option(context, 'Female', BodyGender.female),
-        ],
-      ),
-    );
-  }
-
-  Widget _option(BuildContext context, String label, BodyGender value) {
-    final colors = context.gym;
-    final isSelected = selected == value;
-    return Semantics(
-      button: true,
-      selected: isSelected,
-      label: '$label muscle map',
-      child: InkWell(
-        key: Key('home-muscle-map-gender-${value.name}'),
-        onTap: () => onChanged(value),
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? colors.accent.withValues(alpha: .22)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: isSelected ? colors.accent : Colors.transparent,
-            ),
-          ),
-          child: Text(
-            label,
-            style: GymTypography.body(
-              fontSize: 11,
-              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-              color: isSelected ? colors.text : colors.muted,
-            ),
-          ),
-        ),
       ),
     );
   }
