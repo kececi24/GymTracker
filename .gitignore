@@ -33,6 +33,7 @@ mobile/android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.ja
 
 # Generated verification artifacts
 artifacts/
+/graphify-out/
 
 # Editors
 .idea/

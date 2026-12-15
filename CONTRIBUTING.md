@@ -2,7 +2,7 @@
 
 This guide documents the repository's **branch naming**, **commit message**, **pull request**, **local verification**, and **CI** standards. Every contributor follows these rules for all changes.
 
-For AI-assisted development and persistent agent planning conventions, also see [`AGENTS.md`](AGENTS.md) and [`.agents/AGENTS.md`](.agents/AGENTS.md).
+Before substantial AI-assisted work, explicitly load the repository guide in [`.agents/AGENTS.md`](.agents/AGENTS.md).
 
 ---
 
@@ -149,6 +149,6 @@ Follow the local setup steps in [`README.md`](README.md) and [`mobile/README.md`
 
 When AI tools are used for substantial engineering or documentation work:
 
-- Follow the repository policies in [`AGENTS.md`](AGENTS.md) and [`.agents/AGENTS.md`](.agents/AGENTS.md).
+- Follow the repository policies in [`.agents/AGENTS.md`](.agents/AGENTS.md).
 - Validate all generated code, migrations, and documentation locally before opening a PR.
 - Record significant AI-assisted deliverables in [`docs/AI_Use_Log.md`](docs/AI_Use_Log.md) as required by the course project plan.
