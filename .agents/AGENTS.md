@@ -92,3 +92,5 @@ Give subagents a narrow question/scope and require compact handoff evidence: fil
 ## Repository graph
 
 Run `graphify extract . --code-only` from the repository root to generate or refresh the local code graph. Graphify writes its generated files under `graphify-out/`.
+
+See the [Graphify report snapshot](../docs/GRAPH_REPORT.md) for an overview of the indexed code.
