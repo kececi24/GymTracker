@@ -242,6 +242,10 @@ void main() {
         200,
         scrollable: friendsScrollable,
       );
+      await tester.ensureVisible(
+        find.byKey(const Key('friends-pause-sharing')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('friends-pause-sharing')));
       await tester.pumpAndSettle();
       expect(server.prefsFor('alice').allowWorkoutSharing, isFalse);
@@ -253,7 +257,7 @@ void main() {
       expect(find.text('Resume workout sharing?'), findsOneWidget);
       expect(
         find.descendant(
-          of: find.byType(AlertDialog),
+          of: find.byType(BottomSheet),
           matching: find.textContaining('unrevoked'),
         ),
         findsOneWidget,
@@ -296,8 +300,19 @@ void main() {
     await tester.tap(find.text('Add friend'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'bob');
+    await tester.pump();
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Send request'),
+          )
+          .onPressed,
+      isNotNull,
+    );
     await tester.tap(find.text('Send request'));
     await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(server.pending, isTrue);
     final friendsScrollable = find
         .descendant(
           of: find.byType(ListView),
@@ -310,6 +325,11 @@ void main() {
       scrollable: friendsScrollable,
     );
     expect(find.text('Sent requests'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Bob'),
+      100,
+      scrollable: friendsScrollable,
+    );
     expect(find.text('Bob'), findsOneWidget);
 
     // Bob accepts Alice's request.
@@ -320,6 +340,8 @@ void main() {
       200,
       scrollable: friendsScrollable,
     );
+    await tester.ensureVisible(find.text('Accept'));
+    await tester.pumpAndSettle();
     expect(find.text('Request inbox'), findsOneWidget);
     expect(find.text('Alice'), findsOneWidget);
     await tester.tap(find.text('Accept'));
@@ -363,6 +385,7 @@ void main() {
       200,
       scrollable: friendsScrollable,
     );
+    await tester.ensureVisible(received);
     await tester.pumpAndSettle();
     await tester.tap(received);
     await tester.pumpAndSettle();

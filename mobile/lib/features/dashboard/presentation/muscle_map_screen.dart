@@ -10,9 +10,10 @@ import '../../history/progress_formatters.dart';
 import '../../history/progress_repository.dart';
 import '../../onboarding/data/onboarding_options.dart';
 import '../domain/home_models.dart';
-import 'home_widget_detail_screens.dart';
+import 'details/body_measurement_detail_screens.dart';
 import 'widgets/body_map_visual.dart';
 import 'widgets/home_widget_zoom_route.dart';
+import 'widgets/interactive_muscle_radar_body.dart';
 
 class MuscleMapScreen extends ConsumerStatefulWidget {
   const MuscleMapScreen({

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/theme/gym_theme.dart';
+import '../../core/theme/gym_typography.dart';
 import '../auth/auth_controller.dart';
 import '../goals_preferences/goals_preferences_models.dart';
 import '../goals_preferences/goals_preferences_repository.dart';
@@ -155,25 +157,24 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
   }
 
   Future<void> _resumeWorkoutSharing() async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showModalBottomSheet<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        scrollable: true,
-        title: const Text('Resume workout sharing?'),
+      isScrollControlled: true,
+      backgroundColor: context.gym.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => _FriendsSheet(
+        title: 'Resume workout sharing?',
+        icon: Icons.share_outlined,
         content: const Text(
           'Resuming restores access for friends who still have unrevoked workout summary shares. You can still revoke any individual share from that workout.',
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Keep paused'),
-          ),
-          FilledButton(
-            key: const Key('confirm-resume-sharing'),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Resume sharing'),
-          ),
-        ],
+        cancelLabel: 'Keep paused',
+        onCancel: () => Navigator.pop(sheetContext, false),
+        actionLabel: 'Resume sharing',
+        actionKey: const Key('confirm-resume-sharing'),
+        onAction: () => Navigator.pop(sheetContext, true),
       ),
     );
     if (confirmed == true && mounted && _isSameAccount()) {
@@ -190,33 +191,59 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
 
   Future<void> _sendRequest() async {
     var code = '';
-    final submitted = await showDialog<String>(
+    final submitted = await showModalBottomSheet<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        scrollable: true,
-        title: const Text('Send friend request'),
-        content: TextField(
-          autofocus: true,
-          autocorrect: false,
-          enableSuggestions: false,
-          decoration: const InputDecoration(labelText: 'Friend code'),
-          onChanged: (value) => code = value.trim(),
-          onSubmitted: (_) {
-            if (code.isNotEmpty) Navigator.pop(dialogContext, code);
-          },
+      isScrollControlled: true,
+      backgroundColor: context.gym.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => _FriendsSheet(
+          title: 'Send friend request',
+          icon: Icons.person_add_alt_1_outlined,
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Enter the code shared by the person you want to add.',
+                style: GymTypography.body(
+                  fontSize: 13,
+                  color: context.gym.muted,
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                autofocus: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                textInputAction: TextInputAction.send,
+                style: GymTypography.body(color: context.gym.text),
+                decoration: InputDecoration(
+                  labelText: 'Friend code',
+                  labelStyle: GymTypography.body(color: context.gym.muted),
+                  prefixIcon: Icon(Icons.tag, color: context.gym.accent),
+                  filled: true,
+                  fillColor: context.gym.fill,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: context.gym.hairline),
+                  ),
+                ),
+                onChanged: (value) => setSheetState(() => code = value.trim()),
+                onSubmitted: (_) {
+                  if (code.isNotEmpty) Navigator.pop(sheetContext, code);
+                },
+              ),
+            ],
+          ),
+          cancelLabel: 'Cancel',
+          onCancel: () => Navigator.pop(sheetContext),
+          actionLabel: 'Send request',
+          onAction: code.isEmpty
+              ? null
+              : () => Navigator.pop(sheetContext, code),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () {
-              if (code.isNotEmpty) Navigator.pop(dialogContext, code);
-            },
-            child: const Text('Send request'),
-          ),
-        ],
       ),
     );
     if (submitted != null && mounted && _isSameAccount()) {
@@ -228,6 +255,8 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        backgroundColor: context.gym.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         scrollable: true,
         title: Text('Remove ${friend.displayName}?'),
         content: const Text(
@@ -255,6 +284,8 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        backgroundColor: context.gym.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         scrollable: true,
         title: const Text('Shared workout'),
         content: Consumer(
@@ -322,18 +353,24 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
       (x) => x.status == FriendStatus.outgoing,
     );
     final friends = _connections.where((x) => x.status == FriendStatus.friend);
-    final heading = Theme.of(context).textTheme.titleMedium;
+    final colors = context.gym;
     final allowFriendRequests = _preferences?.allowFriendRequests ?? false;
     final allowWorkoutSharing = _preferences?.allowWorkoutSharing ?? false;
 
     return Scaffold(
+      backgroundColor: colors.background,
       appBar: AppBar(
-        title: const Text('Friends & Sharing'),
+        backgroundColor: colors.background,
+        surfaceTintColor: Colors.transparent,
+        title: Text(
+          'FRIENDS & SHARING',
+          style: GymTypography.display(fontSize: 18, color: colors.text),
+        ),
         actions: [
           IconButton(
             tooltip: 'Refresh friends and shares',
             onPressed: available ? _load : null,
-            icon: const Icon(Icons.refresh),
+            icon: Icon(Icons.refresh, color: colors.accent),
           ),
         ],
       ),
@@ -343,136 +380,193 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
         },
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
           children: [
-            const Text('Your friend code'),
-            Row(
-              children: [
-                Expanded(child: SelectableText(widget.friendCode)),
-                IconButton(
-                  tooltip: 'Copy your friend code',
-                  onPressed: () async {
-                    await Clipboard.setData(
-                      ClipboardData(text: widget.friendCode),
-                    );
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Friend code copied.')),
-                    );
-                  },
-                  icon: const Icon(Icons.copy),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            FilledButton.icon(
-              onPressed: available ? _sendRequest : null,
-              icon: const Icon(Icons.person_add_alt_1),
-              label: const Text('Add friend'),
-            ),
-            if (_loading || _changing) const LinearProgressIndicator(),
-            if (_loadError case final error?) ...[
-              Text(error),
-              TextButton(
-                onPressed: available ? _load : null,
-                child: const Text('Retry'),
-              ),
-            ],
-            if (_actionError case final error?) Text(error),
-            if (_loadError == null && !_loading) ...[
-              const SizedBox(height: 16),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            _FriendsCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const _FriendsHeading('Your friend code'),
+                  const SizedBox(height: 10),
+                  Row(
                     children: [
-                      Text(
-                        allowFriendRequests
-                            ? 'Incoming friend requests are on'
-                            : 'Incoming friend requests are off',
-                        style: heading,
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        allowFriendRequests
-                            ? 'People with your friend code can send you requests. Becoming friends never grants workout access automatically.'
-                            : 'New incoming requests are blocked. You can still send requests, respond to existing pending requests, manage friends, and read shared summaries.',
-                      ),
-                      const SizedBox(height: 10),
-                      if (allowFriendRequests)
-                        OutlinedButton(
-                          key: const Key('friends-disable-requests'),
-                          onPressed: available
-                              ? () => _setFriendRequestsEnabled(false)
-                              : null,
-                          child: const Text('Turn off requests'),
-                        )
-                      else
-                        FilledButton(
-                          key: const Key('friends-enable-requests'),
-                          onPressed: available
-                              ? () => _setFriendRequestsEnabled(true)
-                              : null,
-                          child: const Text('Enable requests'),
+                      Expanded(
+                        child: SelectableText(
+                          widget.friendCode,
+                          style: GymTypography.display(
+                            fontSize: 17,
+                            color: colors.text,
+                          ),
                         ),
+                      ),
+                      IconButton.filledTonal(
+                        tooltip: 'Copy your friend code',
+                        style: IconButton.styleFrom(
+                          foregroundColor: colors.accent,
+                          backgroundColor: colors.accent.withValues(alpha: .12),
+                        ),
+                        onPressed: () async {
+                          await Clipboard.setData(
+                            ClipboardData(text: widget.friendCode),
+                          );
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Friend code copied.'),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.copy_outlined),
+                      ),
                     ],
                   ),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: available ? _sendRequest : null,
+                    style: _primaryButtonStyle(colors),
+                    icon: const Icon(Icons.person_add_alt_1),
+                    label: const Text('Add friend'),
+                  ),
+                ],
+              ),
+            ),
+            if (_loading || _changing) ...[
+              const SizedBox(height: 12),
+              LinearProgressIndicator(color: colors.accent),
+            ],
+            if (_loadError case final error?) ...[
+              const SizedBox(height: 12),
+              _FriendsNotice(message: error, onRetry: available ? _load : null),
+            ],
+            if (_actionError case final error?) ...[
+              const SizedBox(height: 12),
+              _FriendsNotice(message: error),
+            ],
+            if (_loadError == null && !_loading) ...[
+              const SizedBox(height: 12),
+              _FriendsCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const _FriendsHeading('REQUEST SETTINGS'),
+                    const SizedBox(height: 12),
+                    _FriendsStatusIcon(
+                      icon: Icons.mark_email_unread_outlined,
+                      active: allowFriendRequests,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      allowFriendRequests
+                          ? 'Incoming friend requests are on'
+                          : 'Incoming friend requests are off',
+                      style: GymTypography.display(
+                        fontSize: 16,
+                        color: colors.text,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      allowFriendRequests
+                          ? 'People with your friend code can send you requests. Becoming friends never grants workout access automatically.'
+                          : 'New incoming requests are blocked. You can still send requests, respond to existing pending requests, manage friends, and read shared summaries.',
+                      style: GymTypography.body(
+                        fontSize: 12,
+                        color: colors.muted,
+                        height: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (allowFriendRequests)
+                      OutlinedButton(
+                        key: const Key('friends-disable-requests'),
+                        style: _secondaryButtonStyle(colors),
+                        onPressed: available
+                            ? () => _setFriendRequestsEnabled(false)
+                            : null,
+                        child: const Text('Turn off requests'),
+                      )
+                    else
+                      FilledButton(
+                        key: const Key('friends-enable-requests'),
+                        style: _primaryButtonStyle(colors),
+                        onPressed: available
+                            ? () => _setFriendRequestsEnabled(true)
+                            : null,
+                        child: const Text('Enable requests'),
+                      ),
+                  ],
                 ),
               ),
               const SizedBox(height: 12),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        allowWorkoutSharing
-                            ? 'Workout sharing is active'
-                            : 'Workout sharing is paused',
-                        style: heading,
+              _FriendsCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const _FriendsHeading('WORKOUT SHARING'),
+                    const SizedBox(height: 12),
+                    _FriendsStatusIcon(
+                      icon: Icons.share_outlined,
+                      active: allowWorkoutSharing,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      allowWorkoutSharing
+                          ? 'Workout sharing is active'
+                          : 'Workout sharing is paused',
+                      style: GymTypography.display(
+                        fontSize: 16,
+                        color: colors.text,
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        allowWorkoutSharing
-                            ? 'Only specific completed workout summaries you explicitly share are visible. Pausing hides all existing grants until you resume.'
-                            : 'Pausing hides existing unrevoked grants from friends. Resuming restores access to those unrevoked grants; individual shares can still be revoked from each workout.',
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      allowWorkoutSharing
+                          ? 'Only specific completed workout summaries you explicitly share are visible. Pausing hides all existing grants until you resume.'
+                          : 'Pausing hides existing unrevoked grants from friends. Resuming restores access to those unrevoked grants; individual shares can still be revoked from each workout.',
+                      style: GymTypography.body(
+                        fontSize: 12,
+                        color: colors.muted,
+                        height: 1.4,
                       ),
-                      const SizedBox(height: 10),
-                      if (allowWorkoutSharing)
-                        OutlinedButton(
-                          key: const Key('friends-pause-sharing'),
-                          onPressed: available ? _pauseWorkoutSharing : null,
-                          child: const Text('Pause sharing'),
-                        )
-                      else
-                        FilledButton(
-                          key: const Key('friends-resume-sharing'),
-                          onPressed: available ? _resumeWorkoutSharing : null,
-                          child: const Text('Resume sharing'),
-                        ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (allowWorkoutSharing)
+                      OutlinedButton(
+                        key: const Key('friends-pause-sharing'),
+                        style: _secondaryButtonStyle(colors),
+                        onPressed: available ? _pauseWorkoutSharing : null,
+                        child: const Text('Pause sharing'),
+                      )
+                    else
+                      FilledButton(
+                        key: const Key('friends-resume-sharing'),
+                        style: _primaryButtonStyle(colors),
+                        onPressed: available ? _resumeWorkoutSharing : null,
+                        child: const Text('Resume sharing'),
+                      ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 16),
-              Text('Request inbox', style: heading),
-              if (incoming.isEmpty) const Text('No incoming requests.'),
+              const SizedBox(height: 22),
+              _FriendsHeading('Request inbox', count: incoming.length),
+              const SizedBox(height: 8),
+              if (incoming.isEmpty)
+                const _FriendsEmpty('No incoming requests.'),
               for (final request in incoming)
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: _FriendsCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(request.displayName),
+                        _FriendsPerson(name: request.displayName),
+                        const SizedBox(height: 8),
                         Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
                           children: [
-                            TextButton(
+                            FilledButton(
+                              style: _primaryButtonStyle(colors),
                               onPressed: available
                                   ? () => _change(
                                       () => _repository.respond(
@@ -483,7 +577,8 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
                                   : null,
                               child: const Text('Accept'),
                             ),
-                            TextButton(
+                            OutlinedButton(
+                              style: _secondaryButtonStyle(colors),
                               onPressed: available
                                   ? () => _change(
                                       () => _repository.respond(
@@ -501,45 +596,95 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
                   ),
                 ),
               if (outgoing.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                Text('Sent requests', style: heading),
+                const SizedBox(height: 18),
+                _FriendsHeading('Sent requests', count: outgoing.length),
+                const SizedBox(height: 8),
                 for (final request in outgoing)
-                  ListTile(
-                    title: Text(request.displayName),
-                    trailing: IconButton(
-                      tooltip: 'Cancel request to ${request.displayName}',
-                      onPressed: available
-                          ? () => _change(
-                              () => _repository.removeConnection(request.id),
-                            )
-                          : null,
-                      icon: const Icon(Icons.close),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _FriendsCard(
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _FriendsPerson(name: request.displayName),
+                          ),
+                          IconButton(
+                            tooltip: 'Cancel request to ${request.displayName}',
+                            onPressed: available
+                                ? () => _change(
+                                    () => _repository.removeConnection(
+                                      request.id,
+                                    ),
+                                  )
+                                : null,
+                            icon: const Icon(Icons.close),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
               ],
-              const SizedBox(height: 16),
-              Text('Friends', style: heading),
-              if (friends.isEmpty) const Text('No friends yet.'),
+              const SizedBox(height: 18),
+              _FriendsHeading('FRIENDS', count: friends.length),
+              const SizedBox(height: 8),
+              if (friends.isEmpty) const _FriendsEmpty('No friends yet.'),
               for (final friend in friends)
-                ListTile(
-                  leading: const Icon(Icons.person_outline),
-                  title: Text(friend.displayName),
-                  trailing: IconButton(
-                    tooltip: 'Remove ${friend.displayName}',
-                    onPressed: available ? () => _remove(friend) : null,
-                    icon: const Icon(Icons.person_remove_outlined),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: _FriendsCard(
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _FriendsPerson(name: friend.displayName),
+                        ),
+                        IconButton(
+                          tooltip: 'Remove ${friend.displayName}',
+                          onPressed: available ? () => _remove(friend) : null,
+                          icon: const Icon(Icons.person_remove_outlined),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              const SizedBox(height: 16),
-              Text('Shared with you', style: heading),
+              const SizedBox(height: 18),
+              _FriendsHeading('Shared with you', count: _received.length),
+              const SizedBox(height: 8),
               if (_received.isEmpty)
-                const Text('No workout summaries shared with you.'),
+                const _FriendsEmpty('No workout summaries shared with you.'),
               for (final workout in _received)
-                ListTile(
-                  title: Text(workout.ownerName),
-                  subtitle: Text(_workoutDate(context, workout)),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: available ? () => _openSharedWorkout(workout) : null,
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: _FriendsCard(
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      onTap: available
+                          ? () => _openSharedWorkout(workout)
+                          : null,
+                      leading: CircleAvatar(
+                        backgroundColor: colors.accent.withValues(alpha: .12),
+                        child: Icon(
+                          Icons.fitness_center_outlined,
+                          color: colors.accent,
+                        ),
+                      ),
+                      title: Text(
+                        workout.ownerName,
+                        style: GymTypography.body(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: colors.text,
+                        ),
+                      ),
+                      subtitle: Text(
+                        _workoutDate(context, workout),
+                        style: GymTypography.body(
+                          fontSize: 11,
+                          color: colors.muted,
+                        ),
+                      ),
+                      trailing: Icon(Icons.chevron_right, color: colors.muted),
+                    ),
+                  ),
                 ),
             ],
           ],
@@ -554,6 +699,292 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
 
   bool _isSameAccount() =>
       ref.read(authControllerProvider).uid == widget.friendCode;
+}
+
+class _FriendsSheet extends StatelessWidget {
+  const _FriendsSheet({
+    required this.title,
+    required this.icon,
+    required this.content,
+    required this.cancelLabel,
+    required this.onCancel,
+    required this.actionLabel,
+    required this.onAction,
+    this.actionKey,
+  });
+
+  final String title;
+  final IconData icon;
+  final Widget content;
+  final String cancelLabel;
+  final VoidCallback onCancel;
+  final String actionLabel;
+  final VoidCallback? onAction;
+  final Key? actionKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.gym;
+    final stackedActions =
+        MediaQuery.sizeOf(context).width < 360 ||
+        MediaQuery.textScalerOf(context).scale(1) >= 1.3;
+    final cancel = OutlinedButton(
+      style: _secondaryButtonStyle(colors),
+      onPressed: onCancel,
+      child: Text(cancelLabel),
+    );
+    final action = FilledButton(
+      key: actionKey,
+      style: _primaryButtonStyle(colors),
+      onPressed: onAction,
+      child: Text(actionLabel),
+    );
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 18),
+                  decoration: BoxDecoration(
+                    color: colors.hairline,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: colors.accent.withValues(alpha: .12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(icon, color: colors.accent, size: 20),
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: GymTypography.display(
+                        fontSize: 18,
+                        color: colors.text,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              DefaultTextStyle(
+                style: GymTypography.body(
+                  fontSize: 13,
+                  color: colors.muted,
+                  height: 1.45,
+                ),
+                child: content,
+              ),
+              const SizedBox(height: 20),
+              if (stackedActions)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [cancel, const SizedBox(height: 10), action],
+                )
+              else
+                Row(
+                  children: [
+                    Expanded(child: cancel),
+                    const SizedBox(width: 10),
+                    Expanded(child: action),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+ButtonStyle _primaryButtonStyle(GymColors colors) => FilledButton.styleFrom(
+  backgroundColor: colors.accent,
+  foregroundColor: Colors.white,
+  minimumSize: const Size(0, 44),
+  shape: const StadiumBorder(),
+);
+
+ButtonStyle _secondaryButtonStyle(GymColors colors) => OutlinedButton.styleFrom(
+  foregroundColor: colors.text,
+  side: BorderSide(color: colors.hairline),
+  minimumSize: const Size(0, 44),
+  shape: const StadiumBorder(),
+);
+
+class _FriendsCard extends StatelessWidget {
+  const _FriendsCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.gym;
+    return Material(
+      color: colors.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: colors.hairline),
+      ),
+      child: Padding(padding: const EdgeInsets.all(16), child: child),
+    );
+  }
+}
+
+class _FriendsHeading extends StatelessWidget {
+  const _FriendsHeading(this.title, {this.count});
+
+  final String title;
+  final int? count;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.gym;
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: GymTypography.display(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 1.2,
+              color: colors.muted,
+            ),
+          ),
+        ),
+        if (count != null)
+          Text(
+            '$count',
+            style: GymTypography.body(fontSize: 12, color: colors.accent),
+          ),
+      ],
+    );
+  }
+}
+
+class _FriendsStatusIcon extends StatelessWidget {
+  const _FriendsStatusIcon({required this.icon, required this.active});
+
+  final IconData icon;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.gym;
+    final color = active ? colors.accent : colors.muted;
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(icon, size: 20, color: color),
+    );
+  }
+}
+
+class _FriendsPerson extends StatelessWidget {
+  const _FriendsPerson({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.gym;
+    return Row(
+      children: [
+        CircleAvatar(
+          radius: 19,
+          backgroundColor: colors.accent.withValues(alpha: .12),
+          child: Icon(Icons.person_outline, size: 19, color: colors.accent),
+        ),
+        const SizedBox(width: 11),
+        Expanded(
+          child: Text(
+            name,
+            style: GymTypography.body(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: colors.text,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _FriendsEmpty extends StatelessWidget {
+  const _FriendsEmpty(this.message);
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.gym;
+    return _FriendsCard(
+      child: Row(
+        children: [
+          Icon(Icons.info_outline, size: 18, color: colors.muted),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: GymTypography.body(fontSize: 12, color: colors.muted),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FriendsNotice extends StatelessWidget {
+  const _FriendsNotice({required this.message, this.onRetry});
+
+  final String message;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.gym;
+    return _FriendsCard(
+      child: Wrap(
+        spacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Icon(Icons.error_outline, color: colors.accent, size: 18),
+          Text(
+            message,
+            style: GymTypography.body(fontSize: 12, color: colors.text),
+          ),
+          if (onRetry != null)
+            TextButton(onPressed: onRetry, child: const Text('Retry')),
+        ],
+      ),
+    );
+  }
 }
 
 class _FriendRequestsPromptDialog extends ConsumerStatefulWidget {
@@ -601,6 +1032,8 @@ class _FriendRequestsPromptDialogState
     final uid = ref.watch(authControllerProvider.select((state) => state.uid));
     if (uid != widget.expectedUid) {
       return AlertDialog(
+        backgroundColor: context.gym.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         scrollable: true,
         content: const Text('This session has ended.'),
         actions: [
@@ -613,6 +1046,8 @@ class _FriendRequestsPromptDialogState
     }
 
     return AlertDialog(
+      backgroundColor: context.gym.card,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       scrollable: true,
       title: const Text('Allow incoming friend requests?'),
       content: Column(

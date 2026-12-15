@@ -7,11 +7,21 @@ import '../../../core/theme/gym_typography.dart';
 import '../../../core/widgets/gym_hero_backdrop.dart';
 import '../../../core/widgets/muscle_map.dart';
 import '../../history/progress_repository.dart';
-import 'home_widget_detail_screens.dart';
+import '../domain/home_metrics.dart';
+import 'details/last_30_days_detail_screen.dart';
+import 'details/muscle_focus_detail_screen.dart';
+import 'details/this_week_sets_detail_screen.dart';
+import 'details/training_output_detail_screen.dart';
+import 'details/volume_detail_screen.dart';
 import 'widgets/body_map_visual.dart';
+import 'widgets/consistency_card.dart';
 import 'widgets/dashboard_components.dart';
-import 'widgets/home_bento_cards.dart';
+import 'widgets/home_smart_banners.dart';
 import 'widgets/home_widget_zoom_route.dart';
+import 'widgets/this_week_activity_card.dart';
+import 'widgets/today_workout_card.dart';
+import 'widgets/unused_components_preview.dart';
+import 'widgets/weekly_bento_row.dart';
 
 class HomeTab extends StatelessWidget {
   const HomeTab({
@@ -227,6 +237,7 @@ class HomeTab extends StatelessWidget {
                   );
                 },
               ),
+              UnusedComponentsPreview(motivation: motivation),
             ],
           ),
         ),

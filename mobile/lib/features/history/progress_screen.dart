@@ -12,6 +12,7 @@ import '../../core/widgets/ai_request_sheet.dart';
 import '../dashboard/domain/home_models.dart';
 import '../dashboard/presentation/muscle_map_screen.dart';
 import '../dashboard/presentation/widgets/dashboard_components.dart';
+import '../dashboard/presentation/widgets/radar_chart.dart';
 import '../workouts/workout_repository.dart';
 import 'progress_charts.dart';
 import 'progress_formatters.dart';
