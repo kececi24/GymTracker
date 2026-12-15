@@ -45,30 +45,35 @@ Widget planIconButton(
   Key? key,
   String? tooltip,
   bool accent = false,
-  double size = 43,
+  double size = 48,
 }) => Tooltip(
   message: tooltip ?? '',
-  child: InkWell(
-    key: key,
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(14),
-    child: Container(
-      width: size,
-      height: size,
-      decoration: planCard(
-        context,
-        radius: 14,
-        color: accent
-            ? context.gym.accent.withValues(alpha: .10)
-            : context.gym.card,
-        border: accent
-            ? context.gym.accent.withValues(alpha: .28)
-            : context.gym.hairline,
-      ),
-      child: Icon(
-        icon,
-        size: 21,
-        color: accent ? context.gym.accent : context.gym.text,
+  child: Semantics(
+    button: true,
+    label: tooltip,
+    excludeSemantics: tooltip != null && tooltip.isNotEmpty,
+    child: InkWell(
+      key: key,
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        width: size,
+        height: size,
+        decoration: planCard(
+          context,
+          radius: 14,
+          color: accent
+              ? context.gym.accent.withValues(alpha: .10)
+              : context.gym.card,
+          border: accent
+              ? context.gym.accent.withValues(alpha: .28)
+              : context.gym.hairline,
+        ),
+        child: Icon(
+          icon,
+          size: 21,
+          color: accent ? context.gym.accent : context.gym.text,
+        ),
       ),
     ),
   ),

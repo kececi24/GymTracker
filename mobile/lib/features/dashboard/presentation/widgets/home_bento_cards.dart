@@ -62,7 +62,7 @@ class HomeSmartBanners extends StatelessWidget {
                   style: TextButton.styleFrom(
                     foregroundColor: colors.amber,
                     padding: const EdgeInsets.symmetric(horizontal: 10),
-                    minimumSize: const Size(0, 32),
+                    minimumSize: const Size(48, 48),
                   ),
                   child: syncing
                       ? SizedBox(
@@ -71,6 +71,7 @@ class HomeSmartBanners extends StatelessWidget {
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
                             color: colors.amber,
+                            semanticsLabel: 'Syncing workouts',
                           ),
                         )
                       : Text(
@@ -147,7 +148,7 @@ class HomeSmartBanners extends StatelessWidget {
                         style: FilledButton.styleFrom(
                           backgroundColor: colors.accent,
                           foregroundColor: Colors.white,
-                          minimumSize: const Size(0, 36),
+                          minimumSize: const Size(0, 48),
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                         ),
                         child: Text(
@@ -174,7 +175,7 @@ class HomeSmartBanners extends StatelessWidget {
                         style: OutlinedButton.styleFrom(
                           foregroundColor: colors.text,
                           side: BorderSide(color: colors.hairline),
-                          minimumSize: const Size(0, 36),
+                          minimumSize: const Size(0, 48),
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                         ),
                         child: Text(
@@ -277,7 +278,7 @@ class TodayWorkoutCard extends StatelessWidget {
               style: OutlinedButton.styleFrom(
                 foregroundColor: colors.green,
                 side: BorderSide(color: colors.green.withValues(alpha: .4)),
-                minimumSize: const Size(double.infinity, 40),
+                minimumSize: const Size(double.infinity, 48),
               ),
               icon: const Icon(Icons.bar_chart_rounded, size: 16),
               label: Text(
@@ -386,59 +387,118 @@ class TodayWorkoutCard extends StatelessWidget {
                 ),
             ],
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    key: const Key('home-start-workout'),
-                    onPressed: () => current.isScheduled
-                        ? onStartScheduled(current)
-                        : onStartProgram(current),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: colors.accent,
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size(0, 44),
-                    ),
-                    icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                    label: Text(
-                      'START WORKOUT',
-                      style: GymTypography.display(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                        letterSpacing: 1,
-                      ),
+            Builder(
+              builder: (context) {
+                final stackCurrentActions =
+                    current.isRecentProgram &&
+                    MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+                final startButton = FilledButton.icon(
+                  key: const Key('home-start-workout'),
+                  onPressed: () => current.isScheduled
+                      ? onStartScheduled(current)
+                      : onStartProgram(current),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: colors.accent,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(0, 48),
+                  ),
+                  icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                  label: Text(
+                    'START WORKOUT',
+                    style: GymTypography.display(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                      letterSpacing: 1,
                     ),
                   ),
-                ),
-                if (current.isRecentProgram) ...[
-                  const SizedBox(width: 8),
-                  OutlinedButton(
-                    key: const Key('home-schedule-session'),
-                    onPressed: onOpenPlan,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: colors.text,
-                      side: BorderSide(color: colors.hairline),
-                      minimumSize: const Size(0, 44),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                    ),
-                    child: Text(
-                      'PLAN',
-                      style: GymTypography.display(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: colors.text,
-                        letterSpacing: .8,
-                      ),
+                );
+                final planButton = OutlinedButton(
+                  key: const Key('home-schedule-session'),
+                  onPressed: onOpenPlan,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: colors.text,
+                    side: BorderSide(color: colors.hairline),
+                    minimumSize: const Size(48, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                  ),
+                  child: Text(
+                    'PLAN',
+                    style: GymTypography.display(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: colors.text,
+                      letterSpacing: .8,
                     ),
                   ),
-                ],
-              ],
+                );
+                if (stackCurrentActions) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      startButton,
+                      const SizedBox(height: 8),
+                      planButton,
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: startButton),
+                    if (current.isRecentProgram) ...[
+                      const SizedBox(width: 8),
+                      planButton,
+                    ],
+                  ],
+                );
+              },
             ),
           ],
         ),
       );
     }
+
+    final stackFallbackActions =
+        MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+    final startFallbackButton = FilledButton.icon(
+      key: const Key('home-start-workout'),
+      onPressed: onOpenWorkouts,
+      style: FilledButton.styleFrom(
+        backgroundColor: colors.accent,
+        foregroundColor: Colors.white,
+        minimumSize: const Size(0, 48),
+      ),
+      icon: const Icon(Icons.play_arrow_rounded, size: 18),
+      label: Text(
+        'START WORKOUT',
+        style: GymTypography.display(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
+          letterSpacing: .8,
+        ),
+      ),
+    );
+    final scheduleFallbackButton = OutlinedButton.icon(
+      key: const Key('home-schedule-session'),
+      onPressed: onOpenPlan,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: colors.text,
+        side: BorderSide(color: colors.hairline),
+        minimumSize: const Size(48, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+      ),
+      icon: const Icon(Icons.calendar_today_rounded, size: 14),
+      label: Text(
+        'SCHEDULE',
+        style: GymTypography.display(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: colors.text,
+          letterSpacing: .8,
+        ),
+      ),
+    );
 
     return DashboardCard(
       key: const Key('today-workout-card'),
@@ -471,52 +531,23 @@ class TodayWorkoutCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton.icon(
-                  key: const Key('home-start-workout'),
-                  onPressed: onOpenWorkouts,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: colors.accent,
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(0, 42),
-                  ),
-                  icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                  label: Text(
-                    'START WORKOUT',
-                    style: GymTypography.display(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                      letterSpacing: .8,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              OutlinedButton.icon(
-                key: const Key('home-schedule-session'),
-                onPressed: onOpenPlan,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: colors.text,
-                  side: BorderSide(color: colors.hairline),
-                  minimumSize: const Size(0, 42),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                ),
-                icon: const Icon(Icons.calendar_today_rounded, size: 14),
-                label: Text(
-                  'SCHEDULE',
-                  style: GymTypography.display(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: colors.text,
-                    letterSpacing: .8,
-                  ),
-                ),
-              ),
-            ],
-          ),
+          if (stackFallbackActions)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                startFallbackButton,
+                const SizedBox(height: 8),
+                scheduleFallbackButton,
+              ],
+            )
+          else
+            Row(
+              children: [
+                Expanded(child: startFallbackButton),
+                const SizedBox(width: 8),
+                scheduleFallbackButton,
+              ],
+            ),
         ],
       ),
     );
@@ -581,160 +612,53 @@ class WeeklyBentoRow extends StatelessWidget {
         ? null
         : _signedIntDelta(data.totalSets - data.previousTotalSets);
 
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+
+    final volumeCard = DashboardCard(
+      key: const Key('home-volume-card'),
+      onTap: onOpenProgress,
+      semanticLabel: 'View volume trend in progress',
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: DashboardCard(
-              key: const Key('home-volume-card'),
-              onTap: onOpenProgress,
-              semanticLabel: 'View volume trend in progress',
-              padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.fitness_center_rounded,
-                        size: 14,
-                        color: colors.muted,
-                      ),
-                      const SizedBox(width: 5),
-                      Expanded(
-                        child: Text(
-                          useBodyweight ? 'Bodyweight' : 'Volume',
-                          overflow: TextOverflow.ellipsis,
-                          style: GymTypography.body(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: colors.text,
-                          ),
-                        ),
-                      ),
-                    ],
+          Row(
+            children: [
+              Icon(Icons.fitness_center_rounded, size: 14, color: colors.muted),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  useBodyweight ? 'Bodyweight' : 'Volume',
+                  overflow: TextOverflow.ellipsis,
+                  style: GymTypography.body(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: colors.text,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '8-week trend',
-                    style: GymTypography.body(
-                      fontSize: 10,
-                      color: colors.muted,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.baseline,
-                            textBaseline: TextBaseline.alphabetic,
-                            children: [
-                              Text(
-                                volumeValue,
-                                style: GymTypography.display(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w700,
-                                  color: colors.text,
-                                  height: 1,
-                                ),
-                              ),
-                              if (volumeUnit.isNotEmpty) ...[
-                                const SizedBox(width: 3),
-                                Text(
-                                  volumeUnit,
-                                  style: GymTypography.body(
-                                    fontSize: 11,
-                                    color: colors.muted,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                      if (volumeDelta != null) ...[
-                        const SizedBox(width: 4),
-                        Text(
-                          volumeDelta.text,
-                          style: GymTypography.body(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: volumeDelta.positive
-                                ? colors.green
-                                : colors.accent,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  const Spacer(),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    height: 54,
-                    width: double.infinity,
-                    child: CustomPaint(
-                      painter: _VolumeTrendPainter(
-                        values: trendValues,
-                        lineColor: colors.accent,
-                        fillTop: colors.accent.withValues(alpha: .28),
-                        fillBottom: colors.accent.withValues(alpha: .02),
-                        baselineColor: colors.hairline,
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: DashboardCard(
-              key: const Key('home-kpi-card'),
-              onTap: onOpenProgress,
-              semanticLabel: 'View weekly workout summary in progress',
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.bolt_rounded, size: 14, color: colors.accent),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          'This week',
-                          overflow: TextOverflow.ellipsis,
-                          style: GymTypography.body(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: colors.text,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Training output',
-                    style: GymTypography.body(
-                      fontSize: 10,
-                      color: colors.muted,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
+          const SizedBox(height: 2),
+          Text(
+            '8-week trend',
+            style: GymTypography.body(fontSize: 10, color: colors.muted),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(
                     crossAxisAlignment: CrossAxisAlignment.baseline,
                     textBaseline: TextBaseline.alphabetic,
                     children: [
                       Text(
-                        data == null ? '—' : '${data.sessions}',
+                        volumeValue,
                         style: GymTypography.display(
                           fontSize: 24,
                           fontWeight: FontWeight.w700,
@@ -742,62 +666,158 @@ class WeeklyBentoRow extends StatelessWidget {
                           height: 1,
                         ),
                       ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          data?.sessions == 1 ? 'workout' : 'workouts',
-                          overflow: TextOverflow.ellipsis,
+                      if (volumeUnit.isNotEmpty) ...[
+                        const SizedBox(width: 3),
+                        Text(
+                          volumeUnit,
                           style: GymTypography.body(
                             fontSize: 11,
                             color: colors.muted,
                           ),
                         ),
-                      ),
-                      if (sessionsDelta != null)
-                        Text(
-                          sessionsDelta.text,
-                          style: GymTypography.body(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: sessionsDelta.positive
-                                ? colors.green
-                                : colors.muted,
-                          ),
-                        ),
+                      ],
                     ],
                   ),
-                  const Spacer(),
-                  const SizedBox(height: 10),
-                  _CompactKpiRow(
-                    label: 'Sets',
-                    value: data == null ? '—' : '${data.totalSets}',
-                    delta: setsDelta,
+                ),
+              ),
+              if (volumeDelta != null) ...[
+                const SizedBox(width: 4),
+                Text(
+                  volumeDelta.text,
+                  style: GymTypography.body(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: volumeDelta.positive ? colors.green : colors.accent,
                   ),
-                  const SizedBox(height: 6),
-                  _CompactKpiRow(
-                    label: 'Reps',
-                    value: data == null ? '—' : '${data.totalReps}',
-                    delta: data == null
-                        ? null
-                        : _percentDelta(
-                            data.totalReps.toDouble(),
-                            data.previousTotalReps.toDouble(),
-                          ),
-                  ),
-                  if (data == null && unavailable) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      'Unavailable',
-                      style: GymTypography.body(
-                        fontSize: 10,
-                        color: colors.muted,
-                      ),
-                    ),
-                  ],
-                ],
+                ),
+              ],
+            ],
+          ),
+          if (!stacked) const Spacer(),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 54,
+            width: double.infinity,
+            child: CustomPaint(
+              painter: _VolumeTrendPainter(
+                values: trendValues,
+                lineColor: colors.accent,
+                fillTop: colors.accent.withValues(alpha: .28),
+                fillBottom: colors.accent.withValues(alpha: .02),
+                baselineColor: colors.hairline,
               ),
             ),
           ),
+        ],
+      ),
+    );
+
+    final kpiCard = DashboardCard(
+      key: const Key('home-kpi-card'),
+      onTap: onOpenProgress,
+      semanticLabel: 'View weekly workout summary in progress',
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.bolt_rounded, size: 14, color: colors.accent),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  'This week',
+                  overflow: TextOverflow.ellipsis,
+                  style: GymTypography.body(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: colors.text,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Training output',
+            style: GymTypography.body(fontSize: 10, color: colors.muted),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                data == null ? '—' : '${data.sessions}',
+                style: GymTypography.display(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  color: colors.text,
+                  height: 1,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  data?.sessions == 1 ? 'workout' : 'workouts',
+                  overflow: TextOverflow.ellipsis,
+                  style: GymTypography.body(fontSize: 11, color: colors.muted),
+                ),
+              ),
+              if (sessionsDelta != null)
+                Text(
+                  sessionsDelta.text,
+                  style: GymTypography.body(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: sessionsDelta.positive ? colors.green : colors.muted,
+                  ),
+                ),
+            ],
+          ),
+          if (!stacked) const Spacer(),
+          const SizedBox(height: 10),
+          _CompactKpiRow(
+            label: 'Sets',
+            value: data == null ? '—' : '${data.totalSets}',
+            delta: setsDelta,
+          ),
+          const SizedBox(height: 6),
+          _CompactKpiRow(
+            label: 'Reps',
+            value: data == null ? '—' : '${data.totalReps}',
+            delta: data == null
+                ? null
+                : _percentDelta(
+                    data.totalReps.toDouble(),
+                    data.previousTotalReps.toDouble(),
+                  ),
+          ),
+          if (data == null && unavailable) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Unavailable',
+              style: GymTypography.body(fontSize: 10, color: colors.muted),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    if (stacked) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [volumeCard, const SizedBox(height: 12), kpiCard],
+      );
+    }
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: volumeCard),
+          const SizedBox(width: 12),
+          Expanded(child: kpiCard),
         ],
       ),
     );
@@ -917,9 +937,24 @@ class ThisWeekActivityCard extends StatelessWidget {
         children: [
           DashboardSectionLabel(
             label: 'This Week',
-            trailing: Text(
-              trailingText,
-              style: GymTypography.body(fontSize: 10, color: colors.muted),
+            trailing: Flexible(
+              child: Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  heightFactor: 1,
+                  child: Text(
+                    trailingText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: GymTypography.body(
+                      fontSize: 10,
+                      color: colors.muted,
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 12),

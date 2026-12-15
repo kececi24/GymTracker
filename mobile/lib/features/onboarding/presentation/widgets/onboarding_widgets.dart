@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/gym_theme.dart';
@@ -113,25 +115,32 @@ class SelectablePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16 * scale),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: padding ?? EdgeInsets.all(14 * scale),
-          decoration: BoxDecoration(
-            color: selected
-                ? colors.accent.withValues(alpha: .075)
-                : colors.card,
-            borderRadius: BorderRadius.circular(16 * scale),
-            border: Border.all(
-              color: selected ? colors.accent : colors.hairline,
-              width: selected ? 1.4 * scale : 1 * scale,
+    return Semantics(
+      button: true,
+      selected: selected,
+      enabled: onTap != null,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16 * scale),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            constraints: const BoxConstraints(minHeight: 48),
+            alignment: Alignment.center,
+            padding: padding ?? EdgeInsets.all(14 * scale),
+            decoration: BoxDecoration(
+              color: selected
+                  ? colors.accent.withValues(alpha: .075)
+                  : colors.card,
+              borderRadius: BorderRadius.circular(16 * scale),
+              border: Border.all(
+                color: selected ? colors.accent : colors.hairline,
+                width: selected ? 1.4 * scale : 1 * scale,
+              ),
             ),
+            child: child,
           ),
-          child: child,
         ),
       ),
     );
@@ -302,26 +311,32 @@ class InlineUnitToggle extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: values.map((value) {
           final active = selected == value;
-          return InkWell(
-            onTap: () => onSelected(value),
-            borderRadius: BorderRadius.circular(8 * scale),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 140),
-              padding: EdgeInsets.symmetric(
-                horizontal: 10 * scale,
-                vertical: 5 * scale,
-              ),
-              decoration: BoxDecoration(
-                color: active ? colors.accent : Colors.transparent,
-                borderRadius: BorderRadius.circular(8 * scale),
-              ),
-              child: Text(
-                value.toUpperCase(),
-                style: GymTypography.display(
-                  color: active ? Colors.white : colors.muted,
-                  fontSize: 10 * scale,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: .6 * scale,
+          return Semantics(
+            button: true,
+            selected: active,
+            child: InkWell(
+              onTap: () => onSelected(value),
+              borderRadius: BorderRadius.circular(8 * scale),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 140),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                alignment: Alignment.center,
+                padding: EdgeInsets.symmetric(
+                  horizontal: 10 * scale,
+                  vertical: 5 * scale,
+                ),
+                decoration: BoxDecoration(
+                  color: active ? colors.accent : Colors.transparent,
+                  borderRadius: BorderRadius.circular(8 * scale),
+                ),
+                child: Text(
+                  value.toUpperCase(),
+                  style: GymTypography.display(
+                    color: active ? Colors.white : colors.muted,
+                    fontSize: 10 * scale,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: .6 * scale,
+                  ),
                 ),
               ),
             ),
@@ -353,7 +368,7 @@ class StepperValue extends StatelessWidget {
     final colors = context.gym;
     return Row(
       children: [
-        _roundButton(context, Icons.remove, onMinus, scale),
+        _roundButton(context, Icons.remove, 'Decrease $unit', onMinus, scale),
         Expanded(
           child: FittedBox(
             fit: BoxFit.scaleDown,
@@ -380,7 +395,7 @@ class StepperValue extends StatelessWidget {
             ),
           ),
         ),
-        _roundButton(context, Icons.add, onPlus, scale),
+        _roundButton(context, Icons.add, 'Increase $unit', onPlus, scale),
       ],
     );
   }
@@ -388,16 +403,20 @@ class StepperValue extends StatelessWidget {
   Widget _roundButton(
     BuildContext context,
     IconData icon,
+    String tooltip,
     VoidCallback onTap,
     double scale,
   ) {
     final colors = context.gym;
     return IconButton(
       onPressed: onTap,
+      tooltip: tooltip,
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
       style: IconButton.styleFrom(
         backgroundColor: colors.fill,
         foregroundColor: colors.accent,
         side: BorderSide(color: colors.hairline),
+        minimumSize: const Size(48, 48),
       ),
       icon: Icon(icon, size: 20 * scale),
     );
@@ -423,48 +442,53 @@ class SummaryStat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(15 * scale),
-      child: Container(
-        padding: EdgeInsets.symmetric(
-          vertical: 12 * scale,
-          horizontal: 7 * scale,
-        ),
-        decoration: onboardingCardDecoration(
-          context,
-          radius: 15 * scale,
-          scale: scale,
-        ),
-        child: Column(
-          children: [
-            Text(
-              label.toUpperCase(),
-              style: onboardingLabelStyle(
-                context,
-                scale,
-              ).copyWith(fontSize: 8.5 * scale),
-            ),
-            SizedBox(height: 2 * scale),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                value,
-                style: GymTypography.display(
-                  color: colors.accent,
-                  fontSize: 23 * scale,
-                  fontWeight: FontWeight.w700,
+    return Semantics(
+      button: true,
+      label: 'Edit $label, $value $unit',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(15 * scale),
+        child: Container(
+          padding: EdgeInsets.symmetric(
+            vertical: 12 * scale,
+            horizontal: 7 * scale,
+          ),
+          decoration: onboardingCardDecoration(
+            context,
+            radius: 15 * scale,
+            scale: scale,
+          ),
+          child: Column(
+            children: [
+              Text(
+                label.toUpperCase(),
+                style: onboardingLabelStyle(
+                  context,
+                  scale,
+                ).copyWith(fontSize: 8.5 * scale),
+              ),
+              SizedBox(height: 2 * scale),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  value,
+                  style: GymTypography.display(
+                    color: colors.accent,
+                    fontSize: 23 * scale,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-            ),
-            Text(
-              unit,
-              style: GymTypography.body(
-                color: colors.muted,
-                fontSize: 9 * scale,
+              Text(
+                unit,
+                style: GymTypography.body(
+                  color: colors.muted,
+                  fontSize: 9 * scale,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -527,7 +551,7 @@ class SummaryPanel extends StatelessWidget {
               TextButton(
                 onPressed: onEdit,
                 style: TextButton.styleFrom(
-                  minimumSize: Size(44 * scale, 32 * scale),
+                  minimumSize: const Size(48, 48),
                   padding: EdgeInsets.zero,
                 ),
                 child: Text(
@@ -568,9 +592,11 @@ class OnboardingOutlineButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
-    return SizedBox(
-      width: double.infinity,
-      height: 52 * scale,
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        minWidth: double.infinity,
+        minHeight: math.max(48.0, 52 * scale),
+      ),
       child: OutlinedButton(
         key: buttonKey,
         onPressed: onPressed,
@@ -579,9 +605,14 @@ class OnboardingOutlineButton extends StatelessWidget {
           side: BorderSide(color: colors.hairline, width: 1.2),
           backgroundColor: colors.fill,
           shape: const StadiumBorder(),
+          padding: EdgeInsets.symmetric(
+            horizontal: 20 * scale,
+            vertical: 12 * scale,
+          ),
         ),
         child: Text(
           label,
+          textAlign: TextAlign.center,
           style: GymTypography.display(
             color: colors.muted,
             fontSize: 15 * scale,

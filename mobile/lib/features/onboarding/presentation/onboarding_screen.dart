@@ -667,8 +667,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
       child: Row(
         children: [
           SizedBox(
-            width: 48 * s,
-            height: 48 * s,
+            width: math.max(48.0, 48 * s),
+            height: math.max(48.0, 48 * s),
             child: Visibility(
               visible: canGoBack,
               maintainSize: true,
@@ -1037,41 +1037,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                       },
                       scale: s,
                     )
-                  : Row(
-                      children: [
-                        Expanded(
-                          child: _ImperialStepperBox(
-                            value: _heightFeet,
-                            unit: 'ft',
-                            onMinus: () {
-                              _setImperialTotalInches(_totalHeightInches - 12);
-                              unawaited(_persistDraft());
-                            },
-                            onPlus: () {
-                              _setImperialTotalInches(_totalHeightInches + 12);
-                              unawaited(_persistDraft());
-                            },
-                            scale: s,
-                          ),
-                        ),
-                        SizedBox(width: 10 * s),
-                        Expanded(
-                          child: _ImperialStepperBox(
-                            value: _heightInches,
-                            unit: 'in',
-                            onMinus: () {
-                              _setImperialTotalInches(_totalHeightInches - 1);
-                              unawaited(_persistDraft());
-                            },
-                            onPlus: () {
-                              _setImperialTotalInches(_totalHeightInches + 1);
-                              unawaited(_persistDraft());
-                            },
-                            scale: s,
-                          ),
-                        ),
-                      ],
-                    ),
+                  : _imperialHeightBoxes(context, s),
               SizedBox(height: 4 * s),
               Slider(
                 key: const ValueKey('onboarding-height-slider'),
@@ -1595,57 +1561,61 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
           ],
         ),
         SizedBox(height: 12 * s),
-        InkWell(
-          onTap: () => _beginEdit(OnboardingStep.goal),
-          borderRadius: BorderRadius.circular(18 * s),
-          child: Container(
-            padding: EdgeInsets.all(15 * s),
-            decoration: onboardingCardDecoration(
-              context,
-              radius: 18 * s,
-              scale: s,
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 44 * s,
-                  height: 44 * s,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: colors.accent.withValues(alpha: .14),
-                    borderRadius: BorderRadius.circular(13 * s),
+        Semantics(
+          button: true,
+          hint: 'Edit main goal',
+          child: InkWell(
+            onTap: () => _beginEdit(OnboardingStep.goal),
+            borderRadius: BorderRadius.circular(18 * s),
+            child: Container(
+              padding: EdgeInsets.all(15 * s),
+              decoration: onboardingCardDecoration(
+                context,
+                radius: 18 * s,
+                scale: s,
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44 * s,
+                    height: 44 * s,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: colors.accent.withValues(alpha: .14),
+                      borderRadius: BorderRadius.circular(13 * s),
+                    ),
+                    child: Icon(
+                      _goalDisplayIcon(_goalType),
+                      color: colors.accent,
+                      size: 22 * s,
+                    ),
                   ),
-                  child: Icon(
-                    _goalDisplayIcon(_goalType),
-                    color: colors.accent,
-                    size: 22 * s,
-                  ),
-                ),
-                SizedBox(width: 12 * s),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'MAIN GOAL · ${_goalDisplayTitle(_goalType).toUpperCase()}',
-                        style: onboardingLabelStyle(
-                          context,
-                          s,
-                        ).copyWith(fontSize: 9.5 * s),
-                      ),
-                      Text(
-                        _primaryGoalToSave,
-                        style: GymTypography.body(
-                          color: colors.text,
-                          fontSize: 15 * s,
-                          fontWeight: FontWeight.w800,
+                  SizedBox(width: 12 * s),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'MAIN GOAL · ${_goalDisplayTitle(_goalType).toUpperCase()}',
+                          style: onboardingLabelStyle(
+                            context,
+                            s,
+                          ).copyWith(fontSize: 9.5 * s),
                         ),
-                      ),
-                    ],
+                        Text(
+                          _primaryGoalToSave,
+                          style: GymTypography.body(
+                            color: colors.text,
+                            fontSize: 15 * s,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                Icon(Icons.edit_outlined, color: colors.muted, size: 18 * s),
-              ],
+                  Icon(Icons.edit_outlined, color: colors.muted, size: 18 * s),
+                ],
+              ),
             ),
           ),
         ),
@@ -1799,35 +1769,138 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
             children: [
               Text('APPEARANCE', style: onboardingLabelStyle(context, s)),
               SizedBox(height: 10 * s),
-              SegmentedButton<ThemeMode>(
-                segments: const [
-                  ButtonSegment(
-                    value: ThemeMode.dark,
-                    icon: Icon(Icons.dark_mode_outlined, size: 16),
-                    label: Text('Dark'),
-                  ),
-                  ButtonSegment(
-                    value: ThemeMode.light,
-                    icon: Icon(Icons.light_mode_outlined, size: 16),
-                    label: Text('Light'),
-                  ),
-                  ButtonSegment(
-                    value: ThemeMode.system,
-                    icon: Icon(Icons.devices_outlined, size: 16),
-                    label: Text('System'),
-                  ),
-                ],
-                selected: {_themePreference},
-                onSelectionChanged: (values) {
-                  final next = values.first;
-                  setState(() => _themePreference = next);
-                  widget.onThemePreview(next);
-                  unawaited(_persistDraft());
-                },
-              ),
+              if (MediaQuery.textScalerOf(context).scale(1) >= 1.5)
+                Column(
+                  children: [
+                    for (final entry in const [
+                      (ThemeMode.dark, Icons.dark_mode_outlined, 'Dark'),
+                      (ThemeMode.light, Icons.light_mode_outlined, 'Light'),
+                      (ThemeMode.system, Icons.devices_outlined, 'System'),
+                    ]) ...[
+                      if (entry.$1 != ThemeMode.dark) SizedBox(height: 8 * s),
+                      SelectablePanel(
+                        selected: _themePreference == entry.$1,
+                        scale: s,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 12 * s,
+                          vertical: 10 * s,
+                        ),
+                        onTap: () {
+                          final next = entry.$1;
+                          setState(() => _themePreference = next);
+                          widget.onThemePreview(next);
+                          unawaited(_persistDraft());
+                        },
+                        child: Row(
+                          children: [
+                            Icon(
+                              entry.$2,
+                              size: 18 * s,
+                              color: _themePreference == entry.$1
+                                  ? colors.accent
+                                  : colors.text,
+                            ),
+                            SizedBox(width: 10 * s),
+                            Expanded(
+                              child: Text(
+                                entry.$3,
+                                style: GymTypography.body(
+                                  color: _themePreference == entry.$1
+                                      ? colors.accent
+                                      : colors.text,
+                                  fontSize: 13 * s,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            if (_themePreference == entry.$1)
+                              Icon(
+                                Icons.check,
+                                size: 18 * s,
+                                color: colors.accent,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                )
+              else
+                SegmentedButton<ThemeMode>(
+                  segments: const [
+                    ButtonSegment(
+                      value: ThemeMode.dark,
+                      icon: Icon(Icons.dark_mode_outlined, size: 16),
+                      label: Text('Dark'),
+                    ),
+                    ButtonSegment(
+                      value: ThemeMode.light,
+                      icon: Icon(Icons.light_mode_outlined, size: 16),
+                      label: Text('Light'),
+                    ),
+                    ButtonSegment(
+                      value: ThemeMode.system,
+                      icon: Icon(Icons.devices_outlined, size: 16),
+                      label: Text('System'),
+                    ),
+                  ],
+                  selected: {_themePreference},
+                  onSelectionChanged: (values) {
+                    final next = values.first;
+                    setState(() => _themePreference = next);
+                    widget.onThemePreview(next);
+                    unawaited(_persistDraft());
+                  },
+                ),
             ],
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _imperialHeightBoxes(BuildContext context, double s) {
+    final feetBox = _ImperialStepperBox(
+      value: _heightFeet,
+      unit: 'ft',
+      onMinus: () {
+        _setImperialTotalInches(_totalHeightInches - 12);
+        unawaited(_persistDraft());
+      },
+      onPlus: () {
+        _setImperialTotalInches(_totalHeightInches + 12);
+        unawaited(_persistDraft());
+      },
+      scale: s,
+    );
+    final inchesBox = _ImperialStepperBox(
+      value: _heightInches,
+      unit: 'in',
+      onMinus: () {
+        _setImperialTotalInches(_totalHeightInches - 1);
+        unawaited(_persistDraft());
+      },
+      onPlus: () {
+        _setImperialTotalInches(_totalHeightInches + 1);
+        unawaited(_persistDraft());
+      },
+      scale: s,
+    );
+    if (MediaQuery.textScalerOf(context).scale(1) >= 1.5 ||
+        MediaQuery.sizeOf(context).width < 360) {
+      return Column(
+        children: [
+          feetBox,
+          SizedBox(height: 8 * s),
+          inchesBox,
+        ],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(child: feetBox),
+        SizedBox(width: 10 * s),
+        Expanded(child: inchesBox),
       ],
     );
   }
@@ -1892,10 +1965,8 @@ class _ImperialStepperBox extends StatelessWidget {
         children: [
           IconButton(
             onPressed: onMinus,
-            constraints: BoxConstraints.tightFor(
-              width: 34 * scale,
-              height: 34 * scale,
-            ),
+            tooltip: 'Decrease $unit',
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             padding: EdgeInsets.zero,
             icon: Icon(Icons.remove, color: colors.accent, size: 18 * scale),
           ),
@@ -1927,10 +1998,8 @@ class _ImperialStepperBox extends StatelessWidget {
           ),
           IconButton(
             onPressed: onPlus,
-            constraints: BoxConstraints.tightFor(
-              width: 34 * scale,
-              height: 34 * scale,
-            ),
+            tooltip: 'Increase $unit',
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             padding: EdgeInsets.zero,
             icon: Icon(Icons.add, color: colors.accent, size: 18 * scale),
           ),

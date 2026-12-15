@@ -314,6 +314,9 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
     final colors = context.gym;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final auth = ref.watch(authControllerProvider);
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final stackMetrics = textScale >= 1.5;
+    final stackPhotoPrompt = textScale >= 1.4;
     return ColoredBox(
       color: colors.background,
       child: SafeArea(
@@ -322,8 +325,8 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
           key: const Key('profile-screen'),
           padding: const EdgeInsets.only(bottom: 28),
           children: [
-            SizedBox(
-              height: 200,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 200),
               child: Stack(
                 children: [
                   Positioned.fill(
@@ -342,131 +345,165 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
                       ),
                     ),
                   ),
-                  Positioned.fill(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        const SizedBox(height: 24),
-                        Semantics(
-                          button: true,
-                          label: 'Change profile photo',
-                          child: InkWell(
-                            key: const ValueKey('profile-avatar-button'),
-                            onTap: _profile == null ? null : _changeAvatar,
-                            customBorder: const CircleBorder(),
-                            child: Stack(
-                              clipBehavior: Clip.none,
-                              children: [
-                                Container(
-                                  width: 80,
-                                  height: 80,
-                                  clipBehavior: Clip.antiAlias,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: dark
-                                        ? colors.accent
-                                        : colors.accent.withValues(alpha: 0.14),
-                                    border: Border.all(
-                                      color: colors.accent,
-                                      width: 2,
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: colors.accent.withValues(
-                                          alpha: dark ? 0.5 : 0.28,
-                                        ),
-                                        blurRadius: 28,
-                                      ),
-                                    ],
-                                  ),
-                                  child: _avatarBytes != null
-                                      ? Image.memory(
-                                          _avatarBytes!,
-                                          fit: BoxFit.cover,
-                                          width: 80,
-                                          height: 80,
-                                        )
-                                      : Text(
-                                          _initials,
-                                          style: GymTypography.display(
-                                            fontSize: 24,
-                                            fontWeight: FontWeight.w700,
-                                            color: dark
-                                                ? Colors.white
-                                                : colors.accent,
-                                          ),
-                                        ),
-                                ),
-                                Positioned(
-                                  right: -2,
-                                  bottom: -2,
-                                  child: Container(
-                                    width: 26,
-                                    height: 26,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Semantics(
+                            button: true,
+                            label: 'Change profile photo',
+                            child: InkWell(
+                              key: const ValueKey('profile-avatar-button'),
+                              onTap: _profile == null ? null : _changeAvatar,
+                              customBorder: const CircleBorder(),
+                              child: Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  Container(
+                                    width: 80,
+                                    height: 80,
+                                    clipBehavior: Clip.antiAlias,
+                                    alignment: Alignment.center,
                                     decoration: BoxDecoration(
-                                      color: colors.card,
                                       shape: BoxShape.circle,
+                                      color: dark
+                                          ? colors.accent
+                                          : colors.accent.withValues(
+                                              alpha: 0.14,
+                                            ),
                                       border: Border.all(
-                                        color: colors.hairline,
+                                        color: colors.accent,
+                                        width: 2,
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: colors.accent.withValues(
+                                            alpha: dark ? 0.5 : 0.28,
+                                          ),
+                                          blurRadius: 28,
+                                        ),
+                                      ],
+                                    ),
+                                    child: _avatarBytes != null
+                                        ? Image.memory(
+                                            _avatarBytes!,
+                                            fit: BoxFit.cover,
+                                            width: 80,
+                                            height: 80,
+                                          )
+                                        : Padding(
+                                            padding: const EdgeInsets.all(8),
+                                            child: FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              child: Text(
+                                                _initials,
+                                                style: GymTypography.display(
+                                                  fontSize: 24,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: dark
+                                                      ? Colors.white
+                                                      : colors.accent,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                  ),
+                                  Positioned(
+                                    right: -2,
+                                    bottom: -2,
+                                    child: Container(
+                                      width: 26,
+                                      height: 26,
+                                      decoration: BoxDecoration(
+                                        color: colors.card,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: colors.hairline,
+                                        ),
+                                      ),
+                                      child: Icon(
+                                        Icons.photo_camera_outlined,
+                                        size: 14,
+                                        color: colors.accent,
                                       ),
                                     ),
-                                    child: Icon(
-                                      Icons.photo_camera_outlined,
-                                      size: 14,
-                                      color: colors.accent,
-                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          _displayName.toUpperCase(),
-                          style: GymTypography.display(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w700,
-                            color: colors.text,
+                          const SizedBox(height: 12),
+                          Text(
+                            _displayName.toUpperCase(),
+                            textAlign: TextAlign.center,
+                            style: GymTypography.display(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w700,
+                              color: colors.text,
+                            ),
                           ),
-                        ),
-                        Text(
-                          '${_profile?['experienceLevel'] ?? 'Athlete'} · $_memberSince',
-                          style: GymTypography.body(
-                            fontSize: 12,
-                            color: colors.muted,
+                          Text(
+                            '${_profile?['experienceLevel'] ?? 'Athlete'} · $_memberSince',
+                            textAlign: TextAlign.center,
+                            style: GymTypography.body(
+                              fontSize: 12,
+                              color: colors.muted,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
             Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _MetricChip(
-                      value: '${_progress?.history.length ?? 0}',
-                      label: 'Workouts',
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: stackMetrics
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _MetricChip(
+                          value: '${_progress?.history.length ?? 0}',
+                          label: 'Workouts',
+                        ),
+                        const SizedBox(height: 8),
+                        _MetricChip(value: '$_streak', label: 'Streak'),
+                        const SizedBox(height: 8),
+                        _MetricChip(
+                          value: _eightWeekVolume,
+                          label: 'Volume · 8w',
+                        ),
+                      ],
+                    )
+                  : Row(
+                      children: [
+                        Expanded(
+                          child: _MetricChip(
+                            value: '${_progress?.history.length ?? 0}',
+                            label: 'Workouts',
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _MetricChip(
+                            value: '$_streak',
+                            label: 'Streak',
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _MetricChip(
+                            value: _eightWeekVolume,
+                            label: 'Volume · 8w',
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _MetricChip(value: '$_streak', label: 'Streak'),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _MetricChip(
-                      value: _eightWeekVolume,
-                      label: 'Volume · 8w',
-                    ),
-                  ),
-                ],
-              ),
             ),
             if (_notice != null)
               Padding(
@@ -480,9 +517,9 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
                 key: const Key('profile-add-photo-prompt'),
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
                 child: _ProfileCard(
-                  child: Row(
-                    children: [
-                      Container(
+                  child: Builder(
+                    builder: (context) {
+                      final iconBox = Container(
                         width: 42,
                         height: 42,
                         alignment: Alignment.center,
@@ -495,35 +532,35 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
                           color: colors.accent,
                           size: 20,
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Add a profile photo',
-                              style: GymTypography.body(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
-                                color: colors.text,
-                              ),
+                      );
+                      final promptText = Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Add a profile photo',
+                            style: GymTypography.body(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: colors.text,
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Personalize your profile card anytime.',
-                              style: GymTypography.body(
-                                fontSize: 11.5,
-                                color: colors.muted,
-                              ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Personalize your profile card anytime.',
+                            style: GymTypography.body(
+                              fontSize: 11.5,
+                              color: colors.muted,
                             ),
-                          ],
-                        ),
-                      ),
-                      TextButton(
+                          ),
+                        ],
+                      );
+                      final laterButton = TextButton(
                         key: const Key('profile-dismiss-photo-prompt'),
                         onPressed: () =>
                             setState(() => _photoPromptDismissed = true),
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                        ),
                         child: Text(
                           'Later',
                           style: GymTypography.body(
@@ -531,14 +568,14 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
                             color: colors.muted,
                           ),
                         ),
-                      ),
-                      FilledButton(
+                      );
+                      final addButton = FilledButton(
                         key: const Key('profile-add-photo-action'),
                         onPressed: _changeAvatar,
                         style: FilledButton.styleFrom(
                           backgroundColor: colors.accent,
                           foregroundColor: Colors.white,
-                          minimumSize: const Size(0, 36),
+                          minimumSize: const Size(48, 48),
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                         ),
                         child: Text(
@@ -549,8 +586,41 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
                             color: Colors.white,
                           ),
                         ),
-                      ),
-                    ],
+                      );
+                      if (stackPhotoPrompt) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                iconBox,
+                                const SizedBox(width: 12),
+                                Expanded(child: promptText),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [laterButton, addButton],
+                              ),
+                            ),
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          iconBox,
+                          const SizedBox(width: 12),
+                          Expanded(child: promptText),
+                          laterButton,
+                          addButton,
+                        ],
+                      );
+                    },
                   ),
                 ),
               ),
@@ -831,6 +901,29 @@ class ProfilePageState extends ConsumerState<ProfilePage> {
 
   Widget _profileValue(String label, String value) {
     final colors = context.gym;
+    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+    if (stacked) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: SizedBox(
+          width: double.infinity,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: GymTypography.body(fontSize: 11, color: colors.muted),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: GymTypography.body(fontSize: 12, color: colors.text),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -1020,16 +1113,21 @@ class _MetricChip extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Text(
-            value,
-            style: GymTypography.display(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              color: colors.text,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: GymTypography.display(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: colors.text,
+              ),
             ),
           ),
           Text(
             label,
+            textAlign: TextAlign.center,
             style: GymTypography.body(fontSize: 12, color: colors.muted),
           ),
         ],
@@ -1109,30 +1207,64 @@ class _ThemeButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.gym;
     final foreground = selected ? colors.accent : colors.muted;
-    return InkWell(
-      onTap: () => onTap(mode),
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        height: 44,
-        decoration: BoxDecoration(
-          color: selected ? colors.accent.withValues(alpha: 0.10) : colors.fill,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: selected ? colors.accent : colors.hairline),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 16, color: foreground),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: GymTypography.display(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: foreground,
-              ),
+    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.4;
+    return Semantics(
+      button: true,
+      container: true,
+      excludeSemantics: true,
+      selected: selected,
+      label: '$label theme',
+      child: InkWell(
+        onTap: () => onTap(mode),
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected
+                ? colors.accent.withValues(alpha: 0.10)
+                : colors.fill,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected ? colors.accent : colors.hairline,
             ),
-          ],
+          ),
+          child: stacked
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, size: 16, color: foreground),
+                    const SizedBox(height: 4),
+                    Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      style: GymTypography.display(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: foreground,
+                      ),
+                    ),
+                  ],
+                )
+              : Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon, size: 16, color: foreground),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        label,
+                        overflow: TextOverflow.ellipsis,
+                        style: GymTypography.display(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: foreground,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
         ),
       ),
     );
@@ -1657,6 +1789,9 @@ class _DeleteAccountSheetState extends State<_DeleteAccountSheet> {
                       return null;
                     },
                     suffix: IconButton(
+                      tooltip: _obscurePassword
+                          ? 'Show password'
+                          : 'Hide password',
                       onPressed: _deleting
                           ? null
                           : () => setState(
@@ -1714,61 +1849,81 @@ class _DeleteAccountSheetState extends State<_DeleteAccountSheet> {
                   ),
                   const SizedBox(height: 12),
                 ],
-                Row(
-                  children: [
-                    Expanded(
-                      child: SizedBox(
-                        height: 48,
-                        child: OutlinedButton(
-                          key: const ValueKey('delete-account-cancel'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: colors.text,
-                            side: BorderSide(color: colors.hairline),
-                            shape: const StadiumBorder(),
-                          ),
-                          onPressed: _deleting
-                              ? null
-                              : () => Navigator.of(context).pop(),
-                          child: Text(
-                            'CANCEL',
-                            style: GymTypography.display(
-                              fontSize: 13,
-                              color: colors.text,
-                              letterSpacing: .8,
-                            ),
-                          ),
+                Builder(
+                  builder: (context) {
+                    final stackedActions =
+                        MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+                    final cancelButton = OutlinedButton(
+                      key: const ValueKey('delete-account-cancel'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: colors.text,
+                        side: BorderSide(color: colors.hairline),
+                        shape: const StadiumBorder(),
+                        minimumSize: const Size(0, 48),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: SizedBox(
-                        height: 48,
-                        child: FilledButton(
-                          key: const ValueKey('delete-account-confirm'),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: errorColor,
-                            foregroundColor: Colors.white,
-                            shape: const StadiumBorder(),
-                            elevation: 0,
-                          ),
-                          onPressed: _deleting ? null : _submit,
-                          child: Text(
-                            _deleting
-                                ? 'DELETING…'
-                                : widget.requiresPassword
-                                ? 'DELETE ACCOUNT'
-                                : 'VERIFY WITH GOOGLE',
-                            style: GymTypography.display(
-                              fontSize: 13,
-                              color: Colors.white,
-                              letterSpacing: .8,
-                            ),
-                          ),
+                      onPressed: _deleting
+                          ? null
+                          : () => Navigator.of(context).pop(),
+                      child: Text(
+                        'CANCEL',
+                        textAlign: TextAlign.center,
+                        style: GymTypography.display(
+                          fontSize: 13,
+                          color: colors.text,
+                          letterSpacing: .8,
                         ),
                       ),
-                    ),
-                  ],
+                    );
+                    final confirmButton = FilledButton(
+                      key: const ValueKey('delete-account-confirm'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: errorColor,
+                        foregroundColor: Colors.white,
+                        shape: const StadiumBorder(),
+                        elevation: 0,
+                        minimumSize: const Size(0, 48),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                      ),
+                      onPressed: _deleting ? null : _submit,
+                      child: Text(
+                        _deleting
+                            ? 'DELETING…'
+                            : widget.requiresPassword
+                            ? 'DELETE ACCOUNT'
+                            : 'VERIFY WITH GOOGLE',
+                        textAlign: TextAlign.center,
+                        style: GymTypography.display(
+                          fontSize: 13,
+                          color: Colors.white,
+                          letterSpacing: .8,
+                        ),
+                      ),
+                    );
+                    if (stackedActions) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          cancelButton,
+                          const SizedBox(height: 10),
+                          confirmButton,
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(child: cancelButton),
+                        const SizedBox(width: 10),
+                        Expanded(child: confirmButton),
+                      ],
+                    );
+                  },
                 ),
               ],
             ),

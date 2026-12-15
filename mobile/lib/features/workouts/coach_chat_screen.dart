@@ -347,19 +347,25 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
       padding: const EdgeInsets.fromLTRB(18, 25, 18, 12),
       child: Row(
         children: [
-          InkWell(
-            key: const Key('chat-back'),
-            onTap: () => Navigator.of(context).pop(),
-            customBorder: const CircleBorder(),
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: colors.card,
-                border: Border.all(color: colors.text.withValues(alpha: .12)),
+          Semantics(
+            button: true,
+            container: true,
+            excludeSemantics: true,
+            label: 'Back to workout',
+            child: InkWell(
+              key: const Key('chat-back'),
+              onTap: () => Navigator.of(context).pop(),
+              customBorder: const CircleBorder(),
+              child: Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: colors.card,
+                  border: Border.all(color: colors.text.withValues(alpha: .12)),
+                ),
+                child: Icon(Icons.chevron_left, size: 23, color: colors.text),
               ),
-              child: Icon(Icons.chevron_left, size: 23, color: colors.text),
             ),
           ),
           Expanded(
@@ -373,7 +379,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
               ),
             ),
           ),
-          const SizedBox(width: 44),
+          const SizedBox(width: 48),
         ],
       ),
     );
@@ -472,8 +478,8 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
       onTap: _available && !_sending ? () => _send(prompt) : null,
       borderRadius: BorderRadius.circular(99),
       child: Container(
-        height: 46,
-        padding: const EdgeInsets.symmetric(horizontal: 17),
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 8),
         decoration: BoxDecoration(
           color: colors.card,
           border: Border.all(color: colors.text.withValues(alpha: .12)),
@@ -489,6 +495,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
           widthFactor: 1,
           child: Text(
             prompt,
+            textAlign: TextAlign.center,
             style: GymTypography.body(
               fontSize: 11,
               color: _available ? colors.text : colors.muted,

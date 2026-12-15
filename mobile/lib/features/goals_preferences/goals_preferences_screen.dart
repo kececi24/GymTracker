@@ -190,6 +190,7 @@ class _GoalsPreferencesScreenState
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         title: const Text('Delete goal?'),
         content: Text('Remove "${goal.title}" from your goals?'),
         actions: [
@@ -465,17 +466,32 @@ class _GoalsPreferencesScreenState
                         ),
                         if (_remindersEnabled) ...[
                           const SizedBox(height: 6),
-                          SegmentedButton<int>(
-                            segments: const [
-                              ButtonSegment(value: 15, label: Text('15 min')),
-                              ButtonSegment(value: 30, label: Text('30 min')),
-                              ButtonSegment(value: 60, label: Text('60 min')),
-                            ],
-                            selected: {_reminderLeadMinutes},
-                            onSelectionChanged: (values) => setState(
-                              () => _reminderLeadMinutes = values.first,
+                          if (MediaQuery.textScalerOf(context).scale(1) >= 1.5)
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: const [15, 30, 60].map((minutes) {
+                                return ChoiceChip(
+                                  label: Text('$minutes min'),
+                                  selected: _reminderLeadMinutes == minutes,
+                                  onSelected: (_) => setState(
+                                    () => _reminderLeadMinutes = minutes,
+                                  ),
+                                );
+                              }).toList(),
+                            )
+                          else
+                            SegmentedButton<int>(
+                              segments: const [
+                                ButtonSegment(value: 15, label: Text('15 min')),
+                                ButtonSegment(value: 30, label: Text('30 min')),
+                                ButtonSegment(value: 60, label: Text('60 min')),
+                              ],
+                              selected: {_reminderLeadMinutes},
+                              onSelectionChanged: (values) => setState(
+                                () => _reminderLeadMinutes = values.first,
+                              ),
                             ),
-                          ),
                         ],
                         const SizedBox(height: 14),
                         TextField(

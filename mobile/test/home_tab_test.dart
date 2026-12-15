@@ -694,21 +694,27 @@ void main() {
       );
 
       // Accept pending joint workout invite and start today's scheduled workout.
+      final inviteAccept = find.byKey(const Key('home-invite-accept-inv-1'));
       await tester.scrollUntilVisible(
-        find.byKey(const Key('home-invite-accept-inv-1')),
+        inviteAccept,
         200,
         scrollable: find.byType(Scrollable),
       );
-      await tester.tap(find.byKey(const Key('home-invite-accept-inv-1')));
+      await tester.ensureVisible(inviteAccept);
+      await tester.pumpAndSettle();
+      await tester.tap(inviteAccept);
       await tester.pumpAndSettle();
       expect(progressRepo.invitationResponses, contains(('inv-1', 'accepted')));
 
+      final startWorkout = find.byKey(const Key('home-start-workout'));
       await tester.scrollUntilVisible(
-        find.byKey(const Key('home-start-workout')),
+        startWorkout,
         200,
         scrollable: find.byType(Scrollable),
       );
-      await tester.tap(find.byKey(const Key('home-start-workout')));
+      await tester.ensureVisible(startWorkout);
+      await tester.pumpAndSettle();
+      await tester.tap(startWorkout);
       await tester.pumpAndSettle();
       expect(startedSessionId, 'session-1');
 

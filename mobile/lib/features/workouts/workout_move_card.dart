@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme/gym_theme.dart';
@@ -119,7 +121,10 @@ class WorkoutMoveCard extends StatelessWidget {
           ),
           Divider(height: 1, color: colors.track),
           SizedBox(
-            height: 105,
+            height:
+                105 +
+                math.max(0.0, MediaQuery.textScalerOf(context).scale(1) - 1) *
+                    150,
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.fromLTRB(13, 13, 13, 14),
@@ -135,60 +140,82 @@ class WorkoutMoveCard extends StatelessWidget {
                       onTap: () => onSetTap(index),
                     ),
                   ),
-                InkWell(
-                  key: Key('$setKeyPrefix-add'),
-                  onTap: onAddSet,
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    width: 62,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: colors.text.withValues(alpha: .12),
+                Semantics(
+                  button: true,
+                  label: 'Add set',
+                  child: InkWell(
+                    key: Key('$setKeyPrefix-add'),
+                    onTap: onAddSet,
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      constraints: const BoxConstraints(
+                        minWidth: 62,
+                        minHeight: 48,
                       ),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          '+',
-                          style: GymTypography.body(
-                            fontSize: 22,
-                            color: colors.accent,
-                            height: 1,
-                          ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: colors.text.withValues(alpha: .12),
                         ),
-                        Text(
-                          'SET',
-                          style: GymTypography.display(
-                            fontSize: 10,
-                            color: colors.muted,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            '+',
+                            style: GymTypography.body(
+                              fontSize: 22,
+                              color: colors.accent,
+                              height: 1,
+                            ),
                           ),
-                        ),
-                      ],
+                          Text(
+                            'SET',
+                            style: GymTypography.display(
+                              fontSize: 10,
+                              color: colors.muted,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
                 if (onRemoveSet != null)
                   Padding(
                     padding: const EdgeInsets.only(left: 8),
-                    child: InkWell(
-                      onTap: onRemoveSet,
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        width: 62,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: colors.text.withValues(alpha: .12),
+                    child: Semantics(
+                      button: true,
+                      label: 'Remove set',
+                      child: InkWell(
+                        onTap: onRemoveSet,
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          constraints: const BoxConstraints(
+                            minWidth: 62,
+                            minHeight: 48,
                           ),
-                        ),
-                        child: Text(
-                          '− SET',
-                          style: GymTypography.display(
-                            fontSize: 10,
-                            color: colors.muted,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: colors.text.withValues(alpha: .12),
+                            ),
+                          ),
+                          child: Text(
+                            '− SET',
+                            style: GymTypography.display(
+                              fontSize: 10,
+                              color: colors.muted,
+                            ),
                           ),
                         ),
                       ),
@@ -440,7 +467,8 @@ class _EditorActionButton extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(filled ? 16 : 14),
         child: Container(
-          height: filled ? 52 : 48,
+          constraints: BoxConstraints(minHeight: filled ? 52 : 48),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(filled ? 16 : 14),
@@ -457,6 +485,7 @@ class _EditorActionButton extends StatelessWidget {
           ),
           child: Text(
             text,
+            textAlign: TextAlign.center,
             style: GymTypography.display(
               fontSize: filled ? 13 : 11,
               fontWeight: FontWeight.w700,
@@ -498,7 +527,7 @@ class _SetInput extends StatelessWidget {
         ),
         const SizedBox(height: 7),
         Container(
-          height: 70,
+          constraints: const BoxConstraints(minHeight: 70),
           padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
             color: colors.card,
@@ -567,7 +596,7 @@ class _SetChip extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Container(
-        width: 76,
+        constraints: const BoxConstraints(minWidth: 76),
         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),

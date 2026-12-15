@@ -243,7 +243,7 @@ class _TransformationViewState extends State<TransformationView> {
         ),
         const SizedBox(height: 17),
         SizedBox(
-          height: 44,
+          height: 48,
           child: ListView(
             scrollDirection: Axis.horizontal,
             children: [
@@ -267,7 +267,7 @@ class _TransformationViewState extends State<TransformationView> {
           children: [
             Expanded(
               child: Container(
-                height: 40,
+                constraints: const BoxConstraints(minHeight: 48),
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 decoration: BoxDecoration(
                   color: c.card,
@@ -569,8 +569,8 @@ class _TransformationViewState extends State<TransformationView> {
         if (_collage)
           Padding(
             padding: const EdgeInsets.only(top: 9),
-            child: SizedBox(
-              height: 42,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
               child: FilledButton(
                 onPressed: _exportCollage,
                 style: FilledButton.styleFrom(
@@ -628,7 +628,7 @@ class _TransformationViewState extends State<TransformationView> {
       onTap: onTap,
       borderRadius: BorderRadius.circular(11),
       child: Container(
-        height: 40,
+        constraints: const BoxConstraints(minHeight: 48),
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
@@ -654,9 +654,9 @@ class _TransformationViewState extends State<TransformationView> {
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
       child: Container(
-        height: 34,
+        constraints: const BoxConstraints(minHeight: 48),
         alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         decoration: BoxDecoration(
           color: active ? c.accent : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
@@ -807,20 +807,26 @@ class _TransformationViewState extends State<TransformationView> {
           Positioned(
             top: 9,
             right: 7,
-            child: InkWell(
-              onTap: () => setState(() => _editor = index),
-              borderRadius: BorderRadius.circular(30),
-              child: Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: const Color(0xDB080810),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: .09),
+            child: Semantics(
+              button: true,
+              container: true,
+              excludeSemantics: true,
+              label: 'Edit photo',
+              child: InkWell(
+                onTap: () => setState(() => _editor = index),
+                borderRadius: BorderRadius.circular(30),
+                child: Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: const Color(0xDB080810),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: .09),
+                    ),
                   ),
+                  child: Icon(Icons.edit_outlined, size: 16, color: c.accent),
                 ),
-                child: Icon(Icons.edit_outlined, size: 16, color: c.accent),
               ),
             ),
           ),
@@ -965,7 +971,8 @@ class _TransformationViewState extends State<TransformationView> {
         onTap: onTap,
         borderRadius: BorderRadius.circular(11),
         child: Container(
-          height: 62,
+          constraints: const BoxConstraints(minHeight: 62),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
           decoration: BoxDecoration(
             color: active ? c.accent.withValues(alpha: .14) : c.card,
             border: Border.all(
@@ -1020,6 +1027,7 @@ class _TransformationViewState extends State<TransformationView> {
                 ),
               ),
               IconButton(
+                tooltip: 'Close editor',
                 onPressed: () => setState(() => _editor = null),
                 icon: const Icon(Icons.close),
               ),
@@ -1030,9 +1038,11 @@ class _TransformationViewState extends State<TransformationView> {
             style: GymTypography.body(fontSize: 9, color: c.muted),
           ),
           const SizedBox(height: 5),
-          SizedBox(
-            width: double.infinity,
-            height: 40,
+          ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: double.infinity,
+              minHeight: 48,
+            ),
             child: OutlinedButton.icon(
               onPressed: () => _pickImage(index),
               icon: Icon(
@@ -1117,10 +1127,10 @@ class _TransformationViewState extends State<TransformationView> {
   Widget _fieldBox(String text) {
     final c = context.gym;
     return Container(
-      height: 40,
+      constraints: const BoxConstraints(minHeight: 48),
       width: double.infinity,
       alignment: Alignment.centerLeft,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
         color: c.background,
         border: Border.all(color: c.hairline),
@@ -1132,8 +1142,8 @@ class _TransformationViewState extends State<TransformationView> {
 
   Widget _numberInput(int index, String field, double value, double max) {
     final c = context.gym;
-    return SizedBox(
-      height: 40,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
       child: TextFormField(
         key: ValueKey('$_activePose-$index-$field'),
         initialValue: value == 0 ? '' : _number(value),

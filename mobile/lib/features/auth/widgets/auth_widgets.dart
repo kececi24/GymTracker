@@ -278,9 +278,11 @@ class AuthPrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
-    return SizedBox(
-      width: double.infinity,
-      height: 52 * scale,
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        minWidth: double.infinity,
+        minHeight: math.max(48.0, 52 * scale),
+      ),
       child: FilledButton(
         key: buttonKey,
         onPressed: isLoading ? null : onPressed,
@@ -291,6 +293,10 @@ class AuthPrimaryButton extends StatelessWidget {
           shape: const StadiumBorder(),
           elevation: 0,
           shadowColor: colors.accent,
+          padding: EdgeInsets.symmetric(
+            horizontal: 20 * scale,
+            vertical: 12 * scale,
+          ),
         ),
         child: isLoading
             ? const SizedBox(
@@ -301,17 +307,14 @@ class AuthPrimaryButton extends StatelessWidget {
                   color: Colors.white,
                 ),
               )
-            : FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: GymTypography.display(
-                    color: Colors.white,
-                    fontSize: 15 * scale,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: .85 * scale,
-                  ),
+            : Text(
+                label,
+                textAlign: TextAlign.center,
+                style: GymTypography.display(
+                  color: Colors.white,
+                  fontSize: 15 * scale,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: .85 * scale,
                 ),
               ),
       ),
@@ -372,9 +375,11 @@ class AuthSecondaryButton extends StatelessWidget {
     final colors = context.gym;
     final enabled = onPressed != null;
 
-    return SizedBox(
-      width: double.infinity,
-      height: 52 * scale,
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        minWidth: double.infinity,
+        minHeight: math.max(48.0, 52 * scale),
+      ),
       child: OutlinedButton.icon(
         key: buttonKey,
         onPressed: onPressed,
@@ -385,6 +390,10 @@ class AuthSecondaryButton extends StatelessWidget {
           disabledForegroundColor: colors.muted,
           side: BorderSide(color: colors.hairline),
           shape: const StadiumBorder(),
+          padding: EdgeInsets.symmetric(
+            horizontal: 20 * scale,
+            vertical: 12 * scale,
+          ),
         ),
         icon: Container(
           width: 24 * scale,
@@ -398,6 +407,7 @@ class AuthSecondaryButton extends StatelessWidget {
           child: google
               ? Text(
                   'G',
+                  textScaler: TextScaler.noScaling,
                   style: GymTypography.body(
                     color: const Color(0xFF4285F4),
                     fontWeight: FontWeight.bold,
@@ -412,6 +422,7 @@ class AuthSecondaryButton extends StatelessWidget {
         ),
         label: Text(
           label,
+          textAlign: TextAlign.center,
           style: GymTypography.display(
             color: enabled ? colors.text : colors.muted,
             fontSize: 15 * scale,
@@ -439,14 +450,17 @@ class AuthDivider extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Divider(color: colors.hairline)),
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12 * scale),
-            child: Text(
-              label,
-              style: GymTypography.body(
-                color: colors.muted,
-                fontSize: 12 * scale,
-                letterSpacing: 1.5 * scale,
+          Flexible(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 12 * scale),
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: GymTypography.body(
+                  color: colors.muted,
+                  fontSize: 12 * scale,
+                  letterSpacing: 1.5 * scale,
+                ),
               ),
             ),
           ),
@@ -481,7 +495,7 @@ class AuthFooterLink extends StatelessWidget {
       key: buttonKey,
       onPressed: onPressed,
       style: TextButton.styleFrom(
-        minimumSize: Size(double.infinity, 52 * scale),
+        minimumSize: Size(double.infinity, math.max(48.0, 52 * scale)),
         foregroundColor: colors.muted,
       ),
       child: Text.rich(
@@ -501,6 +515,7 @@ class AuthFooterLink extends StatelessWidget {
             ),
           ],
         ),
+        textAlign: TextAlign.center,
         style: GymTypography.body(color: colors.muted, fontSize: 12.5 * scale),
       ),
     );
