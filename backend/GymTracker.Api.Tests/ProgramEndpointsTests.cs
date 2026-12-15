@@ -448,6 +448,70 @@ public sealed class ProgramEndpointsTests(PostgresApiFactory factory)
         Assert.Null(hangingLegRaise.TargetLoadKg);
     }
 
+    [Fact]
+    public async Task CatalogueAndTemplateQueries_ReadNewPostgresRecords()
+    {
+        var id = $"catalogue-query-{Guid.NewGuid():N}";
+        var exercise = new Exercise
+        {
+            Id = id,
+            Name = "Isometric Hold",
+            PrimaryMuscleGroup = "Isometric Core",
+            Category = "Bodyweight",
+            DefaultEquipment = "None",
+            Description = "Hold a steady position."
+        };
+        var template = new ProgramTemplate
+        {
+            Id = id,
+            Name = "Isometric Session",
+            Description = "A session built around a single hold.",
+            RecommendedExperienceLevel = "Beginner",
+            Exercises =
+            [
+                new ProgramTemplateExercise
+                {
+                    TemplateId = id,
+                    ExerciseId = id,
+                    DisplayOrder = 1,
+                    TargetSets = 3,
+                    TargetReps = 4,
+                    RestSeconds = 45
+                }
+            ]
+        };
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<GymTrackerDbContext>();
+        db.AddRange(exercise, template);
+        await db.SaveChangesAsync();
+
+        try
+        {
+            using var client = factory.CreateAuthenticatedClient(id);
+            var filter = Uri.EscapeDataString("  ISOMETRIC CORE  ");
+            var exercises = await client.GetFromJsonAsync<List<ExerciseDto>>($"/api/exercises?muscleGroup={filter}");
+            Assert.NotNull(exercises);
+            Assert.Equal(new ExerciseDto(id, exercise.Name, exercise.PrimaryMuscleGroup, exercise.Category,
+                exercise.DefaultEquipment, exercise.Description), Assert.Single(exercises));
+
+            var templates = await client.GetFromJsonAsync<List<ProgramTemplateDto>>("/api/program-templates");
+            Assert.NotNull(templates);
+            var listed = Assert.Single(templates, item => item.Id == id);
+            var detail = await client.GetFromJsonAsync<ProgramTemplateDto>($"/api/program-templates/{id}");
+            Assert.NotNull(detail);
+            AssertTemplatesEqual(listed, detail);
+            Assert.Equal(template.Name, detail.Name);
+            Assert.Equal(new ProgramExerciseSnapshotDto(id, exercise.Name, exercise.PrimaryMuscleGroup,
+                exercise.Category, 1, 3, 4, null, 45), Assert.Single(detail.Exercises));
+        }
+        finally
+        {
+            db.RemoveRange(template, exercise);
+            await db.SaveChangesAsync();
+        }
+    }
+
     [Theory]
     [InlineData("full-body-foundation", "full-body-foundation")]
     [InlineData("push-pull-legs-hypertrophy", "push-pull-legs-hypertrophy")]
