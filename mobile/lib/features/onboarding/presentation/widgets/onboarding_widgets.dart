@@ -624,3 +624,34 @@ class OnboardingOutlineButton extends StatelessWidget {
     );
   }
 }
+
+class OnboardingChip extends StatelessWidget {
+  const OnboardingChip({required this.text, this.scale = 1.0, super.key});
+
+  final String text;
+  final double scale;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.gym;
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: 10 * scale,
+        vertical: 6 * scale,
+      ),
+      decoration: BoxDecoration(
+        color: colors.fill,
+        borderRadius: BorderRadius.circular(20 * scale),
+        border: Border.all(color: colors.hairline),
+      ),
+      child: Text(
+        text,
+        style: GymTypography.body(
+          color: colors.text,
+          fontSize: 11 * scale,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}

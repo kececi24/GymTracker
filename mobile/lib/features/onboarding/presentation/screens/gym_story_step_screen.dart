@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
 import '../../data/onboarding_options.dart';
-import 'onboarding_widgets.dart';
+import '../widgets/onboarding_widgets.dart';
 
-class GymStoryStep extends StatelessWidget {
-  const GymStoryStep({
+class GymStoryStepScreen extends StatelessWidget {
+  const GymStoryStepScreen({
     required this.firstName,
     required this.story,
     required this.scale,

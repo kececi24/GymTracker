@@ -114,6 +114,8 @@ const equipmentOptions = [
   ChoiceOption('bodyweight', Icons.accessibility_new, 'Bodyweight only'),
 ];
 
+const maxOnboardingTrainingStyles = 3;
+
 const exercisePreferenceOptions = [
   ChoiceOption('bodybuilding', Icons.layers_outlined, 'Bodybuilding'),
   ChoiceOption('strength', Icons.fitness_center, 'Strength training'),
@@ -122,6 +124,35 @@ const exercisePreferenceOptions = [
   ChoiceOption('cardio', Icons.directions_run, 'Cardio & conditioning'),
   ChoiceOption('mixed', Icons.shuffle, 'Mixed training'),
 ];
+
+ChoiceOption? equipmentOptionById(String id) {
+  for (final option in equipmentOptions) {
+    if (option.id == id) return option;
+  }
+  return null;
+}
+
+ChoiceOption? exercisePreferenceOptionById(String id) {
+  for (final option in exercisePreferenceOptions) {
+    if (option.id == id) return option;
+  }
+  return null;
+}
+
+Set<String> sanitizeEquipmentIds(Iterable<String> ids) => {
+  for (final id in ids)
+    if (equipmentOptionById(id) != null) id,
+};
+
+Set<String> sanitizeTrainingStyleIds(Iterable<String> ids) {
+  final valid = <String>{};
+  for (final id in ids) {
+    if (exercisePreferenceOptionById(id) == null) continue;
+    valid.add(id);
+    if (valid.length >= maxOnboardingTrainingStyles) break;
+  }
+  return valid;
+}
 
 const sexOptions = [
   ChoiceOption('male', Icons.male_rounded, 'Male'),
@@ -167,6 +198,33 @@ GoalTypeOption goalTypeOptionFor(String apiType) => goalTypeOptions.firstWhere(
   (item) => item.apiType.toLowerCase() == apiType.trim().toLowerCase(),
   orElse: () => goalTypeOptions.first,
 );
+
+/// Display order of primary goal tracks shown during onboarding.
+const onboardingGoalOrder = [
+  'Hypertrophy',
+  'FatLoss',
+  'Strength',
+  'OverallFitness',
+  'Endurance',
+];
+
+String onboardingGoalDisplayTitle(String type) => switch (type) {
+  'Strength' => 'Get stronger',
+  'Hypertrophy' => 'Build muscle',
+  'Endurance' => 'Improve stamina',
+  'FatLoss' => 'Lose body fat',
+  'OverallFitness' => 'Improve overall fitness',
+  _ => goalTypeOptionFor(type).title,
+};
+
+String onboardingGoalDisplayDescription(String type) => switch (type) {
+  'Strength' => 'Lift more weight over time.',
+  'Hypertrophy' => 'Grow muscle with consistent training.',
+  'Endurance' => 'Build stamina to keep moving longer.',
+  'FatLoss' => 'Train regularly to support fat loss.',
+  'OverallFitness' => 'Build strength and stamina together.',
+  _ => goalTypeOptionFor(type).description,
+};
 
 String experienceLevelForId(String id) => switch (id) {
   'beginner' => 'Beginner',
