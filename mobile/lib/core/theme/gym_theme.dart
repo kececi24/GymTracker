@@ -174,11 +174,24 @@ ThemeData buildGymTheme(Brightness brightness) {
     onSurface: colors.text,
   );
   final base = ThemeData(brightness: brightness, useMaterial3: true);
+  const minTarget = Size(48, 48);
   return base.copyWith(
     colorScheme: scheme,
     scaffoldBackgroundColor: colors.page,
     cardColor: colors.card,
     dividerColor: colors.hairline,
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(minimumSize: minTarget),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(minimumSize: minTarget),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(minimumSize: minTarget),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(minimumSize: minTarget),
+    ),
     extensions: [colors],
     textTheme: base.textTheme.apply(
       fontFamily: 'Inter',

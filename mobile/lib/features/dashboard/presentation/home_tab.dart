@@ -408,21 +408,25 @@ class _HomeHeroState extends State<_HomeHero> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      InkWell(
-                        key: const Key('muscle-map-preview'),
-                        onTap: widget.onOpenMuscleMap,
-                        borderRadius: BorderRadius.circular(12),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: bodyMap != null || widget.bodyMapUnavailable
-                              ? dualMaps
-                              : Stack(
-                                  alignment: Alignment.center,
-                                  children: [
-                                    Opacity(opacity: 0.45, child: dualMaps),
-                                    const CircularProgressIndicator(),
-                                  ],
-                                ),
+                      Semantics(
+                        button: true,
+                        label: 'Open expanded weekly muscle map',
+                        child: InkWell(
+                          key: const Key('muscle-map-preview'),
+                          onTap: widget.onOpenMuscleMap,
+                          borderRadius: BorderRadius.circular(12),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: bodyMap != null || widget.bodyMapUnavailable
+                                ? dualMaps
+                                : Stack(
+                                    alignment: Alignment.center,
+                                    children: [
+                                      Opacity(opacity: 0.45, child: dualMaps),
+                                      const CircularProgressIndicator(),
+                                    ],
+                                  ),
+                          ),
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -432,21 +436,36 @@ class _HomeHeroState extends State<_HomeHero> {
                         spacing: 10,
                         runSpacing: 6,
                         children: [
-                          InkWell(
-                            onTap: widget.onOpenMuscleMap,
-                            borderRadius: BorderRadius.circular(8),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 2,
-                              ),
-                              child: Text(
-                                'MUSCLE MAP',
-                                style: GymTypography.display(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: colors.muted,
-                                  letterSpacing: 1.5,
+                          Semantics(
+                            button: true,
+                            container: true,
+                            excludeSemantics: true,
+                            label: 'Open muscle map',
+                            child: InkWell(
+                              onTap: widget.onOpenMuscleMap,
+                              borderRadius: BorderRadius.circular(8),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minWidth: 48,
+                                  minHeight: 48,
+                                ),
+                                child: Center(
+                                  widthFactor: 1,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                      vertical: 2,
+                                    ),
+                                    child: Text(
+                                      'MUSCLE MAP',
+                                      style: GymTypography.display(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                        color: colors.muted,
+                                        letterSpacing: 1.5,
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
@@ -524,6 +543,8 @@ class _BodyGenderToggle extends StatelessWidget {
         onTap: () => onChanged(value),
         borderRadius: BorderRadius.circular(16),
         child: Container(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
           decoration: BoxDecoration(
             color: isSelected
@@ -580,7 +601,11 @@ class _MuscleFocusCard extends StatelessWidget {
           else ...[
             LayoutBuilder(
               builder: (context, constraints) {
-                final columns = constraints.maxWidth < 290 ? 2 : 3;
+                final largeText =
+                    MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+                final columns = largeText
+                    ? (constraints.maxWidth < 290 ? 1 : 2)
+                    : (constraints.maxWidth < 290 ? 2 : 3);
                 final itemWidth =
                     (constraints.maxWidth - 8 * (columns - 1)) / columns;
                 return Wrap(
@@ -617,10 +642,14 @@ class _MuscleFocusCard extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Expanded(
+                                      flex: largeText ? 1 : 3,
                                       child: Text(
                                         item.label.toUpperCase(),
+                                        maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: GymTypography.display(
                                           fontSize: 8,
@@ -628,11 +657,20 @@ class _MuscleFocusCard extends StatelessWidget {
                                         ),
                                       ),
                                     ),
-                                    Text(
-                                      '${item.sets} sets',
-                                      style: GymTypography.display(
-                                        fontSize: 8,
-                                        color: labelColor,
+                                    Flexible(
+                                      flex: largeText ? 1 : 2,
+                                      child: Padding(
+                                        padding: const EdgeInsets.only(left: 4),
+                                        child: Text(
+                                          '${item.sets} sets',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          textAlign: TextAlign.end,
+                                          style: GymTypography.display(
+                                            fontSize: 8,
+                                            color: labelColor,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ],

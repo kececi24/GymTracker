@@ -50,6 +50,7 @@ public sealed class WholeProductIntegrationTests(PostgresApiFactory factory)
         Assert.Empty((await stranger.GetFromJsonAsync<ProgressResponse>("/api/progress"))!.History);
 
         // 4. Accept a friendship explicitly, enable sharing and share the summary.
+        await SetPreferencesAsync(friend, friendUid, new { allowFriendRequests = true });
         await ConnectAsync(owner, friend, friendUid);
         await SetPreferencesAsync(owner, ownerUid, new { allowWorkoutSharing = true });
         var sharesPath = $"/api/workouts/{workout.Id}/shares";

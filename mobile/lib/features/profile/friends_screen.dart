@@ -158,6 +158,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('Resume workout sharing?'),
         content: const Text(
           'Resuming restores access for friends who still have unrevoked workout summary shares. You can still revoke any individual share from that workout.',
@@ -192,6 +193,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
     final submitted = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('Send friend request'),
         content: TextField(
           autofocus: true,
@@ -226,6 +228,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: Text('Remove ${friend.displayName}?'),
         content: const Text(
           'Workout shares between both accounts will be revoked.',
@@ -252,6 +255,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('Shared workout'),
         content: Consumer(
           builder: (context, ref, _) {
@@ -597,6 +601,7 @@ class _FriendRequestsPromptDialogState
     final uid = ref.watch(authControllerProvider.select((state) => state.uid));
     if (uid != widget.expectedUid) {
       return AlertDialog(
+        scrollable: true,
         content: const Text('This session has ended.'),
         actions: [
           TextButton(
@@ -608,6 +613,7 @@ class _FriendRequestsPromptDialogState
     }
 
     return AlertDialog(
+      scrollable: true,
       title: const Text('Allow incoming friend requests?'),
       content: Column(
         mainAxisSize: MainAxisSize.min,

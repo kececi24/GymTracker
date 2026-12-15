@@ -179,6 +179,7 @@ class EmailSentScreen extends ConsumerWidget {
                                   key: const ValueKey('email-sent-resent'),
                                   padding: EdgeInsets.only(bottom: 14 * s),
                                   child: Row(
+                                    mainAxisSize: MainAxisSize.min,
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
                                       Icon(
@@ -187,12 +188,15 @@ class EmailSentScreen extends ConsumerWidget {
                                         size: 18 * s,
                                       ),
                                       SizedBox(width: 6 * s),
-                                      Text(
-                                        'Reset link sent again',
-                                        style: GymTypography.body(
-                                          color: colors.green,
-                                          fontSize: 13 * s,
-                                          fontWeight: FontWeight.w600,
+                                      Flexible(
+                                        child: Text(
+                                          'Reset link sent again',
+                                          textAlign: TextAlign.center,
+                                          style: GymTypography.body(
+                                            color: colors.green,
+                                            fontSize: 13 * s,
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                         ),
                                       ),
                                     ],

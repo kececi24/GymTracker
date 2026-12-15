@@ -119,7 +119,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                                   foregroundColor: colors.text,
                                   disabledForegroundColor: colors.muted,
                                   side: BorderSide(color: colors.hairline),
-                                  fixedSize: Size.square(40 * s),
+                                  minimumSize: Size.square(
+                                    math.max(48.0, 48 * s),
+                                  ),
                                   padding: EdgeInsets.zero,
                                 ),
                                 icon: Icon(Icons.chevron_left, size: 22 * s),

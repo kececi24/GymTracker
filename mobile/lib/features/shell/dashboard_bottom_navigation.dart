@@ -31,6 +31,8 @@ class DashboardBottomNavigationBar extends StatelessWidget {
     final colors = context.gym;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final bottomInset = math.max(20.0, MediaQuery.paddingOf(context).bottom);
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final barHeight = 62 + math.max(0.0, textScale - 1) * 16;
     return ClipRect(
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
@@ -42,7 +44,7 @@ class DashboardBottomNavigationBar extends StatelessWidget {
           child: Padding(
             padding: EdgeInsets.only(bottom: bottomInset),
             child: SizedBox(
-              height: 62,
+              height: barHeight,
               child: Row(
                 children: [
                   for (var index = 0; index < destinations.length; index++)
@@ -91,6 +93,8 @@ class _DashboardNavItemState extends State<_DashboardNavItem> {
     final color = widget.selected ? colors.accent : colors.muted;
     return Semantics(
       button: true,
+      container: true,
+      excludeSemantics: true,
       selected: widget.selected,
       label: widget.label,
       child: AnimatedScale(

@@ -109,6 +109,7 @@ class _WorkoutSharingDialogState extends ConsumerState<WorkoutSharingDialog> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('Resume workout sharing?'),
         content: const Text(
           'Resuming restores access for friends who still have unrevoked workout summary shares. You can still revoke any individual share below.',
@@ -217,6 +218,7 @@ class _WorkoutSharingDialogState extends ConsumerState<WorkoutSharingDialog> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: Text('Revoke access for ${share.displayName}?'),
         content: const Text(
           'This friend will lose access to the workout summary.',
@@ -245,6 +247,7 @@ class _WorkoutSharingDialogState extends ConsumerState<WorkoutSharingDialog> {
     final uid = ref.watch(authControllerProvider.select((state) => state.uid));
     if (uid != _ownerUid) {
       return AlertDialog(
+        scrollable: true,
         content: const Text('This session has ended.'),
         actions: [
           TextButton(
@@ -268,7 +271,7 @@ class _WorkoutSharingDialogState extends ConsumerState<WorkoutSharingDialog> {
           children: [
             if (!available) const LinearProgressIndicator(),
             if (_error case final error?) ...[
-              Text(error),
+              Semantics(liveRegion: true, child: Text(error)),
               const SizedBox(height: 10),
             ],
             const Text(
@@ -336,7 +339,8 @@ class _WorkoutSharingDialogState extends ConsumerState<WorkoutSharingDialog> {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (!available) const LinearProgressIndicator(),
-          if (_error case final error?) Text(error),
+          if (_error case final error?)
+            Semantics(liveRegion: true, child: Text(error)),
           if (sharing == null && available)
             TextButton(onPressed: _load, child: const Text('Retry')),
           if (sharing != null && !_loading) ...[

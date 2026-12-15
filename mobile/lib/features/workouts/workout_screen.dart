@@ -688,7 +688,11 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
                 children: [
                   Text(
                     'WORKOUT',
@@ -698,7 +702,6 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                       color: colors.text,
                     ),
                   ),
-                  const Spacer(),
                   OutlinedButton.icon(
                     key: const Key('workout-library-launcher'),
                     onPressed: () => setState(() => _libraryOpen = true),
@@ -719,24 +722,29 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    Text(
-                      'CURRENT WORKOUT  ',
-                      style: GymTypography.display(
-                        fontSize: 10,
-                        color: colors.muted,
-                        letterSpacing: .6,
-                      ),
-                    ),
-                    Flexible(
-                      child: Text(
-                        _nameController.text,
-                        key: const Key('workout-name'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GymTypography.display(
-                          fontSize: 13,
-                          color: colors.text,
-                        ),
+                    Expanded(
+                      child: Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            'CURRENT WORKOUT  ',
+                            style: GymTypography.display(
+                              fontSize: 10,
+                              color: colors.muted,
+                              letterSpacing: .6,
+                            ),
+                          ),
+                          Text(
+                            _nameController.text,
+                            key: const Key('workout-name'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GymTypography.display(
+                              fontSize: 13,
+                              color: colors.text,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     IconButton(
@@ -747,7 +755,6 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                         size: 16,
                         color: colors.muted,
                       ),
-                      visualDensity: VisualDensity.compact,
                     ),
                   ],
                 ),
@@ -886,11 +893,20 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                       ),
                       InkWell(
                         onTap: _reset,
-                        child: Text(
-                          'Start over',
-                          style: GymTypography.body(
-                            fontSize: 11,
-                            color: colors.accent,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
+                          child: Center(
+                            widthFactor: 1,
+                            child: Text(
+                              'Start over',
+                              style: GymTypography.body(
+                                fontSize: 11,
+                                color: colors.accent,
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -978,7 +994,8 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
       },
       borderRadius: BorderRadius.circular(10),
       child: Container(
-        height: 32,
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(10),
@@ -991,6 +1008,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
         ),
         child: Text(
           '$minutes min',
+          textAlign: TextAlign.center,
           style: GymTypography.display(
             fontSize: 12,
             color: selected ? colors.accent : colors.muted,
@@ -1077,7 +1095,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     required String tooltip,
     bool accent = false,
     bool filled = false,
-    double size = 40,
+    double size = 48,
   }) {
     final colors = context.gym;
     return Tooltip(
@@ -1139,7 +1157,8 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
       onTap: onTap,
       borderRadius: BorderRadius.circular(filled ? 16 : 14),
       child: Container(
-        height: filled ? 52 : 46,
+        constraints: BoxConstraints(minHeight: filled ? 52 : 48),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(filled ? 16 : 14),
@@ -1160,6 +1179,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
         ),
         child: Text(
           text,
+          textAlign: TextAlign.center,
           style: GymTypography.display(
             fontSize: filled ? 13 : 11,
             fontWeight: FontWeight.w700,

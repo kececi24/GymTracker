@@ -100,6 +100,23 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
     }
   }
 
+  String _muscleMapSemanticsLabel() {
+    final sideLabel = _side == BodySide.front ? 'Front' : 'Back';
+    final genderLabel = _gender == BodyGender.male ? 'male' : 'female';
+    final base = '$sideLabel $genderLabel weekly muscle map';
+    final data = _data;
+    if (data == null) {
+      return _loading ? '$base, loading' : base;
+    }
+    final summary = data.groups
+        .map(
+          (group) =>
+              '${group.label}: ${formatSetCount(group.sets)}, ${BodyMapVisual.statusLabel(group.status)}',
+        )
+        .join('; ');
+    return '$base. $summary';
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.values != null) return _legacyRadar(context);
@@ -244,6 +261,13 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
                                   );
                               },
                       );
+                      final interactiveMap = Semantics(
+                        label: _muscleMapSemanticsLabel(),
+                        hint: _data == null
+                            ? null
+                            : 'Tap a muscle group for weekly set details',
+                        child: map,
+                      );
                       return Center(
                         child: SizedBox(
                           width: width,
@@ -251,11 +275,14 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
                               ? Stack(
                                   alignment: Alignment.center,
                                   children: [
-                                    Opacity(opacity: 0.45, child: map),
+                                    Opacity(
+                                      opacity: 0.45,
+                                      child: interactiveMap,
+                                    ),
                                     const CircularProgressIndicator(),
                                   ],
                                 )
-                              : map,
+                              : interactiveMap,
                         ),
                       );
                     },

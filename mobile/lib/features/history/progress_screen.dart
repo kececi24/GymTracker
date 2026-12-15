@@ -1495,14 +1495,16 @@ class _ProgressDetailView extends StatelessWidget {
               ),
               child: Column(
                 children: [
-                  Text(
-                    '“',
-                    style: TextStyle(
-                      fontFamily: 'Georgia',
-                      fontSize: 36,
-                      height: .7,
-                      fontWeight: FontWeight.w700,
-                      color: colors.accent.withValues(alpha: .8),
+                  ExcludeSemantics(
+                    child: Text(
+                      '“',
+                      style: TextStyle(
+                        fontFamily: 'Georgia',
+                        fontSize: 36,
+                        height: .7,
+                        fontWeight: FontWeight.w700,
+                        color: colors.accent.withValues(alpha: .8),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -1969,8 +1971,8 @@ class _WeeklyChartCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           if (message != null)
-            SizedBox(
-              height: 154,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 154),
               child: Center(
                 child: Text(
                   message,
@@ -2241,11 +2243,15 @@ class _MetricCard extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               if (metric.recorded.length > 1)
-                SizedBox(
-                  height: 58,
-                  width: double.infinity,
-                  child: CustomPaint(
-                    painter: MiniChartPainter(metric.values, color),
+                Semantics(
+                  image: true,
+                  label: '${metric.label} trend chart',
+                  child: SizedBox(
+                    height: 58,
+                    width: double.infinity,
+                    child: CustomPaint(
+                      painter: MiniChartPainter(metric.values, color),
+                    ),
                   ),
                 ),
               if (metric.recorded.length <= 1)

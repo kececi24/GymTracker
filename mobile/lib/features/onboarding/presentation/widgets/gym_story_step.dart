@@ -138,57 +138,65 @@ class GymStoryStep extends StatelessWidget {
           ),
         ),
         SizedBox(height: 6 * s),
-        Material(
-          color: Colors.transparent,
-          child: InkWell(
-            key: const ValueKey('onboarding-story-open-editor'),
-            onTap: onOpenEditor,
-            borderRadius: BorderRadius.circular(18 * s),
-            child: Container(
-              width: double.infinity,
-              constraints: BoxConstraints(minHeight: 155 * 1.75 * s),
-              padding: EdgeInsets.all(18 * s),
-              decoration: onboardingCardDecoration(
-                context,
-                radius: 18 * s,
-                scale: s,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    trimmedStory.isEmpty ? 'WRITE YOUR STORY' : 'YOUR STORY',
-                    style: GymTypography.display(
-                      color: colors.accent,
-                      fontSize: 18 * s,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  SizedBox(height: 12 * s),
-                  Text(
-                    trimmedStory.isEmpty
-                        ? 'Tap to write about your training in your own words.'
-                        : trimmedStory,
-                    maxLines: trimmedStory.isEmpty ? 3 : 7,
-                    overflow: TextOverflow.ellipsis,
-                    style: GymTypography.body(
-                      color: trimmedStory.isEmpty ? colors.muted : colors.text,
-                      fontSize: 14 * s,
-                      height: 1.45,
-                    ),
-                  ),
-                  if (trimmedStory.isNotEmpty) ...[
-                    SizedBox(height: 8 * s),
+        Semantics(
+          button: true,
+          label: trimmedStory.isEmpty
+              ? 'Write your training story'
+              : 'Edit your training story',
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              key: const ValueKey('onboarding-story-open-editor'),
+              onTap: onOpenEditor,
+              borderRadius: BorderRadius.circular(18 * s),
+              child: Container(
+                width: double.infinity,
+                constraints: BoxConstraints(minHeight: 155 * 1.75 * s),
+                padding: EdgeInsets.all(18 * s),
+                decoration: onboardingCardDecoration(
+                  context,
+                  radius: 18 * s,
+                  scale: s,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      'Tap to edit',
-                      style: GymTypography.body(
+                      trimmedStory.isEmpty ? 'WRITE YOUR STORY' : 'YOUR STORY',
+                      style: GymTypography.display(
                         color: colors.accent,
-                        fontSize: 11 * s,
+                        fontSize: 18 * s,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
+                    SizedBox(height: 12 * s),
+                    Text(
+                      trimmedStory.isEmpty
+                          ? 'Tap to write about your training in your own words.'
+                          : trimmedStory,
+                      maxLines: trimmedStory.isEmpty ? 3 : 7,
+                      overflow: TextOverflow.ellipsis,
+                      style: GymTypography.body(
+                        color: trimmedStory.isEmpty
+                            ? colors.muted
+                            : colors.text,
+                        fontSize: 14 * s,
+                        height: 1.45,
+                      ),
+                    ),
+                    if (trimmedStory.isNotEmpty) ...[
+                      SizedBox(height: 8 * s),
+                      Text(
+                        'Tap to edit',
+                        style: GymTypography.body(
+                          color: colors.accent,
+                          fontSize: 11 * s,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
@@ -240,8 +248,9 @@ class _PromptCard extends StatelessWidget {
               heightFactor: 1,
               child: Text(
                 gymStoryPromptChips[index].$1,
-                maxLines: 1,
-                softWrap: false,
+                maxLines: 2,
+                softWrap: true,
+                textAlign: TextAlign.center,
                 overflow: TextOverflow.ellipsis,
                 style: GymTypography.body(
                   color: added ? colors.accent : colors.text,

@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/features/auth/auth_repository.dart';
+import 'package:gymtracker/features/goals_preferences/goals_preferences_models.dart';
 import 'package:gymtracker/features/history/progress_repository.dart';
 import 'package:gymtracker/features/plan/plan_repository.dart';
 import 'package:gymtracker/features/profile/friend_sharing_repository.dart';
@@ -34,6 +35,14 @@ void main() {
             planRepository: _AccountPlanRepository(backend, uid),
             progressRepository: _AccountProgressRepository(backend, uid),
             friendSharingRepository: _AccountFriendRepository(backend, uid),
+            goalsPreferencesRepository: FakeHarnessGoalsPreferencesRepository(
+              initial: const UserPreferences(
+                allowFriendRequests: true,
+                friendRequestsPromptAnswered: true,
+                allowWorkoutSharing: true,
+                workoutSharingPromptDismissed: true,
+              ),
+            ),
             workoutRepositoryFactory: (local) =>
                 _AccountWorkoutRepository(backend, uid, local),
           ),
@@ -121,17 +130,34 @@ void main() {
       await tester.enterText(find.byType(TextField), 'bob');
       await tester.tap(find.text('Send request'));
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Bob'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(find.text('Bob'), findsOneWidget);
 
       await useAccount('bob');
       await openFriends();
+      await tester.scrollUntilVisible(
+        find.text('Accept'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.ensureVisible(find.text('Accept'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Accept'));
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byTooltip('Remove Alice'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(find.byTooltip('Remove Alice'), findsOneWidget);
 
       await useAccount('alice');
       await openWorkoutDetail(loggedDate);
-      await tester.tap(find.text('Sharing'));
+      await tester.tap(find.byKey(const Key('workout-share-button')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Choose a friend'));
       await tester.pumpAndSettle();
@@ -143,6 +169,11 @@ void main() {
 
       await useAccount('bob');
       await openFriends();
+      await tester.scrollUntilVisible(
+        find.text('Shared with you'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       final received = find.widgetWithText(ListTile, 'Alice').last;
       await tester.ensureVisible(received);
       await tester.pumpAndSettle();
@@ -162,6 +193,11 @@ void main() {
       );
       expect(find.textContaining('No completed workouts yet.'), findsOneWidget);
       await openFriends();
+      await tester.scrollUntilVisible(
+        find.text('No workout summaries shared with you.'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(
         find.text('No workout summaries shared with you.'),
         findsOneWidget,
@@ -170,7 +206,7 @@ void main() {
       // 4. Alice revokes Bob's share; Bob loses access immediately.
       await useAccount('alice');
       await openWorkoutDetail(loggedDate);
-      await tester.tap(find.text('Sharing'));
+      await tester.tap(find.byKey(const Key('workout-share-button')));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Revoke access for Bob'));
       await tester.pumpAndSettle();
@@ -180,6 +216,11 @@ void main() {
 
       await useAccount('bob');
       await openFriends();
+      await tester.scrollUntilVisible(
+        find.text('No workout summaries shared with you.'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(
         find.text('No workout summaries shared with you.'),
         findsOneWidget,
@@ -228,6 +269,13 @@ void main() {
 
       // 6. Alice unfriends Bob; both accounts lose the connection.
       await openFriends();
+      await tester.scrollUntilVisible(
+        find.byTooltip('Remove Bob'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.ensureVisible(find.byTooltip('Remove Bob'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Remove Bob'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Remove friend'));
