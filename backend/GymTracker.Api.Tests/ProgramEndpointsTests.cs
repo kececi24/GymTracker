@@ -130,7 +130,7 @@ public sealed class ProgramEndpointsTests(PostgresApiFactory factory)
     }
 
     [Fact]
-    public async Task ListExercises_ReturnsAllTwentySeededExercisesInDeterministicOrder()
+    public async Task ListExercises_ReturnsExpandedCatalogueAndPreservesSeededExercises()
     {
         using var client = factory.CreateAuthenticatedClient($"cat-list-all-{Guid.NewGuid():N}");
 
@@ -139,7 +139,7 @@ public sealed class ProgramEndpointsTests(PostgresApiFactory factory)
 
         var exercises = await response.Content.ReadFromJsonAsync<List<ExerciseDto>>();
         Assert.NotNull(exercises);
-        Assert.Equal(20, exercises.Count);
+        Assert.Equal(888, exercises.Count);
         Assert.All(exercises, ex =>
         {
             Assert.False(string.IsNullOrWhiteSpace(ex.Id));
@@ -150,10 +150,15 @@ public sealed class ProgramEndpointsTests(PostgresApiFactory factory)
             Assert.False(string.IsNullOrWhiteSpace(ex.Description));
         });
 
-        Assert.Equal(20, exercises.Select(e => e.Id).Distinct(StringComparer.Ordinal).Count());
-        Assert.Equal(16, exercises.Count(e => e.Category == "Resistance"));
-        Assert.Equal(4, exercises.Count(e => e.Category == "Bodyweight"));
+        Assert.Equal(exercises.Count, exercises.Select(e => e.Id).Distinct(StringComparer.Ordinal).Count());
+        Assert.Contains(exercises, e => e.PrimaryMuscleGroup == "Neck");
+        Assert.Contains(exercises, e => e.PrimaryMuscles!.Contains("Calves"));
+        Assert.All(exercises, e => Assert.Null(e.Instructions));
 
+        var seededIds = CatalogSeedData.Exercises.Select(e => e.Id).ToHashSet();
+        var seeded = exercises.Where(e => seededIds.Contains(e.Id)).ToArray();
+        Assert.Equal(16, seeded.Count(e => e.Category == "Resistance"));
+        Assert.Equal(4, seeded.Count(e => e.Category == "Bodyweight"));
         var expectedOrder = CatalogSeedData.Exercises
             .OrderBy(e => e.PrimaryMuscleGroup, StringComparer.Ordinal)
             .ThenBy(e => e.Name, StringComparer.Ordinal)
@@ -161,7 +166,31 @@ public sealed class ProgramEndpointsTests(PostgresApiFactory factory)
             .Select(e => e.Id)
             .ToArray();
 
-        Assert.Equal(expectedOrder, exercises.Select(e => e.Id).ToArray());
+        Assert.Equal(expectedOrder, seeded.Select(e => e.Id).ToArray());
+    }
+
+    [Fact]
+    public async Task GetExerciseById_ExposesImportedMetadataWithoutDuplicatingLegacyExercises()
+    {
+        using var client = factory.CreateAuthenticatedClient($"cat-import-{Guid.NewGuid():N}");
+        var list = await client.GetFromJsonAsync<List<ExerciseDto>>("/api/exercises");
+        Assert.NotNull(list);
+        var shrug = Assert.Single(list, exercise => exercise.Name == "Dumbbell Shrug");
+        Assert.Contains("Trapezius", shrug.PrimaryMuscles!);
+        Assert.Equal("Dumbbell", shrug.DefaultEquipment);
+
+        var detail = await client.GetFromJsonAsync<ExerciseDto>($"/api/exercises/{shrug.Id}");
+        Assert.NotNull(detail);
+        Assert.Equal("free-exercise-db", detail.Source);
+        Assert.Equal("Dumbbell_Shrug", detail.SourceId);
+        Assert.NotEmpty(detail.Instructions!);
+        Assert.False(string.IsNullOrWhiteSpace(detail.Difficulty));
+
+        var pushup = Assert.Single(list, exercise => exercise.Name is "Pushups" or "Push-Up");
+        Assert.Equal("push-up", pushup.Id);
+        var legacyDetail = await client.GetFromJsonAsync<ExerciseDto>("/api/exercises/push-up");
+        Assert.NotNull(legacyDetail);
+        Assert.Equal("Pushups", legacyDetail.SourceId);
     }
 
     [Theory]
@@ -183,9 +212,9 @@ public sealed class ProgramEndpointsTests(PostgresApiFactory factory)
 
         var exercises = await response.Content.ReadFromJsonAsync<List<ExerciseDto>>();
         Assert.NotNull(exercises);
-        Assert.Equal(expectedCount, exercises.Count);
+        Assert.True(exercises.Count > expectedCount);
         Assert.All(exercises, ex => Assert.Equal(muscleGroup, ex.PrimaryMuscleGroup));
-        Assert.Equal(expectedOrderedIds, exercises.Select(e => e.Id).ToArray());
+        Assert.Equal(expectedOrderedIds, exercises.Select(e => e.Id).Where(expectedOrderedIds.Contains).ToArray());
     }
 
     [Theory]
@@ -206,13 +235,13 @@ public sealed class ProgramEndpointsTests(PostgresApiFactory factory)
 
         var exercises = await response.Content.ReadFromJsonAsync<List<ExerciseDto>>();
         Assert.NotNull(exercises);
-        Assert.Equal(expectedCount, exercises.Count);
+        Assert.True(exercises.Count > expectedCount);
         Assert.All(exercises, ex => Assert.Equal(expectedMuscleGroup, ex.PrimaryMuscleGroup));
     }
 
     [Theory]
     [MemberData(nameof(BlankMuscleGroupFilters))]
-    public async Task ListExercises_BlankOrWhitespaceMuscleGroupReturnsAllTwentyExercises(string blankFilter)
+    public async Task ListExercises_BlankOrWhitespaceMuscleGroupReturnsFullCatalogue(string blankFilter)
     {
         using var client = factory.CreateAuthenticatedClient($"cat-filter-blank-{Guid.NewGuid():N}");
 
@@ -221,7 +250,7 @@ public sealed class ProgramEndpointsTests(PostgresApiFactory factory)
 
         var exercises = await response.Content.ReadFromJsonAsync<List<ExerciseDto>>();
         Assert.NotNull(exercises);
-        Assert.Equal(20, exercises.Count);
+        Assert.Equal(888, exercises.Count);
     }
 
     [Theory]
@@ -287,14 +316,14 @@ public sealed class ProgramEndpointsTests(PostgresApiFactory factory)
             Assert.Equal(HttpStatusCode.OK, shouldersResponse.StatusCode);
             var shoulders = await shouldersResponse.Content.ReadFromJsonAsync<List<ExerciseDto>>();
             Assert.NotNull(shoulders);
-            Assert.Equal(3, shoulders.Count);
+            Assert.Contains(shoulders, exercise => exercise.Id == "dumbbell-lateral-raise");
             Assert.All(shoulders, ex => Assert.Equal("Shoulders", ex.PrimaryMuscleGroup));
 
             using var legsResponse = await client.GetAsync($"/api/exercises?muscleGroup={Uri.EscapeDataString("  Legs  ")}");
             Assert.Equal(HttpStatusCode.OK, legsResponse.StatusCode);
             var legs = await legsResponse.Content.ReadFromJsonAsync<List<ExerciseDto>>();
             Assert.NotNull(legs);
-            Assert.Equal(4, legs.Count);
+            Assert.Contains(legs, exercise => exercise.Id == "barbell-back-squat");
             Assert.All(legs, ex => Assert.Equal("Legs", ex.PrimaryMuscleGroup));
 
             using var unknownResponse = await client.GetAsync("/api/exercises?muscleGroup=HIGH-INTENSITY");
@@ -492,8 +521,12 @@ public sealed class ProgramEndpointsTests(PostgresApiFactory factory)
             var filter = Uri.EscapeDataString("  ISOMETRIC CORE  ");
             var exercises = await client.GetFromJsonAsync<List<ExerciseDto>>($"/api/exercises?muscleGroup={filter}");
             Assert.NotNull(exercises);
+            var listedExercise = Assert.Single(exercises);
+            Assert.Empty(listedExercise.PrimaryMuscles!);
+            Assert.Empty(listedExercise.SecondaryMuscles!);
             Assert.Equal(new ExerciseDto(id, exercise.Name, exercise.PrimaryMuscleGroup, exercise.Category,
-                exercise.DefaultEquipment, exercise.Description), Assert.Single(exercises));
+                exercise.DefaultEquipment, exercise.Description),
+                listedExercise with { PrimaryMuscles = null, SecondaryMuscles = null });
 
             var templates = await client.GetFromJsonAsync<List<ProgramTemplateDto>>("/api/program-templates");
             Assert.NotNull(templates);
@@ -589,13 +622,13 @@ public sealed class ProgramEndpointsTests(PostgresApiFactory factory)
         var exercisesB = await userBClient.GetFromJsonAsync<List<ExerciseDto>>("/api/exercises");
         Assert.NotNull(exercisesA);
         Assert.NotNull(exercisesB);
-        Assert.Equal(exercisesA, exercisesB);
+        Assert.Equal(JsonSerializer.Serialize(exercisesA), JsonSerializer.Serialize(exercisesB));
 
         var exerciseA = await userAClient.GetFromJsonAsync<ExerciseDto>("/api/exercises/barbell-back-squat");
         var exerciseB = await userBClient.GetFromJsonAsync<ExerciseDto>("/api/exercises/barbell-back-squat");
         Assert.NotNull(exerciseA);
         Assert.NotNull(exerciseB);
-        Assert.Equal(exerciseA, exerciseB);
+        Assert.Equal(JsonSerializer.Serialize(exerciseA), JsonSerializer.Serialize(exerciseB));
 
         var templatesA = await userAClient.GetFromJsonAsync<List<ProgramTemplateDto>>("/api/program-templates");
         var templatesB = await userBClient.GetFromJsonAsync<List<ProgramTemplateDto>>("/api/program-templates");

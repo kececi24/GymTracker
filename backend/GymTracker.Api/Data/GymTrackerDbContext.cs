@@ -103,7 +103,15 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
             exercise.Property(e => e.Category).HasColumnName("category").HasMaxLength(32).IsRequired();
             exercise.Property(e => e.DefaultEquipment).HasColumnName("default_equipment").HasMaxLength(64).IsRequired();
             exercise.Property(e => e.Description).HasColumnName("description").HasMaxLength(512).IsRequired();
+            exercise.Property(e => e.PrimaryMuscles).HasColumnName("primary_muscles").HasDefaultValueSql("ARRAY[]::text[]");
+            exercise.Property(e => e.SecondaryMuscles).HasColumnName("secondary_muscles").HasDefaultValueSql("ARRAY[]::text[]");
+            exercise.Property(e => e.Instructions).HasColumnName("instructions").HasDefaultValueSql("ARRAY[]::text[]");
+            exercise.Property(e => e.Difficulty).HasColumnName("difficulty").HasMaxLength(32);
+            exercise.Property(e => e.Force).HasColumnName("force").HasMaxLength(32);
+            exercise.Property(e => e.Mechanic).HasColumnName("mechanic").HasMaxLength(32);
+            exercise.Property(e => e.SourceId).HasColumnName("source_id").HasMaxLength(120);
             exercise.HasIndex(e => e.PrimaryMuscleGroup);
+            exercise.HasIndex(e => e.SourceId).IsUnique();
             exercise.HasData(CatalogSeedData.Exercises);
         });
 
@@ -282,6 +290,13 @@ public sealed class Exercise
     public required string Category { get; set; }
     public required string DefaultEquipment { get; set; }
     public required string Description { get; set; }
+    public string[] PrimaryMuscles { get; set; } = [];
+    public string[] SecondaryMuscles { get; set; } = [];
+    public string[] Instructions { get; set; } = [];
+    public string? Difficulty { get; set; }
+    public string? Force { get; set; }
+    public string? Mechanic { get; set; }
+    public string? SourceId { get; set; }
 }
 
 public sealed class ProgramTemplate

@@ -90,13 +90,17 @@ Invalid profile/onboarding fields return `400`. A path UID different from the au
 
 | Method and path | Purpose | Success response |
 | --- | --- | --- |
-| `GET /api/exercises` | Browse all 20 reviewed exercises, sorted deterministically by `(primaryMuscleGroup, name, id)`. | `200`: exercise array. |
-| `GET /api/exercises?muscleGroup=Legs` | Exact-match filter by primary muscle group; trims surrounding whitespace and compares case-insensitively using culture-invariant lowercase (`ToLowerInvariant()`). Blank or whitespace-only values return all 20 exercises. | `200`: matching exercise array, or `[]`. |
-| `GET /api/exercises/{exerciseId}` | Retrieve a single reviewed catalogue exercise by trimmed, exact-case ID. | `200`: exercise object; `404` (`ApiErrorResponse`) if not found. |
+| `GET /api/exercises` | Browse the exercise catalogue, sorted deterministically by `(primaryMuscleGroup, name, id)`. | `200`: exercise array. |
+| `GET /api/exercises?muscleGroup=Legs` | Exact-match filter by primary muscle group using trimmed, case-insensitive input. Blank input returns the full catalogue. | `200`: matching exercise array, or `[]`. |
+| `GET /api/exercises/{exerciseId}` | Retrieve one exercise by trimmed, exact-case ID, including its instructions and source metadata when available. | `200`: exercise object. `404`: `ApiErrorResponse`. |
 | `GET /api/program-templates` | Retrieve predefined training program templates, sorted deterministically by template `id`, with prescriptions ordered by `(displayOrder, exerciseId)`. | `200`: template array with ordered hydrated exercise prescriptions. |
 | `GET /api/program-templates/{templateId}` | Retrieve a single predefined training program template by trimmed, exact-case ID with ordered hydrated exercise prescriptions. | `200`: template object; `404` (`ApiErrorResponse`) if not found. |
 
-An exercise contains `id`, `name`, `primaryMuscleGroup`, `category`, `defaultEquipment`, and `description`. A template contains `id`, `name`, `description`, `recommendedExperienceLevel`, and `exercises`. Template exercises use the snapshot exercise fields described below, preserving `targetLoadKg: null` for bodyweight exercises (such as `hanging-leg-raise` in `full-body-foundation`).
+An exercise contains `id`, `name`, `primaryMuscleGroup`, `category`, `defaultEquipment`, `description`, `primaryMuscles`, `secondaryMuscles`, and `difficulty`. Exercise details add ordered `instructions`, `force`, `mechanic`, `source`, and `sourceId` when available. The workout and program pickers search the loaded catalogue and filter by primary or secondary muscle, equipment, and difficulty.
+
+The catalogue migration ships a pinned snapshot of the [Free Exercise DB v1.1.0 JSON](https://github.com/yuhonas/free-exercise-db/releases/tag/v1.1.0), whose exercise data is released under [the Unlicense](https://github.com/yuhonas/free-exercise-db/blob/v1.1.0/LICENSE). The snapshot contains exercise metadata and instructions. The source's media references were removed. Existing GymTracker IDs are reused for matching exercises.
+
+A template contains `id`, `name`, `description`, `recommendedExperienceLevel`, and `exercises`. Template exercises use the snapshot exercise fields described below, preserving `targetLoadKg: null` for bodyweight exercises such as `hanging-leg-raise` in `full-body-foundation`.
 
 Defensive input bounds and error contracts:
 - All four catalogue and template endpoints require a valid Firebase Bearer token and return `401` (`ApiErrorResponse`) when the token is missing, invalid, expired, issued for another project, or has an invalid issuer.

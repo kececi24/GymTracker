@@ -1,0 +1,84 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gymtracker/features/workouts/exercise_picker.dart';
+
+void main() {
+  testWidgets('combines search and filters and returns the selected exercise', (
+    tester,
+  ) async {
+    const catalogue = [
+      {
+        'id': 'shrug',
+        'name': 'Dumbbell Shrug',
+        'primaryMuscleGroup': 'Back',
+        'primaryMuscles': ['Trapezius'],
+        'defaultEquipment': 'Dumbbell',
+        'difficulty': 'Beginner',
+      },
+      {
+        'id': 'row',
+        'name': 'Dumbbell Row',
+        'primaryMuscleGroup': 'Back',
+        'primaryMuscles': ['Lats'],
+        'secondaryMuscles': ['Trapezius'],
+        'defaultEquipment': 'Dumbbell',
+        'difficulty': 'Intermediate',
+      },
+      {
+        'id': 'pull-up',
+        'name': 'Pull-Up',
+        'primaryMuscleGroup': 'Back',
+        'defaultEquipment': 'Bodyweight',
+      },
+    ];
+    Map<String, dynamic>? picked;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async {
+                picked = await pickCatalogueExercise(context, catalogue);
+              },
+              child: const Text('Add exercise'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Add exercise'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Filter by muscle'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(PopupMenuItem<String>, 'Trapezius'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dumbbell Shrug'), findsOneWidget);
+    expect(find.text('Dumbbell Row'), findsOneWidget);
+    expect(find.text('Pull-Up'), findsNothing);
+
+    await tester.tap(find.byTooltip('Filter by equipment'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(PopupMenuItem<String>, 'Bodyweight'));
+    await tester.pumpAndSettle();
+    expect(find.text('No exercises match these filters.'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Filter by equipment'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(PopupMenuItem<String>, 'Dumbbell'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Filter by difficulty'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(PopupMenuItem<String>, 'Intermediate'),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'ROW dumbbell');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dumbbell Shrug'), findsNothing);
+    await tester.tap(find.text('Dumbbell Row'));
+    await tester.pumpAndSettle();
+    expect(picked?['id'], 'row');
+  });
+}

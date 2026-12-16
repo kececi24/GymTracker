@@ -136,7 +136,7 @@ public static class ProgressEndpoints
             .OrderByDescending(x => x.PerformedAtUtc)
             .ThenBy(x => x.Id)
             .ToListAsync(cancellationToken);
-        var exercises = await db.Exercises.AsNoTracking().ToDictionaryAsync(x => x.Id, cancellationToken);
+        var exercises = await ReadUsedExercisesAsync(db, workouts, cancellationToken);
 
         var hasWorkoutHistory = workouts.Count > 0;
         var localWorkouts = workouts.Select(w => (
@@ -446,7 +446,7 @@ public static class ProgressEndpoints
             .ToListAsync(cancellationToken);
         var workouts = historyRecords.Where(x => x.PerformedAtUtc >= from && x.PerformedAtUtc < until
             && x.PerformedAtUtc <= nowUtc).ToList();
-        var exercises = await db.Exercises.AsNoTracking().ToDictionaryAsync(x => x.Id, cancellationToken);
+        var exercises = await ReadUsedExercisesAsync(db, historyRecords, cancellationToken);
 
         // Calculate calendar weeks in the profile timezone; UTC offsets can differ at DST boundaries.
         var entriesByWeek = Enumerable.Range(0, periodWeeks).Select(_ => new List<WorkoutRecord>()).ToArray();
@@ -537,6 +537,18 @@ public static class ProgressEndpoints
                 : null)).ToList();
         return Results.Ok(new ProgressResponse(progressWeeks, muscle, metrics, history, account?.WeightKg, previousMuscles));
     }
+
+    private static Task<Dictionary<string, ExerciseActivity>> ReadUsedExercisesAsync(
+        GymTrackerDbContext db, IEnumerable<WorkoutRecord> workouts, CancellationToken cancellationToken)
+    {
+        var ids = workouts.SelectMany(workout => workout.Sets).Select(set => set.ExerciseId).Distinct().ToArray();
+        return db.Exercises.AsNoTracking()
+            .Where(exercise => ids.Contains(exercise.Id))
+            .Select(exercise => new ExerciseActivity(exercise.Id, exercise.Name, exercise.PrimaryMuscleGroup, exercise.Category))
+            .ToDictionaryAsync(exercise => exercise.Id, cancellationToken);
+    }
+
+    private sealed record ExerciseActivity(string Id, string Name, string PrimaryMuscleGroup, string Category);
 
     private static async Task<IResult> ListPhotosAsync(ClaimsPrincipal principal, GymTrackerDbContext db,
         CancellationToken cancellationToken)
