@@ -1,0 +1,231 @@
+import 'package:flutter/material.dart';
+
+Future<Map<String, dynamic>?> pickCatalogueExercise(
+  BuildContext context,
+  List<Map<String, dynamic>> catalogue,
+) => showModalBottomSheet<Map<String, dynamic>>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  builder: (context) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: FractionallySizedBox(
+      heightFactor: .9,
+      child: SafeArea(child: _ExercisePicker(catalogue: catalogue)),
+    ),
+  ),
+);
+
+class _ExercisePicker extends StatefulWidget {
+  const _ExercisePicker({required this.catalogue});
+
+  final List<Map<String, dynamic>> catalogue;
+
+  @override
+  State<_ExercisePicker> createState() => _ExercisePickerState();
+}
+
+class _ExercisePickerState extends State<_ExercisePicker> {
+  final _search = TextEditingController();
+  late final List<String> _muscleOptions;
+  late final List<String> _equipmentOptions;
+  late final List<String> _difficultyOptions;
+  String _muscle = '';
+  String _equipment = '';
+  String _difficulty = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _muscleOptions = _options(widget.catalogue.expand(_muscles));
+    _equipmentOptions = _options(
+      widget.catalogue.map(
+        (exercise) => exercise['defaultEquipment'] as String?,
+      ),
+    );
+    _difficultyOptions = _options(
+      widget.catalogue.map((exercise) => exercise['difficulty'] as String?),
+    );
+  }
+
+  static List<String> _options(Iterable<String?> labels) =>
+      labels
+          .whereType<String>()
+          .where((label) => label.isNotEmpty)
+          .toSet()
+          .toList()
+        ..sort();
+
+  static Iterable<String> _muscles(Map<String, dynamic> exercise) sync* {
+    yield exercise['primaryMuscleGroup'] as String;
+    for (final field in ['primaryMuscles', 'secondaryMuscles']) {
+      final values = exercise[field] as List?;
+      if (values != null) yield* values.whereType<String>();
+    }
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final terms = _search.text.toLowerCase().trim().split(RegExp(r'\s+'));
+    final results = widget.catalogue.where((exercise) {
+      final muscles = _muscles(exercise).toList();
+      final equipment = exercise['defaultEquipment'];
+      final difficulty = exercise['difficulty'];
+      if ((_muscle.isNotEmpty && !muscles.contains(_muscle)) ||
+          (_equipment.isNotEmpty && equipment != _equipment) ||
+          (_difficulty.isNotEmpty && difficulty != _difficulty)) {
+        return false;
+      }
+      final searchable = [
+        exercise['name'],
+        exercise['category'],
+        equipment,
+        ...muscles,
+      ].whereType<String>().join(' ').toLowerCase();
+      return terms.every(searchable.contains);
+    }).toList();
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Choose exercise',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Close',
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: TextField(
+            controller: _search,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              labelText: 'Search exercises',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _search.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear search',
+                      onPressed: () => setState(_search.clear),
+                      icon: const Icon(Icons.clear),
+                    ),
+            ),
+          ),
+        ),
+        if (widget.catalogue.isNotEmpty)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                _ExerciseFilter(
+                  label: 'Muscle',
+                  value: _muscle,
+                  options: _muscleOptions,
+                  onSelected: (value) => setState(() => _muscle = value),
+                ),
+                _ExerciseFilter(
+                  label: 'Equipment',
+                  value: _equipment,
+                  options: _equipmentOptions,
+                  onSelected: (value) => setState(() => _equipment = value),
+                ),
+                if (_difficultyOptions.isNotEmpty)
+                  _ExerciseFilter(
+                    label: 'Difficulty',
+                    value: _difficulty,
+                    options: _difficultyOptions,
+                    onSelected: (value) => setState(() => _difficulty = value),
+                  ),
+              ],
+            ),
+          ),
+        Expanded(
+          child: results.isEmpty
+              ? Center(
+                  child: Text(
+                    widget.catalogue.isEmpty
+                        ? 'Exercise catalogue unavailable.'
+                        : 'No exercises match these filters.',
+                  ),
+                )
+              : ListView.builder(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  itemCount: results.length,
+                  itemBuilder: (context, index) {
+                    final exercise = results[index];
+                    final primary = (exercise['primaryMuscles'] as List?)
+                        ?.whereType<String>()
+                        .join(', ');
+                    return ListTile(
+                      title: Text(exercise['name'] as String),
+                      subtitle: Text(
+                        [
+                          if (primary != null && primary.isNotEmpty)
+                            primary
+                          else
+                            exercise['primaryMuscleGroup'],
+                          exercise['defaultEquipment'],
+                          exercise['difficulty'],
+                        ].whereType<String>().join(' · '),
+                      ),
+                      onTap: () => Navigator.pop(context, exercise),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ExerciseFilter extends StatelessWidget {
+  const _ExerciseFilter({
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onSelected,
+  });
+
+  final String label;
+  final String value;
+  final List<String> options;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(right: 8),
+    child: PopupMenuButton<String>(
+      tooltip: 'Filter by ${label.toLowerCase()}',
+      initialValue: value,
+      onSelected: onSelected,
+      itemBuilder: (_) => [
+        PopupMenuItem(value: '', child: Text('Any ${label.toLowerCase()}')),
+        for (final option in options)
+          PopupMenuItem(value: option, child: Text(option)),
+      ],
+      child: Chip(
+        label: Text(value.isEmpty ? label : value),
+        avatar: const Icon(Icons.arrow_drop_down, size: 18),
+      ),
+    ),
+  );
+}

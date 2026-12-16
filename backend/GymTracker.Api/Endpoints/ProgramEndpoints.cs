@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.Json.Serialization;
 using GymTracker.Api.Auth;
 using GymTracker.Api.Data;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -17,12 +18,12 @@ public static class ProgramEndpoints
 
         group.MapGet("/exercises", ListExercisesAsync)
             .WithName("ListExercises")
-            .WithSummary("Browse reviewed catalogue exercises with optional primary muscle group filter")
+            .WithSummary("Browse catalogue exercises with optional primary muscle group filter")
             .Produces<ApiErrorResponse>(StatusCodes.Status401Unauthorized);
 
         group.MapGet("/exercises/{exerciseId}", GetExerciseByIdAsync)
             .WithName("GetExercise")
-            .WithSummary("Get a reviewed catalogue exercise by its ID")
+            .WithSummary("Get catalogue exercise details by ID")
             .Produces<ApiErrorResponse>(StatusCodes.Status401Unauthorized);
 
         group.MapGet("/program-templates", ListTemplatesAsync)
@@ -125,7 +126,10 @@ public static class ProgramEndpoints
                 e.PrimaryMuscleGroup,
                 e.Category,
                 e.DefaultEquipment,
-                e.Description))
+                e.Description,
+                e.PrimaryMuscles,
+                e.SecondaryMuscles,
+                e.Difficulty))
             .ToListAsync(cancellationToken);
 
         return TypedResults.Ok<IReadOnlyList<ExerciseDto>>(items);
@@ -150,7 +154,15 @@ public static class ProgramEndpoints
                 e.PrimaryMuscleGroup,
                 e.Category,
                 e.DefaultEquipment,
-                e.Description))
+                e.Description,
+                e.PrimaryMuscles,
+                e.SecondaryMuscles,
+                e.Difficulty,
+                e.Instructions,
+                e.Force,
+                e.Mechanic,
+                e.SourceId == null ? null : "free-exercise-db",
+                e.SourceId))
             .SingleOrDefaultAsync(cancellationToken);
 
         return exercise is null
@@ -733,7 +745,15 @@ public sealed record ExerciseDto(
     string PrimaryMuscleGroup,
     string Category,
     string DefaultEquipment,
-    string Description);
+    string Description,
+    string[]? PrimaryMuscles = null,
+    string[]? SecondaryMuscles = null,
+    string? Difficulty = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? Instructions = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Force = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Mechanic = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Source = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SourceId = null);
 
 public sealed record ProgramTemplateDto(
     string Id,

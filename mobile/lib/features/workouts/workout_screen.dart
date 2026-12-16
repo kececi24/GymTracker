@@ -11,6 +11,7 @@ import '../../core/theme/gym_theme.dart';
 import '../../core/theme/gym_typography.dart';
 import '../../core/widgets/gym_hero_backdrop.dart';
 import '../../core/widgets/gym_action_card.dart';
+import 'exercise_picker.dart';
 import 'training_programs.dart';
 import 'workout_library_screen.dart';
 import 'workout_move_card.dart';
@@ -262,53 +263,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
   }
 
   Future<void> _addExercise() async {
-    final picked = await showModalBottomSheet<Map<String, dynamic>>(
-      context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) => SafeArea(
-        child: SizedBox(
-          height: MediaQuery.sizeOf(sheetContext).height * .7,
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(
-                  'CHOOSE EXERCISE',
-                  style: GymTypography.display(
-                    fontSize: 18,
-                    color: sheetContext.gym.text,
-                  ),
-                ),
-              ),
-              Expanded(
-                child: ListView(
-                  children: [
-                    for (final exercise in _catalogue)
-                      ListTile(
-                        title: Text(
-                          exercise['name'] as String,
-                          style: GymTypography.display(
-                            fontSize: 15,
-                            color: sheetContext.gym.text,
-                          ),
-                        ),
-                        subtitle: Text(
-                          exercise['primaryMuscleGroup'] as String,
-                          style: GymTypography.display(
-                            fontSize: 11,
-                            color: sheetContext.gym.muted,
-                          ),
-                        ),
-                        onTap: () => Navigator.pop(sheetContext, exercise),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    final picked = await pickCatalogueExercise(context, _catalogue);
     if (picked == null || !mounted) return;
     setState(
       () => _exercises.add(
@@ -1463,36 +1418,9 @@ class _ProgramEditorSheetState extends State<_ProgramEditorSheet> {
                   icon: Icons.add,
                   onTap: () async {
                     if (_saving) return;
-                    final picked = await showDialog<Map<String, dynamic>>(
-                      context: context,
-                      builder: (ctx) => AlertDialog(
-                        title: Text(
-                          'Choose exercise',
-                          style: GymTypography.display(
-                            fontSize: 20,
-                            color: ctx.gym.text,
-                          ),
-                        ),
-                        content: SizedBox(
-                          width: 300,
-                          height: 320,
-                          child: ListView(
-                            children: [
-                              for (final exercise in widget.catalogue)
-                                ListTile(
-                                  title: Text(
-                                    exercise['name'] as String,
-                                    style: GymTypography.display(
-                                      fontSize: 15,
-                                      color: ctx.gym.text,
-                                    ),
-                                  ),
-                                  onTap: () => Navigator.pop(ctx, exercise),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
+                    final picked = await pickCatalogueExercise(
+                      context,
+                      widget.catalogue,
                     );
                     if (picked != null && mounted) {
                       setState(

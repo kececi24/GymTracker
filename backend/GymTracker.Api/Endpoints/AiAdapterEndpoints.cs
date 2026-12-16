@@ -180,8 +180,14 @@ public static partial class AiAdapterEndpoints
         _ => StatusCodes.Status503ServiceUnavailable
     };
 
+    private static readonly string[] CoachExerciseIds = CatalogSeedData.Exercises
+        .Select(exercise => exercise.Id)
+        .ToArray();
+
     private static Task<List<Exercise>> ReadCatalogueAsync(GymTrackerDbContext db, CancellationToken cancellationToken) =>
-        db.Exercises.AsNoTracking().OrderBy(e => e.Id).ToListAsync(cancellationToken);
+        // Keep the reviewed exercise shortlist within the existing coach prompt budget.
+        db.Exercises.AsNoTracking().Where(e => CoachExerciseIds.Contains(e.Id))
+            .OrderBy(e => e.Id).ToListAsync(cancellationToken);
 
     private static string FormatCatalogue(IEnumerable<Exercise> catalogue) =>
         string.Join('\n', catalogue.Select(e => $"{e.Id}: {e.Name} ({e.DefaultEquipment})"));
