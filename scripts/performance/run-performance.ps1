@@ -35,10 +35,10 @@
     Measurement window. Default 300.
 
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File scripts/wbs-11.7/run-performance.ps1
+    powershell -ExecutionPolicy Bypass -File scripts/performance/run-performance.ps1
 
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File scripts/wbs-11.7/run-performance.ps1 -SkipComposeBuild -SkipSeed
+    powershell -ExecutionPolicy Bypass -File scripts/performance/run-performance.ps1 -SkipComposeBuild -SkipSeed
 #>
 [CmdletBinding()]
 param(
@@ -65,7 +65,7 @@ $OutputEncoding = [System.Text.Encoding]::UTF8
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $artifactDirectory = Join-Path $repoRoot 'artifacts\wbs-11.7'
 New-Item -ItemType Directory -Force -Path $artifactDirectory | Out-Null
-$clientProject = Join-Path $repoRoot 'scripts\wbs-11.7\load-client\LoadClient.csproj'
+$clientProject = Join-Path $PSScriptRoot 'load-client\LoadClient.csproj'
 
 function Invoke-Native {
     param(

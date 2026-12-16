@@ -9,7 +9,7 @@
 | Host | Windows 10.0.26300, 16 logical CPUs, Docker 28.4.0 |
 | API image | `gymtracker-api:local`, `sha256:fd21d75ed1a487c1c2750048299bf15b47a659077ffc4ffe43d9ad06724332bd` |
 | Database | Compose PostgreSQL 17 with 100 seeded users and 10,000 seeded workout sets |
-| Client | `scripts/wbs-11.7/load-client`, .NET 10.0.10, deployed build |
+| Client | `scripts/performance/load-client`, .NET 10.0.10, deployed build |
 
 ## Measurement setup
 
@@ -91,7 +91,7 @@ Limitation (honest labeling per FR-25 / UC-14): these cached-screen timings were
 
 ## Final scans
 
-The final secret, dependency, and image scans were repeated on the tagged release commit with [`scripts/wbs-10.4/scan-regression.ps1`](../../scripts/wbs-10.4/scan-regression.ps1).
+The final secret, dependency, and image scans were repeated on the tagged release commit with [`scripts/restore-and-scan/scan-regression.ps1`](../../scripts/restore-and-scan/scan-regression.ps1).
 
 | Field | Value |
 | --- | --- |
@@ -116,7 +116,7 @@ Output: `artifacts/wbs-11.7/scans/` (gitignored). The earlier WBS-10.4 baseline 
 
 ```powershell
 docker compose up --build -d
-powershell -ExecutionPolicy Bypass -File scripts/wbs-11.7/run-performance.ps1
+powershell -ExecutionPolicy Bypass -File scripts/performance/run-performance.ps1
 ```
 
 The script seeds idempotently, measures, writes the results, and exits non-zero when the target is missed. `-SkipComposeBuild` and `-SkipSeed` reuse an existing stack and seed.

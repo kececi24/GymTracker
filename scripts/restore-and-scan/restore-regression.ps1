@@ -20,10 +20,10 @@
     pg_restore, or Trivy. PostgreSQL client tools run inside the containers.
 
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File scripts/wbs-10.4/restore-regression.ps1
+    powershell -ExecutionPolicy Bypass -File scripts/restore-and-scan/restore-regression.ps1
 
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File scripts/wbs-10.4/restore-regression.ps1 -KeepDump
+    powershell -ExecutionPolicy Bypass -File scripts/restore-and-scan/restore-regression.ps1 -KeepDump
 #>
 [CmdletBinding()]
 param(

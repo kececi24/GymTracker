@@ -10,8 +10,8 @@ using System.Text.Json.Serialization;
 
 // WBS-11.7 performance harness.
 //
-//   dotnet run --project scripts/wbs-11.7/load-client -c Release -- seed --base-url http://127.0.0.1:8081
-//   dotnet run --project scripts/wbs-11.7/load-client -c Release -- run  --base-url http://127.0.0.1:8081 --output artifacts/wbs-11.7
+//   dotnet run --project scripts/performance/load-client -c Release -- seed --base-url http://127.0.0.1:8081
+//   dotnet run --project scripts/performance/load-client -c Release -- run  --base-url http://127.0.0.1:8081 --output artifacts/wbs-11.7
 //
 // Seed creates 100 deterministic development-token accounts with a program,
 // upcoming sessions, and 10,000 workout sets. Run drives 10 concurrent
