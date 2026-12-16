@@ -255,9 +255,9 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
           cancelLabel: 'Cancel',
           onCancel: () => Navigator.pop(sheetContext),
           actionLabel: 'Send request',
-          onAction: code.isEmpty
-              ? null
-              : () => Navigator.pop(sheetContext, code),
+          onAction: () {
+            if (code.isNotEmpty) Navigator.pop(sheetContext, code);
+          },
         ),
       ),
     );
@@ -415,11 +415,13 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
                   Row(
                     children: [
                       Expanded(
-                        child: SelectableText(
-                          widget.friendCode,
-                          style: GymTypography.display(
-                            fontSize: 17,
-                            color: colors.text,
+                        child: SelectionArea(
+                          child: Text(
+                            widget.friendCode,
+                            style: GymTypography.display(
+                              fontSize: 17,
+                              color: colors.text,
+                            ),
                           ),
                         ),
                       ),
