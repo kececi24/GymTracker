@@ -52,7 +52,10 @@ class _AppShellState extends State<AppShell> {
             (_) => _workoutKey.currentState?.loadProgram(program),
           );
         },
-        onOpenWorkouts: () => setState(() => _selectedIndex = 2),
+        onOpenWorkouts: () {
+          _workoutKey.currentState?.showPreferredLanding();
+          setState(() => _selectedIndex = 2);
+        },
         onOpenPlan: () {
           _planKey.currentState?.refresh();
           setState(() => _selectedIndex = 3);
@@ -65,9 +68,12 @@ class _AppShellState extends State<AppShell> {
       ),
       ProgressScreen(
         key: _progressKey,
-        onOpenWorkouts: () => setState(() => _selectedIndex = 2),
+        onOpenWorkouts: () {
+          _workoutKey.currentState?.showPreferredLanding();
+          setState(() => _selectedIndex = 2);
+        },
       ),
-      WorkoutsPage(workoutKey: _workoutKey),
+      WorkoutsPage(workoutKey: _workoutKey, isActive: _selectedIndex == 2),
       PlanPage(
         key: _planKey,
         onStart: (TrainingProgram program, String sessionId) {
@@ -99,6 +105,7 @@ class _AppShellState extends State<AppShell> {
             _progressKey.currentState?.refresh();
           }
           if (index == 4) _profileKey.currentState?.refresh();
+          if (index == 2) _workoutKey.currentState?.showPreferredLanding();
           setState(() => _selectedIndex = index);
         },
       ),

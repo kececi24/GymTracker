@@ -112,7 +112,7 @@ class _WorkoutSharingDialogState extends ConsumerState<WorkoutSharingDialog> {
         scrollable: true,
         title: const Text('Resume workout sharing?'),
         content: const Text(
-          'Resuming restores access for friends who still have unrevoked workout summary shares. You can still revoke any individual share below.',
+          'Resuming restores access for friends who still have unrevoked workout summary shares across your workouts. You can still revoke any individual share from its workout.',
         ),
         actions: [
           TextButton(
@@ -155,7 +155,8 @@ class _WorkoutSharingDialogState extends ConsumerState<WorkoutSharingDialog> {
     final sharing = _sharing;
     if (sharing == null || !_isSameAccount()) return;
 
-    if (!sharing.enabled && sharing.shares.isNotEmpty) {
+    if (!sharing.enabled &&
+        (sharing.shares.isNotEmpty || sharing.hasUnrevokedShares)) {
       final confirmed = await _confirmResumeExistingGrants();
       if (!confirmed || !mounted || !_isSameAccount()) return;
     }
@@ -283,10 +284,10 @@ class _WorkoutSharingDialogState extends ConsumerState<WorkoutSharingDialog> {
             ),
             if (sharing != null &&
                 !sharing.enabled &&
-                sharing.shares.isNotEmpty) ...[
+                (sharing.shares.isNotEmpty || sharing.hasUnrevokedShares)) ...[
               const SizedBox(height: 10),
               const Text(
-                'Workout sharing is currently paused. Continuing will ask to resume access to previously unrevoked shares.',
+                'Workout sharing is currently paused. Continuing will ask to resume access to previously unrevoked shares across your workouts.',
               ),
             ],
             const SizedBox(height: 8),
@@ -346,7 +347,7 @@ class _WorkoutSharingDialogState extends ConsumerState<WorkoutSharingDialog> {
           if (sharing != null && !_loading) ...[
             if (!sharing.enabled) ...[
               const Text(
-                'Workout sharing is paused. Existing unrevoked shares are hidden until you resume, and can still be revoked individually below.',
+                'Workout sharing is paused. Existing unrevoked shares across your workouts are hidden until you resume, and can still be revoked individually from each workout.',
               ),
               const SizedBox(height: 8),
               FilledButton(

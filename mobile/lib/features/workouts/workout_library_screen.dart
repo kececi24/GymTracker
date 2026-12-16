@@ -90,7 +90,7 @@ class _WorkoutLibraryScreenState extends State<WorkoutLibraryScreen> {
     final colors = context.gym;
     final title =
         _movement ?? (_selected == null ? 'LIBRARY' : 'WORKOUT DETAILS');
-    final eyebrow = _movement == null ? 'IRON PROTOCOL / GYM' : _selected!.name;
+    final eyebrow = _movement == null ? 'GYMTRACKER' : _selected!.name;
     return Row(
       children: [
         Semantics(
@@ -149,43 +149,12 @@ class _WorkoutLibraryScreenState extends State<WorkoutLibraryScreen> {
   }
 
   Widget _browse(BuildContext context) {
-    final colors = context.gym;
     final programs = widget.programs.where(
       (program) => _filter == 'All' || program.category == _filter,
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'FIND YOUR NEXT CHALLENGE',
-          style: GymTypography.display(
-            fontSize: 9,
-            fontWeight: FontWeight.w600,
-            color: colors.accent,
-            letterSpacing: 1.44,
-            height: 1,
-          ),
-        ),
-        const SizedBox(height: 10),
-        Text.rich(
-          TextSpan(
-            children: [
-              const TextSpan(text: 'Which Path to\nGreatness Will\nYou '),
-              TextSpan(
-                text: 'Take?',
-                style: TextStyle(color: colors.accent),
-              ),
-            ],
-          ),
-          style: GymTypography.body(
-            fontSize: 38,
-            fontWeight: FontWeight.w300,
-            color: colors.text,
-            height: 1.08,
-            letterSpacing: -1.52,
-          ),
-        ),
-        const SizedBox(height: 22),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
@@ -256,6 +225,7 @@ class _WorkoutLibraryScreenState extends State<WorkoutLibraryScreen> {
     final colors = context.gym;
     return Container(
       key: Key('program-card-${program.name}'),
+      width: double.infinity,
       constraints: const BoxConstraints(minHeight: 214),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
@@ -480,6 +450,7 @@ class _WorkoutLibraryScreenState extends State<WorkoutLibraryScreen> {
         ),
         const SizedBox(height: 14),
         Container(
+          width: double.infinity,
           height: 176,
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(

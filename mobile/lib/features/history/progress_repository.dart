@@ -254,9 +254,11 @@ class WorkoutHistory {
     this.sets, {
     this.id,
     this.programVersionId,
+    this.programName,
   });
   final String? id;
   final String? programVersionId;
+  final String? programName;
   final DateTime performedAtUtc;
   final List<WorkoutHistorySet> sets;
   factory WorkoutHistory.fromJson(dynamic value) {
@@ -266,21 +268,32 @@ class WorkoutHistory {
       (json['sets'] as List).map((x) => WorkoutHistorySet.fromJson(x)).toList(),
       id: json['id'] as String?,
       programVersionId: json['programVersionId'] as String?,
+      programName: json['programName'] as String?,
     );
   }
 }
 
 class WorkoutHistorySet {
-  const WorkoutHistorySet(this.exerciseId, this.repetitions, this.loadKg);
+  const WorkoutHistorySet(
+    this.exerciseId,
+    this.repetitions,
+    this.loadKg, {
+    this.exerciseName,
+    this.primaryMuscleGroup,
+  });
   final String exerciseId;
   final int repetitions;
   final double? loadKg;
+  final String? exerciseName;
+  final String? primaryMuscleGroup;
   factory WorkoutHistorySet.fromJson(dynamic value) {
     final json = value as Map<String, dynamic>;
     return WorkoutHistorySet(
       json['exerciseId'] as String,
       json['repetitions'] as int,
       (json['loadKg'] as num?)?.toDouble(),
+      exerciseName: json['exerciseName'] as String?,
+      primaryMuscleGroup: json['primaryMuscleGroup'] as String?,
     );
   }
 }

@@ -279,26 +279,27 @@ class HomePageState extends ConsumerState<HomePage>
     }
   }
 
-  String get _motivation {
-    final today = _summary?.todaySession;
-    if (today != null && today.isScheduled) {
-      return "Ready for today's planned workout?";
-    }
-    if (today != null && today.isCompleted) {
-      return "Today's planned workout is complete. Great work.";
-    }
-    if (_bodyMap?.hasWorkoutHistory == false) {
-      return 'Ready for your first workout? Your journey starts today.';
-    }
-    final weeklySets = _bodyMap?.groups.fold<int>(
-      0,
-      (n, item) => n + item.sets,
-    );
-    if (weeklySets != null && weeklySets > 0) {
-      return '$weeklySets sets logged this week. Keep your momentum going.';
-    }
-    return 'Ready to move today? Your next session is yours to make.';
-  }
+  // Unused hero motivation copy kept commented out for now.
+  // String get _motivation {
+  //   final today = _summary?.todaySession;
+  //   if (today != null && today.isScheduled) {
+  //     return "Ready for today's planned workout?";
+  //   }
+  //   if (today != null && today.isCompleted) {
+  //     return "Today's planned workout is complete. Great work.";
+  //   }
+  //   if (_bodyMap?.hasWorkoutHistory == false) {
+  //     return 'Ready for your first workout? Your journey starts today.';
+  //   }
+  //   final weeklySets = _bodyMap?.groups.fold<int>(
+  //     0,
+  //     (n, item) => n + item.sets,
+  //   );
+  //   if (weeklySets != null && weeklySets > 0) {
+  //     return '$weeklySets sets logged this week. Keep your momentum going.';
+  //   }
+  //   return 'Ready to move today? Your next session is yours to make.';
+  // }
 
   void _startScheduled(HomeTodaySession session) {
     if (session.sessionId != null && session.exercises.isNotEmpty) {
@@ -400,7 +401,7 @@ class HomePageState extends ConsumerState<HomePage>
         key: ValueKey(auth.uid),
         onOpenMuscleMap: _openMuscleMap,
         displayName: name?.isNotEmpty == true ? name! : 'Athlete',
-        motivation: _motivation,
+        // motivation: _motivation,
         bodyMap: _bodyMap,
         bodyMapUnavailable: _bodyMapUnavailable,
         bodyGender: _bodyGender,

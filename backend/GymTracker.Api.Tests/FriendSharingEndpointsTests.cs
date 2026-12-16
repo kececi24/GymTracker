@@ -210,6 +210,51 @@ public sealed class FriendSharingEndpointsTests(PostgresApiFactory factory)
         Assert.Empty((await recipient.GetFromJsonAsync<List<ReceivedWorkoutResponse>>("/api/shared-workouts"))!);
     }
 
+    [Fact]
+    public async Task ListOwnedWorkoutSharesReportsAccountWideHasUnrevokedShares()
+    {
+        var ownerUid = NewUid();
+        var friendUid = NewUid();
+        using var owner = await AccountAsync(ownerUid, "Owner");
+        using var friend = await AccountAsync(friendUid, "Friend");
+        await SetPreferencesAsync(friend, friendUid, new { allowFriendRequests = true });
+        await SetPreferencesAsync(owner, ownerUid, new { allowWorkoutSharing = true });
+        await ConnectAsync(owner, friend, friendUid);
+
+        var workoutA = await WorkoutAsync(owner, DateTimeOffset.UtcNow.AddDays(-2));
+        var workoutB = await WorkoutAsync(owner, DateTimeOffset.UtcNow.AddDays(-1));
+
+        var initialA = await owner.GetFromJsonAsync<WorkoutSharingResponse>($"/api/workouts/{workoutA.Id}/shares");
+        Assert.NotNull(initialA);
+        Assert.Empty(initialA.Shares);
+        Assert.False(initialA.HasUnrevokedShares);
+
+        var share = await ReadShareAsync(await ShareAsync(owner, $"/api/workouts/{workoutA.Id}/shares", friendUid));
+
+        var sharedA = await owner.GetFromJsonAsync<WorkoutSharingResponse>($"/api/workouts/{workoutA.Id}/shares");
+        Assert.NotNull(sharedA);
+        Assert.Single(sharedA.Shares);
+        Assert.True(sharedA.HasUnrevokedShares);
+
+        var unsharedB = await owner.GetFromJsonAsync<WorkoutSharingResponse>($"/api/workouts/{workoutB.Id}/shares");
+        Assert.NotNull(unsharedB);
+        Assert.Empty(unsharedB.Shares);
+        Assert.True(unsharedB.HasUnrevokedShares);
+
+        await SetPreferencesAsync(owner, ownerUid, new { allowWorkoutSharing = false });
+        var pausedB = await owner.GetFromJsonAsync<WorkoutSharingResponse>($"/api/workouts/{workoutB.Id}/shares");
+        Assert.NotNull(pausedB);
+        Assert.False(pausedB.SharingEnabled);
+        Assert.Empty(pausedB.Shares);
+        Assert.True(pausedB.HasUnrevokedShares);
+
+        await DeleteAsync(owner, $"/api/workouts/{workoutA.Id}/shares/{share.Id}");
+        var afterRevokeB = await owner.GetFromJsonAsync<WorkoutSharingResponse>($"/api/workouts/{workoutB.Id}/shares");
+        Assert.NotNull(afterRevokeB);
+        Assert.Empty(afterRevokeB.Shares);
+        Assert.False(afterRevokeB.HasUnrevokedShares);
+    }
+
     private static string NewUid() => $"friend-{Guid.NewGuid():N}";
 
     private async Task<HttpClient> AccountAsync(string uid, string displayName)

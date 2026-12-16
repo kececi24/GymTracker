@@ -510,9 +510,31 @@ public static class ProgressEndpoints
             .ThenBy(x => x.ExerciseId, StringComparer.Ordinal)
             .ToList();
 
+        var programVersionIds = historyRecords
+            .Where(x => x.ProgramVersionId.HasValue)
+            .Select(x => x.ProgramVersionId!.Value)
+            .Distinct()
+            .ToList();
+        var programNamesByVersion = programVersionIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : await db.ProgramVersions.AsNoTracking()
+                .Where(v => programVersionIds.Contains(v.Id))
+                .ToDictionaryAsync(v => v.Id, v => v.Name, cancellationToken);
+
         var history = historyRecords.Select(x => new WorkoutHistory(x.Id, x.PerformedAtUtc, x.ProgramVersionId,
-            x.Sets.OrderBy(s => s.DisplayOrder).Select(s => new HistorySet(s.ExerciseId,
-                s.Repetitions, s.LoadKg)).ToList())).ToList();
+            x.Sets.OrderBy(s => s.DisplayOrder).Select(s =>
+            {
+                exercises.TryGetValue(s.ExerciseId, out var exercise);
+                return new HistorySet(
+                    s.ExerciseId,
+                    s.Repetitions,
+                    s.LoadKg,
+                    exercise?.Name,
+                    exercise?.PrimaryMuscleGroup);
+            }).ToList(),
+            x.ProgramVersionId.HasValue && programNamesByVersion.TryGetValue(x.ProgramVersionId.Value, out var name)
+                ? name
+                : null)).ToList();
         return Results.Ok(new ProgressResponse(progressWeeks, muscle, metrics, history, account?.WeightKg, previousMuscles));
     }
 
@@ -604,9 +626,10 @@ public sealed record HomeSummaryResponse(BodyMapResponse BodyMap, HomeTodaySessi
     IReadOnlyList<HomePendingInvitation> PendingInvitations);
 public sealed record ExerciseMetric(string Label, string ExerciseId, IReadOnlyList<decimal?> WeeklyBestKg,
     IReadOnlyList<int?> WeeklyBestRepetitions, decimal? BestLoadKg, int? BestRepetitions);
-public sealed record HistorySet(string ExerciseId, int Repetitions, decimal? LoadKg);
+public sealed record HistorySet(string ExerciseId, int Repetitions, decimal? LoadKg,
+    string? ExerciseName = null, string? PrimaryMuscleGroup = null);
 public sealed record WorkoutHistory(Guid Id, DateTimeOffset PerformedAtUtc, Guid? ProgramVersionId,
-    IReadOnlyList<HistorySet> Sets);
+    IReadOnlyList<HistorySet> Sets, string? ProgramName = null);
 public sealed record ProgressResponse(IReadOnlyList<ProgressWeek> Weeks, IReadOnlyList<MuscleCount> Muscles,
     IReadOnlyList<ExerciseMetric> Metrics, IReadOnlyList<WorkoutHistory> History, decimal? CurrentWeightKg,
     IReadOnlyList<MuscleCount>? PreviousMuscles = null);

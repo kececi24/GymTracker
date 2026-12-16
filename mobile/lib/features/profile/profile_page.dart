@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -20,6 +21,7 @@ import '../onboarding/presentation/widgets/onboarding_widgets.dart';
 import '../workouts/workout_repository.dart';
 import 'friends_screen.dart';
 import 'profile_repository.dart';
+import 'unit_preference.dart';
 
 class ProfilePage extends ConsumerStatefulWidget {
   const ProfilePage({
@@ -169,33 +171,35 @@ class ProfilePageState extends ConsumerState<ProfilePage>
   Future<void> _changeAvatar() async {
     final picker = ImagePicker();
     final hasAvatar = _avatarBytes != null;
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: context.gym.background,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Choose from gallery'),
-              onTap: () => Navigator.pop(ctx, 'gallery'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Take a photo'),
-              onTap: () => Navigator.pop(ctx, 'camera'),
-            ),
-            if (hasAvatar)
-              ListTile(
-                leading: const Icon(Icons.delete_outline),
-                title: const Text('Remove photo'),
-                onTap: () => Navigator.pop(ctx, 'remove'),
+    final action = hasAvatar
+        ? await showModalBottomSheet<String>(
+            context: context,
+            backgroundColor: context.gym.background,
+            builder: (ctx) => SafeArea(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.photo_library_outlined),
+                    title: const Text('Choose from gallery'),
+                    onTap: () => Navigator.pop(ctx, 'gallery'),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.photo_camera_outlined),
+                    title: const Text('Take a photo'),
+                    onTap: () => Navigator.pop(ctx, 'camera'),
+                  ),
+                  if (hasAvatar)
+                    ListTile(
+                      leading: const Icon(Icons.delete_outline),
+                      title: const Text('Remove photo'),
+                      onTap: () => Navigator.pop(ctx, 'remove'),
+                    ),
+                ],
               ),
-          ],
-        ),
-      ),
-    );
+            ),
+          )
+        : 'gallery';
     if (action == null) return;
     if (action == 'remove') {
       try {
@@ -270,6 +274,12 @@ class ProfilePageState extends ConsumerState<ProfilePage>
         .join();
   }
 
+  int? get _profileAge {
+    final value = _profile?['age'];
+    if (value is num) return value.toInt();
+    return int.tryParse(value?.toString() ?? '');
+  }
+
   Map<String, (double, DateTime, String)> get _records {
     final records = <String, (double, DateTime, String)>{};
     for (final workout in _progress?.history ?? <WorkoutHistory>[]) {
@@ -316,7 +326,20 @@ class ProfilePageState extends ConsumerState<ProfilePage>
     return created == null ? '' : 'Member since ${created.toLocal().year}';
   }
 
-  String _recordValue((double, DateTime, String) record) {
+  String get _subtitle {
+    final rawLevel = (_profile?['experienceLevel'] as String? ?? '').trim();
+    final level = rawLevel.isEmpty ? 'Athlete' : rawLevel;
+    final memberSince = _memberSince;
+    return memberSince.isEmpty ? level : '$level · $memberSince';
+  }
+
+  String _recordValue(
+    (double, DateTime, String) record, {
+    required bool imperial,
+  }) {
+    if (record.$3 == 'kg') {
+      return formatWeightLoad(record.$1, imperial: imperial);
+    }
     final value = record.$1 == record.$1.roundToDouble()
         ? record.$1.toInt().toString()
         : record.$1.toString();
@@ -326,10 +349,7 @@ class ProfilePageState extends ConsumerState<ProfilePage>
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
-    final imperial = usesImperialUnitsForCountry(
-      WidgetsBinding.instance.platformDispatcher.locale.countryCode,
-    );
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final imperial = resolveImperialUnits(ref.watch(unitPreferenceProvider));
     final auth = ref.watch(authControllerProvider);
     final textScale = MediaQuery.textScalerOf(context).scale(1);
     final stackMetrics = textScale >= 1.5;
@@ -342,140 +362,20 @@ class ProfilePageState extends ConsumerState<ProfilePage>
           key: const Key('profile-screen'),
           padding: const EdgeInsets.only(bottom: 28),
           children: [
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 200),
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: dark
-                              ? const [Color(0xFF0D0D1E), Color(0xFF080810)]
-                              : const [Color(0xFFF7F7FB), Color(0xFFF3F3F7)],
-                        ),
-                      ),
-                      child: CustomPaint(
-                        painter: _ProfileGridPainter(colors.accent),
-                      ),
-                    ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: _ProfileHeroCard(
+                    photo: _avatarBytes,
+                    displayName: _displayName,
+                    initials: _initials,
+                    age: _profileAge,
+                    subtitle: _subtitle,
+                    onEditPhoto: _profile == null ? null : _changeAvatar,
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Semantics(
-                            button: true,
-                            label: 'Change profile photo',
-                            child: InkWell(
-                              key: const ValueKey('profile-avatar-button'),
-                              onTap: _profile == null ? null : _changeAvatar,
-                              customBorder: const CircleBorder(),
-                              child: Stack(
-                                clipBehavior: Clip.none,
-                                children: [
-                                  Container(
-                                    width: 80,
-                                    height: 80,
-                                    clipBehavior: Clip.antiAlias,
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: dark
-                                          ? colors.accent
-                                          : colors.accent.withValues(
-                                              alpha: 0.14,
-                                            ),
-                                      border: Border.all(
-                                        color: colors.accent,
-                                        width: 2,
-                                      ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: colors.accent.withValues(
-                                            alpha: dark ? 0.5 : 0.28,
-                                          ),
-                                          blurRadius: 28,
-                                        ),
-                                      ],
-                                    ),
-                                    child: _avatarBytes != null
-                                        ? Image.memory(
-                                            _avatarBytes!,
-                                            fit: BoxFit.cover,
-                                            width: 80,
-                                            height: 80,
-                                          )
-                                        : Padding(
-                                            padding: const EdgeInsets.all(8),
-                                            child: FittedBox(
-                                              fit: BoxFit.scaleDown,
-                                              child: Text(
-                                                _initials,
-                                                style: GymTypography.display(
-                                                  fontSize: 24,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: dark
-                                                      ? Colors.white
-                                                      : colors.accent,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                  ),
-                                  Positioned(
-                                    right: -2,
-                                    bottom: -2,
-                                    child: Container(
-                                      width: 26,
-                                      height: 26,
-                                      decoration: BoxDecoration(
-                                        color: colors.card,
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color: colors.hairline,
-                                        ),
-                                      ),
-                                      child: Icon(
-                                        Icons.photo_camera_outlined,
-                                        size: 14,
-                                        color: colors.accent,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            _displayName.toUpperCase(),
-                            textAlign: TextAlign.center,
-                            style: GymTypography.display(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w700,
-                              color: colors.text,
-                            ),
-                          ),
-                          Text(
-                            '${_profile?['experienceLevel'] ?? 'Athlete'} · $_memberSince',
-                            textAlign: TextAlign.center,
-                            style: GymTypography.body(
-                              fontSize: 12,
-                              color: colors.muted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
             Padding(
@@ -726,7 +626,7 @@ class ProfilePageState extends ConsumerState<ProfilePage>
                         name:
                             _exerciseNames[record.key.split('|').first] ??
                             record.key.split('|').first.replaceAll('-', ' '),
-                        value: _recordValue(record.value),
+                        value: _recordValue(record.value, imperial: imperial),
                         date: record.value.$2
                             .toLocal()
                             .toString()
@@ -970,14 +870,27 @@ class ProfilePageState extends ConsumerState<ProfilePage>
   Future<void> _editProfile() async {
     final profile = _profile;
     if (profile == null) return;
+    final initialImperial = resolveImperialUnits(
+      ref.read(unitPreferenceProvider),
+    );
     final saved = await showModalBottomSheet<Map<String, dynamic>>(
       context: context,
       isScrollControlled: true,
       backgroundColor: context.gym.background,
-      builder: (_) => _EditProfileSheet(
-        profile: profile,
-        themeMode: widget.themeMode,
-        onSave: (payload) => ref.read(profileRepositoryProvider).save(payload),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (_) => FractionallySizedBox(
+        heightFactor: .96,
+        child: _EditProfileSheet(
+          profile: profile,
+          themeMode: widget.themeMode,
+          initialImperial: initialImperial,
+          onUnitPreferenceChanged: (imperial) =>
+              ref.read(unitPreferenceProvider.notifier).setImperial(imperial),
+          onSave: (payload) =>
+              ref.read(profileRepositoryProvider).save(payload),
+        ),
       ),
     );
     if (saved != null && mounted) {
@@ -989,24 +902,14 @@ class ProfilePageState extends ConsumerState<ProfilePage>
   }
 
   Future<void> _confirmSignOut() async {
-    final shouldSignOut = await showDialog<bool>(
+    final shouldSignOut = await showModalBottomSheet<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Sign out?'),
-        content: const Text(
-          'Unsynchronized drafts and queued writes for this account will be deleted.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Sign out'),
-          ),
-        ],
+      isScrollControlled: true,
+      backgroundColor: context.gym.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
+      builder: (_) => const _SignOutSheet(),
     );
     if (shouldSignOut != true) return;
     final didSignOut = await ref
@@ -1034,6 +937,161 @@ class ProfilePageState extends ConsumerState<ProfilePage>
         onConfirmDelete: ({String? password}) => ref
             .read(authControllerProvider.notifier)
             .deleteAccount(password: password),
+      ),
+    );
+  }
+}
+
+class _ProfileHeroCard extends StatelessWidget {
+  const _ProfileHeroCard({
+    required this.photo,
+    required this.displayName,
+    required this.initials,
+    required this.age,
+    required this.subtitle,
+    required this.onEditPhoto,
+  });
+
+  final Uint8List? photo;
+  final String displayName;
+  final String initials;
+  final int? age;
+  final String subtitle;
+  final VoidCallback? onEditPhoto;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.gym;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final hasPhoto = photo != null;
+    final title = age != null && age! > 0 ? '$displayName, $age' : displayName;
+    final foreground = hasPhoto ? Colors.white : colors.text;
+
+    return AspectRatio(
+      aspectRatio: 4 / 5,
+      child: Container(
+        key: const Key('profile-hero-card'),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: colors.card,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: colors.hairline),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: dark ? .25 : .09),
+              blurRadius: 24,
+              offset: const Offset(0, 10),
+            ),
+          ],
+        ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (hasPhoto)
+              Image.memory(
+                photo!,
+                key: const Key('profile-hero-photo'),
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+              )
+            else
+              Container(
+                key: const Key('profile-hero-fallback'),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: dark
+                        ? const [Color(0xFF17172A), Color(0xFF090912)]
+                        : const [Color(0xFFFFF1EA), Color(0xFFF1F1F7)],
+                  ),
+                ),
+                child: CustomPaint(
+                  painter: _ProfileGridPainter(colors.accent),
+                  child: Center(
+                    child: Text(
+                      initials,
+                      maxLines: 1,
+                      style: GymTypography.display(
+                        fontSize: 110,
+                        fontWeight: FontWeight.w700,
+                        color: colors.accent.withValues(
+                          alpha: dark ? .18 : .14,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            if (hasPhoto)
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.transparent,
+                      Color(0x18000000),
+                      Color(0xE6000000),
+                    ],
+                    stops: [0.38, 0.60, 1],
+                  ),
+                ),
+              ),
+            Positioned(
+              top: 16,
+              right: 16,
+              child: IconButton(
+                key: const ValueKey('profile-avatar-button'),
+                tooltip: 'Change profile photo',
+                onPressed: onEditPhoto,
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  backgroundColor: hasPhoto
+                      ? const Color(0x99000000)
+                      : colors.card.withValues(alpha: .92),
+                  foregroundColor: hasPhoto ? Colors.white : colors.accent,
+                ),
+                icon: const Icon(Icons.photo_camera_outlined),
+              ),
+            ),
+            Positioned(
+              left: 20,
+              right: 20,
+              bottom: 20,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    key: const Key('profile-hero-title'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GymTypography.display(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w700,
+                      color: foreground,
+                      height: 1.12,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GymTypography.body(
+                      fontSize: 12,
+                      color: hasPhoto
+                          ? Colors.white.withValues(alpha: .86)
+                          : colors.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1070,14 +1128,13 @@ class _ProfileCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.card,
+    return Material(
+      color: colors.card,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.hairline),
+        side: BorderSide(color: colors.hairline),
       ),
-      child: child,
+      child: Padding(padding: const EdgeInsets.all(16), child: child),
     );
   }
 }
@@ -1347,11 +1404,15 @@ class _EditProfileSheet extends StatefulWidget {
   const _EditProfileSheet({
     required this.profile,
     required this.themeMode,
+    required this.initialImperial,
     required this.onSave,
+    this.onUnitPreferenceChanged,
   });
 
   final Map<String, dynamic> profile;
   final ThemeMode themeMode;
+  final bool initialImperial;
+  final ValueChanged<bool>? onUnitPreferenceChanged;
   final Future<Map<String, dynamic>> Function(Map<String, Object?> payload)
   onSave;
 
@@ -1360,8 +1421,6 @@ class _EditProfileSheet extends StatefulWidget {
 }
 
 class _EditProfileSheetState extends State<_EditProfileSheet> {
-  static const _experienceOptions = ['Beginner', 'Intermediate', 'Advanced'];
-
   late final TextEditingController _name;
   late final TextEditingController _age;
   late final TextEditingController _height;
@@ -1369,14 +1428,8 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
   late final TextEditingController _weight;
   late String _heightUnit;
   late String _weightUnit;
-  late final TextEditingController _goal;
-  late final TextEditingController _styles;
-  late final TextEditingController _equipment;
-  late final TextEditingController _timezone;
-  String? _experience;
+  bool? _selectedImperial;
   String? _sex;
-  late bool _remindersEnabled;
-  late int _reminderLeadMinutes;
   String? _error;
   bool _saving = false;
 
@@ -1388,9 +1441,7 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
       text: profile['displayName'] as String? ?? '',
     );
     _age = TextEditingController(text: '${profile['age'] ?? ''}');
-    final imperial = usesImperialUnitsForCountry(
-      WidgetsBinding.instance.platformDispatcher.locale.countryCode,
-    );
+    final imperial = widget.initialImperial;
     _heightUnit = imperial ? 'ft' : 'cm';
     _weightUnit = imperial ? 'lb' : 'kg';
     final heightCm = profile['heightCm'] as num?;
@@ -1411,27 +1462,8 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
                 ? '${(weightKg * 2.20462).round()}'
                 : weightKg.toString()),
     );
-    _goal = TextEditingController(
-      text: profile['primaryGoal'] as String? ?? '',
-    );
-    _styles = TextEditingController(
-      text: profile['preferredTrainingStyles'] as String? ?? '',
-    );
-    _equipment = TextEditingController(
-      text: profile['availableEquipment'] as String? ?? '',
-    );
-    _timezone = TextEditingController(
-      text: profile['displayTimezone'] as String? ?? 'UTC',
-    );
-    final rawExperience = profile['experienceLevel'] as String?;
-    _experience = _experienceOptions.contains(rawExperience)
-        ? rawExperience
-        : null;
     final rawSex = sexIdFromBackend(profile['sex'] as String?);
     _sex = rawSex.isEmpty ? null : rawSex;
-    _remindersEnabled = profile['workoutRemindersEnabled'] as bool? ?? true;
-    final rawLead = (profile['defaultReminderLeadMinutes'] as num?)?.round();
-    _reminderLeadMinutes = const [15, 30, 60].contains(rawLead) ? rawLead! : 30;
   }
 
   @override
@@ -1441,10 +1473,6 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
     _height.dispose();
     _heightInches.dispose();
     _weight.dispose();
-    _goal.dispose();
-    _styles.dispose();
-    _equipment.dispose();
-    _timezone.dispose();
     super.dispose();
   }
 
@@ -1457,11 +1485,14 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
       _heightInches.text = totalInches == null ? '' : '${totalInches % 12}';
     } else {
       final feet = int.tryParse(_height.text.trim());
-      final inches = int.tryParse(_heightInches.text.trim());
-      _height.text = feet == null || inches == null
+      final inchesInput = _heightInches.text.trim();
+      final inches = inchesInput.isEmpty ? 0 : int.tryParse(inchesInput);
+      _height.text =
+          feet == null || inches == null || inches < 0 || inches >= 12
           ? ''
           : cmFromFeetAndInches(feet, inches).toString();
     }
+    _selectedImperial = unit == 'ft';
     setState(() => _heightUnit = unit);
   }
 
@@ -1473,6 +1504,7 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
         : (unit == 'lb'
               ? '${(value * 2.20462).round()}'
               : '${((value / 2.20462) * 10).round() / 10}');
+    _selectedImperial = unit == 'lb';
     setState(() => _weightUnit = unit);
   }
 
@@ -1489,7 +1521,7 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
         parsedHeight = double.tryParse(heightInput);
       } else {
         final feet = int.tryParse(heightInput);
-        final inches = int.tryParse(inchesInput);
+        final inches = inchesInput.isEmpty ? 0 : int.tryParse(inchesInput);
         if (feet != null && inches != null && inches >= 0 && inches < 12) {
           parsedHeight = cmFromFeetAndInches(feet, inches);
         }
@@ -1532,33 +1564,383 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
         if (_sex != null) 'sex': _sex,
         'heightCm': parsedHeight,
         'weightKg': parsedWeight,
-        'experienceLevel': _experience,
-        'primaryGoal': _goal.text.trim(),
-        'preferredTrainingStyles': _styles.text.trim(),
-        'availableEquipment': _equipment.text.trim(),
         'themePreference': themeModeToBackend(widget.themeMode),
-        'workoutRemindersEnabled': _remindersEnabled,
-        'defaultReminderLeadMinutes': _remindersEnabled
-            ? _reminderLeadMinutes
-            : 0,
-        'displayTimezone': _timezone.text.trim().isEmpty
-            ? 'UTC'
-            : _timezone.text.trim(),
       });
       if (!mounted) return;
+      if (_selectedImperial != null) {
+        widget.onUnitPreferenceChanged?.call(_selectedImperial!);
+      }
       Navigator.pop(context, saved);
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
+      var message = 'Could not save profile. Try again.';
+      if (error is DioException) {
+        final data = error.response?.data;
+        if (data is Map) {
+          final backendError = data['error'];
+          if (backendError is String && backendError.trim().isNotEmpty) {
+            message = backendError.trim();
+          }
+        }
+      }
       setState(() {
         _saving = false;
-        _error = 'Could not save profile. Try again.';
+        _error = message;
       });
     }
   }
 
+  InputDecoration _fieldDecoration(String label, IconData icon) {
+    final colors = context.gym;
+    return InputDecoration(
+      labelText: label,
+      labelStyle: GymTypography.body(fontSize: 12, color: colors.muted),
+      floatingLabelStyle: GymTypography.body(
+        fontSize: 12,
+        color: colors.accent,
+      ),
+      prefixIcon: Icon(icon, size: 19, color: colors.muted),
+      filled: true,
+      fillColor: colors.fill,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(13),
+        borderSide: BorderSide(color: colors.hairline),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(13),
+        borderSide: BorderSide(color: colors.accent, width: 1.5),
+      ),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
+    );
+  }
+
+  Widget _textField({
+    required TextEditingController controller,
+    required String label,
+    required IconData icon,
+    Key? key,
+    int? maxLength,
+    TextInputType? keyboardType,
+  }) => TextField(
+    key: key,
+    controller: controller,
+    maxLength: maxLength,
+    keyboardType: keyboardType,
+    style: GymTypography.body(fontSize: 14, color: context.gym.text),
+    decoration: _fieldDecoration(label, icon),
+  );
+
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.fromLTRB(12, 14, 18, 14),
+              decoration: BoxDecoration(
+                color: colors.background,
+                border: Border(bottom: BorderSide(color: colors.hairline)),
+              ),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Back to profile',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: Icon(Icons.arrow_back, color: colors.text),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      'EDIT PROFILE',
+                      style: GymTypography.display(
+                        fontSize: 21,
+                        color: colors.text,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _ProfileCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const _SectionHeading(title: 'Account Details'),
+                          const SizedBox(height: 16),
+                          _textField(
+                            key: const ValueKey('edit-profile-name'),
+                            controller: _name,
+                            label: 'Display name',
+                            icon: Icons.badge_outlined,
+                            maxLength: 120,
+                          ),
+                          const SizedBox(height: 12),
+                          _textField(
+                            key: const ValueKey('edit-profile-age'),
+                            controller: _age,
+                            label: 'Age',
+                            icon: Icons.cake_outlined,
+                            keyboardType: TextInputType.number,
+                          ),
+                          const SizedBox(height: 12),
+                          DropdownButtonFormField<String>(
+                            key: const ValueKey('edit-profile-sex'),
+                            initialValue: _sex,
+                            style: GymTypography.body(
+                              fontSize: 14,
+                              color: colors.text,
+                            ),
+                            dropdownColor: colors.card,
+                            decoration: _fieldDecoration(
+                              'Sex (Body map view)',
+                              Icons.person_outline,
+                            ),
+                            items: const [
+                              DropdownMenuItem(
+                                value: 'male',
+                                child: Text('Male'),
+                              ),
+                              DropdownMenuItem(
+                                value: 'female',
+                                child: Text('Female'),
+                              ),
+                            ],
+                            onChanged: (value) => setState(() => _sex = value),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    _ProfileCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const _SectionHeading(title: 'Body Metrics'),
+                          const SizedBox(height: 14),
+                          _EditUnitHeading(
+                            label: 'HEIGHT',
+                            toggle: InlineUnitToggle(
+                              values: const ['cm', 'ft'],
+                              selected: _heightUnit,
+                              onSelected: _changeHeightUnit,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _textField(
+                                  key: const ValueKey('edit-profile-height'),
+                                  controller: _height,
+                                  label: _heightUnit == 'cm'
+                                      ? 'Height cm'
+                                      : 'Feet',
+                                  icon: Icons.height,
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                        decimal: true,
+                                      ),
+                                ),
+                              ),
+                              if (_heightUnit == 'ft') ...[
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: _textField(
+                                    key: const ValueKey(
+                                      'edit-profile-height-inches',
+                                    ),
+                                    controller: _heightInches,
+                                    label: 'Inches',
+                                    icon: Icons.straighten,
+                                    keyboardType: TextInputType.number,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 18),
+                          _EditUnitHeading(
+                            label: 'WEIGHT',
+                            toggle: InlineUnitToggle(
+                              values: const ['kg', 'lb'],
+                              selected: _weightUnit,
+                              onSelected: _changeWeightUnit,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          _textField(
+                            key: const ValueKey('edit-profile-weight'),
+                            controller: _weight,
+                            label: 'Weight $_weightUnit',
+                            icon: Icons.monitor_weight_outlined,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    _ProfileCard(
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.tune_outlined,
+                            size: 18,
+                            color: colors.muted,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Edit training goals, experience, equipment, and reminders in Goals & Preferences.',
+                              style: GymTypography.body(
+                                fontSize: 12,
+                                color: colors.muted,
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 12),
+                      _ProfileCard(
+                        child: Row(
+                          children: [
+                            Icon(Icons.error_outline, color: colors.accent),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                _error!,
+                                style: GymTypography.body(
+                                  fontSize: 12,
+                                  color: colors.accent,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      key: const ValueKey('edit-profile-save'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: colors.accent,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(0, 52),
+                        shape: const StadiumBorder(),
+                      ),
+                      onPressed: _saving ? null : _submit,
+                      child: Text(
+                        _saving ? 'SAVING…' : 'SAVE PROFILE',
+                        style: GymTypography.display(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                          letterSpacing: .8,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EditUnitHeading extends StatelessWidget {
+  const _EditUnitHeading({required this.label, required this.toggle});
+
+  final String label;
+  final Widget toggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.gym;
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      runSpacing: 8,
+      children: [
+        Text(
+          label,
+          style: GymTypography.display(
+            fontSize: 12,
+            letterSpacing: 1.2,
+            color: colors.muted,
+          ),
+        ),
+        toggle,
+      ],
+    );
+  }
+}
+
+class _SignOutSheet extends StatelessWidget {
+  const _SignOutSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.gym;
+    final stackedActions = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+    final cancelButton = OutlinedButton(
+      key: const ValueKey('sign-out-sheet-cancel'),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: colors.text,
+        side: BorderSide(color: colors.hairline),
+        shape: const StadiumBorder(),
+        minimumSize: const Size(0, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      ),
+      onPressed: () => Navigator.of(context).pop(false),
+      child: Text(
+        'CANCEL',
+        style: GymTypography.display(
+          fontSize: 13,
+          color: colors.text,
+          letterSpacing: .8,
+        ),
+      ),
+    );
+    final confirmButton = FilledButton(
+      key: const ValueKey('sign-out-sheet-confirm'),
+      style: FilledButton.styleFrom(
+        backgroundColor: colors.accent,
+        foregroundColor: Colors.white,
+        shape: const StadiumBorder(),
+        elevation: 0,
+        minimumSize: const Size(0, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      ),
+      onPressed: () => Navigator.of(context).pop(true),
+      child: Text(
+        'SIGN OUT',
+        style: GymTypography.display(
+          fontSize: 13,
+          color: Colors.white,
+          letterSpacing: .8,
+        ),
+      ),
+    );
+
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(
@@ -1572,163 +1954,83 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'EDIT PROFILE',
-                style: GymTypography.display(fontSize: 22, color: colors.text),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                key: const ValueKey('edit-profile-name'),
-                controller: _name,
-                maxLength: 120,
-                decoration: const InputDecoration(labelText: 'Display name'),
-              ),
-              TextField(
-                key: const ValueKey('edit-profile-age'),
-                controller: _age,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Age'),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  const Expanded(child: Text('Height')),
-                  InlineUnitToggle(
-                    values: const ['cm', 'ft'],
-                    selected: _heightUnit,
-                    onSelected: _changeHeightUnit,
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    color: colors.hairline,
+                    borderRadius: BorderRadius.circular(99),
                   ),
-                ],
+                ),
               ),
               Row(
                 children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: colors.accent.withValues(alpha: .1),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: colors.accent.withValues(alpha: .24),
+                      ),
+                    ),
+                    child: Icon(
+                      Icons.logout_rounded,
+                      size: 19,
+                      color: colors.accent,
+                    ),
+                  ),
+                  const SizedBox(width: 11),
                   Expanded(
-                    child: TextField(
-                      key: const ValueKey('edit-profile-height'),
-                      controller: _height,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      decoration: InputDecoration(
-                        labelText: _heightUnit == 'cm' ? 'Height cm' : 'Feet',
+                    child: Text(
+                      'SIGN OUT',
+                      key: const ValueKey('sign-out-sheet-title'),
+                      style: GymTypography.display(
+                        fontSize: 18,
+                        color: colors.text,
                       ),
                     ),
                   ),
-                  if (_heightUnit == 'ft') ...[
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        key: const ValueKey('edit-profile-height-inches'),
-                        controller: _heightInches,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Inches'),
-                      ),
-                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: colors.card,
+                  borderRadius: BorderRadius.circular(17),
+                  border: Border.all(color: colors.hairline),
+                ),
+                child: Text(
+                  'Unsynchronized drafts and queued writes for this account will be deleted.',
+                  style: GymTypography.body(
+                    fontSize: 12,
+                    color: colors.text,
+                    height: 1.45,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              if (stackedActions)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    cancelButton,
+                    const SizedBox(height: 10),
+                    confirmButton,
                   ],
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  const Expanded(child: Text('Weight')),
-                  InlineUnitToggle(
-                    values: const ['kg', 'lb'],
-                    selected: _weightUnit,
-                    onSelected: _changeWeightUnit,
-                  ),
-                ],
-              ),
-              TextField(
-                key: const ValueKey('edit-profile-weight'),
-                controller: _weight,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+                )
+              else
+                Row(
+                  children: [
+                    Expanded(child: cancelButton),
+                    const SizedBox(width: 10),
+                    Expanded(child: confirmButton),
+                  ],
                 ),
-                decoration: InputDecoration(labelText: 'Weight $_weightUnit'),
-              ),
-              DropdownButtonFormField<String>(
-                key: const ValueKey('edit-profile-sex'),
-                initialValue: _sex,
-                decoration: const InputDecoration(
-                  labelText: 'Sex (Body map view)',
-                ),
-                items: const [
-                  DropdownMenuItem(value: 'male', child: Text('Male')),
-                  DropdownMenuItem(value: 'female', child: Text('Female')),
-                ],
-                onChanged: (value) => setState(() => _sex = value),
-              ),
-              DropdownButtonFormField<String>(
-                initialValue: _experience,
-                decoration: const InputDecoration(labelText: 'Experience'),
-                items: _experienceOptions
-                    .map(
-                      (level) =>
-                          DropdownMenuItem(value: level, child: Text(level)),
-                    )
-                    .toList(),
-                onChanged: (value) => setState(() => _experience = value),
-              ),
-              TextField(
-                controller: _goal,
-                maxLength: 64,
-                decoration: const InputDecoration(labelText: 'Primary goal'),
-              ),
-              TextField(
-                controller: _styles,
-                maxLength: 256,
-                decoration: const InputDecoration(
-                  labelText: 'Preferred training styles',
-                ),
-              ),
-              TextField(
-                controller: _equipment,
-                maxLength: 512,
-                decoration: const InputDecoration(
-                  labelText: 'Available equipment',
-                ),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Workout reminders'),
-                value: _remindersEnabled,
-                onChanged: (value) => setState(() => _remindersEnabled = value),
-              ),
-              if (_remindersEnabled)
-                DropdownButtonFormField<int>(
-                  initialValue: _reminderLeadMinutes,
-                  decoration: const InputDecoration(
-                    labelText: 'Remind me before',
-                  ),
-                  items: const [15, 30, 60]
-                      .map(
-                        (m) => DropdownMenuItem(
-                          value: m,
-                          child: Text('$m minutes'),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    if (value != null) {
-                      setState(() => _reminderLeadMinutes = value);
-                    }
-                  },
-                ),
-              TextField(
-                controller: _timezone,
-                maxLength: 64,
-                decoration: const InputDecoration(
-                  labelText: 'Display timezone',
-                ),
-              ),
-              if (_error != null)
-                Text(_error!, style: GymTypography.body(color: colors.accent)),
-              const SizedBox(height: 12),
-              FilledButton(
-                key: const ValueKey('edit-profile-save'),
-                onPressed: _saving ? null : _submit,
-                child: Text(_saving ? 'SAVING…' : 'SAVE PROFILE'),
-              ),
             ],
           ),
         ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +18,7 @@ import 'package:gymtracker/features/onboarding/data/onboarding_draft_store.dart'
 import 'package:gymtracker/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:gymtracker/features/profile/profile_page.dart';
 import 'package:gymtracker/features/profile/profile_repository.dart';
+import 'package:gymtracker/features/profile/unit_preference.dart';
 import 'package:gymtracker/features/history/progress_repository.dart';
 import 'package:gymtracker/features/workouts/workout_repository.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
@@ -51,6 +54,8 @@ class FakeProfileRepository extends ProfileRepository {
   Map<String, dynamic> _profile;
   Map<String, Object?>? lastOnboardingPayload;
   Map<String, Object?>? lastSavedProfile;
+  Future<Map<String, dynamic>> Function(Map<String, Object?> profile)?
+  saveOverride;
 
   @override
   Future<Map<String, dynamic>> load() async =>
@@ -59,6 +64,9 @@ class FakeProfileRepository extends ProfileRepository {
   @override
   Future<Map<String, dynamic>> save(Map<String, Object?> profile) async {
     lastSavedProfile = Map<String, Object?>.from(profile);
+    if (saveOverride != null) {
+      return saveOverride!(profile);
+    }
     _profile = {..._profile, ...profile};
     return Map<String, dynamic>.from(_profile);
   }
@@ -1045,6 +1053,7 @@ void main() {
         initialProfile: {
           'firebaseUid': 'uid-1',
           'displayName': 'Selim Efe',
+          'age': 23,
           'experienceLevel': 'Beginner',
           'primaryGoal': 'Upper body hypertrophy',
           'gymStory': 'Three years of home dumbbell workouts.',
@@ -1089,6 +1098,9 @@ void main() {
       // First visit shows the gym story card and the dismissible Add a profile photo prompt.
       await tester.pumpWidget(buildProfile());
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('profile-hero-fallback')), findsOneWidget);
+      expect(find.text('Selim Efe, 23'), findsOneWidget);
+      expect(find.byKey(const Key('profile-avatar-button')), findsOneWidget);
       expect(find.byKey(const Key('profile-add-photo-prompt')), findsOneWidget);
       await tester.tap(find.byKey(const Key('profile-dismiss-photo-prompt')));
       await tester.pumpAndSettle();
@@ -1108,10 +1120,14 @@ void main() {
 
       // Subsequent visit after backend persisted viewed=true never shows it again.
       fakeProfileRepo._profile['gymStoryProfileViewed'] = true;
+      fakeProfileRepo._profile['avatarData'] = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lXcAAAAASUVORK5CYII=';
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
       await tester.pumpWidget(buildProfile());
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('profile-hero-photo')), findsOneWidget);
+      expect(find.byKey(const Key('profile-hero-fallback')), findsNothing);
+      expect(find.text('Selim Efe, 23'), findsOneWidget);
       expect(find.byKey(const Key('profile-gym-story-card')), findsNothing);
       // Standalone Privacy & Access card is removed from Profile; Friends & Sharing remains.
       expect(find.byKey(const ValueKey('profile-open-privacy')), findsNothing);
@@ -1204,6 +1220,12 @@ void main() {
       await tester.tap(editBtn);
       await tester.pumpAndSettle();
 
+      await tester.tap(find.byTooltip('Back to profile'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('edit-profile-name')), findsNothing);
+      await tester.tap(editBtn);
+      await tester.pumpAndSettle();
+
       // Focus Height cm, change it to 182, then tap SAVE PROFILE.
       final heightField = find.byKey(const ValueKey('edit-profile-height'));
       expect(heightField, findsOneWidget);
@@ -1246,4 +1268,475 @@ void main() {
       expect(fakeProfileRepo.lastSavedProfile?['weightKg'], 81.6);
     },
   );
+
+  test('formatWeightLoad formats metric and imperial loads cleanly', () {
+    expect(formatWeightLoad(80.0, imperial: false), '80 kg');
+    expect(formatWeightLoad(82.5, imperial: false), '82.5 kg');
+    expect(formatWeightLoad(80.0, imperial: true), '176.4 lb');
+    expect(formatWeightLoad(45.36, imperial: true), '100 lb');
+  });
+
+  testWidgets(
+    'ProfilePage omits trailing subtitle dot without createdAtUtc, uses unit preference for records, accepts blank imperial inches, and preserves reminder lead time',
+    (tester) async {
+      tester.platformDispatcher.localeTestValue = const Locale('tr', 'TR');
+      addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final fakeProfileRepo = FakeProfileRepository(
+        initialProfile: {
+          'firebaseUid': 'uid-1',
+          'displayName': 'Selim Efe',
+          'age': 23,
+          'heightCm': 182.9,
+          'weightKg': 75.0,
+          'experienceLevel': 'Beginner',
+          'primaryGoal': 'Upper body hypertrophy',
+          'displayTimezone': 'Europe/Istanbul',
+          'workoutRemindersEnabled': true,
+          'defaultReminderLeadMinutes': 15,
+          'onboardingCompleted': true,
+        },
+      );
+
+      final progress = ProgressData(
+        weeks: const [],
+        muscles: const [],
+        metrics: const [],
+        history: [
+          WorkoutHistory(DateTime.utc(2026, 4, 1, 10), const [
+            WorkoutHistorySet('barbell-bench-press', 10, 80.0),
+          ]),
+        ],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+            profileRepositoryProvider.overrideWithValue(fakeProfileRepo),
+            goalsPreferencesRepositoryProvider.overrideWithValue(
+              FakeGoalsPreferencesRepository(),
+            ),
+            progressRepositoryProvider.overrideWithValue(
+              FakeProgressRepository(progress: progress),
+            ),
+            workoutRepositoryProvider.overrideWith(
+              (ref) => FakeWorkoutRepository(
+                ref.watch(localWorkoutRepositoryProvider),
+              ),
+            ),
+            devicePushGatewayProvider.overrideWithValue(
+              FakeDevicePushGateway(),
+            ),
+            connectivityMonitorProvider.overrideWith((ref) {
+              final monitor = FakeConnectivityMonitor();
+              ref.onDispose(monitor.dispose);
+              return monitor;
+            }),
+            inMemoryWorkoutDatabaseOverride(),
+          ],
+          child: MaterialApp(
+            theme: buildGymTheme(Brightness.dark),
+            home: Scaffold(
+              body: ProfilePage(
+                themeMode: ThemeMode.dark,
+                onThemeChanged: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Subtitle omits trailing separator when createdAtUtc is missing.
+      expect(find.text('Beginner'), findsOneWidget);
+      expect(find.text('Beginner · '), findsNothing);
+
+      // Metric locale displays PR in kg and reps as reps.
+      final benchPrKg = find.text('80 kg');
+      await tester.scrollUntilVisible(
+        benchPrKg,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(benchPrKg, findsOneWidget);
+      expect(find.text('10 reps'), findsOneWidget);
+
+      // Open Edit Profile, toggle to LB then cancel -> preference should not change.
+      final editBtn = find.text('EDIT PROFILE');
+      await tester.scrollUntilVisible(
+        editBtn,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(editBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(editBtn);
+      await tester.pumpAndSettle();
+      final lbToggle = find.text('LB');
+      await tester.ensureVisible(lbToggle);
+      await tester.tap(lbToggle);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Back to profile'));
+      await tester.pumpAndSettle();
+      expect(find.text('75 kg'), findsOneWidget);
+
+      // Re-open Edit Profile, switch to FT/LB, leave Inches blank, toggle reminders off, and save.
+      await tester.ensureVisible(editBtn);
+      await tester.tap(editBtn);
+      await tester.pumpAndSettle();
+      final ftToggle = find.text('FT');
+      await tester.ensureVisible(ftToggle);
+      await tester.tap(ftToggle);
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('edit-profile-height')),
+        '6',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('edit-profile-height-inches')),
+        '',
+      );
+      await tester.pumpAndSettle();
+
+      // Converting ft -> cm with blank inches defaults inches to 0 (182.9 cm).
+      await tester.tap(find.text('CM'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const ValueKey('edit-profile-height')),
+            )
+            .controller!
+            .text,
+        '182.9',
+      );
+
+      // Switch back to FT and leave inches blank for save validation.
+      await tester.tap(find.text('FT'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('edit-profile-height')),
+        '6',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('edit-profile-height-inches')),
+        '',
+      );
+      await tester.pumpAndSettle();
+
+      // Edit Profile only edits identity/body metrics (not goals or reminders).
+      expect(find.text('Primary goal'), findsNothing);
+      expect(find.byType(SwitchListTile), findsNothing);
+
+      final saveBtn = find.byKey(const ValueKey('edit-profile-save'));
+      await tester.ensureVisible(saveBtn);
+      await tester.tap(saveBtn);
+      await tester.pumpAndSettle();
+
+      // Blank inches saved cleanly as 6'0" (182.9 cm) without sending goal/reminder fields.
+      expect(fakeProfileRepo.lastSavedProfile?['heightCm'], 182.9);
+      expect(
+        fakeProfileRepo.lastSavedProfile?.containsKey('primaryGoal'),
+        false,
+      );
+      expect(
+        fakeProfileRepo.lastSavedProfile?.containsKey(
+          'workoutRemindersEnabled',
+        ),
+        false,
+      );
+
+      // Profile displays imperial units (overriding tr_TR locale) and keeps existing reminder summary.
+      expect(find.text('6 ft 0 in'), findsOneWidget);
+      expect(find.text('165 lb'), findsOneWidget);
+      expect(find.text('15 min before'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('176.4 lb'),
+        -250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('176.4 lb'), findsOneWidget);
+      expect(find.text('10 reps'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'EditProfileSheet shows SAVING… in flight and surfaces backend DioException error messages',
+    (tester) async {
+      tester.platformDispatcher.localeTestValue = const Locale('tr', 'TR');
+      addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final completer = Completer<Map<String, dynamic>>();
+      final fakeProfileRepo = FakeProfileRepository(
+        initialProfile: {
+          'firebaseUid': 'uid-1',
+          'displayName': 'Selim Efe',
+          'displayTimezone': 'UTC',
+          'onboardingCompleted': true,
+        },
+      )..saveOverride = (_) => completer.future;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+            profileRepositoryProvider.overrideWithValue(fakeProfileRepo),
+            goalsPreferencesRepositoryProvider.overrideWithValue(
+              FakeGoalsPreferencesRepository(),
+            ),
+            progressRepositoryProvider.overrideWithValue(
+              FakeProgressRepository(),
+            ),
+            workoutRepositoryProvider.overrideWith(
+              (ref) => FakeWorkoutRepository(
+                ref.watch(localWorkoutRepositoryProvider),
+              ),
+            ),
+            devicePushGatewayProvider.overrideWithValue(
+              FakeDevicePushGateway(),
+            ),
+            connectivityMonitorProvider.overrideWith((ref) {
+              final monitor = FakeConnectivityMonitor();
+              ref.onDispose(monitor.dispose);
+              return monitor;
+            }),
+            inMemoryWorkoutDatabaseOverride(),
+          ],
+          child: MaterialApp(
+            theme: buildGymTheme(Brightness.dark),
+            home: Scaffold(
+              body: ProfilePage(
+                themeMode: ThemeMode.dark,
+                onThemeChanged: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final editBtn = find.text('EDIT PROFILE');
+      await tester.scrollUntilVisible(
+        editBtn,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(editBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(editBtn);
+      await tester.pumpAndSettle();
+
+      final saveBtn = find.byKey(const ValueKey('edit-profile-save'));
+      await tester.ensureVisible(saveBtn);
+      await tester.tap(saveBtn);
+      await tester.pump();
+
+      expect(find.text('SAVING…'), findsOneWidget);
+      expect(find.text('SAVING?'), findsNothing);
+
+      completer.completeError(
+        DioException(
+          requestOptions: RequestOptions(path: '/api/me'),
+          response: Response(
+            requestOptions: RequestOptions(path: '/api/me'),
+            statusCode: 400,
+            data: const {'error': 'Display timezone is invalid.'},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Display timezone is invalid.'), findsOneWidget);
+      expect(find.text('SAVE PROFILE'), findsOneWidget);
+
+      // Non-Dio error falls back to generic message.
+      fakeProfileRepo.saveOverride = (_) async => throw StateError('boom');
+      await tester.ensureVisible(saveBtn);
+      await tester.tap(saveBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Could not save profile. Try again.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'GoalsPreferencesScreen preserves saved reminder lead minutes when reminders are disabled',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final fakeRepo = FakeGoalsPreferencesRepository()
+        ..preferences = const UserPreferences(
+          experienceLevel: 'Intermediate',
+          availableEquipment: 'Full Gym',
+          preferredTrainingStyles: 'Strength training',
+          themePreference: 'dark',
+          displayTimezone: 'Europe/Istanbul',
+          workoutRemindersEnabled: true,
+          defaultReminderLeadMinutes: 60,
+          allowFriendRequests: false,
+          allowWorkoutSharing: false,
+        );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            goalsPreferencesRepositoryProvider.overrideWithValue(fakeRepo),
+          ],
+          child: MaterialApp(
+            theme: buildGymTheme(Brightness.dark),
+            home: const GoalsPreferencesScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final reminderSwitch = find.byKey(
+        const ValueKey('prefs-reminders-switch'),
+      );
+      await tester.scrollUntilVisible(
+        reminderSwitch,
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(reminderSwitch);
+      await tester.pumpAndSettle();
+      await tester.tap(reminderSwitch);
+      await tester.pumpAndSettle();
+
+      final saveButton = find.byKey(const ValueKey('save-preferences-button'));
+      await tester.scrollUntilVisible(
+        saveButton,
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(saveButton);
+      await tester.pumpAndSettle();
+      await tester.tap(saveButton);
+      await tester.pumpAndSettle();
+
+      expect(fakeRepo.preferenceUpdates, hasLength(1));
+      expect(
+        fakeRepo.preferenceUpdates.single['workoutRemindersEnabled'],
+        false,
+      );
+      expect(
+        fakeRepo.preferenceUpdates.single['defaultReminderLeadMinutes'],
+        60,
+      );
+      // Save confirmation banner is shown inline next to SAVE PREFERENCES (visible on screen).
+      final statusBanner = find.byKey(const ValueKey('prefs-status-banner'));
+      expect(statusBanner, findsOneWidget);
+      expect(find.text('Preferences saved.'), findsOneWidget);
+      expect(tester.getTopLeft(statusBanner).dy, greaterThanOrEqualTo(0));
+      expect(tester.getBottomLeft(statusBanner).dy, lessThanOrEqualTo(844));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'GoalsPreferencesScreen and GoalEditorSheet surface backend DioException errors inline',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final failingRepo = _FailingGoalsPreferencesRepository();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            goalsPreferencesRepositoryProvider.overrideWithValue(failingRepo),
+          ],
+          child: MaterialApp(
+            theme: buildGymTheme(Brightness.dark),
+            home: const GoalsPreferencesScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Goal editor surfaces backend DioException error.
+      await tester.tap(find.byKey(const ValueKey('add-goal-button')));
+      await tester.pumpAndSettle();
+      final saveGoalBtn = find.byKey(const ValueKey('goal-save-button'));
+      await tester.ensureVisible(saveGoalBtn);
+      await tester.tap(saveGoalBtn);
+      await tester.pumpAndSettle();
+      expect(find.text('Goal title already exists.'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Close goal editor'));
+      await tester.pumpAndSettle();
+
+      // 2. Preferences save surfaces backend DioException error right next to SAVE PREFERENCES.
+      final savePrefsBtn = find.byKey(
+        const ValueKey('save-preferences-button'),
+      );
+      await tester.scrollUntilVisible(
+        savePrefsBtn,
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(savePrefsBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(savePrefsBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Display timezone is not recognized.'), findsOneWidget);
+      final prefsBanner = find.byKey(const ValueKey('prefs-status-banner'));
+      expect(tester.getTopLeft(prefsBanner).dy, greaterThanOrEqualTo(0));
+      expect(tester.getBottomLeft(prefsBanner).dy, lessThanOrEqualTo(844));
+      expect(tester.takeException(), isNull);
+    },
+  );
+}
+
+class _FailingGoalsPreferencesRepository
+    extends FakeGoalsPreferencesRepository {
+  @override
+  Future<UserPreferences> updatePreferences(
+    Map<String, Object?> payload,
+  ) async {
+    throw DioException(
+      requestOptions: RequestOptions(path: '/api/users/uid-1/preferences'),
+      response: Response(
+        requestOptions: RequestOptions(path: '/api/users/uid-1/preferences'),
+        statusCode: 400,
+        data: const {'error': 'Display timezone is not recognized.'},
+      ),
+    );
+  }
+
+  @override
+  Future<UserGoal> createGoal({
+    required GoalType goalType,
+    required String title,
+    String? targetMetric,
+    String? targetDate,
+    bool? isPrimary,
+  }) async {
+    throw DioException(
+      requestOptions: RequestOptions(path: '/api/users/uid-1/goals'),
+      response: Response(
+        requestOptions: RequestOptions(path: '/api/users/uid-1/goals'),
+        statusCode: 400,
+        data: const {'error': 'Goal title already exists.'},
+      ),
+    );
+  }
 }
