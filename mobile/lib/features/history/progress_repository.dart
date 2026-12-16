@@ -170,12 +170,17 @@ class ProgressWeek {
 }
 
 class MuscleCount {
-  const MuscleCount(this.label, this.sets);
+  const MuscleCount(this.label, this.sets, {this.targetId});
+  final String? targetId;
   final String label;
   final int sets;
   factory MuscleCount.fromJson(dynamic value) {
     final json = value as Map<String, dynamic>;
-    return MuscleCount(json['label'] as String, json['sets'] as int);
+    return MuscleCount(
+      json['label'] as String,
+      json['sets'] as int,
+      targetId: json['targetId'] as String?,
+    );
   }
 }
 
@@ -201,7 +206,8 @@ class BodyMapData {
 }
 
 class BodyMapGroup {
-  const BodyMapGroup(this.label, this.sets, this.status);
+  const BodyMapGroup(this.label, this.sets, this.status, {this.targetId});
+  final String? targetId;
   final String label;
   final int sets;
   final String status;
@@ -210,6 +216,7 @@ class BodyMapGroup {
     json['label'] as String,
     json['sets'] as int,
     json['status'] as String,
+    targetId: json['targetId'] as String?,
   );
 }
 

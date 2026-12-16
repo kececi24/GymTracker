@@ -18,7 +18,7 @@ public static class ProgramEndpoints
 
         group.MapGet("/exercises", ListExercisesAsync)
             .WithName("ListExercises")
-            .WithSummary("Browse catalogue exercises with optional primary muscle group filter")
+            .WithSummary("Browse reviewed exercises with optional exact primary target and legacy muscle group filters")
             .Produces<ApiErrorResponse>(StatusCodes.Status401Unauthorized);
 
         group.MapGet("/exercises/{exerciseId}", GetExerciseByIdAsync)
@@ -95,10 +95,21 @@ public static class ProgramEndpoints
 
     private static async Task<Ok<IReadOnlyList<ExerciseDto>>> ListExercisesAsync(
         string? muscleGroup,
+        string? primaryTargetId,
         GymTrackerDbContext db,
         CancellationToken cancellationToken)
     {
-        var query = db.Exercises.AsNoTracking();
+        var query = db.Exercises.AsNoTracking().Where(exercise => exercise.IsSelectable);
+        if (!string.IsNullOrWhiteSpace(primaryTargetId))
+        {
+            var target = ExerciseTargets.Find(primaryTargetId.Trim().ToLowerInvariant());
+            if (target is null)
+            {
+                return TypedResults.Ok<IReadOnlyList<ExerciseDto>>([]);
+            }
+            query = query.Where(exercise => exercise.PrimaryTargetId == target.Id);
+        }
+
         if (!string.IsNullOrWhiteSpace(muscleGroup))
         {
             var trimmed = muscleGroup.Trim();
@@ -129,7 +140,14 @@ public static class ProgramEndpoints
                 e.Description,
                 e.PrimaryMuscles,
                 e.SecondaryMuscles,
-                e.Difficulty))
+                e.Difficulty,
+                e.Instructions,
+                null,
+                null,
+                null,
+                null,
+                ExerciseTargets.Find(e.PrimaryTargetId),
+                e.SecondaryTargetIds))
             .ToListAsync(cancellationToken);
 
         return TypedResults.Ok<IReadOnlyList<ExerciseDto>>(items);
@@ -162,7 +180,10 @@ public static class ProgramEndpoints
                 e.Force,
                 e.Mechanic,
                 e.SourceId == null ? null : "free-exercise-db",
-                e.SourceId))
+                e.SourceId,
+                ExerciseTargets.Find(e.PrimaryTargetId),
+                e.SecondaryTargetIds,
+                e.IsSelectable))
             .SingleOrDefaultAsync(cancellationToken);
 
         return exercise is null
@@ -225,7 +246,8 @@ public static class ProgramEndpoints
                     e.TargetSets,
                     e.TargetReps,
                     e.TargetLoadKg,
-                    e.RestSeconds))
+                    e.RestSeconds,
+                    ExerciseTargets.Find(e.Exercise?.PrimaryTargetId)))
                 .ToList());
 
     private static async Task<Ok<IReadOnlyList<ProgramSummaryResponse>>> ListOwnedProgramsAsync(
@@ -664,7 +686,8 @@ public static class ProgramEndpoints
                         e.TargetSets,
                         e.TargetReps,
                         e.TargetLoadKg,
-                        e.RestSeconds);
+                        e.RestSeconds,
+                        ExerciseTargets.Find(ex?.PrimaryTargetId));
                 })
                 .ToList());
 
@@ -730,7 +753,8 @@ public static class ProgramEndpoints
                     e.TargetSets,
                     e.TargetReps,
                     e.TargetLoadKg,
-                    e.RestSeconds))
+                    e.RestSeconds,
+                    ExerciseTargets.Find(e.Exercise?.PrimaryTargetId)))
                 .ToList());
 
     private static JsonHttpResult<ApiErrorResponse> ForbiddenResult() =>
@@ -753,7 +777,10 @@ public sealed record ExerciseDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Force = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Mechanic = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Source = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SourceId = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SourceId = null,
+    ExerciseTarget? PrimaryTarget = null,
+    string[]? SecondaryTargetIds = null,
+    bool IsSelectable = true);
 
 public sealed record ProgramTemplateDto(
     string Id,
@@ -784,7 +811,8 @@ public sealed record ProgramExerciseSnapshotDto(
     int TargetSets,
     int TargetReps,
     decimal? TargetLoadKg,
-    int? RestSeconds);
+    int? RestSeconds,
+    ExerciseTarget? PrimaryTarget = null);
 
 public sealed record ProgramVersionHeaderDto(
     Guid VersionId,

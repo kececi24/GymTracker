@@ -336,7 +336,7 @@ String muscleFocusNudge(BodyMapData data) {
       .map((g) => g.label)
       .toList();
   if (untouched.isEmpty) {
-    return 'All 6 muscle groups trained this week — balanced work.';
+    return 'Every exercise target has logged sets this week.';
   }
   if (untouched.length == data.groups.length) {
     return 'No sets logged yet this week — pick a session to get started.';

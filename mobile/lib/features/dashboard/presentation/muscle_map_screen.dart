@@ -10,8 +10,10 @@ import '../../history/progress_formatters.dart';
 import '../../history/progress_repository.dart';
 import '../../onboarding/data/onboarding_options.dart';
 import '../../profile/unit_preference.dart';
+import '../../workouts/workout_repository.dart';
 import '../domain/home_models.dart';
 import 'details/body_measurement_detail_screens.dart';
+import 'details/target_exercises_screen.dart';
 import 'widgets/body_map_visual.dart';
 import 'widgets/home_widget_zoom_route.dart';
 import 'widgets/interactive_muscle_radar_body.dart';
@@ -107,6 +109,36 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
         });
       }
     }
+  }
+
+  bool _targetOpen = false;
+
+  Future<void> _openTarget(BodyMapGroup target) async {
+    final id = target.targetId;
+    if (_targetOpen || id == null) return;
+    _targetOpen = true;
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => TargetExercisesScreen(
+            target: target,
+            loadExercises: () =>
+                ref.read(workoutRepositoryProvider).exercisesForTarget(id),
+          ),
+        ),
+      );
+    } finally {
+      _targetOpen = false;
+    }
+  }
+
+  void _openPath(String path) {
+    final id = BodyMapVisual.targetForPath(path);
+    if (id == null) return;
+    final target = _data?.groups
+        .where((group) => group.targetId == id)
+        .firstOrNull;
+    if (target != null) _openTarget(target);
   }
 
   String _muscleMapSemanticsLabel() {
@@ -345,33 +377,13 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
                             ? const {}
                             : BodyMapVisual.colors(_data!),
                         zeroColor: neutralColor,
-                        onMuscleTap: _data == null
-                            ? null
-                            : (slug) {
-                                final entry = BodyMapVisual.slugsByGroup.entries
-                                    .where((item) => item.value.contains(slug))
-                                    .firstOrNull;
-                                if (entry == null) return;
-                                final group = _data!.groups
-                                    .where((item) => item.label == entry.key)
-                                    .firstOrNull;
-                                if (group == null) return;
-                                ScaffoldMessenger.of(context)
-                                  ..hideCurrentSnackBar()
-                                  ..showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        '${entry.key}: ${formatSetCount(group.sets)} this week · ${BodyMapVisual.statusLabel(group.status)}',
-                                      ),
-                                    ),
-                                  );
-                              },
+                        onMuscleTap: _data == null ? null : _openPath,
                       );
                       final interactiveMap = Semantics(
                         label: _muscleMapSemanticsLabel(),
                         hint: _data == null
                             ? null
-                            : 'Tap a muscle group for weekly set details',
+                            : 'Tap a target for its weekly sets and exercises',
                         child: map,
                       );
                       return Column(
@@ -472,6 +484,19 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
                       child: Text(_statusMessage!, textAlign: TextAlign.center),
                     ),
                   ],
+                  if (_data != null)
+                    for (final target in _data!.groups.where(
+                      (group) => group.targetId != null,
+                    ))
+                      ListTile(
+                        key: ValueKey('map-target-${target.targetId}'),
+                        title: Text(target.label),
+                        subtitle: Text(
+                          '${formatSetCount(target.sets)} this week ? ${BodyMapVisual.statusLabel(target.status)}',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => _openTarget(target),
+                      ),
                 ],
               ),
             ),
@@ -487,7 +512,7 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
     final orderedGroups = [
       for (final item in values)
         BodyMapGroup(
-          item.label[0].toUpperCase() + item.label.substring(1).toLowerCase(),
+          item.label,
           item.sets,
           item.sets == 0
               ? 'rest'
