@@ -150,9 +150,14 @@ public static class IdentityAndProfileEndpoints
         }
         account.HeightCm = request.HeightCm;
         account.WeightKg = request.WeightKg;
-        account.ExperienceLevel = NormalizeExperienceLevel(request.ExperienceLevel);
-        account.PrimaryGoal = string.IsNullOrWhiteSpace(request.PrimaryGoal) ? null : request.PrimaryGoal.Trim();
-        account.AvailableEquipment = string.IsNullOrWhiteSpace(request.AvailableEquipment) ? null : request.AvailableEquipment.Trim();
+        if (request.ExperienceLevel is not null)
+        {
+            account.ExperienceLevel = NormalizeExperienceLevel(request.ExperienceLevel);
+        }
+        if (request.AvailableEquipment is not null)
+        {
+            account.AvailableEquipment = string.IsNullOrWhiteSpace(request.AvailableEquipment) ? null : request.AvailableEquipment.Trim();
+        }
         if (request.PreferredTrainingStyles is not null)
         {
             var trimmedStyles = request.PreferredTrainingStyles.Trim();
@@ -190,7 +195,10 @@ public static class IdentityAndProfileEndpoints
             }
             account.GymStory = normalizedStory;
         }
-        account.DisplayTimezone = normalizedTimezone;
+        if (request.DisplayTimezone is not null)
+        {
+            account.DisplayTimezone = normalizedTimezone;
+        }
         account.UpdatedAtUtc = timeProvider.GetUtcNow();
 
         await db.SaveChangesAsync(cancellationToken);

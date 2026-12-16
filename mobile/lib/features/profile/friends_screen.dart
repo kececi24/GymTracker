@@ -217,17 +217,32 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
                 autofocus: true,
                 autocorrect: false,
                 enableSuggestions: false,
+                maxLength: 128,
                 textInputAction: TextInputAction.send,
                 style: GymTypography.body(color: context.gym.text),
                 decoration: InputDecoration(
                   labelText: 'Friend code',
                   labelStyle: GymTypography.body(color: context.gym.muted),
+                  floatingLabelStyle: GymTypography.body(
+                    color: context.gym.accent,
+                  ),
                   prefixIcon: Icon(Icons.tag, color: context.gym.accent),
                   filled: true,
                   fillColor: context.gym.fill,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
                     borderSide: BorderSide(color: context.gym.hairline),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: context.gym.hairline),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(
+                      color: context.gym.accent,
+                      width: 1.5,
+                    ),
                   ),
                 ),
                 onChanged: (value) => setSheetState(() => code = value.trim()),
@@ -280,7 +295,16 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
   }
 
   Future<void> _openSharedWorkout(SharedWorkout share) async {
-    final summary = _repository.receivedWorkout(share.id);
+    var shouldReload = false;
+    final summary = _repository
+        .receivedWorkout(share.id)
+        .then(
+          (workout) => workout,
+          onError: (Object error, StackTrace stackTrace) {
+            shouldReload = true;
+            Error.throwWithStackTrace(error, stackTrace);
+          },
+        );
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -333,7 +357,7 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
         ],
       ),
     );
-    if (mounted && _isSameAccount()) await _load();
+    if (shouldReload && mounted && _isSameAccount()) await _load();
   }
 
   @override
@@ -820,14 +844,14 @@ class _FriendsSheet extends StatelessWidget {
 ButtonStyle _primaryButtonStyle(GymColors colors) => FilledButton.styleFrom(
   backgroundColor: colors.accent,
   foregroundColor: Colors.white,
-  minimumSize: const Size(0, 44),
+  minimumSize: const Size(48, 48),
   shape: const StadiumBorder(),
 );
 
 ButtonStyle _secondaryButtonStyle(GymColors colors) => OutlinedButton.styleFrom(
   foregroundColor: colors.text,
   side: BorderSide(color: colors.hairline),
-  minimumSize: const Size(0, 44),
+  minimumSize: const Size(48, 48),
   shape: const StadiumBorder(),
 );
 
@@ -969,19 +993,22 @@ class _FriendsNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
-    return _FriendsCard(
-      child: Wrap(
-        spacing: 8,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Icon(Icons.error_outline, color: colors.accent, size: 18),
-          Text(
-            message,
-            style: GymTypography.body(fontSize: 12, color: colors.text),
-          ),
-          if (onRetry != null)
-            TextButton(onPressed: onRetry, child: const Text('Retry')),
-        ],
+    return Semantics(
+      liveRegion: true,
+      child: _FriendsCard(
+        child: Wrap(
+          spacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Icon(Icons.error_outline, color: colors.accent, size: 18),
+            Text(
+              message,
+              style: GymTypography.body(fontSize: 12, color: colors.text),
+            ),
+            if (onRetry != null)
+              TextButton(onPressed: onRetry, child: const Text('Retry')),
+          ],
+        ),
       ),
     );
   }

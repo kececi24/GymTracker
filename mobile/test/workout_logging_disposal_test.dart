@@ -183,6 +183,8 @@ void main() {
           ),
         ),
       );
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byKey(const Key('workout-hub-log')));
       await tester.pumpAndSettle();
 
       // 1. Add an exercise and edit set 1 (kept uncompleted on DONE).
@@ -367,6 +369,8 @@ void main() {
           ),
         ),
       );
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byKey(const Key('workout-hub-log')));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('ADD EXERCISE'));

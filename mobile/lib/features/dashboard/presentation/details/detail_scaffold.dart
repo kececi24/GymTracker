@@ -91,6 +91,92 @@ class HomeWidgetDetailScaffold extends StatelessWidget {
   }
 }
 
+class HomeWidgetDetailSheetScaffold extends StatelessWidget {
+  const HomeWidgetDetailSheetScaffold({
+    required this.screenKey,
+    required this.backKey,
+    required this.scrollKey,
+    required this.headerLabel,
+    required this.child,
+    super.key,
+  });
+
+  final Key screenKey;
+  final Key backKey;
+  final Key scrollKey;
+  final String headerLabel;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.gym;
+    return Material(
+      key: screenKey,
+      color: colors.card.withValues(alpha: .94),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            const SizedBox(height: 10),
+            Container(
+              width: 38,
+              height: 4,
+              decoration: BoxDecoration(
+                color: colors.muted.withValues(alpha: .5),
+                borderRadius: BorderRadius.circular(99),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 8, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      headerLabel.toUpperCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GymTypography.display(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: colors.text,
+                        letterSpacing: 1.1,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    key: backKey,
+                    tooltip: 'Close details',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close),
+                    color: colors.text,
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Divider(height: 1, color: colors.hairline),
+            Expanded(
+              child: SingleChildScrollView(
+                key: scrollKey,
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 520),
+                    child: child,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class DetailStatCell extends StatelessWidget {
   const DetailStatCell({required this.label, required this.value, super.key});
 

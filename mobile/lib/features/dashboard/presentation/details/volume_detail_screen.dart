@@ -22,6 +22,7 @@ class VolumeDetailScreen extends StatefulWidget {
     required this.unavailable,
     this.now,
     this.onOpenWorkouts,
+    this.asSheet = false,
     super.key,
   });
 
@@ -29,6 +30,7 @@ class VolumeDetailScreen extends StatefulWidget {
   final bool unavailable;
   final DateTime? now;
   final VoidCallback? onOpenWorkouts;
+  final bool asSheet;
 
   @override
   State<VolumeDetailScreen> createState() => _VolumeDetailScreenState();
@@ -119,304 +121,306 @@ class _VolumeDetailScreenState extends State<VolumeDetailScreen> {
         ? [0, 2, 5, weeks.length - 1]
         : [for (var i = 0; i < weeks.length; i++) i];
 
-    return HomeWidgetDetailScaffold(
-      screenKey: const Key('volume-detail-screen'),
-      backKey: const Key('volume-detail-back'),
-      headerLabel: metrics.title,
-      child: DashboardCard(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+    final content = DashboardCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: colors.fill,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: colors.hairline),
+            ),
+            child: Row(
+              children: [
+                _modeChip(
+                  context,
+                  key: const Key('volume-mode-resistance'),
+                  label: 'Volume',
+                  selected: _mode == VolumeMetricMode.resistance,
+                  onTap: () =>
+                      setState(() => _mode = VolumeMetricMode.resistance),
+                ),
+                const SizedBox(width: 4),
+                _modeChip(
+                  context,
+                  key: const Key('volume-mode-bodyweight'),
+                  label: 'Bodyweight',
+                  selected: _mode == VolumeMetricMode.bodyweight,
+                  onTap: () =>
+                      setState(() => _mode = VolumeMetricMode.bodyweight),
+                ),
+              ],
+            ),
+          ),
+          if (_mode == VolumeMetricMode.resistance &&
+              metrics.hasOnlyBodyweightActivity) ...[
+            const SizedBox(height: 10),
             Container(
-              padding: const EdgeInsets.all(3),
+              key: const Key('volume-bodyweight-notice'),
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
               decoration: BoxDecoration(
-                color: colors.fill,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: colors.hairline),
+                color: colors.electric.withValues(alpha: 0.09),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: colors.electric.withValues(alpha: 0.3),
+                ),
               ),
-              child: Row(
-                children: [
-                  _modeChip(
-                    context,
-                    key: const Key('volume-mode-resistance'),
-                    label: 'Volume',
-                    selected: _mode == VolumeMetricMode.resistance,
-                    onTap: () =>
-                        setState(() => _mode = VolumeMetricMode.resistance),
-                  ),
-                  const SizedBox(width: 4),
-                  _modeChip(
-                    context,
-                    key: const Key('volume-mode-bodyweight'),
-                    label: 'Bodyweight',
-                    selected: _mode == VolumeMetricMode.bodyweight,
-                    onTap: () =>
-                        setState(() => _mode = VolumeMetricMode.bodyweight),
-                  ),
-                ],
+              child: Text(
+                'No weighted sets. Try Bodyweight.',
+                style: GymTypography.body(fontSize: 11.5, color: colors.text),
               ),
             ),
-            if (_mode == VolumeMetricMode.resistance &&
-                metrics.hasOnlyBodyweightActivity) ...[
-              const SizedBox(height: 10),
-              Container(
-                key: const Key('volume-bodyweight-notice'),
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 9,
-                ),
-                decoration: BoxDecoration(
-                  color: colors.electric.withValues(alpha: 0.09),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: colors.electric.withValues(alpha: 0.3),
-                  ),
-                ),
-                child: Text(
-                  'No weighted sets. Try Bodyweight.',
-                  style: GymTypography.body(fontSize: 11.5, color: colors.text),
-                ),
+          ],
+          const SizedBox(height: 14),
+          if (selectedRangeLabel != null) ...[
+            Text(
+              isCurrentWeekSelected
+                  ? 'THIS WEEK · ${selectedRangeLabel.toUpperCase()}'
+                  : selectedRangeLabel.toUpperCase(),
+              key: const Key('volume-selected-week-range'),
+              style: GymTypography.display(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: colors.accent,
+                letterSpacing: 1.1,
               ),
-            ],
-            const SizedBox(height: 14),
-            if (selectedRangeLabel != null) ...[
-              Text(
-                isCurrentWeekSelected
-                    ? 'THIS WEEK · ${selectedRangeLabel.toUpperCase()}'
-                    : selectedRangeLabel.toUpperCase(),
-                key: const Key('volume-selected-week-range'),
-                style: GymTypography.display(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: colors.accent,
-                  letterSpacing: 1.1,
-                ),
-              ),
-              const SizedBox(height: 4),
-            ],
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
+            ),
+            const SizedBox(height: 4),
+          ],
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        data == null ? '—' : _formatValue(selectedRaw, _mode),
+                        key: const Key('volume-hero-value'),
+                        style: GymTypography.display(
+                          fontSize: 40,
+                          fontWeight: FontWeight.w700,
+                          color: colors.text,
+                          height: 1,
+                        ),
+                      ),
+                      if (data != null) ...[
+                        const SizedBox(width: 6),
                         Text(
-                          data == null ? '—' : _formatValue(selectedRaw, _mode),
-                          key: const Key('volume-hero-value'),
-                          style: GymTypography.display(
-                            fontSize: 40,
-                            fontWeight: FontWeight.w700,
-                            color: colors.text,
-                            height: 1,
+                          _unitFor(_mode),
+                          style: GymTypography.body(
+                            fontSize: 15,
+                            color: colors.muted,
                           ),
                         ),
-                        if (data != null) ...[
-                          const SizedBox(width: 6),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (data == null && widget.unavailable)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 40),
+              child: Center(
+                child: Text(
+                  'Training volume trend unavailable.',
+                  style: GymTypography.body(fontSize: 13, color: colors.muted),
+                ),
+              ),
+            )
+          else ...[
+            SizedBox(
+              height: 205,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: 42,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 10, bottom: 6),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
                           Text(
-                            _unitFor(_mode),
+                            hasTrend ? _formatValue(maxVal, _mode) : '—',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: GymTypography.body(
-                              fontSize: 15,
+                              fontSize: 10,
+                              color: colors.muted,
+                            ),
+                          ),
+                          Text(
+                            hasTrend ? _formatValue(maxVal / 2, _mode) : '',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GymTypography.body(
+                              fontSize: 10,
+                              color: colors.muted,
+                            ),
+                          ),
+                          Text(
+                            '0',
+                            key: const Key('volume-y-axis-zero'),
+                            style: GymTypography.body(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
                               color: colors.muted,
                             ),
                           ),
                         ],
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            if (data == null && widget.unavailable)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 40),
-                child: Center(
-                  child: Text(
-                    'Training volume trend unavailable.',
-                    style: GymTypography.body(
-                      fontSize: 13,
-                      color: colors.muted,
-                    ),
-                  ),
-                ),
-              )
-            else ...[
-              SizedBox(
-                height: 205,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(
-                      width: 42,
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 10, bottom: 6),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              hasTrend ? _formatValue(maxVal, _mode) : '—',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GymTypography.body(
-                                fontSize: 10,
-                                color: colors.muted,
-                              ),
-                            ),
-                            Text(
-                              hasTrend ? _formatValue(maxVal / 2, _mode) : '',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GymTypography.body(
-                                fontSize: 10,
-                                color: colors.muted,
-                              ),
-                            ),
-                            Text(
-                              '0',
-                              key: const Key('volume-y-axis-zero'),
-                              style: GymTypography.body(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: colors.muted,
-                              ),
-                            ),
-                          ],
-                        ),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: LayoutBuilder(
-                        builder: (context, constraints) => GestureDetector(
-                          key: const Key('volume-chart-gesture'),
-                          behavior: HitTestBehavior.opaque,
-                          onTapDown: (details) {
-                            if (trend.length <= 1 ||
-                                constraints.maxWidth <= 0) {
-                              return;
-                            }
-                            const pad = 10.0;
-                            final usable = math.max(
-                              1.0,
-                              constraints.maxWidth - pad * 2,
-                            );
-                            final rel =
-                                ((details.localPosition.dx - pad) / usable)
-                                    .clamp(0.0, 1.0);
-                            final idx = (rel * (trend.length - 1)).round();
-                            setState(() => _selectedIndex = idx);
-                          },
-                          child: CustomPaint(
-                            painter: VolumeTrendPainter(
-                              values: trend,
-                              lineColor: colors.accent,
-                              fillTop: colors.accent.withValues(alpha: .30),
-                              fillBottom: colors.accent.withValues(alpha: .02),
-                              baselineColor: colors.hairline,
-                              strokeWidth: 3,
-                              showGrid: true,
-                              showPoints: true,
-                              pointFillColor: colors.card,
-                              selectedIndex: selectedIdx,
-                              topPadding: 16,
-                              bottomPadding: 12,
-                              horizontalPadding: 10,
-                            ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => GestureDetector(
+                        key: const Key('volume-chart-gesture'),
+                        behavior: HitTestBehavior.opaque,
+                        onTapDown: (details) {
+                          if (trend.length <= 1 || constraints.maxWidth <= 0) {
+                            return;
+                          }
+                          const pad = 10.0;
+                          final usable = math.max(
+                            1.0,
+                            constraints.maxWidth - pad * 2,
+                          );
+                          final rel =
+                              ((details.localPosition.dx - pad) / usable).clamp(
+                                0.0,
+                                1.0,
+                              );
+                          final idx = (rel * (trend.length - 1)).round();
+                          setState(() => _selectedIndex = idx);
+                        },
+                        child: CustomPaint(
+                          painter: VolumeTrendPainter(
+                            values: trend,
+                            lineColor: colors.accent,
+                            fillTop: colors.accent.withValues(alpha: .30),
+                            fillBottom: colors.accent.withValues(alpha: .02),
+                            baselineColor: colors.hairline,
+                            strokeWidth: 3,
+                            showGrid: true,
+                            showPoints: true,
+                            pointFillColor: colors.card,
+                            selectedIndex: selectedIdx,
+                            topPadding: 16,
+                            bottomPadding: 12,
+                            horizontalPadding: 10,
                           ),
                         ),
                       ),
                     ),
-                  ],
-                ),
-              ),
-              if (weeks.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Padding(
-                  padding: const EdgeInsets.only(left: 50),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      for (var i = 0; i < axisIndices.length; i++)
-                        Flexible(
-                          child: Text(
-                            formatShortWeekDate(
-                              weeks[axisIndices[i]].startDate,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: i == 0
-                                ? TextAlign.left
-                                : i == axisIndices.length - 1
-                                ? TextAlign.right
-                                : TextAlign.center,
-                            style: GymTypography.body(
-                              fontSize: 10,
-                              fontWeight: axisIndices[i] == selectedIdx
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                              color: axisIndices[i] == selectedIdx
-                                  ? colors.accent
-                                  : colors.muted,
-                            ),
-                          ),
-                        ),
-                    ],
                   ),
-                ),
-              ],
-            ],
-            if (selectedWeek != null) ...[
-              const SizedBox(height: 16),
-              Column(
-                key: const Key('volume-selected-week-breakdown'),
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (selectedWeek.sessions != null ||
-                      selectedWeek.sets != null)
-                    Text(
-                      '${selectedWeek.sessions ?? '-'} '
-                      '${selectedWeek.sessions == 1 ? 'workout' : 'workouts'}, '
-                      '${selectedWeek.sets ?? '-'} sets',
-                      style: GymTypography.body(
-                        fontSize: 12,
-                        color: colors.muted,
-                      ),
-                    ),
-                  if (widget.onOpenWorkouts != null) ...[
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      key: const Key('volume-detail-open-workouts'),
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                        widget.onOpenWorkouts?.call();
-                      },
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                        foregroundColor: colors.accent,
-                        side: BorderSide(
-                          color: colors.accent.withValues(alpha: 0.45),
-                        ),
-                      ),
-                      icon: const Icon(Icons.history_rounded, size: 17),
-                      label: const Text('VIEW WORKOUTS'),
-                    ),
-                  ],
                 ],
+              ),
+            ),
+            if (weeks.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.only(left: 50),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    for (var i = 0; i < axisIndices.length; i++)
+                      Flexible(
+                        child: Text(
+                          formatShortWeekDate(weeks[axisIndices[i]].startDate),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: i == 0
+                              ? TextAlign.left
+                              : i == axisIndices.length - 1
+                              ? TextAlign.right
+                              : TextAlign.center,
+                          style: GymTypography.body(
+                            fontSize: 10,
+                            fontWeight: axisIndices[i] == selectedIdx
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: axisIndices[i] == selectedIdx
+                                ? colors.accent
+                                : colors.muted,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ],
           ],
-        ),
+          if (selectedWeek != null) ...[
+            const SizedBox(height: 16),
+            Column(
+              key: const Key('volume-selected-week-breakdown'),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (selectedWeek.sessions != null || selectedWeek.sets != null)
+                  Text(
+                    '${selectedWeek.sessions ?? '-'} '
+                    '${selectedWeek.sessions == 1 ? 'workout' : 'workouts'}, '
+                    '${selectedWeek.sets ?? '-'} sets',
+                    style: GymTypography.body(
+                      fontSize: 12,
+                      color: colors.muted,
+                    ),
+                  ),
+                if (widget.onOpenWorkouts != null) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    key: const Key('volume-detail-open-workouts'),
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      widget.onOpenWorkouts?.call();
+                    },
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      foregroundColor: colors.accent,
+                      side: BorderSide(
+                        color: colors.accent.withValues(alpha: 0.45),
+                      ),
+                    ),
+                    icon: const Icon(Icons.history_rounded, size: 17),
+                    label: const Text('VIEW WORKOUTS'),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ],
       ),
+    );
+    if (widget.asSheet) {
+      return HomeWidgetDetailSheetScaffold(
+        screenKey: const Key('volume-detail-screen'),
+        backKey: const Key('volume-detail-back'),
+        scrollKey: const Key('volume-detail-scroll'),
+        headerLabel: metrics.title,
+        child: content,
+      );
+    }
+    return HomeWidgetDetailScaffold(
+      screenKey: const Key('volume-detail-screen'),
+      backKey: const Key('volume-detail-back'),
+      headerLabel: metrics.title,
+      child: content,
     );
   }
 }

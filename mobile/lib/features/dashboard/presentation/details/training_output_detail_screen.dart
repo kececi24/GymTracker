@@ -14,11 +14,13 @@ class TrainingOutputDetailScreen extends StatelessWidget {
   const TrainingOutputDetailScreen({
     required this.summary,
     required this.unavailable,
+    this.asSheet = false,
     super.key,
   });
 
   final HomeWeeklySummary? summary;
   final bool unavailable;
+  final bool asSheet;
 
   @override
   Widget build(BuildContext context) {
@@ -43,140 +45,147 @@ class TrainingOutputDetailScreen extends StatelessWidget {
         ? (data.totalReps / data.totalSets).toStringAsFixed(1)
         : '—';
 
+    final content = DashboardCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.bolt_rounded, size: 18, color: colors.accent),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'This week',
+                  style: GymTypography.body(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: colors.text,
+                  ),
+                ),
+              ),
+              if (sessionsDelta != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color:
+                        (sessionsDelta.positive ? colors.green : colors.muted)
+                            .withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    sessionsDelta.text,
+                    style: GymTypography.display(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: sessionsDelta.positive
+                          ? colors.green
+                          : colors.muted,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Training output',
+            style: GymTypography.body(fontSize: 12, color: colors.muted),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                data == null ? '—' : '${data.sessions}',
+                style: GymTypography.display(
+                  fontSize: 46,
+                  fontWeight: FontWeight.w700,
+                  color: colors.text,
+                  height: 1,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  data?.sessions == 1 ? 'workout' : 'workouts',
+                  style: GymTypography.body(fontSize: 16, color: colors.muted),
+                ),
+              ),
+            ],
+          ),
+          if (data == null && unavailable) ...[
+            const SizedBox(height: 16),
+            Text(
+              'Weekly training output is currently unavailable.',
+              style: GymTypography.body(fontSize: 13, color: colors.muted),
+            ),
+          ] else ...[
+            const SizedBox(height: 22),
+            _OutputComparisonMetric(
+              label: 'Workouts',
+              current: data?.sessions ?? 0,
+              previous: data?.previousSessions ?? 0,
+              delta: sessionsDelta,
+              barColor: colors.accent,
+            ),
+            const SizedBox(height: 16),
+            _OutputComparisonMetric(
+              label: 'Sets',
+              current: data?.totalSets ?? 0,
+              previous: data?.previousTotalSets ?? 0,
+              delta: setsDelta,
+              barColor: colors.electric,
+            ),
+            const SizedBox(height: 16),
+            _OutputComparisonMetric(
+              label: 'Reps',
+              current: data?.totalReps ?? 0,
+              previous: data?.previousTotalReps ?? 0,
+              delta: repsDelta,
+              barColor: colors.green,
+            ),
+            const SizedBox(height: 20),
+            Divider(height: 1, color: colors.hairline),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: DetailStatCell(
+                    label: 'AVG SETS / WORKOUT',
+                    value: avgSetsPerWorkout,
+                  ),
+                ),
+                Expanded(
+                  child: DetailStatCell(
+                    label: 'AVG REPS / SET',
+                    value: avgRepsPerSet,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+    if (asSheet) {
+      return HomeWidgetDetailSheetScaffold(
+        screenKey: const Key('training-output-detail-screen'),
+        backKey: const Key('training-output-detail-back'),
+        scrollKey: const Key('training-output-detail-scroll'),
+        headerLabel: 'Training Output',
+        child: content,
+      );
+    }
     return HomeWidgetDetailScaffold(
       screenKey: const Key('training-output-detail-screen'),
       backKey: const Key('training-output-detail-back'),
       headerLabel: 'Training Output',
-      child: DashboardCard(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.bolt_rounded, size: 18, color: colors.accent),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'This week',
-                    style: GymTypography.body(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: colors.text,
-                    ),
-                  ),
-                ),
-                if (sessionsDelta != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color:
-                          (sessionsDelta.positive ? colors.green : colors.muted)
-                              .withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      sessionsDelta.text,
-                      style: GymTypography.display(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: sessionsDelta.positive
-                            ? colors.green
-                            : colors.muted,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 2),
-            Text(
-              'Training output',
-              style: GymTypography.body(fontSize: 12, color: colors.muted),
-            ),
-            const SizedBox(height: 18),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(
-                  data == null ? '—' : '${data.sessions}',
-                  style: GymTypography.display(
-                    fontSize: 46,
-                    fontWeight: FontWeight.w700,
-                    color: colors.text,
-                    height: 1,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    data?.sessions == 1 ? 'workout' : 'workouts',
-                    style: GymTypography.body(
-                      fontSize: 16,
-                      color: colors.muted,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            if (data == null && unavailable) ...[
-              const SizedBox(height: 16),
-              Text(
-                'Weekly training output is currently unavailable.',
-                style: GymTypography.body(fontSize: 13, color: colors.muted),
-              ),
-            ] else ...[
-              const SizedBox(height: 22),
-              _OutputComparisonMetric(
-                label: 'Workouts',
-                current: data?.sessions ?? 0,
-                previous: data?.previousSessions ?? 0,
-                delta: sessionsDelta,
-                barColor: colors.accent,
-              ),
-              const SizedBox(height: 16),
-              _OutputComparisonMetric(
-                label: 'Sets',
-                current: data?.totalSets ?? 0,
-                previous: data?.previousTotalSets ?? 0,
-                delta: setsDelta,
-                barColor: colors.electric,
-              ),
-              const SizedBox(height: 16),
-              _OutputComparisonMetric(
-                label: 'Reps',
-                current: data?.totalReps ?? 0,
-                previous: data?.previousTotalReps ?? 0,
-                delta: repsDelta,
-                barColor: colors.green,
-              ),
-              const SizedBox(height: 20),
-              Divider(height: 1, color: colors.hairline),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: DetailStatCell(
-                      label: 'AVG SETS / WORKOUT',
-                      value: avgSetsPerWorkout,
-                    ),
-                  ),
-                  Expanded(
-                    child: DetailStatCell(
-                      label: 'AVG REPS / SET',
-                      value: avgRepsPerSet,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ],
-        ),
-      ),
+      child: content,
     );
   }
 }

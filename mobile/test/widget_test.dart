@@ -35,8 +35,12 @@ void main() {
     await signIn(tester);
 
     await tester.tap(find.text('Workout'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('workout-screen')), findsOneWidget);
+    await tester.pump();
+    expect(find.byKey(const Key('workout-hub-screen')), findsOneWidget);
+    expect(find.byKey(const Key('workout-hub-log')), findsOneWidget);
+    expect(find.byKey(const Key('workout-hub-create')), findsOneWidget);
+    expect(find.byKey(const Key('workout-hub-library')), findsOneWidget);
+    expect(find.byKey(const Key('workout-hub-coach')), findsOneWidget);
 
     await tester.tap(find.text('Progress'));
     await tester.pumpAndSettle();
@@ -52,6 +56,44 @@ void main() {
     expect(find.text('GYMTRACKER'), findsOneWidget);
   });
 
+  testWidgets('workout hub routes to the logger and resumes an active draft', (
+    tester,
+  ) async {
+    await signIn(tester);
+
+    await tester.tap(find.text('Workout'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('workout-hub-library')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('explore-Total Strength')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('USE THIS WORKOUT'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('USE THIS WORKOUT'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workout-screen')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('workout-back-to-hub')));
+    await tester.pump();
+    expect(find.text('Resume workout'), findsOneWidget);
+
+    await tester.tap(find.text('Progress'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Workout'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workout-screen')), findsOneWidget);
+  });
+
+  testWidgets('workout hub opens the existing program editor', (tester) async {
+    await signIn(tester);
+    await tester.tap(find.text('Workout'));
+    await tester.pump();
+
+    await tester.tap(find.byKey(const Key('workout-hub-create')));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('SAVE PROGRAM'), findsOneWidget);
+  });
+
   testWidgets('profile sign out returns to the authentication screen', (
     tester,
   ) async {
@@ -65,9 +107,16 @@ void main() {
     await tester.tap(signOutCard);
     await tester.pumpAndSettle();
 
-    expect(find.text('Sign out?'), findsOneWidget);
+    expect(find.byKey(const ValueKey('sign-out-sheet-title')), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('sign-out-sheet-cancel')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('profile-sign-out')), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Sign out'));
+    await tester.tap(signOutCard);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('sign-out-sheet-confirm')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 

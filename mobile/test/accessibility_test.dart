@@ -588,10 +588,14 @@ void main() {
 
         // Workout -> Library -> Details -> Loaded Workout
         await tester.tap(find.byKey(const Key('dashboard-nav-Workout')));
-        await tester.pumpAndSettle();
+        await tester.pump();
         expect(tester.takeException(), isNull, reason: 'workout screen');
 
-        await tester.tap(find.byKey(const Key('workout-library-launcher')));
+        await tester.ensureVisible(
+          find.byKey(const Key('workout-hub-library')),
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(find.byKey(const Key('workout-hub-library')));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'workout library');
 
@@ -1324,15 +1328,18 @@ void main() {
         await _signIn(tester);
 
         await tester.tap(find.byKey(const Key('dashboard-nav-Workout')));
-        await tester.pumpAndSettle();
+        await tester.pump();
 
-        _expectMinTouchTarget(
-          tester,
-          find.byKey(const Key('workout-library-launcher')),
-          'workout-library-launcher',
-        );
+        for (final key in [
+          'workout-hub-log',
+          'workout-hub-create',
+          'workout-hub-library',
+          'workout-hub-coach',
+        ]) {
+          _expectMinTouchTarget(tester, find.byKey(Key(key)), key);
+        }
 
-        await tester.tap(find.byKey(const Key('workout-library-launcher')));
+        await tester.tap(find.byKey(const Key('workout-hub-library')));
         await tester.pumpAndSettle();
 
         _expectMinTouchTarget(

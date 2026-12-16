@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
@@ -20,14 +21,13 @@ import 'widgets/home_smart_banners.dart';
 import 'widgets/home_widget_zoom_route.dart';
 import 'widgets/this_week_activity_card.dart';
 import 'widgets/today_workout_card.dart';
-import 'widgets/unused_components_preview.dart';
 import 'widgets/weekly_bento_row.dart';
 
 class HomeTab extends StatelessWidget {
   const HomeTab({
     required this.onOpenMuscleMap,
     required this.displayName,
-    required this.motivation,
+    this.motivation = '',
     required this.bodyMap,
     required this.bodyMapUnavailable,
     required this.streak,
@@ -93,6 +93,74 @@ class HomeTab extends StatelessWidget {
         sourceColor: context.gym.card,
         builder: builder,
       ),
+    );
+  }
+
+  void _showDetailSheet(
+    BuildContext context, {
+    required WidgetBuilder builder,
+    required double preferredHeight,
+  }) {
+    showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Dismiss details',
+      barrierColor: Colors.transparent,
+      transitionDuration: const Duration(milliseconds: 300),
+      pageBuilder: (routeContext, animation, secondaryAnimation) {
+        final dark = Theme.of(routeContext).brightness == Brightness.dark;
+        return AnimatedBuilder(
+          animation: animation,
+          builder: (context, child) {
+            final progress = MediaQuery.disableAnimationsOf(context)
+                ? 1.0
+                : Curves.easeOutCubic.transform(animation.value);
+            return Stack(
+              children: [
+                Positioned.fill(
+                  child: GestureDetector(
+                    key: const Key('home-detail-backdrop'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => Navigator.of(routeContext).pop(),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(
+                        sigmaX: 5 * progress,
+                        sigmaY: 5 * progress,
+                      ),
+                      child: ColoredBox(
+                        color: Colors.black.withValues(
+                          alpha: (dark ? .42 : .30) * progress,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Transform.translate(
+                    offset: Offset(
+                      0,
+                      MediaQuery.sizeOf(context).height * (1 - progress),
+                    ),
+                    child: SizedBox(
+                      height: math.min(
+                        MediaQuery.sizeOf(context).height * .74,
+                        preferredHeight,
+                      ),
+                      child: ClipRRect(
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(24),
+                        ),
+                        child: builder(routeContext),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 
@@ -167,14 +235,15 @@ class HomeTab extends StatelessWidget {
                     onOpenVolume!(rect);
                     return;
                   }
-                  _pushZoomDetail(
+                  _showDetailSheet(
                     context,
-                    rect,
-                    (_) => VolumeDetailScreen(
+                    preferredHeight: 620,
+                    builder: (_) => VolumeDetailScreen(
                       summary: summary?.weeklySummary,
                       unavailable: summaryUnavailable,
                       now: effectiveNow,
                       onOpenWorkouts: onOpenProgress,
+                      asSheet: true,
                     ),
                   );
                 },
@@ -183,12 +252,13 @@ class HomeTab extends StatelessWidget {
                     onOpenTrainingOutput!(rect);
                     return;
                   }
-                  _pushZoomDetail(
+                  _showDetailSheet(
                     context,
-                    rect,
-                    (_) => TrainingOutputDetailScreen(
+                    preferredHeight: 580,
+                    builder: (_) => TrainingOutputDetailScreen(
                       summary: summary?.weeklySummary,
                       unavailable: summaryUnavailable,
+                      asSheet: true,
                     ),
                   );
                 },
@@ -203,13 +273,14 @@ class HomeTab extends StatelessWidget {
                     onOpenWeekActivity!(rect);
                     return;
                   }
-                  _pushZoomDetail(
+                  _showDetailSheet(
                     context,
-                    rect,
-                    (_) => ThisWeekSetsDetailScreen(
+                    preferredHeight: 440,
+                    builder: (_) => ThisWeekSetsDetailScreen(
                       summary: summary?.weeklySummary,
                       unavailable: summaryUnavailable,
                       now: effectiveNow,
+                      asSheet: true,
                     ),
                   );
                 },
@@ -225,19 +296,19 @@ class HomeTab extends StatelessWidget {
                     onOpenConsistency!(rect);
                     return;
                   }
-                  _pushZoomDetail(
+                  _showDetailSheet(
                     context,
-                    rect,
-                    (_) => Last30DaysDetailScreen(
+                    preferredHeight: 500,
+                    builder: (_) => Last30DaysDetailScreen(
                       consistency: summary?.consistency,
                       unavailable: summaryUnavailable,
                       accountCreatedAtUtc: accountCreatedAtUtc,
                       now: effectiveNow,
+                      asSheet: true,
                     ),
                   );
                 },
               ),
-              UnusedComponentsPreview(motivation: motivation),
             ],
           ),
         ),

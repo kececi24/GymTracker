@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/gym_theme.dart';
@@ -100,111 +98,33 @@ class DashboardSectionLabel extends StatelessWidget {
   }
 }
 
-class ProgressRing extends StatelessWidget {
-  const ProgressRing({
-    required this.percent,
-    required this.color,
-    required this.label,
-    this.size = 52,
-    super.key,
-  });
-
-  final int percent;
-  final Color color;
-  final String label;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: '$label $percent percent',
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox.square(
-            dimension: size,
-            child: CustomPaint(
-              painter: _RingPainter(percent / 100, color, context.gym.hairline),
-              child: Center(
-                child: Text(
-                  '$percent%',
-                  style: GymTypography.display(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: color,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              label,
-              style: GymTypography.body(
-                fontSize: size < 50 ? 9 : 10,
-                color: context.gym.muted,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RingPainter extends CustomPainter {
-  const _RingPainter(this.value, this.color, this.trackColor);
-
-  final double value;
-  final Color color;
-  final Color trackColor;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero);
-    final radius = (size.shortestSide - 5) / 2;
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 5
-      ..strokeCap = StrokeCap.round;
-    canvas.drawCircle(center, radius, paint..color = trackColor);
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      -math.pi / 2,
-      math.pi * 2 * value,
-      false,
-      paint..color = color,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _RingPainter oldDelegate) =>
-      value != oldDelegate.value ||
-      color != oldDelegate.color ||
-      trackColor != oldDelegate.trackColor;
-}
-
 class WorkoutTile extends StatelessWidget {
   const WorkoutTile({
-    required this.workout,
-    required this.completed,
-    required this.onTap,
+    required this.title,
+    required this.subtitleParts,
+    required this.badgeText,
+    this.completed = true,
+    this.onTap,
+    this.semanticLabel,
     super.key,
   });
 
-  final WorkoutSummary workout;
+  final String title;
+  final List<String> subtitleParts;
+  final String badgeText;
   final bool completed;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
+    final subtitleStyle = GymTypography.body(fontSize: 10, color: colors.muted);
     return DashboardCard(
       onTap: onTap,
       semanticLabel:
-          '${workout.name}, ${completed ? 'completed' : 'not completed'}',
+          semanticLabel ??
+          '$title, ${completed ? 'completed' : 'not completed'}',
       color: completed ? colors.accent.withValues(alpha: 0.1) : colors.card,
       borderColor: completed
           ? colors.accent.withValues(alpha: 0.3)
@@ -239,21 +159,29 @@ class WorkoutTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  workout.name,
+                  title,
                   style: GymTypography.display(
                     fontSize: 14,
                     color: completed ? colors.accent : colors.text,
                     letterSpacing: 0.3,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  '${workout.sets} sets · ${workout.reps} reps · ${workout.muscles}',
-                  style: GymTypography.body(fontSize: 10, color: colors.muted),
-                ),
+                if (subtitleParts.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      for (var i = 0; i < subtitleParts.length; i++) ...[
+                        if (i > 0) Text(' · ', style: subtitleStyle),
+                        Text(subtitleParts[i], style: subtitleStyle),
+                      ],
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
+          const SizedBox(width: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
@@ -261,7 +189,7 @@ class WorkoutTile extends StatelessWidget {
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
-              workout.weight,
+              badgeText,
               style: GymTypography.display(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,

@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,6 +9,48 @@ import '../onboarding/data/onboarding_options.dart';
 import '../onboarding/presentation/widgets/onboarding_widgets.dart';
 import 'goals_preferences_models.dart';
 import 'goals_preferences_repository.dart';
+
+String _extractApiError(Object error, String fallback) {
+  if (error is DioException) {
+    final data = error.response?.data;
+    if (data is Map) {
+      final backendError = data['error'];
+      if (backendError is String && backendError.trim().isNotEmpty) {
+        return backendError.trim();
+      }
+    }
+  }
+  return fallback;
+}
+
+InputDecoration _goalsFieldDecoration(
+  BuildContext context, {
+  required String label,
+  required IconData icon,
+  String? hint,
+}) {
+  final colors = context.gym;
+  return InputDecoration(
+    labelText: label,
+    hintText: hint,
+    labelStyle: GymTypography.body(fontSize: 12, color: colors.muted),
+    floatingLabelStyle: GymTypography.body(fontSize: 12, color: colors.accent),
+    hintStyle: GymTypography.body(fontSize: 13, color: colors.muted),
+    prefixIcon: Icon(icon, size: 19, color: colors.muted),
+    filled: true,
+    fillColor: colors.fill,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(13),
+      borderSide: BorderSide(color: colors.hairline),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(13),
+      borderSide: BorderSide(color: colors.accent, width: 1.5),
+    ),
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
+  );
+}
 
 class GoalsPreferencesScreen extends ConsumerStatefulWidget {
   const GoalsPreferencesScreen({super.key});
@@ -23,7 +66,10 @@ class _GoalsPreferencesScreenState
   bool _loading = true;
   bool _savingPrefs = false;
   String? _error;
-  String? _notice;
+  String? _goalsNotice;
+  bool _goalsNoticeIsError = false;
+  String? _prefsNotice;
+  bool _prefsNoticeIsError = false;
 
   String _experienceId = '';
   Set<String> _equipmentIds = <String>{};
@@ -71,26 +117,32 @@ class _GoalsPreferencesScreenState
         _timezoneController.text = prefs.displayTimezone;
         _loading = false;
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Could not load goals and preferences. Check your connection and retry.';
+        _error = _extractApiError(
+          error,
+          'Could not load goals and preferences. Check your connection and retry.',
+        );
       });
     }
   }
 
   Future<void> _saveTrainingAndNotificationPreferences() async {
+    FocusManager.instance.primaryFocus?.unfocus();
     final timezone = _timezoneController.text.trim();
     if (timezone.length > 64) {
-      setState(
-        () => _notice = 'Display timezone must not exceed 64 characters.',
-      );
+      setState(() {
+        _prefsNotice = 'Display timezone must not exceed 64 characters.';
+        _prefsNoticeIsError = true;
+      });
       return;
     }
     setState(() {
       _savingPrefs = true;
-      _notice = null;
+      _prefsNotice = null;
+      _prefsNoticeIsError = false;
     });
     try {
       await ref.read(goalsPreferencesRepositoryProvider).updatePreferences({
@@ -99,22 +151,24 @@ class _GoalsPreferencesScreenState
         'availableEquipment': equipmentBackendValue(_equipmentIds),
         'preferredTrainingStyles': trainingStylesBackendValue(_styleIds),
         'workoutRemindersEnabled': _remindersEnabled,
-        'defaultReminderLeadMinutes': _remindersEnabled
-            ? _reminderLeadMinutes
-            : 0,
+        'defaultReminderLeadMinutes': _reminderLeadMinutes,
         'displayTimezone': timezone.isEmpty ? 'UTC' : timezone,
       });
       if (!mounted) return;
       setState(() {
         _savingPrefs = false;
-        _notice = 'Preferences saved.';
+        _prefsNotice = 'Preferences saved.';
+        _prefsNoticeIsError = false;
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       setState(() {
         _savingPrefs = false;
-        _notice =
-            'Could not save preferences. Please check your timezone and retry.';
+        _prefsNotice = _extractApiError(
+          error,
+          'Could not save preferences. Please check your timezone and retry.',
+        );
+        _prefsNoticeIsError = true;
       });
     }
   }
@@ -182,25 +236,59 @@ class _GoalsPreferencesScreenState
       ),
     );
     if (saved == true) {
+      setState(() {
+        _goalsNotice = existing == null ? 'Goal added.' : 'Goal updated.';
+        _goalsNoticeIsError = false;
+      });
       await _load();
     }
   }
 
   Future<void> _deleteGoal(UserGoal goal) async {
+    final colors = context.gym;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        backgroundColor: colors.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: colors.hairline),
+        ),
         scrollable: true,
-        title: const Text('Delete goal?'),
-        content: Text('Remove "${goal.title}" from your goals?'),
+        title: Text(
+          'Delete goal?',
+          style: GymTypography.display(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            color: colors.text,
+          ),
+        ),
+        content: Text(
+          'Remove "${goal.title}" from your goals?',
+          style: GymTypography.body(fontSize: 13.5, color: colors.muted),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(
+              'Cancel',
+              style: GymTypography.body(color: colors.muted),
+            ),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: colors.accent,
+              foregroundColor: Colors.white,
+            ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
+            child: Text(
+              'Delete',
+              style: GymTypography.display(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
           ),
         ],
       ),
@@ -208,10 +296,22 @@ class _GoalsPreferencesScreenState
     if (confirmed != true) return;
     try {
       await ref.read(goalsPreferencesRepositoryProvider).deleteGoal(goal.id);
-      await _load();
-    } catch (_) {
       if (mounted) {
-        setState(() => _notice = 'Could not delete goal. Please try again.');
+        setState(() {
+          _goalsNotice = 'Goal deleted.';
+          _goalsNoticeIsError = false;
+        });
+      }
+      await _load();
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _goalsNotice = _extractApiError(
+            error,
+            'Could not delete goal. Please try again.',
+          );
+          _goalsNoticeIsError = true;
+        });
       }
     }
   }
@@ -224,99 +324,183 @@ class _GoalsPreferencesScreenState
       backgroundColor: colors.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        foregroundColor: colors.text,
         title: Text(
           'GOALS & PREFERENCES',
-          style: GymTypography.display(fontSize: 18, color: colors.text),
+          style: GymTypography.display(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1.0,
+            color: colors.text,
+          ),
         ),
       ),
       body: SafeArea(
         child: _loading
-            ? const Center(child: CircularProgressIndicator())
+            ? Center(child: CircularProgressIndicator(color: colors.accent))
             : _error != null
             ? Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        _error!,
-                        textAlign: TextAlign.center,
-                        style: GymTypography.body(color: colors.muted),
-                      ),
-                      const SizedBox(height: 12),
-                      FilledButton(
-                        onPressed: _load,
-                        child: const Text('RETRY'),
-                      ),
-                    ],
+                  child: _SectionCard(
+                    title: 'COULD NOT LOAD',
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          _error!,
+                          textAlign: TextAlign.center,
+                          style: GymTypography.body(
+                            color: colors.muted,
+                            height: 1.4,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: colors.accent,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size(0, 48),
+                            shape: const StadiumBorder(),
+                          ),
+                          onPressed: _load,
+                          child: Text(
+                            'RETRY',
+                            style: GymTypography.display(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                              letterSpacing: .8,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               )
             : ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
                 children: [
-                  if (_notice != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Text(
-                        _notice!,
-                        style: GymTypography.body(
-                          color: colors.accent,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
                   _SectionCard(
                     title: 'MANUAL TRAINING GOALS',
                     trailing: TextButton.icon(
                       key: const ValueKey('add-goal-button'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: colors.accent,
+                        minimumSize: const Size(48, 48),
+                      ),
                       onPressed: () => _openGoalEditor(),
                       icon: const Icon(Icons.add, size: 18),
-                      label: const Text('Add'),
+                      label: Text(
+                        'Add',
+                        style: GymTypography.display(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: colors.accent,
+                        ),
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         OutlinedButton.icon(
                           key: const ValueKey('suggest-goal-button'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: colors.accent,
+                            side: BorderSide(
+                              color: colors.accent.withValues(alpha: 0.45),
+                            ),
+                            backgroundColor: colors.accent.withValues(
+                              alpha: 0.08,
+                            ),
+                            minimumSize: const Size(0, 48),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(13),
+                            ),
+                          ),
                           onPressed: _suggestGoalWithAi,
                           icon: const Icon(Icons.auto_awesome, size: 18),
-                          label: const Text('SUGGEST WITH AI'),
+                          label: Text(
+                            'SUGGEST WITH AI',
+                            style: GymTypography.display(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: colors.accent,
+                              letterSpacing: .8,
+                            ),
+                          ),
                         ),
-                        const SizedBox(height: 10),
+                        if (_goalsNotice != null) ...[
+                          const SizedBox(height: 10),
+                          _InlineStatusBanner(
+                            key: const ValueKey('goals-status-banner'),
+                            message: _goalsNotice!,
+                            isError: _goalsNoticeIsError,
+                          ),
+                        ],
+                        const SizedBox(height: 12),
                         if (_goals.isEmpty)
-                          Text(
-                            'No manual goals yet. Add a training goal to guide your plan.',
-                            style: GymTypography.body(
-                              color: colors.muted,
-                              fontSize: 12.5,
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: colors.fill,
+                              borderRadius: BorderRadius.circular(13),
+                              border: Border.all(color: colors.hairline),
+                            ),
+                            child: Text(
+                              'No manual goals yet. Add a training goal to guide your plan.',
+                              style: GymTypography.body(
+                                color: colors.muted,
+                                fontSize: 12.5,
+                                height: 1.4,
+                              ),
                             ),
                           ),
                         for (final goal in _goals) ...[
                           Container(
                             margin: const EdgeInsets.only(bottom: 8),
-                            padding: const EdgeInsets.all(12),
+                            padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
                             decoration: BoxDecoration(
-                              color: colors.fill,
+                              color: goal.isPrimary
+                                  ? colors.accent.withValues(alpha: 0.08)
+                                  : colors.fill,
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
                                 color: goal.isPrimary
-                                    ? colors.accent
+                                    ? colors.accent.withValues(alpha: 0.55)
                                     : colors.hairline,
                               ),
                             ),
                             child: Row(
                               children: [
-                                Icon(
-                                  goalTypeOptionFor(goal.goalType.apiValue)
-                                      .icon,
-                                  color: goal.isPrimary
-                                      ? colors.accent
-                                      : colors.text,
+                                Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    color: goal.isPrimary
+                                        ? colors.accent.withValues(alpha: 0.16)
+                                        : colors.card,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: goal.isPrimary
+                                          ? colors.accent.withValues(alpha: 0.4)
+                                          : colors.hairline,
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    goalTypeOptionFor(goal.goalType.apiValue)
+                                        .icon,
+                                    color: goal.isPrimary
+                                        ? colors.accent
+                                        : colors.text,
+                                    size: 18,
+                                  ),
                                 ),
-                                const SizedBox(width: 10),
+                                const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment:
@@ -330,6 +514,7 @@ class _GoalsPreferencesScreenState
                                           fontSize: 13.5,
                                         ),
                                       ),
+                                      const SizedBox(height: 2),
                                       Text(
                                         [
                                           goal.goalType.displayLabel,
@@ -339,7 +524,9 @@ class _GoalsPreferencesScreenState
                                             goal.targetMetric!,
                                         ].join(' · '),
                                         style: GymTypography.body(
-                                          color: colors.muted,
+                                          color: goal.isPrimary
+                                              ? colors.accent
+                                              : colors.muted,
                                           fontSize: 11.5,
                                         ),
                                       ),
@@ -348,6 +535,10 @@ class _GoalsPreferencesScreenState
                                 ),
                                 IconButton(
                                   tooltip: 'Edit goal',
+                                  constraints: const BoxConstraints(
+                                    minWidth: 48,
+                                    minHeight: 48,
+                                  ),
                                   onPressed: () =>
                                       _openGoalEditor(existing: goal),
                                   icon: Icon(
@@ -358,6 +549,10 @@ class _GoalsPreferencesScreenState
                                 ),
                                 IconButton(
                                   tooltip: 'Delete goal',
+                                  constraints: const BoxConstraints(
+                                    minWidth: 48,
+                                    minHeight: 48,
+                                  ),
                                   onPressed: () => _deleteGoal(goal),
                                   icon: Icon(
                                     Icons.delete_outline,
@@ -389,15 +584,39 @@ class _GoalsPreferencesScreenState
                           children: experienceLevels.map((level) {
                             final active = _experienceId == level.id;
                             return ChoiceChip(
-                              avatar: Icon(level.icon, size: 16),
-                              label: Text(level.title),
+                              avatar: Icon(
+                                level.icon,
+                                size: 16,
+                                color: active ? colors.accent : colors.muted,
+                              ),
+                              label: Text(
+                                level.title,
+                                style: GymTypography.body(
+                                  fontSize: 12.5,
+                                  fontWeight: active
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: active ? colors.accent : colors.text,
+                                ),
+                              ),
                               selected: active,
+                              showCheckmark: false,
+                              backgroundColor: colors.fill,
+                              selectedColor: colors.accent.withValues(
+                                alpha: 0.14,
+                              ),
+                              side: BorderSide(
+                                color: active ? colors.accent : colors.hairline,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(11),
+                              ),
                               onSelected: (_) =>
                                   setState(() => _experienceId = level.id),
                             );
                           }).toList(),
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 16),
                         Text(
                           'AVAILABLE EQUIPMENT',
                           style: onboardingLabelStyle(context, 1.0),
@@ -409,9 +628,33 @@ class _GoalsPreferencesScreenState
                           children: equipmentOptions.map((item) {
                             final active = _equipmentIds.contains(item.id);
                             return FilterChip(
-                              avatar: Icon(item.icon, size: 16),
-                              label: Text(item.title),
+                              avatar: Icon(
+                                item.icon,
+                                size: 16,
+                                color: active ? colors.accent : colors.muted,
+                              ),
+                              label: Text(
+                                item.title,
+                                style: GymTypography.body(
+                                  fontSize: 12.5,
+                                  fontWeight: active
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: active ? colors.accent : colors.text,
+                                ),
+                              ),
                               selected: active,
+                              showCheckmark: false,
+                              backgroundColor: colors.fill,
+                              selectedColor: colors.accent.withValues(
+                                alpha: 0.14,
+                              ),
+                              side: BorderSide(
+                                color: active ? colors.accent : colors.hairline,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(11),
+                              ),
                               onSelected: (selected) => setState(() {
                                 if (selected) {
                                   _equipmentIds.add(item.id);
@@ -422,7 +665,7 @@ class _GoalsPreferencesScreenState
                             );
                           }).toList(),
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 16),
                         Text(
                           'TRAINING STYLES (OPTIONAL, UP TO 3)',
                           style: onboardingLabelStyle(context, 1.0),
@@ -435,9 +678,42 @@ class _GoalsPreferencesScreenState
                             final active = _styleIds.contains(item.id);
                             final disabled = !active && _styleIds.length >= 3;
                             return FilterChip(
-                              avatar: Icon(item.icon, size: 16),
-                              label: Text(item.title),
+                              avatar: Icon(
+                                item.icon,
+                                size: 16,
+                                color: active
+                                    ? colors.accent
+                                    : disabled
+                                    ? colors.muted.withValues(alpha: 0.5)
+                                    : colors.muted,
+                              ),
+                              label: Text(
+                                item.title,
+                                style: GymTypography.body(
+                                  fontSize: 12.5,
+                                  fontWeight: active
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: active
+                                      ? colors.accent
+                                      : disabled
+                                      ? colors.muted
+                                      : colors.text,
+                                ),
+                              ),
                               selected: active,
+                              showCheckmark: false,
+                              backgroundColor: colors.fill,
+                              disabledColor: colors.fill.withValues(alpha: 0.5),
+                              selectedColor: colors.accent.withValues(
+                                alpha: 0.14,
+                              ),
+                              side: BorderSide(
+                                color: active ? colors.accent : colors.hairline,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(11),
+                              ),
                               onSelected: disabled
                                   ? null
                                   : (selected) => setState(() {
@@ -450,30 +726,66 @@ class _GoalsPreferencesScreenState
                             );
                           }).toList(),
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 16),
+                        Divider(height: 1, color: colors.hairline),
+                        const SizedBox(height: 8),
                         SwitchListTile(
                           key: const ValueKey('prefs-reminders-switch'),
                           contentPadding: EdgeInsets.zero,
-                          title: const Text('Workout reminders'),
+                          activeThumbColor: colors.accent,
+                          title: Text(
+                            'Workout reminders',
+                            style: GymTypography.body(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: colors.text,
+                            ),
+                          ),
                           subtitle: Text(
                             _remindersEnabled
                                 ? 'Default lead time: $_reminderLeadMinutes min before session'
                                 : 'Reminders are turned off',
+                            style: GymTypography.body(
+                              fontSize: 12,
+                              color: colors.muted,
+                            ),
                           ),
                           value: _remindersEnabled,
                           onChanged: (value) =>
                               setState(() => _remindersEnabled = value),
                         ),
                         if (_remindersEnabled) ...[
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 8),
                           if (MediaQuery.textScalerOf(context).scale(1) >= 1.5)
                             Wrap(
                               spacing: 8,
                               runSpacing: 8,
                               children: const [15, 30, 60].map((minutes) {
+                                final active = _reminderLeadMinutes == minutes;
                                 return ChoiceChip(
-                                  label: Text('$minutes min'),
-                                  selected: _reminderLeadMinutes == minutes,
+                                  label: Text(
+                                    '$minutes min',
+                                    style: GymTypography.body(
+                                      fontSize: 12.5,
+                                      fontWeight: active
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                      color: active
+                                          ? colors.accent
+                                          : colors.text,
+                                    ),
+                                  ),
+                                  selected: active,
+                                  showCheckmark: false,
+                                  backgroundColor: colors.fill,
+                                  selectedColor: colors.accent.withValues(
+                                    alpha: 0.14,
+                                  ),
+                                  side: BorderSide(
+                                    color: active
+                                        ? colors.accent
+                                        : colors.hairline,
+                                  ),
                                   onSelected: (_) => setState(
                                     () => _reminderLeadMinutes = minutes,
                                   ),
@@ -482,6 +794,31 @@ class _GoalsPreferencesScreenState
                             )
                           else
                             SegmentedButton<int>(
+                              style: ButtonStyle(
+                                backgroundColor:
+                                    WidgetStateProperty.resolveWith((states) {
+                                      if (states.contains(
+                                        WidgetState.selected,
+                                      )) {
+                                        return colors.accent.withValues(
+                                          alpha: 0.16,
+                                        );
+                                      }
+                                      return colors.fill;
+                                    }),
+                                foregroundColor:
+                                    WidgetStateProperty.resolveWith((states) {
+                                      if (states.contains(
+                                        WidgetState.selected,
+                                      )) {
+                                        return colors.accent;
+                                      }
+                                      return colors.text;
+                                    }),
+                                side: WidgetStatePropertyAll(
+                                  BorderSide(color: colors.hairline),
+                                ),
+                              ),
                               segments: const [
                                 ButtonSegment(value: 15, label: Text('15 min')),
                                 ButtonSegment(value: 30, label: Text('30 min')),
@@ -493,23 +830,49 @@ class _GoalsPreferencesScreenState
                               ),
                             ),
                         ],
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 16),
                         TextField(
                           controller: _timezoneController,
                           maxLength: 64,
-                          decoration: const InputDecoration(
-                            labelText: 'Display timezone',
-                            hintText: 'e.g. Europe/Istanbul or UTC',
+                          style: GymTypography.body(
+                            fontSize: 14,
+                            color: colors.text,
+                          ),
+                          decoration: _goalsFieldDecoration(
+                            context,
+                            label: 'Display timezone',
+                            icon: Icons.schedule_outlined,
+                            hint: 'e.g. Europe/Istanbul or UTC',
                           ),
                         ),
-                        const SizedBox(height: 10),
+                        if (_prefsNotice != null) ...[
+                          const SizedBox(height: 12),
+                          _InlineStatusBanner(
+                            key: const ValueKey('prefs-status-banner'),
+                            message: _prefsNotice!,
+                            isError: _prefsNoticeIsError,
+                          ),
+                        ],
+                        const SizedBox(height: 14),
                         FilledButton(
                           key: const ValueKey('save-preferences-button'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: colors.accent,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size(0, 52),
+                            shape: const StadiumBorder(),
+                          ),
                           onPressed: _savingPrefs
                               ? null
                               : _saveTrainingAndNotificationPreferences,
                           child: Text(
                             _savingPrefs ? 'SAVING…' : 'SAVE PREFERENCES',
+                            style: GymTypography.display(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                              letterSpacing: .8,
+                            ),
                           ),
                         ),
                       ],
@@ -517,6 +880,54 @@ class _GoalsPreferencesScreenState
                   ),
                 ],
               ),
+      ),
+    );
+  }
+}
+
+class _InlineStatusBanner extends StatelessWidget {
+  const _InlineStatusBanner({
+    required this.message,
+    required this.isError,
+    super.key,
+  });
+
+  final String message;
+  final bool isError;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.gym;
+    final tint = isError ? colors.accent : colors.green;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: tint.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: tint.withValues(alpha: 0.4)),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              isError ? Icons.error_outline : Icons.check_circle_outline,
+              size: 18,
+              color: tint,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                message,
+                style: GymTypography.body(
+                  color: isError ? colors.accent : colors.text,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -619,6 +1030,7 @@ class _GoalEditorSheetState extends State<_GoalEditorSheet> {
   }
 
   Future<void> _submit() async {
+    FocusManager.instance.primaryFocus?.unfocus();
     final title = _titleController.text.trim();
     if (title.isEmpty || title.length > 64) {
       setState(
@@ -639,11 +1051,14 @@ class _GoalEditorSheetState extends State<_GoalEditorSheet> {
       );
       if (!mounted) return;
       Navigator.pop<bool>(context, true);
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _formError = 'Could not save goal. Please try again.';
+        _formError = _extractApiError(
+          error,
+          'Could not save goal. Please try again.',
+        );
       });
     }
   }
@@ -654,145 +1069,229 @@ class _GoalEditorSheetState extends State<_GoalEditorSheet> {
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(
-          18,
-          18,
-          18,
+          16,
+          12,
+          16,
           MediaQuery.viewInsetsOf(context).bottom + 18,
         ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                widget.existing != null
-                    ? 'EDIT MANUAL GOAL'
-                    : widget.aiSuggestion
-                    ? 'REVIEW AI GOAL SUGGESTION'
-                    : 'ADD MANUAL GOAL',
-                style: GymTypography.display(fontSize: 22, color: colors.text),
-              ),
-              if (widget.aiSuggestion) ...[
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: colors.fill,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: colors.accent),
-                  ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
                   child: Text(
-                    'AI suggestion — edit anything below. It is saved only when you tap SAVE GOAL.',
-                    style: GymTypography.body(
-                      color: colors.muted,
-                      fontSize: 12,
+                    widget.existing != null
+                        ? 'EDIT MANUAL GOAL'
+                        : widget.aiSuggestion
+                        ? 'REVIEW AI GOAL SUGGESTION'
+                        : 'ADD MANUAL GOAL',
+                    style: GymTypography.display(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.8,
+                      color: colors.text,
                     ),
                   ),
                 ),
+                IconButton(
+                  tooltip: 'Close goal editor',
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
+                  onPressed: _saving
+                      ? null
+                      : () => Navigator.pop<bool>(context, false),
+                  icon: Icon(Icons.close, color: colors.muted),
+                ),
               ],
-              const SizedBox(height: 12),
-              Text(
-                'Choose a goal type — the template text below can be edited freely.',
-                style: GymTypography.body(color: colors.muted, fontSize: 12),
-              ),
-              const SizedBox(height: 12),
-              ...goalTypeOptions.map((option) {
-                final type = GoalType.fromApi(option.apiType);
-                final active = _selectedType == type;
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: SelectablePanel(
-                    key: ValueKey('goal-type-${option.apiType.toLowerCase()}'),
-                    selected: active,
-                    onTap: () => setState(() {
-                      _selectedType = type;
-                      if (!_userEditedTitle) {
-                        _titleController.text = option.defaultTemplate;
-                      }
-                    }),
-                    padding: const EdgeInsets.all(12),
-                    child: Row(
-                      children: [
-                        Icon(
-                          option.icon,
-                          color: active ? colors.accent : colors.text,
-                          size: 20,
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (widget.aiSuggestion) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: colors.accent.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: colors.accent.withValues(alpha: 0.45),
+                          ),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                        child: Text(
+                          'AI suggestion — edit anything below. It is saved only when you tap SAVE GOAL.',
+                          style: GymTypography.body(
+                            color: colors.text,
+                            fontSize: 12,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    Text(
+                      'Choose a goal type — the template text below can be edited freely.',
+                      style: GymTypography.body(
+                        color: colors.muted,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    ...goalTypeOptions.map((option) {
+                      final type = GoalType.fromApi(option.apiType);
+                      final active = _selectedType == type;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: SelectablePanel(
+                          key: ValueKey(
+                            'goal-type-${option.apiType.toLowerCase()}',
+                          ),
+                          selected: active,
+                          onTap: () => setState(() {
+                            _selectedType = type;
+                            if (!_userEditedTitle) {
+                              _titleController.text = option.defaultTemplate;
+                            }
+                          }),
+                          padding: const EdgeInsets.all(12),
+                          child: Row(
                             children: [
-                              Text(
-                                option.title,
-                                style: GymTypography.body(
-                                  color: colors.text,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 13.5,
+                              Container(
+                                width: 36,
+                                height: 36,
+                                decoration: BoxDecoration(
+                                  color: active
+                                      ? colors.accent.withValues(alpha: 0.16)
+                                      : colors.card,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Icon(
+                                  option.icon,
+                                  color: active ? colors.accent : colors.text,
+                                  size: 19,
                                 ),
                               ),
-                              Text(
-                                option.description,
-                                style: GymTypography.body(
-                                  color: colors.muted,
-                                  fontSize: 11,
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      option.title,
+                                      style: GymTypography.body(
+                                        color: active
+                                            ? colors.accent
+                                            : colors.text,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 13.5,
+                                      ),
+                                    ),
+                                    Text(
+                                      option.description,
+                                      style: GymTypography.body(
+                                        color: colors.muted,
+                                        fontSize: 11.5,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      ],
+                      );
+                    }),
+                    const SizedBox(height: 10),
+                    TextField(
+                      key: const ValueKey('goal-title-input'),
+                      controller: _titleController,
+                      maxLength: 64,
+                      style: GymTypography.body(
+                        fontSize: 14,
+                        color: colors.text,
+                      ),
+                      onChanged: (_) => _userEditedTitle = true,
+                      decoration: _goalsFieldDecoration(
+                        context,
+                        label: 'Goal description (editable template)',
+                        icon: Icons.flag_outlined,
+                      ),
                     ),
-                  ),
-                );
-              }),
-              const SizedBox(height: 8),
-              TextField(
-                key: const ValueKey('goal-title-input'),
-                controller: _titleController,
-                maxLength: 64,
-                onChanged: (_) => _userEditedTitle = true,
-                decoration: const InputDecoration(
-                  labelText: 'Goal description (editable template)',
-                ),
-              ),
-              TextField(
-                key: const ValueKey('goal-target-input'),
-                controller: _targetController,
-                maxLength: 120,
-                decoration: InputDecoration(
-                  labelText: 'Target (optional)',
-                  hintText: goalTypeOptionFor(_selectedType.apiValue)
-                      .targetHint,
-                ),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Primary goal'),
-                subtitle: const Text(
-                  'Used to guide AI planning and dashboard focus.',
-                ),
-                value: _isPrimary,
-                onChanged: (value) => setState(() => _isPrimary = value),
-              ),
-              if (_formError != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    _formError!,
-                    style: GymTypography.body(
-                      color: Theme.of(context).colorScheme.error,
-                      fontSize: 12,
+                    const SizedBox(height: 8),
+                    TextField(
+                      key: const ValueKey('goal-target-input'),
+                      controller: _targetController,
+                      maxLength: 120,
+                      style: GymTypography.body(
+                        fontSize: 14,
+                        color: colors.text,
+                      ),
+                      decoration: _goalsFieldDecoration(
+                        context,
+                        label: 'Target (optional)',
+                        icon: Icons.track_changes_outlined,
+                        hint: goalTypeOptionFor(_selectedType.apiValue)
+                            .targetHint,
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 6),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeThumbColor: colors.accent,
+                      title: Text(
+                        'Primary goal',
+                        style: GymTypography.body(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: colors.text,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Used to guide AI planning and dashboard focus.',
+                        style: GymTypography.body(
+                          fontSize: 12,
+                          color: colors.muted,
+                        ),
+                      ),
+                      value: _isPrimary,
+                      onChanged: (value) => setState(() => _isPrimary = value),
+                    ),
+                    if (_formError != null) ...[
+                      const SizedBox(height: 10),
+                      _InlineStatusBanner(message: _formError!, isError: true),
+                    ],
+                    const SizedBox(height: 14),
+                    FilledButton(
+                      key: const ValueKey('goal-save-button'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: colors.accent,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(0, 52),
+                        shape: const StadiumBorder(),
+                      ),
+                      onPressed: _saving ? null : _submit,
+                      child: Text(
+                        _saving ? 'SAVING…' : 'SAVE GOAL',
+                        style: GymTypography.display(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                          letterSpacing: .8,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              FilledButton(
-                key: const ValueKey('goal-save-button'),
-                onPressed: _saving ? null : _submit,
-                child: Text(_saving ? 'SAVING…' : 'SAVE GOAL'),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

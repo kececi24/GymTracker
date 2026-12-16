@@ -920,7 +920,7 @@ void main() {
   );
 
   testWidgets(
-    'lower Home analytics cards zoom into dedicated detail screens without navigating to Progress',
+    'lower Home analytics cards open dedicated details without navigating to Progress',
     (tester) async {
       var progressCalls = 0;
       await _pumpHome(
@@ -930,7 +930,7 @@ void main() {
         onOpenProgress: () => progressCalls++,
       );
 
-      // 1. Volume card -> VolumeDetailScreen
+      // 1. Volume card -> volume detail sheet
       final volumeCard = find.byKey(const Key('home-volume-card'));
       await tester.scrollUntilVisible(
         volumeCard,
@@ -943,6 +943,9 @@ void main() {
       await tester.pumpAndSettle();
       final volumeScreen = find.byKey(const Key('volume-detail-screen'));
       expect(volumeScreen, findsOneWidget);
+      expect(find.byKey(const Key('home-detail-backdrop')), findsOneWidget);
+      expect(find.byKey(const Key('volume-detail-scroll')), findsOneWidget);
+      expect(tester.getRect(volumeScreen).top, greaterThan(0));
       expect(find.text('Volume'), findsOneWidget);
       expect(
         tester.widget<Text>(find.byKey(const Key('volume-hero-value'))).data,
@@ -969,6 +972,11 @@ void main() {
       );
       expect(outputScreen, findsOneWidget);
       expect(
+        find.byKey(const Key('training-output-detail-scroll')),
+        findsOneWidget,
+      );
+      expect(tester.getRect(outputScreen).top, greaterThan(0));
+      expect(
         find.descendant(
           of: outputScreen,
           matching: find.text('Training output'),
@@ -992,7 +1000,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(outputScreen, findsNothing);
 
-      // 3. This Week sets card -> ThisWeekSetsDetailScreen with detailed per-day counts
+      // 3. This Week sets card -> chart detail without the daily breakdown
       final weekCard = find.byKey(const Key('home-week-activity-card'));
       await tester.scrollUntilVisible(
         weekCard,
@@ -1006,26 +1014,22 @@ void main() {
       final weekScreen = find.byKey(const Key('week-activity-detail-screen'));
       expect(weekScreen, findsOneWidget);
       expect(
+        find.byKey(const Key('week-activity-detail-scroll')),
+        findsOneWidget,
+      );
+      expect(tester.getRect(weekScreen).top, greaterThan(0));
+      expect(
         find.descendant(
           of: weekScreen,
           matching: find.text('DAILY SET BREAKDOWN'),
         ),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
-        find.descendant(of: weekScreen, matching: find.text('Monday')),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: weekScreen, matching: find.text('12 sets')),
-        findsAtLeastNWidgets(1),
-      );
-      expect(
-        find.descendant(of: weekScreen, matching: find.text('Wednesday')),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: weekScreen, matching: find.text('10 sets')),
+        find.descendant(
+          of: weekScreen,
+          matching: find.byType(WeekActivityChart),
+        ),
         findsOneWidget,
       );
       expect(progressCalls, 0);
@@ -1048,6 +1052,11 @@ void main() {
         const Key('consistency-detail-screen'),
       );
       expect(consistencyScreen, findsOneWidget);
+      expect(
+        find.byKey(const Key('consistency-detail-scroll')),
+        findsOneWidget,
+      );
+      expect(tester.getRect(consistencyScreen).top, greaterThan(0));
       expect(
         find.descendant(
           of: consistencyScreen,

@@ -13,6 +13,7 @@ import '../../core/widgets/gym_hero_backdrop.dart';
 import '../../core/widgets/gym_action_card.dart';
 import 'training_programs.dart';
 import 'workout_library_screen.dart';
+import 'workout_hub_screen.dart';
 import 'workout_move_card.dart';
 import 'workout_repository.dart';
 import 'coach_chat_screen.dart';
@@ -36,11 +37,15 @@ class _LiveExercise {
 List<_LiveExercise> _initialExercises() => [];
 
 class WorkoutScreen extends ConsumerStatefulWidget {
-  const WorkoutScreen({super.key});
+  const WorkoutScreen({this.isActiveTab = true, super.key});
+
+  final bool isActiveTab;
 
   @override
   ConsumerState<WorkoutScreen> createState() => WorkoutScreenState();
 }
+
+enum _WorkoutView { hub, logger, library }
 
 class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     with WidgetsBindingObserver {
@@ -48,7 +53,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
   int _plannedMinutes = 60;
   bool _running = false;
   bool _finished = false;
-  bool _libraryOpen = false;
+  _WorkoutView _view = _WorkoutView.hub;
   final TextEditingController _nameController = TextEditingController(
     text: 'Workout',
   );
@@ -75,7 +80,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _load();
+    _load(restoreDraft: true);
     unawaited(_refreshCoachStatus());
   }
 
@@ -120,18 +125,20 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     }
   }
 
-  Future<void> _load() async {
-    try {
-      final drafts = await _repo.drafts();
-      if (drafts.isNotEmpty && mounted) {
-        _restore(
-          drafts.first.payload,
-          drafts.first.draftId,
-          drafts.first.workoutId,
-        );
+  Future<void> _load({bool restoreDraft = false}) async {
+    if (restoreDraft) {
+      try {
+        final drafts = await _repo.drafts();
+        if (drafts.isNotEmpty && mounted) {
+          _restore(
+            drafts.first.payload,
+            drafts.first.draftId,
+            drafts.first.workoutId,
+          );
+        }
+      } catch (_) {
+        /* API data can still load without a local draft. */
       }
-    } catch (_) {
-      /* API data can still load without a local draft. */
     }
     try {
       final templates = await _repo.templates();
@@ -182,6 +189,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
 
   void _restore(Map<String, dynamic> data, String id, String? workoutId) {
     setState(() {
+      _view = _WorkoutView.logger;
       _draftId = id;
       _editId = workoutId;
       _nameController.text = data['name'] as String? ?? 'Workout';
@@ -506,7 +514,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
           ),
       ];
       _finished = false;
-      _libraryOpen = false;
+      _view = _WorkoutView.logger;
     });
     unawaited(_persist());
   }
@@ -514,6 +522,16 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
   void loadProgram(TrainingProgram program) => _loadProgram(program);
   void loadScheduledProgram(TrainingProgram program, String sessionId) =>
       _loadProgram(program, scheduledSessionId: sessionId);
+
+  /// Called when the Workout tab is selected again from the app shell.
+  void showPreferredLanding() {
+    if (_loading) return;
+    setState(() {
+      _view = _exercises.isNotEmpty && !_finished
+          ? _WorkoutView.logger
+          : _WorkoutView.hub;
+    });
+  }
 
   void _reviewProgramProposal(Map<String, dynamic> proposal) {
     final exercises = (proposal['exercises'] as List)
@@ -646,14 +664,24 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     return SafeArea(
       child: _loading
           ? const Center(child: CircularProgressIndicator())
-          : _libraryOpen
+          : _view == _WorkoutView.library
           ? WorkoutLibraryScreen(
-              onBack: () => setState(() => _libraryOpen = false),
+              onBack: () => setState(() => _view = _WorkoutView.hub),
               onStart: _loadProgram,
               programs: _programs,
               history: _history,
               onCreate: () => _editProgram(null),
               onEdit: (program) => _editProgram(program),
+            )
+          : _view == _WorkoutView.hub
+          ? WorkoutHubScreen(
+              hasDraft: _exercises.isNotEmpty && !_finished,
+              isVisible: widget.isActiveTab,
+              onLogWorkout: () => setState(() => _view = _WorkoutView.logger),
+              onCreateProgram: () => _editProgram(null),
+              onBrowseWorkouts: () =>
+                  setState(() => _view = _WorkoutView.library),
+              onOpenCoach: _openCoach,
             )
           : Stack(
               children: [
@@ -694,6 +722,12 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                 spacing: 8,
                 runSpacing: 4,
                 children: [
+                  IconButton(
+                    key: const Key('workout-back-to-hub'),
+                    tooltip: 'Back to workout choices',
+                    onPressed: () => setState(() => _view = _WorkoutView.hub),
+                    icon: Icon(Icons.arrow_back_rounded, color: colors.text),
+                  ),
                   Text(
                     'WORKOUT',
                     style: GymTypography.display(
@@ -704,7 +738,8 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                   ),
                   OutlinedButton.icon(
                     key: const Key('workout-library-launcher'),
-                    onPressed: () => setState(() => _libraryOpen = true),
+                    onPressed: () =>
+                        setState(() => _view = _WorkoutView.library),
                     icon: const Icon(Icons.fitness_center, size: 17),
                     label: Text(
                       'SEE WORKOUTS',

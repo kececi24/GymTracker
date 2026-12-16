@@ -471,4 +471,57 @@ public sealed class GoalsAndPreferencesEndpointsTests(PostgresApiFactory factory
         Assert.NotNull(reloadedProfile);
         Assert.True(reloadedProfile.GymStoryProfileViewed);
     }
+
+    [Fact]
+    public async Task ProfileUpdate_PreservesExistingGoalsAndPreferencesWhenOmitted()
+    {
+        var uid = $"profile-preserve-{Guid.NewGuid():N}";
+        using var client = factory.CreateAuthenticatedClient(uid);
+
+        using var onboardingRes = await client.PutAsJsonAsync(
+            $"/api/users/{uid}/onboarding",
+            new CompleteOnboardingRequest(
+                DisplayName: "Efe",
+                Age: 24,
+                HeightCm: 180m,
+                WeightKg: 78m,
+                ExperienceLevel: "Intermediate",
+                PrimaryGoal: "Bench 120 kg",
+                AvailableEquipment: "Full Gym",
+                DisplayTimezone: "Europe/Istanbul",
+                PreferredTrainingStyles: "Strength training",
+                PrimaryGoalType: "Strength"));
+        Assert.Equal(HttpStatusCode.OK, onboardingRes.StatusCode);
+
+        using var updateRes = await client.PutAsJsonAsync(
+            $"/api/users/{uid}/profile",
+            new UpdateProfileRequest(
+                DisplayName: "Efe Updated",
+                Age: 25,
+                HeightCm: 181m,
+                WeightKg: 79m,
+                ExperienceLevel: null,
+                PrimaryGoal: null,
+                AvailableEquipment: null,
+                DisplayTimezone: null));
+        Assert.Equal(HttpStatusCode.OK, updateRes.StatusCode);
+
+        var profile = await client.GetFromJsonAsync<UserProfileResponse>($"/api/users/{uid}/profile");
+        Assert.NotNull(profile);
+        Assert.Equal("Efe Updated", profile.DisplayName);
+        Assert.Equal(25, profile.Age);
+        Assert.Equal(181m, profile.HeightCm);
+        Assert.Equal(79m, profile.WeightKg);
+        Assert.Equal("Intermediate", profile.ExperienceLevel);
+        Assert.Equal("Bench 120 kg", profile.PrimaryGoal);
+        Assert.Equal("Full Gym", profile.AvailableEquipment);
+        Assert.Equal("Strength training", profile.PreferredTrainingStyles);
+        Assert.Equal("Europe/Istanbul", profile.DisplayTimezone);
+
+        var goals = await client.GetFromJsonAsync<List<UserGoalResponse>>($"/api/users/{uid}/goals");
+        Assert.NotNull(goals);
+        var primaryGoal = Assert.Single(goals);
+        Assert.Equal("Bench 120 kg", primaryGoal.Title);
+        Assert.True(primaryGoal.IsPrimary);
+    }
 }

@@ -52,11 +52,7 @@ class FriendSharingRepository {
       '/api/workouts/$workoutId/shares',
       options: await _auth(),
     );
-    final json = response.data!;
-    return WorkoutSharing(
-      json['sharingEnabled'] as bool,
-      (json['shares'] as List).map(WorkoutShareRecipient.fromJson).toList(),
-    );
+    return WorkoutSharing.fromJson(response.data!);
   }
 
   Future<void> shareWorkout(String workoutId, String recipientUid) async {
@@ -113,10 +109,25 @@ class FriendConnection {
 }
 
 class WorkoutSharing {
-  const WorkoutSharing(this.enabled, this.shares);
+  WorkoutSharing(this.enabled, this.shares, {bool? hasUnrevokedShares})
+    : hasUnrevokedShares = hasUnrevokedShares ?? shares.isNotEmpty;
 
   final bool enabled;
   final List<WorkoutShareRecipient> shares;
+  final bool hasUnrevokedShares;
+
+  factory WorkoutSharing.fromJson(dynamic value) {
+    final json = value as Map<String, dynamic>;
+    final shares = (json['shares'] as List)
+        .map(WorkoutShareRecipient.fromJson)
+        .toList();
+    return WorkoutSharing(
+      json['sharingEnabled'] as bool,
+      shares,
+      hasUnrevokedShares:
+          (json['hasUnrevokedShares'] as bool?) ?? shares.isNotEmpty,
+    );
+  }
 }
 
 class WorkoutShareRecipient {

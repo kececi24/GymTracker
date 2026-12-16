@@ -416,6 +416,166 @@ void main() {
     expect(find.text('No workout summaries shared with you.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  test('WorkoutSharing.fromJson parses hasUnrevokedShares with fallback', () {
+    final accountWide = WorkoutSharing.fromJson({
+      'sharingEnabled': false,
+      'shares': <Map<String, dynamic>>[],
+      'hasUnrevokedShares': true,
+    });
+    expect(accountWide.enabled, isFalse);
+    expect(accountWide.shares, isEmpty);
+    expect(accountWide.hasUnrevokedShares, isTrue);
+
+    final legacyEmpty = WorkoutSharing.fromJson({
+      'sharingEnabled': false,
+      'shares': <Map<String, dynamic>>[],
+    });
+    expect(legacyEmpty.hasUnrevokedShares, isFalse);
+
+    final legacyWithShare = WorkoutSharing.fromJson({
+      'sharingEnabled': false,
+      'shares': [
+        {'id': 's1', 'recipientUid': 'bob', 'displayName': 'Bob'},
+      ],
+    });
+    expect(legacyWithShare.hasUnrevokedShares, isTrue);
+  });
+
+  testWidgets(
+    'WorkoutSharingDialog confirms resuming when another workout has unrevoked shares',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final server = _FriendSharingServer()
+        ..friends = true
+        ..shared = false
+        ..hasOtherUnrevokedShares = true
+        ..setPrefs(
+          'alice',
+          const UserPreferences(
+            allowFriendRequests: false,
+            allowWorkoutSharing: false,
+            friendRequestsPromptAnswered: true,
+            workoutSharingPromptDismissed: false,
+          ),
+        );
+
+      await pumpAccount(tester, server, 'alice');
+      await openWorkoutShare(tester);
+
+      // Explanation appears with paused/unrevoked shares notice despite 0 shares on this workout.
+      expect(find.text('Share a workout summary?'), findsOneWidget);
+      expect(
+        find.textContaining('previously unrevoked shares'),
+        findsOneWidget,
+      );
+
+      // Tapping Continue prompts the confirmation dialog before re-enabling sharing.
+      await tester.tap(find.byKey(const Key('sharing-continue')));
+      await tester.pumpAndSettle();
+      expect(find.text('Resume workout sharing?'), findsOneWidget);
+      expect(server.prefsFor('alice').allowWorkoutSharing, isFalse);
+
+      // Choosing Keep paused leaves sharing paused.
+      await tester.tap(find.text('Keep paused'));
+      await tester.pumpAndSettle();
+      expect(find.text('Resume workout sharing?'), findsNothing);
+      expect(server.prefsFor('alice').allowWorkoutSharing, isFalse);
+
+      // Confirming Resume enables sharing and advances without auto-sharing.
+      await tester.tap(find.byKey(const Key('sharing-continue')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-resume-sharing')));
+      await tester.pumpAndSettle();
+      expect(server.prefsFor('alice').allowWorkoutSharing, isTrue);
+      expect(server.shared, isFalse);
+      expect(find.text('Share workout summary'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'FriendsScreen action buttons meet 48dp minimum touch target height',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final server = _FriendSharingServer()
+        ..pending = true
+        ..setPrefs(
+          'bob',
+          const UserPreferences(
+            allowFriendRequests: true,
+            allowWorkoutSharing: true,
+            friendRequestsPromptAnswered: true,
+            workoutSharingPromptDismissed: true,
+          ),
+        );
+
+      await pumpAccount(tester, server, 'bob');
+      await openFriends(tester);
+
+      final friendsScrollable = find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+
+      Future<void> expectMinHeight48(Finder finder) async {
+        await tester.scrollUntilVisible(
+          finder,
+          200,
+          scrollable: friendsScrollable,
+        );
+        await tester.ensureVisible(finder);
+        await tester.pumpAndSettle();
+        final size = tester.getSize(finder);
+        expect(size.height, greaterThanOrEqualTo(48));
+        expect(size.width, greaterThanOrEqualTo(48));
+      }
+
+      final addFriendButton = find.ancestor(
+        of: find.text('Add friend'),
+        matching: find.byWidgetPredicate((w) => w is FilledButton),
+      );
+      await expectMinHeight48(addFriendButton);
+      await expectMinHeight48(
+        find.byKey(const Key('friends-disable-requests')),
+      );
+      await expectMinHeight48(find.byKey(const Key('friends-pause-sharing')));
+      await expectMinHeight48(find.widgetWithText(FilledButton, 'Accept'));
+      await expectMinHeight48(find.widgetWithText(OutlinedButton, 'Reject'));
+
+      // Verify bottom sheet buttons and friend code TextField maxLength.
+      await tester.scrollUntilVisible(
+        addFriendButton,
+        -200,
+        scrollable: friendsScrollable,
+      );
+      await tester.ensureVisible(addFriendButton);
+      await tester.pumpAndSettle();
+      await tester.tap(addFriendButton);
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<TextField>(find.byType(TextField)).maxLength, 128);
+      expect(
+        tester.getSize(find.widgetWithText(OutlinedButton, 'Cancel')).height,
+        greaterThanOrEqualTo(48),
+      );
+      expect(
+        tester
+            .getSize(find.widgetWithText(FilledButton, 'Send request'))
+            .height,
+        greaterThanOrEqualTo(48),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
 
 class _SignedInAccount extends FakeAuthRepository {
@@ -434,6 +594,7 @@ class _FriendSharingServer {
   bool pending = false;
   bool friends = false;
   bool shared = false;
+  bool hasOtherUnrevokedShares = false;
   int readCount = 0;
   bool failPrefUpdate = false;
   bool failShare = false;
@@ -528,9 +689,14 @@ class _AccountFriendSharingRepository extends FriendSharingRepository {
   @override
   Future<WorkoutSharing> workoutSharing(String workoutId) async {
     final enabled = server.prefsFor(uid).allowWorkoutSharing;
-    return WorkoutSharing(enabled, [
-      if (uid == 'alice' && server.shared) _recipient,
-    ]);
+    final shares = [if (uid == 'alice' && server.shared) _recipient];
+    return WorkoutSharing(
+      enabled,
+      shares,
+      hasUnrevokedShares:
+          shares.isNotEmpty ||
+          (uid == 'alice' && server.hasOtherUnrevokedShares),
+    );
   }
 
   @override

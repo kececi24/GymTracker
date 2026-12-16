@@ -9,6 +9,7 @@ import '../../../core/widgets/muscle_map.dart';
 import '../../history/progress_formatters.dart';
 import '../../history/progress_repository.dart';
 import '../../onboarding/data/onboarding_options.dart';
+import '../../profile/unit_preference.dart';
 import '../domain/home_models.dart';
 import 'details/body_measurement_detail_screens.dart';
 import 'widgets/body_map_visual.dart';
@@ -224,9 +225,7 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
     if (widget.values != null) return _legacyRadar(context);
     final colors = context.gym;
     final neutralColor = BodyMapVisual.neutralFor(Theme.of(context).brightness);
-    final imperial = usesImperialUnitsForCountry(
-      WidgetsBinding.instance.platformDispatcher.locale.countryCode,
-    );
+    final imperial = resolveImperialUnits(ref.watch(unitPreferenceProvider));
     return Scaffold(
       backgroundColor: colors.background,
       body: Stack(

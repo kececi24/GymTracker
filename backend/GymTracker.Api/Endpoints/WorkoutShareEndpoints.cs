@@ -49,7 +49,9 @@ public static class WorkoutShareEndpoints
             .OrderByDescending(x => x.SharedAtUtc).ThenBy(x => x.Id)
             .Select(x => new WorkoutShareRecipientResponse(x.Id, x.RecipientUid, x.Recipient.DisplayName))
             .ToListAsync(cancellationToken);
-        return TypedResults.Ok(new WorkoutSharingResponse(sharingEnabled.Value, items));
+        var hasUnrevokedShares = items.Count > 0 ||
+            await db.WorkoutShares.AnyAsync(x => x.Workout.OwnerUid == uid && x.RevokedAtUtc == null, cancellationToken);
+        return TypedResults.Ok(new WorkoutSharingResponse(sharingEnabled.Value, items, hasUnrevokedShares));
     }
 
     private static async Task<Results<Ok<WorkoutShareRecipientResponse>, BadRequest<ApiErrorResponse>,
@@ -171,7 +173,10 @@ public static class WorkoutShareEndpoints
 
 public sealed record ShareWorkoutRequest(string? RecipientUid);
 public sealed record WorkoutShareRecipientResponse(Guid Id, string RecipientUid, string DisplayName);
-public sealed record WorkoutSharingResponse(bool SharingEnabled, List<WorkoutShareRecipientResponse> Shares);
+public sealed record WorkoutSharingResponse(
+    bool SharingEnabled,
+    List<WorkoutShareRecipientResponse> Shares,
+    bool HasUnrevokedShares = false);
 public sealed record ReceivedWorkoutResponse(
     Guid Id, string OwnerName, DateTimeOffset PerformedAtUtc, DateTimeOffset SharedAtUtc,
     int ExerciseCount, int SetCount, int TotalRepetitions);
