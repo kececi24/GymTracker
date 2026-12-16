@@ -27,7 +27,7 @@ Non-goals:
 ## Architecture & Key Decisions
 
 - The running API only accepts development tokens when `FirebaseAuth:AllowDevelopmentTokens=true`; Compose keeps it `false` by default and the load script enables it only through a temporary override/env for the local run.
-- The load client is a standalone .NET console tool under `scripts/wbs-11.7/` so it is not part of the backend solution or CI test count.
+- The load client is a standalone .NET console tool under `scripts/performance/` so it is not part of the backend solution or CI test count.
 - Use one shared `HttpClient` per simulated user, fixed endpoint weights, and a clean 5-minute measurement window after warm-up.
 - Compute p95 from recorded per-request durations and fail the run when p95 exceeds 1 second.
 
@@ -40,8 +40,8 @@ Non-goals:
 
 ```powershell
 docker compose up --build -d
-powershell -ExecutionPolicy Bypass -File scripts/wbs-11.7/run-performance.ps1
-powershell -ExecutionPolicy Bypass -File scripts/wbs-10.4/scan-regression.ps1
+powershell -ExecutionPolicy Bypass -File scripts/performance/run-performance.ps1
+powershell -ExecutionPolicy Bypass -File scripts/restore-and-scan/scan-regression.ps1
 ```
 
 ## Remaining Work

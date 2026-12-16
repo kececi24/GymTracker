@@ -12,7 +12,7 @@
 - .NET SDK 10.0.302 and the repository-pinned `dotnet-ef` 10.0.14
 - No host installation of `psql`, `pg_dump`, `pg_restore`, or Trivy was required
 
-The scripts are in [`scripts/wbs-10.4/`](../../scripts/wbs-10.4/) and the generated reports are in `artifacts/wbs-10.4/` (gitignored).
+The scripts are in [`scripts/restore-and-scan/`](../../scripts/restore-and-scan/) and the generated reports are in `artifacts/wbs-10.4/` (gitignored).
 
 ## Restore rehearsal
 
@@ -79,8 +79,8 @@ The fix is in the Dockerfile rather than a `.trivyignore` because the fix is rea
 ## Reproduce
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/wbs-10.4/restore-regression.ps1
-powershell -ExecutionPolicy Bypass -File scripts/wbs-10.4/scan-regression.ps1
+powershell -ExecutionPolicy Bypass -File scripts/restore-and-scan/restore-regression.ps1
+powershell -ExecutionPolicy Bypass -File scripts/restore-and-scan/scan-regression.ps1
 ```
 
 Both scripts exit `0` only when every comparison or scan passes. The restore rehearsal leaves local databases untouched because both containers are disposable.

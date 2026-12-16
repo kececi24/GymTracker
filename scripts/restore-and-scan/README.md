@@ -1,4 +1,4 @@
-# WBS-10.4 restore and scan regression
+# Restore and scan regression
 
 Repeatable rehearsal scripts for WBS-10.4. They re-run the WBS-10.2 backup/restore check with realistic user data and the WBS-11.1 Trivy scans on the current build.
 
@@ -12,7 +12,7 @@ Generated files go to `artifacts/wbs-10.4/`, which is gitignored. The committed 
 ## Restore regression
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/wbs-10.4/restore-regression.ps1
+powershell -ExecutionPolicy Bypass -File scripts/restore-and-scan/restore-regression.ps1
 ```
 
 What it does:
@@ -30,7 +30,7 @@ Add `-KeepDump` to keep the temporary dump for inspection. The containers are al
 ## Security scan regression
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/wbs-10.4/scan-regression.ps1
+powershell -ExecutionPolicy Bypass -File scripts/restore-and-scan/scan-regression.ps1
 ```
 
 What it does:

@@ -164,13 +164,17 @@ powershell -ExecutionPolicy Bypass -File scripts/release/package-release.ps1 -Ta
 
 Outputs go to `artifacts/release/<tag>/` (gitignored). The script prefers the Flutter SDK pinned in `mobile/.fvm/fvm_config.json`, so the build does not depend on the globally installed Flutter version.
 
+## Rehearse database restore and security scans
+
+The [restore and scan scripts](scripts/restore-and-scan/README.md) verify a PostgreSQL backup and restore with seeded data and repeat the Trivy scans used in CI.
+
 ## Measure performance
 
-[`scripts/wbs-11.7/run-performance.ps1`](scripts/wbs-11.7/run-performance.ps1) starts the Compose stack, seeds 100 users and 10,000 workout sets through the API, and measures ten concurrent simulated users over five minutes on the non-AI endpoints:
+[`scripts/performance/run-performance.ps1`](scripts/performance/run-performance.ps1) starts the Compose stack, seeds 100 users and 10,000 workout sets through the API, and measures ten concurrent simulated users over five minutes on the non-AI endpoints:
 
 ```powershell
 docker compose up --build -d
-powershell -ExecutionPolicy Bypass -File scripts/wbs-11.7/run-performance.ps1
+powershell -ExecutionPolicy Bypass -File scripts/performance/run-performance.ps1
 ```
 
 The measurement uses a dedicated container on `127.0.0.1:8081` with `FirebaseAuth__AllowDevelopmentTokens` enabled; the public Compose API on `8080` keeps development tokens disabled. Results and the threshold check are written to `artifacts/wbs-11.7/`.

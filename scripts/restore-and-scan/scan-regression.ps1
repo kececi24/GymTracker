@@ -17,10 +17,10 @@
       scan-summary.json
 
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File scripts/wbs-10.4/scan-regression.ps1
+    powershell -ExecutionPolicy Bypass -File scripts/restore-and-scan/scan-regression.ps1
 
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File scripts/wbs-10.4/scan-regression.ps1 -SkipImageBuild
+    powershell -ExecutionPolicy Bypass -File scripts/restore-and-scan/scan-regression.ps1 -SkipImageBuild
 #>
 [CmdletBinding()]
 param(
