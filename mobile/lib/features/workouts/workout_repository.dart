@@ -56,6 +56,11 @@ class WorkoutRepository {
   }
 
   Future<List<Map<String, dynamic>>> exercises() => _list('/api/exercises');
+  Future<List<Map<String, dynamic>>> exercisesForTarget(String targetId) =>
+      _list(
+        '/api/exercises?primaryTargetId=${Uri.encodeQueryComponent(targetId)}',
+      );
+
   Future<List<Map<String, dynamic>>> templates() =>
       _list('/api/program-templates');
   Future<List<Map<String, dynamic>>> programs() => _list('/api/programs');

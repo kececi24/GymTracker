@@ -232,7 +232,7 @@ public sealed class ProgressMetricFixturesTests(PostgresApiFactory factory)
         var muscles = await musclesResponse.Content.ReadFromJsonAsync<List<MuscleCount>>();
         Assert.NotNull(muscles);
         Assert.Equal(1, muscles.Single(x => x.Label == "Chest").Sets);
-        Assert.Equal(0, muscles.Single(x => x.Label == "Legs").Sets);
+        Assert.Equal(0, muscles.Single(x => x.Label == "Leg").Sets);
 
         using var bodyMapResponse = await client.GetAsync("/api/progress/body-map/current-week");
         Assert.Equal(HttpStatusCode.OK, bodyMapResponse.StatusCode);
@@ -241,7 +241,7 @@ public sealed class ProgressMetricFixturesTests(PostgresApiFactory factory)
         Assert.True(bodyMap.HasWorkoutHistory);
         Assert.Equal(1, bodyMap.Groups.Single(x => x.Label == "Chest").Sets);
         Assert.Equal("low", bodyMap.Groups.Single(x => x.Label == "Chest").Status);
-        Assert.Equal(0, bodyMap.Groups.Single(x => x.Label == "Legs").Sets);
+        Assert.Equal(0, bodyMap.Groups.Single(x => x.Label == "Leg").Sets);
 
         using var homeResponse = await client.GetAsync("/api/progress/home-summary");
         Assert.Equal(HttpStatusCode.OK, homeResponse.StatusCode);
@@ -311,22 +311,22 @@ public sealed class ProgressMetricFixturesTests(PostgresApiFactory factory)
 
         var musclesMixed = await client.GetFromJsonAsync<List<MuscleCount>>("/api/progress/muscles/current-week");
         Assert.NotNull(musclesMixed);
-        Assert.Equal(2, musclesMixed.Single(x => x.Label == "Legs").Sets);
+        Assert.Equal(2, musclesMixed.Single(x => x.Label == "Leg").Sets);
         Assert.Equal(0, musclesMixed.Single(x => x.Label == "Chest").Sets);
-        Assert.Equal(0, musclesMixed.Single(x => x.Label == "Back").Sets);
+        Assert.Equal(0, musclesMixed.Single(x => x.Label == "Erector Spinae").Sets);
 
         var bodyMapMixed = await client.GetFromJsonAsync<BodyMapResponse>("/api/progress/body-map/current-week");
         Assert.NotNull(bodyMapMixed);
         Assert.True(bodyMapMixed.HasWorkoutHistory);
-        Assert.Equal(2, bodyMapMixed.Groups.Single(x => x.Label == "Legs").Sets);
-        Assert.Equal("low", bodyMapMixed.Groups.Single(x => x.Label == "Legs").Status);
+        Assert.Equal(2, bodyMapMixed.Groups.Single(x => x.Label == "Leg").Sets);
+        Assert.Equal("low", bodyMapMixed.Groups.Single(x => x.Label == "Leg").Status);
         Assert.Equal(0, bodyMapMixed.Groups.Single(x => x.Label == "Chest").Sets);
         Assert.Equal("rest", bodyMapMixed.Groups.Single(x => x.Label == "Chest").Status);
 
         var homeMixed = await client.GetFromJsonAsync<HomeSummaryResponse>("/api/progress/home-summary");
         Assert.NotNull(homeMixed);
         Assert.True(homeMixed.BodyMap.HasWorkoutHistory);
-        Assert.Equal(2, homeMixed.BodyMap.Groups.Single(x => x.Label == "Legs").Sets);
+        Assert.Equal(2, homeMixed.BodyMap.Groups.Single(x => x.Label == "Leg").Sets);
         Assert.Equal(0, homeMixed.BodyMap.Groups.Single(x => x.Label == "Chest").Sets);
         Assert.Equal(1, homeMixed.WeeklySummary.Sessions);
         Assert.Equal(2, homeMixed.WeeklySummary.TotalSets);
@@ -386,17 +386,17 @@ public sealed class ProgressMetricFixturesTests(PostgresApiFactory factory)
     private static void AssertMuscles(ProgressPayload progress, int back, int chest, int shoulders,
         int arms, int core, int legs)
     {
-        Assert.Equal(
-            new MuscleMetric[]
-            {
-                new("Back", back),
-                new("Chest", chest),
-                new("Shoulders", shoulders),
-                new("Arms", arms),
-                new("Core", core),
-                new("Legs", legs)
-            },
-            progress.Muscles);
+        var expected = new Dictionary<string, int>
+        {
+            ["erector-spinae"] = back,
+            ["chest"] = chest,
+            ["shoulder"] = shoulders,
+            ["biceps"] = arms,
+            ["abs-core"] = core,
+            ["leg"] = legs
+        };
+        Assert.Equal(ExerciseTargets.All.Select(target =>
+            new MuscleMetric(target.Label, expected.GetValueOrDefault(target.Id), target.Id)), progress.Muscles);
     }
 
     private static void AssertMetric(ProgressPayload progress, string exerciseId, decimal? bestLoadKg,
@@ -415,7 +415,7 @@ public sealed class ProgressMetricFixturesTests(PostgresApiFactory factory)
     }
 
     private sealed record FixtureSet(string ExerciseId, int Repetitions, decimal? LoadKg);
-    private sealed record MuscleMetric(string Label, int Sets);
+    private sealed record MuscleMetric(string Label, int Sets, string TargetId);
     private sealed record ProgressPayload(IReadOnlyList<ProgressWeekPayload> Weeks,
         IReadOnlyList<MuscleMetric> Muscles,
         IReadOnlyList<ProgressMetricPayload> Metrics, IReadOnlyList<WorkoutHistory> History);

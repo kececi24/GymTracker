@@ -9,7 +9,6 @@ namespace GymTracker.Api.Endpoints;
 public static class ProgressEndpoints
 {
     private static readonly string[] Poses = ["Front", "Back", "Left Side", "Front Flexed"];
-    private static readonly string[] MuscleGroups = ["Back", "Chest", "Shoulders", "Arms", "Core", "Legs"];
 
     public static IEndpointRouteBuilder MapProgressEndpoints(this IEndpointRouteBuilder app)
     {
@@ -73,11 +72,11 @@ public static class ProgressEndpoints
                                 && workout.PerformedAtUtc <= nowUtc
                             from set in workout.Sets
                             join exercise in db.Exercises on set.ExerciseId equals exercise.Id
-                            group set by exercise.PrimaryMuscleGroup into muscle
-                            select new { Label = muscle.Key, Sets = muscle.Count() })
+                            group set by exercise.PrimaryTargetId into muscle
+                            select new { Id = muscle.Key, Sets = muscle.Count() })
             .ToListAsync(cancellationToken);
-        return Results.Ok(MuscleGroups.Select(label => new MuscleCount(label,
-            counts.FirstOrDefault(x => x.Label.Equals(label, StringComparison.OrdinalIgnoreCase))?.Sets ?? 0)).ToList());
+        return Results.Ok(ExerciseTargets.All.Select(target => new MuscleCount(target.Label,
+            counts.FirstOrDefault(x => x.Id == target.Id)?.Sets ?? 0, target.Id)).ToList());
     }
 
     private static async Task<IResult> GetCurrentWeekBodyMapAsync(ClaimsPrincipal principal,
@@ -102,15 +101,15 @@ public static class ProgressEndpoints
                                 && workout.PerformedAtUtc <= nowUtc
                             from set in workout.Sets
                             join exercise in db.Exercises on set.ExerciseId equals exercise.Id
-                            group set by exercise.PrimaryMuscleGroup into muscle
-                            select new { Label = muscle.Key, Sets = muscle.Count() })
+                            group set by exercise.PrimaryTargetId into muscle
+                            select new { Id = muscle.Key, Sets = muscle.Count() })
             .ToListAsync(cancellationToken);
-        var groups = MuscleGroups.Select(label =>
+        var groups = ExerciseTargets.All.Select(target =>
         {
-            var sets = counts.FirstOrDefault(x => x.Label.Equals(label, StringComparison.OrdinalIgnoreCase))?.Sets ?? 0;
+            var sets = counts.FirstOrDefault(x => x.Id == target.Id)?.Sets ?? 0;
             var status = !hasWorkoutHistory ? "starting" : sets == 0 ? "rest" :
                 sets <= 5 ? "low" : sets <= 11 ? "building" : "strong";
-            return new BodyMapMuscle(label, sets, status);
+            return new BodyMapMuscle(target.Label, sets, status, target.Id);
         }).ToList();
         return Results.Ok(new BodyMapResponse(hasWorkoutHistory, groups));
     }
@@ -152,25 +151,25 @@ public static class ProgressEndpoints
             .Where(x => x.LocalDay >= prevMondayDate && x.LocalDay < thisMondayDate)
             .ToList();
 
-        var bodyMapGroups = MuscleGroups.Select(label =>
+        var bodyMapGroups = ExerciseTargets.All.Select(target =>
         {
             var sets = currentWeekWorkouts
                 .SelectMany(x => x.Workout.Sets)
                 .Count(s => exercises.TryGetValue(s.ExerciseId, out var ex)
-                    && ex.PrimaryMuscleGroup.Equals(label, StringComparison.OrdinalIgnoreCase));
+                    && ex.PrimaryTargetId == target.Id);
             var status = !hasWorkoutHistory ? "starting" : sets == 0 ? "rest" :
                 sets <= 5 ? "low" : sets <= 11 ? "building" : "strong";
-            return new BodyMapMuscle(label, sets, status);
+            return new BodyMapMuscle(target.Label, sets, status, target.Id);
         }).ToList();
-        var previousWeekGroups = MuscleGroups.Select(label =>
+        var previousWeekGroups = ExerciseTargets.All.Select(target =>
         {
             var sets = previousWeekWorkouts
                 .SelectMany(x => x.Workout.Sets)
                 .Count(s => exercises.TryGetValue(s.ExerciseId, out var ex)
-                    && ex.PrimaryMuscleGroup.Equals(label, StringComparison.OrdinalIgnoreCase));
+                    && ex.PrimaryTargetId == target.Id);
             var status = !hasWorkoutHistory ? "starting" : sets == 0 ? "rest" :
                 sets <= 5 ? "low" : sets <= 11 ? "building" : "strong";
-            return new BodyMapMuscle(label, sets, status);
+            return new BodyMapMuscle(target.Label, sets, status, target.Id);
         }).ToList();
         var bodyMap = new BodyMapResponse(hasWorkoutHistory, bodyMapGroups, previousWeekGroups);
 
@@ -473,17 +472,17 @@ public static class ProgressEndpoints
                 entries.Count, volume, bodyweightReps);
         }).ToList();
 
-        var muscle = MuscleGroups.Select(group => new MuscleCount(group,
+        var muscle = ExerciseTargets.All.Select(target => new MuscleCount(target.Label,
             workouts.SelectMany(x => x.Sets).Count(x => exercises.TryGetValue(x.ExerciseId, out var exercise)
-                && exercise.PrimaryMuscleGroup.Equals(group, StringComparison.OrdinalIgnoreCase))))
+                && exercise.PrimaryTargetId == target.Id), target.Id))
             .ToList();
 
         var previousPeriodFrom = ToUtcStart(firstWeek.AddDays(-7 * periodWeeks).ToDateTime(TimeOnly.MinValue), timezone);
         var previousPeriodWorkouts = historyRecords.Where(x => x.PerformedAtUtc >= previousPeriodFrom
             && x.PerformedAtUtc < from && x.PerformedAtUtc <= nowUtc).ToList();
-        var previousMuscles = MuscleGroups.Select(group => new MuscleCount(group,
+        var previousMuscles = ExerciseTargets.All.Select(target => new MuscleCount(target.Label,
             previousPeriodWorkouts.SelectMany(x => x.Sets).Count(x => exercises.TryGetValue(x.ExerciseId, out var exercise)
-                && exercise.PrimaryMuscleGroup.Equals(group, StringComparison.OrdinalIgnoreCase))))
+                && exercise.PrimaryTargetId == target.Id), target.Id))
             .ToList();
 
         var exerciseIds = workouts.SelectMany(x => x.Sets).Select(x => x.ExerciseId)
@@ -530,7 +529,7 @@ public static class ProgressEndpoints
                     s.Repetitions,
                     s.LoadKg,
                     exercise?.Name,
-                    exercise?.PrimaryMuscleGroup);
+                    exercise?.PrimaryMuscleGroup, exercise?.PrimaryTargetId);
             }).ToList(),
             x.ProgramVersionId.HasValue && programNamesByVersion.TryGetValue(x.ProgramVersionId.Value, out var name)
                 ? name
@@ -544,11 +543,11 @@ public static class ProgressEndpoints
         var ids = workouts.SelectMany(workout => workout.Sets).Select(set => set.ExerciseId).Distinct().ToArray();
         return db.Exercises.AsNoTracking()
             .Where(exercise => ids.Contains(exercise.Id))
-            .Select(exercise => new ExerciseActivity(exercise.Id, exercise.Name, exercise.PrimaryMuscleGroup, exercise.Category))
+            .Select(exercise => new ExerciseActivity(exercise.Id, exercise.Name, exercise.PrimaryMuscleGroup, exercise.PrimaryTargetId, exercise.Category))
             .ToDictionaryAsync(exercise => exercise.Id, cancellationToken);
     }
 
-    private sealed record ExerciseActivity(string Id, string Name, string PrimaryMuscleGroup, string Category);
+    private sealed record ExerciseActivity(string Id, string Name, string PrimaryMuscleGroup, string PrimaryTargetId, string Category);
 
     private static async Task<IResult> ListPhotosAsync(ClaimsPrincipal principal, GymTrackerDbContext db,
         CancellationToken cancellationToken)
@@ -614,8 +613,8 @@ public static class ProgressEndpoints
 }
 
 public sealed record ProgressWeek(string StartDate, int Sessions, decimal VolumeKg, int BodyweightRepetitions);
-public sealed record MuscleCount(string Label, int Sets);
-public sealed record BodyMapMuscle(string Label, int Sets, string Status);
+public sealed record MuscleCount(string Label, int Sets, string TargetId);
+public sealed record BodyMapMuscle(string Label, int Sets, string Status, string TargetId);
 public sealed record BodyMapResponse(bool HasWorkoutHistory, IReadOnlyList<BodyMapMuscle> Groups,
     IReadOnlyList<BodyMapMuscle>? PreviousWeekGroups = null);
 public sealed record HomePlannedExercise(string ExerciseId, string ExerciseName, int TargetSets, int TargetReps, decimal? TargetLoadKg);
@@ -639,7 +638,7 @@ public sealed record HomeSummaryResponse(BodyMapResponse BodyMap, HomeTodaySessi
 public sealed record ExerciseMetric(string Label, string ExerciseId, IReadOnlyList<decimal?> WeeklyBestKg,
     IReadOnlyList<int?> WeeklyBestRepetitions, decimal? BestLoadKg, int? BestRepetitions);
 public sealed record HistorySet(string ExerciseId, int Repetitions, decimal? LoadKg,
-    string? ExerciseName = null, string? PrimaryMuscleGroup = null);
+    string? ExerciseName = null, string? PrimaryMuscleGroup = null, string? PrimaryTargetId = null);
 public sealed record WorkoutHistory(Guid Id, DateTimeOffset PerformedAtUtc, Guid? ProgramVersionId,
     IReadOnlyList<HistorySet> Sets, string? ProgramName = null);
 public sealed record ProgressResponse(IReadOnlyList<ProgressWeek> Weeks, IReadOnlyList<MuscleCount> Muscles,

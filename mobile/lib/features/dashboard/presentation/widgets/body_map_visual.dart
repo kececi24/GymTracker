@@ -5,6 +5,32 @@ import '../../../../core/theme/gym_typography.dart';
 import '../../../history/progress_repository.dart';
 
 abstract final class BodyMapVisual {
+  static const pathsByTarget = <String, List<String>>{
+    'neck': ['neck'],
+    'trapezius': ['trapezius'],
+    'shoulder': ['deltoids'],
+    'chest': ['chest'],
+    'back-wing': ['upper-back'],
+    'erector-spinae': ['lower-back'],
+    'biceps': ['biceps'],
+    'triceps': ['triceps'],
+    'forearm': ['forearm'],
+    'abs-core': ['abs', 'obliques'],
+    'leg': ['quadriceps', 'hamstring', 'adductors', 'tibialis'],
+    'calf': ['calves'],
+    'hips': ['gluteal'],
+  };
+
+  static String? targetForPath(String path) => pathsByTarget.entries
+      .where((entry) => entry.value.contains(path))
+      .firstOrNull
+      ?.key;
+
+  static List<String> _paths(BodyMapGroup group) =>
+      (group.targetId == null
+          ? slugsByGroup[group.label]
+          : pathsByTarget[group.targetId]) ??
+      const [];
   static const red = Color(0xFFE5373A);
   static const yellow = Color(0xFFD9D93A);
   static const green = Color(0xFF3FAE49);
@@ -44,12 +70,24 @@ abstract final class BodyMapVisual {
   static Color muscleColor(String label, Brightness brightness) {
     final dark = brightness == Brightness.dark;
     return switch (label.trim().toLowerCase()) {
-      'back' => dark ? const Color(0xFF00E5FF) : const Color(0xFF0891B2),
+      'back' || 'back / wing' || 'trapezius' || 'erector spinae' =>
+        dark ? const Color(0xFF00E5FF) : const Color(0xFF0891B2),
       'chest' => dark ? const Color(0xFF3B82F6) : const Color(0xFF2563EB),
-      'shoulders' => dark ? const Color(0xFFF59E0B) : const Color(0xFFD97706),
-      'arms' => dark ? const Color(0xFFA855F7) : const Color(0xFF7C3AED),
-      'core' => dark ? const Color(0xFF22C55E) : const Color(0xFF16A34A),
-      'legs' => dark ? const Color(0xFFFF8C42) : const Color(0xFFEA580C),
+      'shoulders' ||
+      'shoulder' ||
+      'neck' => dark ? const Color(0xFFF59E0B) : const Color(0xFFD97706),
+      'arms' ||
+      'biceps' ||
+      'triceps' ||
+      'forearm' => dark ? const Color(0xFFA855F7) : const Color(0xFF7C3AED),
+      'core' ||
+      'abs / core' ||
+      'full body' => dark ? const Color(0xFF22C55E) : const Color(0xFF16A34A),
+      'legs' ||
+      'leg' ||
+      'calf' ||
+      'hips' ||
+      'cardio' => dark ? const Color(0xFFFF8C42) : const Color(0xFFEA580C),
       _ => neutralFor(brightness),
     };
   }
@@ -65,14 +103,12 @@ abstract final class BodyMapVisual {
 
   static Map<String, Color> colors(BodyMapData data) => {
     for (final group in data.groups)
-      for (final slug in slugsByGroup[group.label] ?? const <String>[])
-        slug: colorFor(group.status),
+      for (final slug in _paths(group)) slug: colorFor(group.status),
   };
 
   static Map<String, num> sets(BodyMapData data) => {
     for (final group in data.groups)
-      for (final slug in slugsByGroup[group.label] ?? const <String>[])
-        slug: group.sets,
+      for (final slug in _paths(group)) slug: group.sets,
   };
 }
 

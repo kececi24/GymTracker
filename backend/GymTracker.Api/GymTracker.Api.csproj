@@ -15,5 +15,7 @@
     <InternalsVisibleTo Include="GymTracker.Api.Tests" />
     <EmbeddedResource Include="Data/Migrations/Catalogue/FreeExerciseDb-v1.1.0.json"
                       LogicalName="FreeExerciseDb-v1.1.0.json" />
+    <EmbeddedResource Include="Data/Migrations/Catalogue/ExerciseTargetReview.json"
+                      LogicalName="ExerciseTargetReview.json" />
   </ItemGroup>
 </Project>

@@ -90,17 +90,18 @@ Invalid profile/onboarding fields return `400`. A path UID different from the au
 
 | Method and path | Purpose | Success response |
 | --- | --- | --- |
-| `GET /api/exercises` | Browse the exercise catalogue, sorted deterministically by `(primaryMuscleGroup, name, id)`. | `200`: exercise array. |
+| `GET /api/exercises` | Browse the 80 reviewed, rep-based exercises, sorted deterministically by `(primaryMuscleGroup, name, id)`. | `200`: exercise array. |
 | `GET /api/exercises?muscleGroup=Legs` | Exact-match filter by primary muscle group using trimmed, case-insensitive input. Blank input returns the full catalogue. | `200`: matching exercise array, or `[]`. |
-| `GET /api/exercises/{exerciseId}` | Retrieve one exercise by trimmed, exact-case ID, including its instructions and source metadata when available. | `200`: exercise object. `404`: `ApiErrorResponse`. |
+| `GET /api/exercises?primaryTargetId=biceps` | Exact-match filter on the canonical target ID, with surrounding whitespace and case ignored. Secondary targets are excluded. Unknown IDs return an empty array. | `200`: matching exercise array. |
+| `GET /api/exercises/{exerciseId}` | Retrieve one exercise by trimmed, exact-case ID, including historical entries excluded from browsing. | `200`: exercise object. `404`: `ApiErrorResponse`. |
 | `GET /api/program-templates` | Retrieve predefined training program templates, sorted deterministically by template `id`, with prescriptions ordered by `(displayOrder, exerciseId)`. | `200`: template array with ordered hydrated exercise prescriptions. |
 | `GET /api/program-templates/{templateId}` | Retrieve a single predefined training program template by trimmed, exact-case ID with ordered hydrated exercise prescriptions. | `200`: template object; `404` (`ApiErrorResponse`) if not found. |
 
-An exercise contains `id`, `name`, `primaryMuscleGroup`, `category`, `defaultEquipment`, `description`, `primaryMuscles`, `secondaryMuscles`, and `difficulty`. Exercise details add ordered `instructions`, `force`, `mechanic`, `source`, and `sourceId` when available. The workout and program pickers search the loaded catalogue and filter by primary or secondary muscle, equipment, and difficulty.
+An exercise contains `id`, `name`, `primaryMuscleGroup`, `category`, `defaultEquipment`, `description`, `primaryMuscles`, `secondaryMuscles`, and `difficulty`. List and detail responses include ordered `instructions`, `primaryTarget` (an object with `id` and `label`), `secondaryTargetIds`, and `isSelectable`. Details add `force`, `mechanic`, `source`, and `sourceId` when available. The workout and program pickers search the loaded catalogue and filter by primary or secondary muscle, equipment, and difficulty.
 
 The catalogue migration ships a pinned snapshot of the [Free Exercise DB v1.1.0 JSON](https://github.com/yuhonas/free-exercise-db/releases/tag/v1.1.0), whose exercise data is released under [the Unlicense](https://github.com/yuhonas/free-exercise-db/blob/v1.1.0/LICENSE). The snapshot contains exercise metadata and instructions. The source's media references were removed. Existing GymTracker IDs are reused for matching exercises.
 
-A template contains `id`, `name`, `description`, `recommendedExperienceLevel`, and `exercises`. Template exercises use the snapshot exercise fields described below, preserving `targetLoadKg: null` for bodyweight exercises such as `hanging-leg-raise` in `full-body-foundation`.
+A template contains `id`, `name`, `description`, `recommendedExperienceLevel`, and `exercises`. Template exercises include the canonical `primaryTarget` and use the snapshot exercise fields described below, preserving `targetLoadKg: null` for bodyweight exercises such as `hanging-leg-raise` in `full-body-foundation`.
 
 Defensive input bounds and error contracts:
 - All four catalogue and template endpoints require a valid Firebase Bearer token and return `401` (`ApiErrorResponse`) when the token is missing, invalid, expired, issued for another project, or has an invalid issuer.
@@ -186,7 +187,7 @@ A program detail adds:
 - `currentVersion`: the current immutable snapshot.
 - `versions`: headers ordered by version number, each containing `versionId`, `versionNumber`, `name`, and `createdAtUtc`.
 
-A version snapshot contains `versionId`, `programId`, `versionNumber`, `name`, `description`, `createdAtUtc`, and `exercises`. Each snapshot exercise contains `exerciseId`, `exerciseName`, `primaryMuscleGroup`, `category`, `displayOrder`, `targetSets`, `targetReps`, `targetLoadKg`, and `restSeconds`. Exercise order follows the input list, starting at `displayOrder: 1`.
+A version snapshot contains `versionId`, `programId`, `versionNumber`, `name`, `description`, `createdAtUtc`, and `exercises`. Each snapshot exercise contains `exerciseId`, `exerciseName`, `primaryMuscleGroup`, `primaryTarget`, `category`, `displayOrder`, `targetSets`, `targetReps`, `targetLoadKg`, and `restSeconds`. Exercise order follows the input list, starting at `displayOrder: 1`.
 
 After archival, the program disappears from the active list. Its regular detail, update, and delete endpoints return `404`, but both version lookup endpoints remain available to its owner. Existing workout references continue to resolve to their original snapshots.
 
@@ -308,37 +309,48 @@ Valid poses are `Front`, `Back`, `Left Side`, and `Front Flexed`. Photo input ha
 
 ### Body map response and calculation
 
-`GET /api/progress/body-map/current-week` evaluates only the authenticated caller's saved workout records performed at or before the current time (excluding future-dated records). It determines the caller's current Monday 00:00 through next Monday 00:00 window using DST-safe midnight conversion in their profile `displayTimezone` (falling back to `UTC`), checks whether the account has any completed workouts on record (`hasWorkoutHistory`), and counts sets saved during that week grouped by each exercise's `primaryMuscleGroup` across the six fixed groups (`Back`, `Chest`, `Shoulders`, `Arms`, `Core`, `Legs`). `GET /api/progress/muscles/current-week` applies the same DST-safe current-week bounds and future-workout exclusion.
+`GET /api/progress/body-map/current-week` evaluates only the authenticated caller's saved workout records performed at or before the current time (excluding future-dated records). It determines the caller's current Monday 00:00 through next Monday 00:00 window using DST-safe midnight conversion in their profile `displayTimezone` (falling back to `UTC`), checks whether the account has any completed workouts on record (`hasWorkoutHistory`), and counts each set saved during that week once under its exercise's canonical primary target. Current-week, home-summary, and period results include all 15 targets, including zero-count entries. Each target row has `targetId`, `label`, and `sets`; body-map rows also include `status`. `GET /api/progress/muscles/current-week` applies the same DST-safe current-week bounds and future-workout exclusion.
 
 ```json
 {
   "hasWorkoutHistory": true,
   "groups": [
-    { "label": "Back", "sets": 0, "status": "rest" },
-    { "label": "Chest", "sets": 4, "status": "low" },
-    { "label": "Shoulders", "sets": 8, "status": "building" },
-    { "label": "Arms", "sets": 12, "status": "strong" },
-    { "label": "Core", "sets": 0, "status": "rest" },
-    { "label": "Legs", "sets": 6, "status": "building" }
+    { "targetId": "neck", "label": "Neck", "sets": 0, "status": "rest" },
+    { "targetId": "trapezius", "label": "Trapezius", "sets": 0, "status": "rest" },
+    { "targetId": "shoulder", "label": "Shoulder", "sets": 8, "status": "building" },
+    { "targetId": "chest", "label": "Chest", "sets": 4, "status": "low" },
+    { "targetId": "back-wing", "label": "Back / Wing", "sets": 0, "status": "rest" },
+    { "targetId": "erector-spinae", "label": "Erector Spinae", "sets": 0, "status": "rest" },
+    { "targetId": "biceps", "label": "Biceps", "sets": 12, "status": "strong" },
+    { "targetId": "triceps", "label": "Triceps", "sets": 2, "status": "low" },
+    { "targetId": "forearm", "label": "Forearm", "sets": 0, "status": "rest" },
+    { "targetId": "abs-core", "label": "Abs / Core", "sets": 0, "status": "rest" },
+    { "targetId": "leg", "label": "Leg", "sets": 6, "status": "building" },
+    { "targetId": "calf", "label": "Calf", "sets": 0, "status": "rest" },
+    { "targetId": "hips", "label": "Hips", "sets": 0, "status": "rest" },
+    { "targetId": "cardio", "label": "Cardio", "sets": 0, "status": "rest" },
+    { "targetId": "full-body", "label": "Full Body", "sets": 0, "status": "rest" }
   ]
 }
 ```
 
 | Condition | `status` | Mobile map meaning |
 | --- | --- | --- |
-| `hasWorkoutHistory: false` (no completed workouts ever) | `starting` | Red starting state across all six muscle groups |
+| `hasWorkoutHistory: false` (no completed workouts ever) | `starting` | Red starting state across anatomical targets |
 | `hasWorkoutHistory: true` and `sets == 0` this week | `rest` | Nearly black (Rest) |
 | `hasWorkoutHistory: true` and `1–5` sets this week | `low` | Red (Low) |
 | `hasWorkoutHistory: true` and `6–11` sets this week | `building` | Yellow (Building) |
 | `hasWorkoutHistory: true` and `12+` sets this week | `strong` | Green (Strong) |
 
-The client maps these six group statuses onto detailed anatomical regions and keeps decorative paths neutral; the API does not infer sub-group detail beyond `primaryMuscleGroup`. Workout edits and deletions take effect on the next request. A failed request is treated as an unavailable state rather than a `starting` or `rest` workout status.
+The client colors each anatomical path using its target's status. Tapping a path or a labeled control opens weekly sets, status, and the primary-target exercise list. Exercise detail shows equipment and ordered instructions. Labeled controls include Cardio and Full Body, which have no silhouette path. Decorative paths stay neutral. Workout edits and deletions take effect on the next request. Historical counts can move from former broad groups to their precise target after migration. API failures have a retry state.
+
+The [exercise target contract and review](evidence/exercise-target-contract.md) lists target IDs, labels, existing map paths, classification decisions, and source evidence.
 
 ### Home summary response
 
 `GET /api/progress/home-summary` returns five owner-scoped sections calculated in the caller's profile `displayTimezone` (default `UTC`), excluding future-dated workouts (`performedAtUtc > nowUtc`) from completed-workout metrics, body map, and streaks:
 
-- `bodyMap`: same shape and status rules as `GET /api/progress/body-map/current-week`, plus optional `previousWeekGroups` (previous Monday–Sunday set counts per muscle group for radar ghost comparison).
+- `bodyMap`: same shape and status rules as `GET /api/progress/body-map/current-week`, plus optional `previousWeekGroups` (previous Monday–Sunday set counts per target for radar comparison).
 - `todaySession`: today's next non-cancelled scheduled session (`source: "scheduled"`), today's completed session (`source: "completed"` with `completedSets` and `completedVolumeKg`), or the caller's most recently updated active program (`source: "recent_program"`), including its ordered `exercises`; `null` when none exist.
 - `weeklySummary`: current vs. previous Monday–Sunday `sessions`, `totalSets`, `totalReps`, resistance `volumeKg` (kg-reps), `bodyweightReps`, seven `dailyActivity` entries (`M`–`S`, with `sets`, `reps`, `sessions`, `isToday`), `weeklyVolumeTrend` (eight Monday-based resistance volumes, oldest to current), `weeklyBodyweightTrend` (eight Monday-based bodyweight rep totals, oldest to current), and `weeklyTrend` (eight structured weekly points with `startDate`, `volumeKg`, `bodyweightReps`, `sessions`, and `sets`).
 - `consistency`: `currentStreakDays`, `bestStreakDays`, `sessionsLast30Days`, `sessionsThisWeek`, `sessionsLastWeek`, `last30Days` (30 booleans ending on today), and `daysSinceStart` (1-indexed local calendar days since the earlier of account creation or first logged workout, enabling cold-start Day 1-to-today progression before Day 30).

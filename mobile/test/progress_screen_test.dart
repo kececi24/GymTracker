@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:gymtracker/features/workouts/exercise_targets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/core/storage/local_workout_repository.dart';
@@ -447,8 +448,10 @@ void main() {
             ConfigurableWorkoutRepository(local)..failWorkoutLookup = true,
       );
 
-      await tester.scrollUntilVisible(find.text('1 set'), 250);
-      await tester.tap(find.text('1 set'));
+      final workoutRow = find.text('1 set').hitTestable();
+      await tester.scrollUntilVisible(workoutRow, 250);
+      await tester.pumpAndSettle();
+      await tester.tap(workoutRow);
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Edit'));
@@ -630,13 +633,17 @@ void main() {
             for (var i = 0; i < weeks; i++)
               ProgressWeek(1, 600, startDate: DateTime.utc(2026, 12, 7)),
           ],
-          muscles: const [
-            MuscleCount('Back', 0),
-            MuscleCount('Chest', 3),
-            MuscleCount('Shoulders', 0),
-            MuscleCount('Arms', 0),
-            MuscleCount('Core', 0),
-            MuscleCount('Legs', 1),
+          muscles: [
+            for (final entry in exerciseTargetLabels.entries)
+              MuscleCount(
+                entry.value,
+                entry.key == 'chest'
+                    ? 3
+                    : entry.key == 'leg'
+                    ? 1
+                    : 0,
+                targetId: entry.key,
+              ),
           ],
           metrics: const [],
           history: [
@@ -656,9 +663,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('SETS BY MUSCLE GROUP'), findsOneWidget);
-      expect(find.textContaining('CHEST 100%'), findsOneWidget);
-      expect(find.textContaining('LEGS 33%'), findsOneWidget);
-      expect(find.textContaining('BACK 0%'), findsOneWidget);
+      expect(find.textContaining('Chest 100%'), findsOneWidget);
+      expect(find.textContaining('Leg 33%'), findsOneWidget);
+      expect(find.textContaining('Back / Wing 0%'), findsOneWidget);
       expect(find.textContaining('100.0%'), findsNothing);
       expect(find.textContaining('33.333'), findsNothing);
 
@@ -678,7 +685,7 @@ void main() {
       );
       expect(expandedRadar.smoothCurve, isTrue);
       expect(expandedRadar.minVisualFraction, greaterThan(0));
-      expect(expandedRadar.pointColors, hasLength(6));
+      expect(expandedRadar.pointColors, hasLength(15));
 
       final chestLegend = find.byKey(
         const Key('muscle-focus-radar-legend-chest'),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../history/progress_repository.dart';
+import '../../../workouts/exercise_targets.dart';
 import '../../domain/home_metrics.dart';
 import '../widgets/interactive_muscle_radar_body.dart';
 import 'detail_scaffold.dart';
@@ -8,7 +9,7 @@ import 'detail_scaffold.dart';
 /// Dedicated "Muscle Focus This Week" detail screen showing the enlarged
 /// smooth-curved RadarChart (with optional last-week ghost outline and 2×3
 /// percentage legend directly below) FIRST, interactive tap-to-highlight
-/// callout, and all 6 colorful muscle groups as single rows in order below.
+/// callout, and a row for each target below.
 class MuscleFocusDetailScreen extends StatelessWidget {
   const MuscleFocusDetailScreen({
     required this.data,
@@ -22,20 +23,11 @@ class MuscleFocusDetailScreen extends StatelessWidget {
   /// Weekly "Strong" set target (matches backend `BodyMapResponse` >= 12 sets).
   static const int weeklyTargetSets = 12;
 
-  static const _orderedLabels = [
-    'Back',
-    'Chest',
-    'Shoulders',
-    'Arms',
-    'Core',
-    'Legs',
-  ];
-
   List<BodyMapGroup> _orderedGroups(List<BodyMapGroup> source) {
-    final byLower = {for (final g in source) g.label.trim().toLowerCase(): g};
+    if (source.isNotEmpty) return source;
     return [
-      for (final label in _orderedLabels)
-        byLower[label.toLowerCase()] ?? BodyMapGroup(label, 0, 'starting'),
+      for (final entry in exerciseTargetLabels.entries)
+        BodyMapGroup(entry.value, 0, 'starting', targetId: entry.key),
     ];
   }
 
@@ -44,9 +36,15 @@ class MuscleFocusDetailScreen extends StatelessWidget {
     final bodyMap = data;
     final groups = _orderedGroups(bodyMap?.groups ?? const <BodyMapGroup>[]);
     final prevGroups = bodyMap?.previousWeekGroups ?? const <BodyMapGroup>[];
+    final previousByTarget = {
+      for (final group in prevGroups) group.targetId ?? group.label: group.sets,
+    };
     final previousSets = prevGroups.isEmpty
         ? null
-        : [for (final g in _orderedGroups(prevGroups)) g.sets];
+        : [
+            for (final g in groups)
+              previousByTarget[g.targetId ?? g.label] ?? 0,
+          ];
 
     return HomeWidgetDetailScaffold(
       screenKey: const Key('muscle-focus-detail-screen'),

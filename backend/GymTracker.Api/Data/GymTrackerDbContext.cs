@@ -110,6 +110,12 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
             exercise.Property(e => e.Force).HasColumnName("force").HasMaxLength(32);
             exercise.Property(e => e.Mechanic).HasColumnName("mechanic").HasMaxLength(32);
             exercise.Property(e => e.SourceId).HasColumnName("source_id").HasMaxLength(120);
+            exercise.Property(e => e.PrimaryTargetId).HasColumnName("primary_target_id").HasMaxLength(24)
+                .HasDefaultValue("full-body");
+            exercise.Property(e => e.SecondaryTargetIds).HasColumnName("secondary_target_ids")
+                .HasDefaultValueSql("ARRAY[]::text[]");
+            exercise.Property(e => e.IsSelectable).HasColumnName("is_selectable").HasDefaultValue(true);
+            exercise.HasIndex(e => e.PrimaryTargetId);
             exercise.HasIndex(e => e.PrimaryMuscleGroup);
             exercise.HasIndex(e => e.SourceId).IsUnique();
             exercise.HasData(CatalogSeedData.Exercises);
@@ -297,6 +303,9 @@ public sealed class Exercise
     public string? Force { get; set; }
     public string? Mechanic { get; set; }
     public string? SourceId { get; set; }
+    public string PrimaryTargetId { get; set; } = "full-body";
+    public string[] SecondaryTargetIds { get; set; } = [];
+    public bool IsSelectable { get; set; } = true;
 }
 
 public sealed class ProgramTemplate

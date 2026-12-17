@@ -46,7 +46,7 @@ public sealed class WholeProductIntegrationTests(PostgresApiFactory factory)
         Assert.Equal(workout.Id, Assert.Single(progress.History).Id);
         Assert.Contains(progress.Weeks, week => week.VolumeKg == 800m && week.Sessions == 1);
         Assert.Equal(2, progress.Muscles.Single(item => item.Label == "Chest").Sets +
-            progress.Muscles.Single(item => item.Label == "Legs").Sets);
+            progress.Muscles.Single(item => item.Label == "Leg").Sets);
         Assert.Empty((await stranger.GetFromJsonAsync<ProgressResponse>("/api/progress"))!.History);
 
         // 4. Accept a friendship explicitly, enable sharing and share the summary.

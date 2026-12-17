@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:17
+    image: "${POSTGRES_IMAGE:-postgres:17}"
     environment:
       POSTGRES_DB: gymtracker
       POSTGRES_USER: gymtracker

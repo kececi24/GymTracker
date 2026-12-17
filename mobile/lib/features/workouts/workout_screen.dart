@@ -278,7 +278,8 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
         _LiveExercise(
           picked['id'] as String,
           picked['name'] as String,
-          picked['primaryMuscleGroup'] as String,
+          (picked['primaryTarget'] as Map?)?['label'] as String? ??
+              picked['primaryMuscleGroup'] as String,
           [_LiveSet(0, 10)],
         ),
       ),
@@ -1280,6 +1281,7 @@ class _ProgramEditorSheetState extends State<_ProgramEditorSheet> {
         for (var i = 0; i < existing.moves.length; i++)
           {
             'exerciseId': existing.exerciseIds[i],
+            'exerciseName': existing.moves[i],
             'targetSets': existing.targetSets[i],
             'targetReps': existing.targetReps[i],
             'targetLoadKg': existing.targetLoads[i],
@@ -1295,8 +1297,10 @@ class _ProgramEditorSheetState extends State<_ProgramEditorSheet> {
     super.dispose();
   }
 
-  String _exerciseName(Object? exerciseId) {
-    return widget.catalogue
+  String _exerciseName(Map<String, Object?> item) {
+    final exerciseId = item['exerciseId'];
+    return item['exerciseName'] as String? ??
+        widget.catalogue
             .where((exercise) => exercise['id'] == exerciseId)
             .map((exercise) => exercise['name'] as String)
             .firstOrNull ??
@@ -1317,7 +1321,10 @@ class _ProgramEditorSheetState extends State<_ProgramEditorSheet> {
       await widget.onSave({
         'name': _name.text.trim(),
         'description': _description.text.trim(),
-        'exercises': _exercises,
+        'exercises': [
+          for (final item in _exercises)
+            Map<String, Object?>.of(item)..remove('exerciseName'),
+        ],
       });
       if (!mounted) return;
       Navigator.pop(context, true);
@@ -1391,7 +1398,7 @@ class _ProgramEditorSheetState extends State<_ProgramEditorSheet> {
                 const SizedBox(height: 10),
                 for (final item in _exercises)
                   WorkoutMoveCard(
-                    name: _exerciseName(item['exerciseId']),
+                    name: _exerciseName(item),
                     subtitle: 'PROGRAM EXERCISE',
                     status: 'Plan',
                     sets: [
@@ -1410,7 +1417,7 @@ class _ProgramEditorSheetState extends State<_ProgramEditorSheet> {
                       if (_saving) return;
                       final result = await showWorkoutSetEditor(
                         context,
-                        exerciseName: _exerciseName(item['exerciseId']),
+                        exerciseName: _exerciseName(item),
                         setNumber: setIndex + 1,
                         initial: WorkoutSetView(
                           reps: item['targetReps'] as int,

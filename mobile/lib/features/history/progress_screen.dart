@@ -160,7 +160,9 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
   }
 
   List<MuscleFocusValue> get _radarValues {
-    const labels = ['Back', 'Chest', 'Shoulders', 'Arms', 'Core', 'Legs'];
+    final labels = (_data?.muscles ?? const <MuscleCount>[]).map(
+      (muscle) => muscle.label,
+    );
     const roles = [
       MuscleColorRole.accent,
       MuscleColorRole.peach,
@@ -177,12 +179,12 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
     return [
       for (final (index, label) in labels.indexed)
         MuscleFocusValue(
-          label: label.toUpperCase(),
+          label: label,
           sets: counts[label.toLowerCase()] ?? 0,
           value: maxSets == 0
               ? 0
               : (counts[label.toLowerCase()] ?? 0) / maxSets * 100,
-          colorRole: roles[index],
+          colorRole: roles[index % roles.length],
         ),
     ];
   }

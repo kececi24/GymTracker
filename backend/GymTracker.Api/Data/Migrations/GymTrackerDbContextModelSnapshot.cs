@@ -362,6 +362,12 @@ namespace GymTracker.Api.Data.Migrations
                         .HasColumnName("instructions")
                         .HasDefaultValueSql("ARRAY[]::text[]");
 
+                    b.Property<bool>("IsSelectable")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_selectable");
+
                     b.Property<string>("Mechanic")
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
@@ -386,11 +392,26 @@ namespace GymTracker.Api.Data.Migrations
                         .HasColumnName("primary_muscles")
                         .HasDefaultValueSql("ARRAY[]::text[]");
 
+                    b.Property<string>("PrimaryTargetId")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasDefaultValue("full-body")
+                        .HasColumnName("primary_target_id");
+
                     b.PrimitiveCollection<string[]>("SecondaryMuscles")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("text[]")
                         .HasColumnName("secondary_muscles")
+                        .HasDefaultValueSql("ARRAY[]::text[]");
+
+                    b.PrimitiveCollection<string[]>("SecondaryTargetIds")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("secondary_target_ids")
                         .HasDefaultValueSql("ARRAY[]::text[]");
 
                     b.Property<string>("SourceId")
@@ -401,6 +422,8 @@ namespace GymTracker.Api.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("PrimaryMuscleGroup");
+
+                    b.HasIndex("PrimaryTargetId");
 
                     b.HasIndex("SourceId")
                         .IsUnique();
@@ -415,10 +438,13 @@ namespace GymTracker.Api.Data.Migrations
                             DefaultEquipment = "Barbell",
                             Description = "Compound lower-body squat performed with a barbell across the upper back.",
                             Instructions = new string[0],
+                            IsSelectable = true,
                             Name = "Barbell Back Squat",
                             PrimaryMuscleGroup = "Legs",
                             PrimaryMuscles = new string[0],
-                            SecondaryMuscles = new string[0]
+                            PrimaryTargetId = "full-body",
+                            SecondaryMuscles = new string[0],
+                            SecondaryTargetIds = new string[0]
                         },
                         new
                         {
@@ -427,10 +453,13 @@ namespace GymTracker.Api.Data.Migrations
                             DefaultEquipment = "Barbell",
                             Description = "Hip-hinge movement targeting the hamstrings and glutes.",
                             Instructions = new string[0],
+                            IsSelectable = true,
                             Name = "Romanian Deadlift",
                             PrimaryMuscleGroup = "Legs",
                             PrimaryMuscles = new string[0],
-                            SecondaryMuscles = new string[0]
+                            PrimaryTargetId = "full-body",
+                            SecondaryMuscles = new string[0],
+                            SecondaryTargetIds = new string[0]
                         },
                         new
                         {
@@ -439,10 +468,13 @@ namespace GymTracker.Api.Data.Migrations
                             DefaultEquipment = "Machine",
                             Description = "Machine-based compound knee and hip extension exercise.",
                             Instructions = new string[0],
+                            IsSelectable = true,
                             Name = "Leg Press",
                             PrimaryMuscleGroup = "Legs",
                             PrimaryMuscles = new string[0],
-                            SecondaryMuscles = new string[0]
+                            PrimaryTargetId = "full-body",
+                            SecondaryMuscles = new string[0],
+                            SecondaryTargetIds = new string[0]
                         },
                         new
                         {
@@ -451,10 +483,13 @@ namespace GymTracker.Api.Data.Migrations
                             DefaultEquipment = "Dumbbell",
                             Description = "Unilateral lower-body stride exercise for quadriceps and glute stability.",
                             Instructions = new string[0],
+                            IsSelectable = true,
                             Name = "Dumbbell Walking Lunge",
                             PrimaryMuscleGroup = "Legs",
                             PrimaryMuscles = new string[0],
-                            SecondaryMuscles = new string[0]
+                            PrimaryTargetId = "full-body",
+                            SecondaryMuscles = new string[0],
+                            SecondaryTargetIds = new string[0]
                         },
                         new
                         {
@@ -463,10 +498,13 @@ namespace GymTracker.Api.Data.Migrations
                             DefaultEquipment = "Barbell",
                             Description = "Horizontal pressing movement targeting the pectorals, anterior deltoids, and triceps.",
                             Instructions = new string[0],
+                            IsSelectable = true,
                             Name = "Barbell Bench Press",
                             PrimaryMuscleGroup = "Chest",
                             PrimaryMuscles = new string[0],
-                            SecondaryMuscles = new string[0]
+                            PrimaryTargetId = "full-body",
+                            SecondaryMuscles = new string[0],
+                            SecondaryTargetIds = new string[0]
                         },
                         new
                         {
@@ -475,10 +513,13 @@ namespace GymTracker.Api.Data.Migrations
                             DefaultEquipment = "Dumbbell",
                             Description = "Incline pressing exercise emphasizing the clavicular head of the pectorals.",
                             Instructions = new string[0],
+                            IsSelectable = true,
                             Name = "Incline Dumbbell Press",
                             PrimaryMuscleGroup = "Chest",
                             PrimaryMuscles = new string[0],
-                            SecondaryMuscles = new string[0]
+                            PrimaryTargetId = "full-body",
+                            SecondaryMuscles = new string[0],
+                            SecondaryTargetIds = new string[0]
                         },
                         new
                         {
@@ -487,10 +528,13 @@ namespace GymTracker.Api.Data.Migrations
                             DefaultEquipment = "Cable",
                             Description = "Horizontal adduction isolation movement for the chest.",
                             Instructions = new string[0],
+                            IsSelectable = true,
                             Name = "Cable Chest Fly",
                             PrimaryMuscleGroup = "Chest",
                             PrimaryMuscles = new string[0],
-                            SecondaryMuscles = new string[0]
+                            PrimaryTargetId = "full-body",
+                            SecondaryMuscles = new string[0],
+                            SecondaryTargetIds = new string[0]
                         },
                         new
                         {
@@ -499,10 +543,13 @@ namespace GymTracker.Api.Data.Migrations
                             DefaultEquipment = "Bodyweight",
                             Description = "Bodyweight horizontal press for chest, shoulders, and trunk stability.",
                             Instructions = new string[0],
+                            IsSelectable = true,
                             Name = "Push-Up",
                             PrimaryMuscleGroup = "Chest",
                             PrimaryMuscles = new string[0],
-                            SecondaryMuscles = new string[0]
+                            PrimaryTargetId = "full-body",
+                            SecondaryMuscles = new string[0],
+                            SecondaryTargetIds = new string[0]
                         },
                         new
                         {
@@ -511,10 +558,13 @@ namespace GymTracker.Api.Data.Migrations
                             DefaultEquipment = "Barbell",
                             Description = "Full posterior-chain pull from the floor.",
                             Instructions = new string[0],
+                            IsSelectable = true,
                             Name = "Conventional Deadlift",
                             PrimaryMuscleGroup = "Back",
                             PrimaryMuscles = new string[0],
-                            SecondaryMuscles = new string[0]
+                            PrimaryTargetId = "full-body",
+                            SecondaryMuscles = new string[0],
+                            SecondaryTargetIds = new string[0]
                         },
                         new
                         {
@@ -523,10 +573,13 @@ namespace GymTracker.Api.Data.Migrations
                             DefaultEquipment = "Barbell",
                             Description = "Horizontal pulling exercise for the latissimus dorsi and upper back.",
                             Instructions = new string[0],
+                            IsSelectable = true,
                             Name = "Barbell Bent-Over Row",
                             PrimaryMuscleGroup = "Back",
                             PrimaryMuscles = new string[0],
-                            SecondaryMuscles = new string[0]
+                            PrimaryTargetId = "full-body",
+                            SecondaryMuscles = new string[0],
+                            SecondaryTargetIds = new string[0]
                         },
                         new
                         {
@@ -535,10 +588,13 @@ namespace GymTracker.Api.Data.Migrations
                             DefaultEquipment = "Cable",
                             Description = "Vertical pulling movement targeting the latissimus dorsi.",
                             Instructions = new string[0],
+                            IsSelectable = true,
                             Name = "Wide-Grip Lat Pulldown",
                             PrimaryMuscleGroup = "Back",
                             PrimaryMuscles = new string[0],
-                            SecondaryMuscles = new string[0]
+                            PrimaryTargetId = "full-body",
+                            SecondaryMuscles = new string[0],
+                            SecondaryTargetIds = new string[0]
                         },
                         new
                         {
@@ -547,10 +603,13 @@ namespace GymTracker.Api.Data.Migrations
                             DefaultEquipment = "Bodyweight",
                             Description = "Bodyweight vertical pull targeting the lats and upper back.",
                             Instructions = new string[0],
+                            IsSelectable = true,
                             Name = "Pull-Up",
                             PrimaryMuscleGroup = "Back",
                             PrimaryMuscles = new string[0],
-                            SecondaryMuscles = new string[0]
+                            PrimaryTargetId = "full-body",
+                            SecondaryMuscles = new string[0],
+                            SecondaryTargetIds = new string[0]
                         },
                         new
                         {
@@ -559,10 +618,13 @@ namespace GymTracker.Api.Data.Migrations
                             DefaultEquipment = "Barbell",
                             Description = "Standing vertical press for anterior and medial deltoids.",
                             Instructions = new string[0],
+                            IsSelectable = true,
                             Name = "Overhead Barbell Press",
                             PrimaryMuscleGroup = "Shoulders",
                             PrimaryMuscles = new string[0],
-                            SecondaryMuscles = new string[0]
+                            PrimaryTargetId = "full-body",
+                            SecondaryMuscles = new string[0],
+                            SecondaryTargetIds = new string[0]
                         },
                         new
                         {
@@ -571,10 +633,13 @@ namespace GymTracker.Api.Data.Migrations
                             DefaultEquipment = "Dumbbell",
                             Description = "Shoulder abduction isolation exercise for the medial deltoid.",
                             Instructions = new string[0],
+                            IsSelectable = true,
                             Name = "Dumbbell Lateral Raise",
                             PrimaryMuscleGroup = "Shoulders",
                             PrimaryMuscles = new string[0],
-                            SecondaryMuscles = new string[0]
+                            PrimaryTargetId = "full-body",
+                            SecondaryMuscles = new string[0],
+                            SecondaryTargetIds = new string[0]
                         },
                         new
                         {
@@ -583,10 +648,13 @@ namespace GymTracker.Api.Data.Migrations
                             DefaultEquipment = "Cable",
                             Description = "Upper-back and rear-deltoid pull for shoulder health and posture.",
                             Instructions = new string[0],
+                            IsSelectable = true,
                             Name = "Rope Face Pull",
                             PrimaryMuscleGroup = "Shoulders",
                             PrimaryMuscles = new string[0],
-                            SecondaryMuscles = new string[0]
+                            PrimaryTargetId = "full-body",
+                            SecondaryMuscles = new string[0],
+                            SecondaryTargetIds = new string[0]
                         },
                         new
                         {
@@ -595,10 +663,13 @@ namespace GymTracker.Api.Data.Migrations
                             DefaultEquipment = "Dumbbell",
                             Description = "Elbow flexion exercise targeting the biceps brachii.",
                             Instructions = new string[0],
+                            IsSelectable = true,
                             Name = "Dumbbell Bicep Curl",
                             PrimaryMuscleGroup = "Arms",
                             PrimaryMuscles = new string[0],
-                            SecondaryMuscles = new string[0]
+                            PrimaryTargetId = "full-body",
+                            SecondaryMuscles = new string[0],
+                            SecondaryTargetIds = new string[0]
                         },
                         new
                         {
@@ -607,10 +678,13 @@ namespace GymTracker.Api.Data.Migrations
                             DefaultEquipment = "Cable",
                             Description = "Cable elbow extension movement targeting the triceps.",
                             Instructions = new string[0],
+                            IsSelectable = true,
                             Name = "Tricep Rope Pushdown",
                             PrimaryMuscleGroup = "Arms",
                             PrimaryMuscles = new string[0],
-                            SecondaryMuscles = new string[0]
+                            PrimaryTargetId = "full-body",
+                            SecondaryMuscles = new string[0],
+                            SecondaryTargetIds = new string[0]
                         },
                         new
                         {
@@ -619,10 +693,13 @@ namespace GymTracker.Api.Data.Migrations
                             DefaultEquipment = "Bodyweight",
                             Description = "Bodyweight pressing movement targeting the triceps and lower chest.",
                             Instructions = new string[0],
+                            IsSelectable = true,
                             Name = "Parallel Bar Dip",
                             PrimaryMuscleGroup = "Arms",
                             PrimaryMuscles = new string[0],
-                            SecondaryMuscles = new string[0]
+                            PrimaryTargetId = "full-body",
+                            SecondaryMuscles = new string[0],
+                            SecondaryTargetIds = new string[0]
                         },
                         new
                         {
@@ -631,10 +708,13 @@ namespace GymTracker.Api.Data.Migrations
                             DefaultEquipment = "Bodyweight",
                             Description = "Bodyweight hip and trunk flexion exercise for the anterior core.",
                             Instructions = new string[0],
+                            IsSelectable = true,
                             Name = "Hanging Leg Raise",
                             PrimaryMuscleGroup = "Core",
                             PrimaryMuscles = new string[0],
-                            SecondaryMuscles = new string[0]
+                            PrimaryTargetId = "full-body",
+                            SecondaryMuscles = new string[0],
+                            SecondaryTargetIds = new string[0]
                         },
                         new
                         {
@@ -643,10 +723,13 @@ namespace GymTracker.Api.Data.Migrations
                             DefaultEquipment = "Cable",
                             Description = "Rotational resistance exercise for the obliques and trunk.",
                             Instructions = new string[0],
+                            IsSelectable = true,
                             Name = "Cable Woodchopper",
                             PrimaryMuscleGroup = "Core",
                             PrimaryMuscles = new string[0],
-                            SecondaryMuscles = new string[0]
+                            PrimaryTargetId = "full-body",
+                            SecondaryMuscles = new string[0],
+                            SecondaryTargetIds = new string[0]
                         });
                 });
 

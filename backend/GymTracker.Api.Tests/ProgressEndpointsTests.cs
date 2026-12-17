@@ -72,7 +72,7 @@ public sealed class ProgressEndpointsTests(PostgresApiFactory factory)
         var initial = await owner.GetFromJsonAsync<BodyMapResponse>("/api/progress/body-map/current-week");
         Assert.NotNull(initial);
         Assert.False(initial.HasWorkoutHistory);
-        Assert.Equal(6, initial.Groups.Count);
+        Assert.Equal(15, initial.Groups.Count);
         Assert.All(initial.Groups, group =>
         {
             Assert.Equal(0, group.Sets);
@@ -108,6 +108,7 @@ public sealed class ProgressEndpointsTests(PostgresApiFactory factory)
             thresholdSets.Add(new { exerciseId = "overhead-barbell-press", repetitions = 8, loadKg = 40 }); // Shoulders: 6 (building)
         for (var i = 0; i < 11; i++)
             thresholdSets.Add(new { exerciseId = "dumbbell-bicep-curl", repetitions = 10, loadKg = 12 }); // Arms: 11 (building)
+        thresholdSets.Add(new { exerciseId = "tricep-rope-pushdown", repetitions = 10, loadKg = 12 });
         for (var i = 0; i < 12; i++)
             thresholdSets.Add(new { exerciseId = "barbell-back-squat", repetitions = 6, loadKg = 90 }); // Legs: 12 (strong)
 
@@ -124,12 +125,15 @@ public sealed class ProgressEndpointsTests(PostgresApiFactory factory)
         var active = await owner.GetFromJsonAsync<BodyMapResponse>("/api/progress/body-map/current-week");
         Assert.NotNull(active);
         Assert.True(active.HasWorkoutHistory);
-        Assert.Equal((1, "low"), GroupState(active, "Back"));
+        Assert.Equal((1, "low"), GroupState(active, "Erector Spinae"));
         Assert.Equal((5, "low"), GroupState(active, "Chest"));
-        Assert.Equal((6, "building"), GroupState(active, "Shoulders"));
-        Assert.Equal((11, "building"), GroupState(active, "Arms"));
-        Assert.Equal((0, "rest"), GroupState(active, "Core"));
-        Assert.Equal((12, "strong"), GroupState(active, "Legs"));
+        Assert.Equal((6, "building"), GroupState(active, "Shoulder"));
+        Assert.Equal((11, "building"), GroupState(active, "Biceps"));
+        Assert.Equal((1, "low"), GroupState(active, "Triceps"));
+        Assert.Equal((0, "rest"), GroupState(active, "Cardio"));
+        Assert.Equal(thresholdSets.Count, active.Groups.Sum(group => group.Sets));
+        Assert.Equal((0, "rest"), GroupState(active, "Abs / Core"));
+        Assert.Equal((12, "strong"), GroupState(active, "Leg"));
 
         // 4. Account isolation: another user never sees owner's history or weekly sets.
         var otherMap = await other.GetFromJsonAsync<BodyMapResponse>("/api/progress/body-map/current-week");
@@ -157,8 +161,8 @@ public sealed class ProgressEndpointsTests(PostgresApiFactory factory)
         Assert.NotNull(afterEdit);
         Assert.True(afterEdit.HasWorkoutHistory);
         Assert.Equal((12, "strong"), GroupState(afterEdit, "Chest"));
-        Assert.Equal((0, "rest"), GroupState(afterEdit, "Back"));
-        Assert.Equal((0, "rest"), GroupState(afterEdit, "Legs"));
+        Assert.Equal((0, "rest"), GroupState(afterEdit, "Erector Spinae"));
+        Assert.Equal((0, "rest"), GroupState(afterEdit, "Leg"));
 
         // 6. Deleting current-week workout returns established user to rest; deleting all workouts returns to starting.
         using var deleteWeek = await owner.DeleteAsync($"/api/workouts/{weekWorkout.Id}");

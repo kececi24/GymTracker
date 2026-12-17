@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'exercise_details_screen.dart';
+import 'exercise_targets.dart';
+
 Future<Map<String, dynamic>?> pickCatalogueExercise(
   BuildContext context,
   List<Map<String, dynamic>> catalogue,
@@ -57,6 +60,15 @@ class _ExercisePickerState extends State<_ExercisePicker> {
         ..sort();
 
   static Iterable<String> _muscles(Map<String, dynamic> exercise) sync* {
+    final target = exercise['primaryTarget'] as Map?;
+    if (target != null) {
+      yield target['label'] as String;
+      for (final id in exercise['secondaryTargetIds'] as List? ?? const []) {
+        final label = exerciseTargetLabels[id];
+        if (label != null) yield label;
+      }
+      return;
+    }
     yield exercise['primaryMuscleGroup'] as String;
     for (final field in ['primaryMuscles', 'secondaryMuscles']) {
       final values = exercise[field] as List?;
@@ -87,6 +99,8 @@ class _ExercisePickerState extends State<_ExercisePicker> {
         exercise['category'],
         equipment,
         ...muscles,
+        ...?exercise['primaryMuscles'] as List?,
+        ...?exercise['secondaryMuscles'] as List?,
       ].whereType<String>().join(' ').toLowerCase();
       return terms.every(searchable.contains);
     }).toList();
@@ -175,17 +189,30 @@ class _ExercisePickerState extends State<_ExercisePicker> {
                     final primary = (exercise['primaryMuscles'] as List?)
                         ?.whereType<String>()
                         .join(', ');
+                    final target = exercise['primaryTarget'] as Map?;
                     return ListTile(
                       title: Text(exercise['name'] as String),
                       subtitle: Text(
                         [
-                          if (primary != null && primary.isNotEmpty)
+                          if (target != null)
+                            target['label']
+                          else if (primary != null && primary.isNotEmpty)
                             primary
                           else
                             exercise['primaryMuscleGroup'],
                           exercise['defaultEquipment'],
                           exercise['difficulty'],
                         ].whereType<String>().join(' · '),
+                      ),
+                      trailing: IconButton(
+                        tooltip: 'Exercise details',
+                        onPressed: () => Navigator.of(context).push<void>(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                ExerciseDetailsScreen(exercise: exercise),
+                          ),
+                        ),
+                        icon: const Icon(Icons.info_outline),
                       ),
                       onTap: () => Navigator.pop(context, exercise),
                     );
