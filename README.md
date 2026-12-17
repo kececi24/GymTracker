@@ -104,11 +104,7 @@ export PATH="$PATH:$HOME/.pub-cache/bin"
 # Windows PowerShell:
 # $env:PATH += ";$env:LOCALAPPDATA\Pub\Cache\bin"
 
-flutterfire configure \
-  --project=gymtracker-dd0d6 \
-  --platforms=android,web \
-  --android-package-name=com.gymtracker.app \
-  --yes
+flutterfire configure project=gymtracker-dd0d6 platforms=android,web android-package-name=com.gymtracker.app yes
 ```
 
 This writes both `mobile/lib/firebase_options.dart` and `mobile/android/app/google-services.json` with the current active API keys.
