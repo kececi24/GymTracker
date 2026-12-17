@@ -10,7 +10,34 @@ GymTracker is an Android-first fitness planning and workout tracking application
 | `.github/workflows/ci.yml` | Build, test, migration rollback, Compose smoke, and Trivy checks |
 | `docs/` | Course project charter, plan, requirements, and AI-use record |
 
-## Start the backend
+## Run GymTracker with PowerShell
+
+Install Docker with Compose v2 and the [pinned Flutter SDK](#flutter-sdk). From the repository root, copy `.env.example` to `.env`, set `POSTGRES_PASSWORD`, and complete the [one-time Firebase setup](#firebase-local-setup-required-one-time-step-after-pulling). The app connects to the configured hosted Firebase project. Firebase sign-in and App Check use the same setup as a manual Flutter launch.
+
+```powershell
+# Chrome
+.\scripts\local-dev\start-app.ps1
+
+# Android emulator (start it first and use its ID from flutter devices)
+.\scripts\local-dev\start-app.ps1 -Target Android -DeviceId emulator-5554
+
+# API and PostgreSQL only
+.\scripts\local-dev\start-backend.ps1
+```
+
+The launcher builds and starts the API and PostgreSQL through Compose, waits for `/health`, installs locked Flutter dependencies, and runs Flutter in the foreground. Chrome uses port 7357. The Android emulator reaches the API at `http://10.0.2.2:8080`. Quit Flutter with `q` and run `docker compose down` from the repository root when you want to stop the backend and retain the app database.
+
+## Run backend tests with disposable PostgreSQL
+
+With Docker running and the .NET 10 SDK installed, run:
+
+```powershell
+.\scripts\local-dev\test-backend.ps1
+```
+
+The script publishes PostgreSQL 17 on a Docker-assigned loopback port, waits for readiness, and points `dotnet test` at the disposable database. It returns the test exit code and removes the container and its data after the test run, including when tests fail. The application database and `.env` are separate. Use `-TestArguments @('--filter', 'FullyQualifiedName~ProgramEndpointsTests')` to run a subset or `-PostgresImage public.ecr.aws/docker/library/postgres:17` to use the CI image mirror.
+
+## Start the backend manually
 
 Install Docker with Compose v2. From the repository root, copy `.env.example` to `.env`, then run:
 
@@ -22,13 +49,7 @@ curl http://localhost:8080/openapi/v1.json
 
 Compose starts PostgreSQL 17 and applies the initial EF Core migration before the API starts listening. The first migration creates an account identity table keyed by the Firebase UID. `/health` checks API liveness. Use `docker compose logs api` for startup errors and `docker compose down` to stop the services and retain the database volume.
 
-To build and run the API smoke tests outside Docker, install the .NET 10 SDK:
-
-```sh
-dotnet test GymTracker.slnx
-```
-
-The CI workflow exercises the migration, rollback to an empty schema, and reapplication on a disposable PostgreSQL database. For EF CLI commands, run `dotnet tool restore`, set `ConnectionStrings__GymTracker` to a connection string for the target database, and pass `--project backend/GymTracker.Api` to `dotnet ef`.
+To run `dotnet test GymTracker.slnx` manually, set `ConnectionStrings__GymTracker` to a separate PostgreSQL test database reachable from the host. The Compose database has no published host port. The CI workflow exercises the migration, rollback to an empty schema, and reapplication on a disposable PostgreSQL database. For EF CLI commands, run `dotnet tool restore`, set `ConnectionStrings__GymTracker` to the target database, and pass `--project backend/GymTracker.Api` to `dotnet ef`.
 
 ### Enable AI Coach locally
 
