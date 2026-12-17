@@ -178,7 +178,7 @@ class SharedWorkout {
 }
 
 String friendDisplayName(String name) =>
-    name.trim().isEmpty ? 'GymTracker user' : name;
+    name.trim().isEmpty ? 'GymVia user' : name;
 
 String friendSharingError(Object error, String fallback) {
   if (error is DioException) {

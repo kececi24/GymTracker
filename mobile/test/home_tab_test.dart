@@ -306,7 +306,7 @@ void main() {
         pendingSyncCount: 2,
       );
 
-      expect(find.text('GYMTRACKER'), findsOneWidget);
+      expect(find.text('GYMVIA'), findsOneWidget);
       expect(find.text('AHMET'), findsOneWidget);
       expect(find.text('Sunday, December 6'), findsOneWidget);
       expect(find.text('DAY 3 · Sun Dec 6'), findsNothing);

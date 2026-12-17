@@ -53,7 +53,7 @@ void main() {
 
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
-    expect(find.text('GYMTRACKER'), findsOneWidget);
+    expect(find.text('GYMVIA'), findsOneWidget);
   });
 
   testWidgets('workout hub routes to the logger and resumes an active draft', (

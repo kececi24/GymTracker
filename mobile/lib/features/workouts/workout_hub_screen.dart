@@ -123,7 +123,7 @@ class _WorkoutHubScreenState extends State<WorkoutHubScreen>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'GYMTRACKER',
+                        'GYMVIA',
                         style: GymTypography.display(
                           fontSize: 10,
                           fontWeight: FontWeight.w700,

@@ -90,7 +90,7 @@ class _WorkoutLibraryScreenState extends State<WorkoutLibraryScreen> {
     final colors = context.gym;
     final title =
         _movement ?? (_selected == null ? 'LIBRARY' : 'WORKOUT DETAILS');
-    final eyebrow = _movement == null ? 'GYMTRACKER' : _selected!.name;
+    final eyebrow = _movement == null ? 'GYMVIA' : _selected!.name;
     return Row(
       children: [
         Semantics(

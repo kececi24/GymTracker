@@ -93,7 +93,7 @@ class _AnimatedGymTrackerBrandState extends State<AnimatedGymTrackerBrand>
             else
               Semantics(
                 button: true,
-                label: 'Create a GymTracker account',
+                label: 'Create a GymVia account',
                 child: GestureDetector(
                   onTap: widget.onLogoTap,
                   child: _AnimatedLogo(
@@ -163,7 +163,7 @@ class _AnimatedTitle extends StatelessWidget {
       children: compact
           ? [
               TextSpan(
-                text: 'GymTracker',
+                text: 'GymVia',
                 style: shineLayer ? const TextStyle(color: Colors.white) : null,
               ),
             ]
@@ -173,7 +173,7 @@ class _AnimatedTitle extends StatelessWidget {
                 style: shineLayer ? const TextStyle(color: Colors.white) : null,
               ),
               TextSpan(
-                text: 'TRACKER',
+                text: 'VIA',
                 style: TextStyle(
                   color: shineLayer ? Colors.white : context.gym.accent,
                   shadows: shineLayer
