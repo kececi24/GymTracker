@@ -201,7 +201,7 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
 
     return MaterialApp(
       navigatorKey: _navigatorKey,
-      title: 'GymTracker',
+      title: 'GymVia',
       debugShowCheckedModeBanner: false,
       themeMode: _themeMode,
       theme: buildGymTheme(Brightness.light),

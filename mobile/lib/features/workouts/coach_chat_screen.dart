@@ -410,7 +410,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
       padding: const EdgeInsets.fromLTRB(16, 64, 16, 24),
       children: [
         Text(
-          'GYM TRACKER COACH',
+          'GYMVIA COACH',
           textAlign: TextAlign.center,
           style: GymTypography.display(
             fontSize: 9,

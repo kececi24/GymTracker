@@ -49,7 +49,7 @@ class AgeStepScreen extends StatelessWidget {
               SizedBox(width: 9 * s),
               Expanded(
                 child: Text(
-                  'You must be at least 16 to use GymTracker.',
+                  'You must be at least 16 to use GymVia.',
                   style: GymTypography.body(
                     color: colors.text,
                     fontSize: 12 * s,

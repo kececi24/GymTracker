@@ -131,7 +131,7 @@ class _TransformationViewState extends State<TransformationView> {
     await Clipboard.setData(
       ClipboardData(
         text:
-            'My GymTracker progress over $days days${details.isEmpty ? '.' : ': ${details.join(', ')}.'}',
+            'My GymVia progress over $days days${details.isEmpty ? '.' : ': ${details.join(', ')}.'}',
       ),
     );
     if (mounted) setState(() => _notice = 'Progress summary copied.');

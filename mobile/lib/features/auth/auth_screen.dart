@@ -355,7 +355,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                               Text.rich(
                                 key: const ValueKey('auth-legal-notice'),
                                 TextSpan(
-                                  text: 'By creating an account, you agree to GymTracker\'s ',
+                                  text: 'By creating an account, you agree to GymVia\'s ',
                                   children: [
                                     TextSpan(
                                       text: 'Privacy Policy',
@@ -393,7 +393,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                               buttonKey: const ValueKey('auth-toggle-mode'),
                               prefix: _isRegistering
                                   ? 'Already have an account?'
-                                  : 'New to GymTracker?',
+                                  : 'New to GymVia?',
                               action: _isRegistering
                                   ? 'Sign in'
                                   : 'Create account',

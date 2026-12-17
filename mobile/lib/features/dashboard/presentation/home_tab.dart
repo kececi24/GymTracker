@@ -459,7 +459,7 @@ class _HomeHero extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'GYMTRACKER',
+                                  'GYMVIA',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: GymTypography.display(
