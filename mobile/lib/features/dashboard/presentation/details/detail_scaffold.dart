@@ -16,6 +16,7 @@ class HomeWidgetDetailScaffold extends StatelessWidget {
     required this.backKey,
     required this.headerLabel,
     required this.child,
+    this.backTooltip = 'Back to home',
     super.key,
   });
 
@@ -23,6 +24,7 @@ class HomeWidgetDetailScaffold extends StatelessWidget {
   final Key backKey;
   final String headerLabel;
   final Widget child;
+  final String backTooltip;
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +43,7 @@ class HomeWidgetDetailScaffold extends StatelessWidget {
                   IconButton(
                     key: backKey,
                     onPressed: () => Navigator.of(context).pop(),
-                    tooltip: 'Back to home',
+                    tooltip: backTooltip,
                     constraints: const BoxConstraints(
                       minWidth: 48,
                       minHeight: 48,

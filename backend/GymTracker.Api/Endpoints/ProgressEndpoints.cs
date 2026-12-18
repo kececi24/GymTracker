@@ -422,7 +422,10 @@ public static class ProgressEndpoints
             todaySession,
             weeklySummary,
             consistency,
-            pendingInvitations));
+            pendingInvitations,
+            DailyMotivationQuotes.ForDay(todayDate,
+                account is null ? null : DateOnly.FromDateTime(
+                    TimeZoneInfo.ConvertTime(account.CreatedAtUtc, timezone).Date))));
     }
 
     private static async Task<IResult> GetProgressAsync(ClaimsPrincipal principal, int? weeks,
@@ -648,7 +651,7 @@ public sealed record HomePendingInvitation(Guid InvitationId, Guid SessionId, st
     string OwnerDisplayName, string? ProgramName, DateTimeOffset StartAtUtc, string DisplayTimezone);
 public sealed record HomeSummaryResponse(BodyMapResponse BodyMap, HomeTodaySession? TodaySession,
     HomeWeeklySummary WeeklySummary, HomeConsistency Consistency,
-    IReadOnlyList<HomePendingInvitation> PendingInvitations);
+    IReadOnlyList<HomePendingInvitation> PendingInvitations, string DailyMotivation);
 public sealed record ExerciseMetric(string Label, string ExerciseId, IReadOnlyList<decimal?> WeeklyBestKg,
     IReadOnlyList<int?> WeeklyBestRepetitions, decimal? BestLoadKg, int? BestRepetitions);
 public sealed record HistorySet(string ExerciseId, int Repetitions, decimal? LoadKg,

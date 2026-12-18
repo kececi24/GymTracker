@@ -12,6 +12,7 @@ import 'package:gymtracker/features/dashboard/domain/home_metrics.dart';
 import 'package:gymtracker/features/dashboard/presentation/home_tab.dart';
 import 'package:gymtracker/features/dashboard/presentation/details/muscle_focus_detail_screen.dart';
 import 'package:gymtracker/features/dashboard/presentation/muscle_map_screen.dart';
+import 'package:gymtracker/features/dashboard/presentation/details/target_exercises_screen.dart';
 import 'package:gymtracker/features/dashboard/presentation/widgets/body_map_visual.dart';
 import 'package:gymtracker/features/dashboard/presentation/widgets/dashboard_components.dart';
 import 'package:gymtracker/features/dashboard/presentation/widgets/radar_chart.dart';
@@ -394,6 +395,27 @@ void main() {
       );
       expect(find.text('3 day streak'), findsOneWidget);
       expect(find.text('BEST: 9'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('home-daily-motivation-card')),
+        200,
+        scrollable: find.byType(Scrollable),
+      );
+      expect(find.text('DAILY MOTIVATION'), findsOneWidget);
+      expect(
+        find.text(
+          'Small progress, repeated daily, becomes extraordinary strength.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.format_quote), findsNothing);
+      expect(
+        tester
+            .getTopLeft(find.byKey(const Key('home-daily-motivation-card')))
+            .dy,
+        greaterThan(
+          tester.getTopLeft(find.byKey(const Key('home-consistency-card'))).dy,
+        ),
+      );
       expect(tester.takeException(), isNull);
     },
   );
@@ -592,6 +614,30 @@ void main() {
       expect(find.byKey(const Key('muscle-map-control-female')), findsNothing);
     },
   );
+
+  testWidgets('body-map muscle taps still open a target after list removal', (
+    tester,
+  ) async {
+    await _pumpExpandedMap(
+      tester,
+      data: const BodyMapData(
+        hasWorkoutHistory: true,
+        groups: [BodyMapGroup('Chest', 3, 'low', targetId: 'chest')],
+      ),
+    );
+    expect(find.byKey(const Key('map-target-chest')), findsNothing);
+
+    final map = tester.widget<MuscleMap>(find.byType(MuscleMap));
+    expect(map.onMuscleTap, isNotNull);
+    map.onMuscleTap!('chest');
+    await tester.pumpAndSettle();
+    final targetScreen = find.byType(TargetExercisesScreen);
+    expect(targetScreen, findsOneWidget);
+    expect(
+      tester.widget<TargetExercisesScreen>(targetScreen).target.targetId,
+      'chest',
+    );
+  });
 
   testWidgets('expanded map places profile measurements around the figure', (
     tester,

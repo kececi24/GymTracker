@@ -332,6 +332,8 @@ class HomeSummaryData {
     required this.weeklySummary,
     required this.consistency,
     required this.pendingInvitations,
+    this.dailyMotivation =
+        'Small progress, repeated daily, becomes extraordinary strength.',
   });
 
   final BodyMapData bodyMap;
@@ -339,6 +341,7 @@ class HomeSummaryData {
   final HomeWeeklySummary weeklySummary;
   final HomeConsistency consistency;
   final List<HomePendingInvitation> pendingInvitations;
+  final String dailyMotivation;
 
   factory HomeSummaryData.fromJson(Map<String, dynamic> json) =>
       HomeSummaryData(
@@ -360,6 +363,9 @@ class HomeSummaryData {
                   HomePendingInvitation.fromJson(item as Map<String, dynamic>),
             )
             .toList(),
+        dailyMotivation:
+            json['dailyMotivation'] as String? ??
+            'Small progress, repeated daily, becomes extraordinary strength.',
       );
 }
 

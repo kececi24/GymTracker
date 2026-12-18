@@ -384,21 +384,32 @@ class _VolumeDetailScreenState extends State<VolumeDetailScreen> {
                   ),
                 if (widget.onOpenWorkouts != null) ...[
                   const SizedBox(height: 12),
-                  OutlinedButton.icon(
+                  FilledButton(
                     key: const Key('volume-detail-open-workouts'),
                     onPressed: () {
                       Navigator.of(context).pop();
                       widget.onOpenWorkouts?.call();
                     },
-                    style: OutlinedButton.styleFrom(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: colors.accent,
+                      foregroundColor: Colors.white,
+                      shape: const StadiumBorder(),
+                      elevation: 0,
                       minimumSize: const Size(48, 48),
-                      foregroundColor: colors.accent,
-                      side: BorderSide(
-                        color: colors.accent.withValues(alpha: 0.45),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
                       ),
                     ),
-                    icon: const Icon(Icons.history_rounded, size: 17),
-                    label: const Text('VIEW WORKOUTS'),
+                    child: Text(
+                      'VIEW WORKOUTS',
+                      textAlign: TextAlign.center,
+                      style: GymTypography.display(
+                        fontSize: 13,
+                        color: Colors.white,
+                        letterSpacing: .6,
+                      ),
+                    ),
                   ),
                 ],
               ],

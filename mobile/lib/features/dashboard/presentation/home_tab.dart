@@ -15,6 +15,7 @@ import 'details/volume_detail_screen.dart';
 import 'widgets/body_map_visual.dart';
 import 'widgets/consistency_card.dart';
 import 'widgets/dashboard_components.dart';
+import 'widgets/daily_motivation_card.dart';
 import 'widgets/home_smart_banners.dart';
 import 'widgets/home_widget_zoom_route.dart';
 import 'widgets/home_widget_detail_sheet.dart';
@@ -252,6 +253,8 @@ class HomeTab extends StatelessWidget {
                   );
                 },
               ),
+              const SizedBox(height: 12),
+              DailyMotivationCard(quote: summary?.dailyMotivation),
             ],
           ),
         ),
