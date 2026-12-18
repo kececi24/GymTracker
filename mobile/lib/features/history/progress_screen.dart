@@ -8,7 +8,6 @@ import '../../core/storage/local_workout_repository.dart';
 import '../../core/sync/workout_sync_service.dart';
 import '../../core/theme/gym_theme.dart';
 import '../../core/theme/gym_typography.dart';
-import '../../core/widgets/ai_request_sheet.dart';
 import '../dashboard/domain/home_models.dart';
 import '../dashboard/presentation/muscle_map_screen.dart';
 import '../dashboard/presentation/widgets/dashboard_components.dart';
@@ -189,26 +188,6 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
     ];
   }
 
-  Future<void> _openAiInsight() async {
-    await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: context.gym.background,
-      builder: (_) => AiRequestSheet(
-        key: const Key('ai-progress-insight-sheet'),
-        title: 'AI PROGRESS INSIGHT',
-        request: (cancelToken) => ref
-            .read(progressRepositoryProvider)
-            .insight(cancelToken: cancelToken),
-        editable: false,
-        acceptLabel: 'CLOSE',
-        helperText: 'Generated from your recent computed metrics only. It is not stored as a workout or metric.',
-        manualFallbackMessage:
-            'Your charts remain available while AI is unavailable.',
-      ),
-    );
-  }
-
   void closeDetail() {
     if (_selectedMetric != null || _selectedWorkout != null || _showMuscleMap) {
       setState(() {
@@ -315,48 +294,48 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final activeFill = isDark ? const Color(0xFFC93000) : colors.accent;
     return Semantics(
-        selected: selected,
-        button: true,
-        label: '$weeks weeks',
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            key: Key('progress-period-$weeks'),
-            onTap: () => refresh(weeks: weeks),
-            borderRadius: BorderRadius.circular(11),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: selected ? activeFill : Colors.transparent,
-                  borderRadius: BorderRadius.circular(11),
-                  boxShadow: selected
-                      ? [
-                          BoxShadow(
-                            color: activeFill.withValues(alpha: .24),
-                            blurRadius: 14,
-                            offset: const Offset(0, 4),
-                          ),
-                        ]
-                      : null,
-                ),
-                child: Text(
-                  '${weeks}W',
-                  textAlign: TextAlign.center,
-                  style: GymTypography.display(
-                    fontSize: 11,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                    letterSpacing: .8,
-                    color: selected ? Colors.white : colors.muted,
-                  ),
+      selected: selected,
+      button: true,
+      label: '$weeks weeks',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: Key('progress-period-$weeks'),
+          onTap: () => refresh(weeks: weeks),
+          borderRadius: BorderRadius.circular(11),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: selected ? activeFill : Colors.transparent,
+                borderRadius: BorderRadius.circular(11),
+                boxShadow: selected
+                    ? [
+                        BoxShadow(
+                          color: activeFill.withValues(alpha: .24),
+                          blurRadius: 14,
+                          offset: const Offset(0, 4),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Text(
+                '${weeks}W',
+                textAlign: TextAlign.center,
+                style: GymTypography.display(
+                  fontSize: 11,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                  letterSpacing: .8,
+                  color: selected ? Colors.white : colors.muted,
                 ),
               ),
             ),
           ),
         ),
-      );
+      ),
+    );
   }
 
   Widget _switchButton(String label, bool active, VoidCallback onTap) {
@@ -462,31 +441,49 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
         ],
       ),
       const SizedBox(height: 12),
-      OutlinedButton.icon(
-        key: const Key('progress-ai-insight-button'),
-        onPressed: _openAiInsight,
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(48, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          backgroundColor: colors.card,
-          foregroundColor: colors.text,
-          side: BorderSide(color: colors.hairline),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+      if (periodData != null) ...[
+        Semantics(
+          button: true,
+          label: 'Open expanded muscle map',
+          child: InkWell(
+            key: const Key('progress-muscle-map-preview'),
+            onTap: () => setState(() => _showMuscleMap = true),
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: colors.card,
+                border: Border.all(color: colors.hairline),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('SETS BY MUSCLE GROUP', style: _detailLabel(colors)),
+                  Center(
+                    child: RadarChart(
+                      data: radar,
+                      size: 220,
+                      minVisualFraction: 0.18,
+                      semanticLabel:
+                          'Sets by muscle group radar chart: $radarSummary',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 6,
+                    children: [
+                      for (final item in radar) _MuscleLegendItem(item: item),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
-        icon: Icon(Icons.auto_awesome, size: 17, color: colors.accent),
-        label: Text(
-          'EXPLAIN MY PROGRESS',
-          style: GymTypography.display(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            letterSpacing: .8,
-            color: colors.text,
-          ),
-        ),
-      ),
-      const SizedBox(height: 12),
+        const SizedBox(height: 12),
+      ],
       if (_loading) const LinearProgressIndicator(),
       if (_error != null) ...[
         Container(
@@ -584,47 +581,6 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
           child: _MetricCard(
             metric: _metrics.last,
             onTap: () => _openMetric(_metrics.last),
-          ),
-        ),
-      if (periodData != null)
-        Semantics(
-          button: true,
-          label: 'Open expanded muscle map',
-          child: InkWell(
-            key: const Key('progress-muscle-map-preview'),
-            onTap: () => setState(() => _showMuscleMap = true),
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: colors.card,
-                border: Border.all(color: colors.hairline),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('SETS BY MUSCLE GROUP', style: _detailLabel(colors)),
-                  Center(
-                    child: RadarChart(
-                      data: radar,
-                      size: 220,
-                      minVisualFraction: 0.18,
-                      semanticLabel:
-                          'Sets by muscle group radar chart: $radarSummary',
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 6,
-                    children: [
-                      for (final item in radar) _MuscleLegendItem(item: item),
-                    ],
-                  ),
-                ],
-              ),
-            ),
           ),
         ),
       const SizedBox(height: 8),
