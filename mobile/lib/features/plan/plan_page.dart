@@ -9,8 +9,9 @@ import 'plan_repository.dart';
 import 'plan_widgets.dart';
 
 class PlanPage extends ConsumerStatefulWidget {
-  const PlanPage({required this.onStart, super.key});
+  const PlanPage({required this.onStart, this.onCreateProgram, super.key});
   final void Function(TrainingProgram, String) onStart;
+  final Future<void> Function(DateTime selectedDate)? onCreateProgram;
 
   @override
   ConsumerState<PlanPage> createState() => PlanPageState();
@@ -23,6 +24,7 @@ class PlanPageState extends ConsumerState<PlanPage> {
   Map<String, Map<String, dynamic>> _versions = {};
   bool _loading = true;
   bool _calendar = false;
+  bool _promptingProgramCreation = false;
   String? _error;
   String _timezone = 'UTC';
   int _defaultReminderLeadMinutes = 30;
@@ -86,6 +88,16 @@ class PlanPageState extends ConsumerState<PlanPage> {
 
   void refresh() => _reload();
 
+  Future<void> openScheduleAfterProgramCreated(DateTime selectedDate) async {
+    final targetDate = DateUtils.dateOnly(selectedDate);
+    if (mounted) {
+      setState(() => _selected = targetDate);
+    }
+    await _reload();
+    if (!mounted || _programs.isEmpty) return;
+    await _edit();
+  }
+
   DateTime _start(Map<String, dynamic> session) =>
       DateTime.parse(session['localStart'] as String);
 
@@ -98,9 +110,17 @@ class PlanPageState extends ConsumerState<PlanPage> {
 
   Future<void> _edit([Map<String, dynamic>? existing]) async {
     if (_programs.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Create a program in Workout first.')),
-      );
+      if (_loading || _promptingProgramCreation) return;
+      _promptingProgramCreation = true;
+      final targetDate = _selected;
+      try {
+        final shouldCreate = await showCreateProgramPrompt(context);
+        if (shouldCreate == true && mounted) {
+          await widget.onCreateProgram?.call(targetDate);
+        }
+      } finally {
+        _promptingProgramCreation = false;
+      }
       return;
     }
     var date = existing == null ? _selected : _start(existing);

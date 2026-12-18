@@ -75,13 +75,14 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
   bool _saving = false;
   bool? _coachAvailable;
   Future<void> _saveChain = Future<void>.value();
+  Future<void>? _initialLoad;
   WorkoutRepository get _repo => ref.read(workoutRepositoryProvider);
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _load(restoreDraft: true);
+    _initialLoad = _load(restoreDraft: true);
     unawaited(_refreshCoachStatus());
   }
 
@@ -287,7 +288,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     unawaited(_persist());
   }
 
-  Future<void> _editProgram(
+  Future<bool> _editProgram(
     TrainingProgram? existing, {
     bool asNew = false,
   }) async {
@@ -304,7 +305,9 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     );
     if (saved == true && mounted) {
       await _load();
+      return true;
     }
+    return false;
   }
 
   @override
@@ -487,6 +490,22 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
           ? _WorkoutView.logger
           : _WorkoutView.hub;
     });
+  }
+
+  /// Opens the existing new-program editor directly. Returns true when saved.
+  Future<bool> openCreateProgramEditor() async {
+    if (_loading && _initialLoad != null) {
+      await _initialLoad;
+    } else if (_catalogue.isEmpty) {
+      await _load();
+    }
+    if (!mounted) return false;
+    setState(() {
+      _view = _exercises.isNotEmpty && !_finished
+          ? _WorkoutView.logger
+          : _WorkoutView.hub;
+    });
+    return _editProgram(null);
   }
 
   void _reviewProgramProposal(Map<String, dynamic> proposal) {

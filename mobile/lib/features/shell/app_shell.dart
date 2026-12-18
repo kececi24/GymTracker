@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../history/progress_screen.dart';
@@ -31,6 +33,28 @@ class _AppShellState extends State<AppShell> {
   final _workoutKey = GlobalKey<WorkoutScreenState>();
 
   int _selectedIndex = 0;
+
+  Future<void> _waitForNextFrame() {
+    final completer = Completer<void>();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!completer.isCompleted) completer.complete();
+    });
+    return completer.future;
+  }
+
+  Future<void> _createProgramFromPlan(DateTime selectedDate) async {
+    setState(() => _selectedIndex = 2);
+    await _waitForNextFrame();
+    if (!mounted) return;
+    final workoutState = _workoutKey.currentState;
+    if (workoutState == null) return;
+    final created = await workoutState.openCreateProgramEditor();
+    if (!created || !mounted) return;
+    setState(() => _selectedIndex = 3);
+    await _waitForNextFrame();
+    if (!mounted) return;
+    await _planKey.currentState?.openScheduleAfterProgramCreated(selectedDate);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -76,6 +100,7 @@ class _AppShellState extends State<AppShell> {
       WorkoutsPage(workoutKey: _workoutKey, isActive: _selectedIndex == 2),
       PlanPage(
         key: _planKey,
+        onCreateProgram: _createProgramFromPlan,
         onStart: (TrainingProgram program, String sessionId) {
           setState(() => _selectedIndex = 2);
           WidgetsBinding.instance.addPostFrameCallback(
