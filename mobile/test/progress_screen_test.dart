@@ -299,48 +299,18 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-    'AI progress insight is displayed read-only and generated from metrics',
-    (tester) async {
-      final repository = LoadedProgressRepository();
-      await pump(tester, repository);
+  testWidgets('muscle radar appears below progress controls', (tester) async {
+    await pump(tester, LoadedProgressRepository());
 
-      await tester.tap(find.byKey(const Key('progress-ai-insight-button')));
-      await tester.pumpAndSettle();
-
-      expect(find.text('AI PROGRESS INSIGHT'), findsOneWidget);
-      expect(find.byKey(const Key('ai-request-output')), findsOneWidget);
-      expect(find.text(repository.insightText), findsOneWidget);
-      expect(repository.insightRequests, 1);
-      expect(find.byKey(const Key('ai-request-input')), findsNothing);
-
-      await tester.tap(find.byKey(const Key('ai-request-accept')));
-      await tester.pumpAndSettle();
-
-      // The charts remain after closing the read-only insight.
-      expect(find.byKey(const Key('progress-volume-chart')), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    },
-  );
-
-  testWidgets('AI progress failure keeps the charts and manual retry visible', (
-    tester,
-  ) async {
-    final repository = LoadedProgressRepository()..failInsight = true;
-    await pump(tester, repository);
-
-    await tester.tap(find.byKey(const Key('progress-ai-insight-button')));
-    await tester.pumpAndSettle();
-
-    expect(find.byKey(const Key('ai-request-error')), findsOneWidget);
+    final radar = find.byKey(const Key('progress-muscle-map-preview'));
+    expect(radar, findsOneWidget);
+    expect(find.byKey(const Key('progress-ai-insight-button')), findsNothing);
     expect(
-      find.text('Your charts remain available while AI is unavailable.'),
-      findsOneWidget,
+      tester.getTopLeft(radar).dy,
+      greaterThan(
+        tester.getTopLeft(find.byKey(const Key('progress-period-4'))).dy,
+      ),
     );
-    await tester.tap(find.byKey(const Key('ai-request-close')));
-    await tester.pumpAndSettle();
-
-    expect(find.byKey(const Key('progress-volume-chart')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
