@@ -314,8 +314,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
     final selected = _selectedWeeks == weeks;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final activeFill = isDark ? const Color(0xFFC93000) : colors.accent;
-    return Expanded(
-      child: Semantics(
+    return Semantics(
         selected: selected,
         button: true,
         label: '$weeks weeks',
@@ -328,10 +327,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
               child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 10,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: selected ? activeFill : Colors.transparent,
@@ -347,10 +343,10 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
                       : null,
                 ),
                 child: Text(
-                  '$weeks WEEKS',
+                  '${weeks}W',
                   textAlign: TextAlign.center,
                   style: GymTypography.display(
-                    fontSize: 12,
+                    fontSize: 11,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
                     letterSpacing: .8,
                     color: selected ? Colors.white : colors.muted,
@@ -360,8 +356,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 
   Widget _switchButton(String label, bool active, VoidCallback onTap) {
@@ -423,34 +418,21 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
         .map((item) => '${item.label} ${item.value.round()}%')
         .join(', ');
     return [
-      Row(
-        children: [
-          Expanded(
-            child: Text(
-              'PROGRESS',
-              style: GymTypography.display(
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
-                color: colors.text,
-                height: 1,
-              ),
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(height: 12),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 8,
         children: [
           Text(
-            'PERIOD',
+            'PROGRESS',
             style: GymTypography.display(
-              fontSize: 11,
-              color: colors.muted,
-              letterSpacing: 1.6,
+              fontSize: 24,
+              fontWeight: FontWeight.w700,
+              color: colors.text,
+              height: 1,
             ),
           ),
-          const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
@@ -468,6 +450,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
                   : null,
             ),
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 for (final (index, weeks) in const [4, 8, 12].indexed) ...[
                   if (index > 0) const SizedBox(width: 4),
