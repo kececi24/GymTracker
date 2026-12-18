@@ -592,9 +592,14 @@ void main() {
         await tester.tap(find.text('BEST LOAD').first);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'progress detail');
-        expect(find.byKey(const Key('progress-detail-screen')), findsOneWidget);
+        expect(
+          find.byKey(const Key('progress-exercise-record-sheet')),
+          findsOneWidget,
+        );
 
-        await tester.tap(find.byKey(const Key('progress-detail-back')));
+        await tester.tap(
+          find.byKey(const Key('progress-exercise-record-close')),
+        );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'progress back');
 
@@ -1440,8 +1445,8 @@ void main() {
 
         _expectMinTouchTarget(
           tester,
-          find.byKey(const Key('progress-detail-back')),
-          'progress-detail-back',
+          find.byKey(const Key('progress-exercise-record-close')),
+          'progress-exercise-record-close',
         );
       },
     );

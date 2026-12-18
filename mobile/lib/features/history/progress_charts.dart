@@ -203,6 +203,8 @@ class DetailChartPainter extends CustomPainter {
     required this.hairline,
     required this.muted,
     this.integerAxis = false,
+    this.showSingleValueBaseline = false,
+    this.connectAcrossGaps = false,
     this.textScaler = TextScaler.noScaling,
   });
 
@@ -216,6 +218,8 @@ class DetailChartPainter extends CustomPainter {
   final Color hairline;
   final Color muted;
   final bool integerAxis;
+  final bool showSingleValueBaseline;
+  final bool connectAcrossGaps;
   final TextScaler textScaler;
 
   @override
@@ -229,6 +233,7 @@ class DetailChartPainter extends CustomPainter {
     );
 
     final recorded = values.whereType<double>().toList();
+    final showBaseline = showSingleValueBaseline && recorded.length == 1;
     final List<double> ticks = recorded.isEmpty
         ? const []
         : computeRangeYAxisTicks(
@@ -301,6 +306,7 @@ class DetailChartPainter extends CustomPainter {
         rangeEnd != null &&
         rangeEnd!.isAfter(rangeStart!);
     double pointX(int index) {
+      if (showBaseline) return chart.right;
       if (!useDates) {
         return chart.left + chart.width / values.length * (index + 0.5);
       }
@@ -365,9 +371,12 @@ class DetailChartPainter extends CustomPainter {
           ..strokeWidth = 3
           ..strokeCap = StrokeCap.round;
 
-        for (var index = 1; index < points.length; index++) {
-          final previous = points[index - 1];
-          final current = points[index];
+        final linePoints = connectAcrossGaps
+            ? points.whereType<Offset>().toList()
+            : points;
+        for (var index = 1; index < linePoints.length; index++) {
+          final previous = linePoints[index - 1];
+          final current = linePoints[index];
           if (previous == null || current == null) continue;
           final line = Path()
             ..moveTo(previous.dx, previous.dy)
@@ -378,6 +387,15 @@ class DetailChartPainter extends CustomPainter {
             ..close();
           canvas.drawPath(area, areaPaint);
           canvas.drawPath(line, linePaint);
+        }
+
+        if (showBaseline) {
+          _paintSingleValueBaseline(
+            canvas,
+            startX: chart.left,
+            point: points.whereType<Offset>().single,
+            color: color,
+          );
         }
 
         final fillPaint = Paint()..color = card;
@@ -416,6 +434,8 @@ class DetailChartPainter extends CustomPainter {
       oldDelegate.hairline != hairline ||
       oldDelegate.muted != muted ||
       oldDelegate.integerAxis != integerAxis ||
+      oldDelegate.showSingleValueBaseline != showSingleValueBaseline ||
+      oldDelegate.connectAcrossGaps != connectAcrossGaps ||
       oldDelegate.textScaler != textScaler;
 }
 
@@ -428,6 +448,8 @@ class MiniChartPainter extends CustomPainter {
     this.pointDates = const [],
     this.rangeStart,
     this.rangeEnd,
+    this.showSingleValueBaseline = false,
+    this.connectAcrossGaps = false,
   });
 
   final List<double?> values;
@@ -435,12 +457,15 @@ class MiniChartPainter extends CustomPainter {
   final List<DateTime> pointDates;
   final DateTime? rangeStart;
   final DateTime? rangeEnd;
+  final bool showSingleValueBaseline;
+  final bool connectAcrossGaps;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.width <= 0 || size.height <= 0 || values.isEmpty) return;
     final recorded = values.whereType<double>().toList();
     if (recorded.isEmpty) return;
+    final showBaseline = showSingleValueBaseline && recorded.length == 1;
 
     final minimum = recorded.reduce(math.min);
     final maximum = recorded.reduce(math.max);
@@ -453,6 +478,7 @@ class MiniChartPainter extends CustomPainter {
         rangeEnd != null &&
         rangeEnd!.isAfter(rangeStart!);
     double pointX(int index) {
+      if (showBaseline) return math.max(2.0, size.width - 2.0);
       if (!useDates) return slotWidth * (index + 0.5);
       final total = rangeEnd!.difference(rangeStart!).inMilliseconds;
       final elapsed = pointDates[index].difference(rangeStart!).inMilliseconds;
@@ -489,9 +515,12 @@ class MiniChartPainter extends CustomPainter {
       ..strokeWidth = 2
       ..strokeCap = StrokeCap.round;
 
-    for (var index = 1; index < points.length; index++) {
-      final previous = points[index - 1];
-      final current = points[index];
+    final linePoints = connectAcrossGaps
+        ? points.whereType<Offset>().toList()
+        : points;
+    for (var index = 1; index < linePoints.length; index++) {
+      final previous = linePoints[index - 1];
+      final current = linePoints[index];
       if (previous == null || current == null) continue;
       final line = Path()
         ..moveTo(previous.dx, previous.dy)
@@ -502,6 +531,15 @@ class MiniChartPainter extends CustomPainter {
         ..close();
       canvas.drawPath(fill, areaPaint);
       canvas.drawPath(line, linePaint);
+    }
+
+    if (showBaseline) {
+      _paintSingleValueBaseline(
+        canvas,
+        startX: 2,
+        point: points.whereType<Offset>().single,
+        color: color,
+      );
     }
 
     final dotPaint = Paint()..color = color;
@@ -516,7 +554,24 @@ class MiniChartPainter extends CustomPainter {
       !listEquals(oldDelegate.pointDates, pointDates) ||
       oldDelegate.rangeStart != rangeStart ||
       oldDelegate.rangeEnd != rangeEnd ||
+      oldDelegate.showSingleValueBaseline != showSingleValueBaseline ||
+      oldDelegate.connectAcrossGaps != connectAcrossGaps ||
       oldDelegate.color != color;
+}
+
+void _paintSingleValueBaseline(
+  Canvas canvas, {
+  required double startX,
+  required Offset point,
+  required Color color,
+}) {
+  canvas.drawLine(
+    Offset(startX, point.dy),
+    point,
+    Paint()
+      ..color = color.withValues(alpha: .5)
+      ..strokeWidth = 2,
+  );
 }
 
 void _paintXAxisLabels({

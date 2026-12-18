@@ -16,7 +16,9 @@ import '../dashboard/presentation/widgets/home_widget_detail_sheet.dart';
 import '../dashboard/presentation/widgets/radar_chart.dart';
 import '../dashboard/presentation/widgets/body_map_visual.dart';
 import '../dashboard/presentation/widgets/muscle_radar_mode_switch.dart';
+import '../dashboard/presentation/widgets/two_option_mode_switch.dart';
 import '../dashboard/presentation/widgets/muscle_radar_regions.dart';
+import '../profile/unit_preference.dart';
 import '../workouts/workout_move_card.dart';
 import '../workouts/workout_repository.dart';
 import 'progress_charts.dart';
@@ -35,10 +37,10 @@ class ProgressScreen extends ConsumerStatefulWidget {
 }
 
 class ProgressScreenState extends ConsumerState<ProgressScreen> {
+  final _exerciseRepsSelected = <String>{};
   bool transformation = false;
   bool _showMuscleMap = false;
   bool _detailedRadar = false;
-  _Metric? _selectedMetric;
   WorkoutHistory? _selectedWorkout;
   ProgressData? _data;
   int? _loadedWeeks;
@@ -107,74 +109,91 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
     }
   }
 
-  List<_Metric> get _metrics {
-    final data = _data;
-    if (data == null) return const [];
+  _Metric _bodyWeightMetric(ProgressData data) {
+    final imperial = resolveImperialUnits(ref.watch(unitPreferenceProvider));
+    return _Metric(
+      'Body Weight',
+      [
+        for (final point in data.weightPoints)
+          weightForDisplay(point.weightKg, imperial: imperial),
+      ],
+      imperial ? ' lb' : ' kg',
+      (c) => c.green,
+      currentRecord: data.currentWeightKg == null
+          ? null
+          : weightForDisplay(data.currentWeightKg!, imperial: imperial),
+      weekLabels: [
+        for (final point in data.weightPoints)
+          '${point.date.month}/${point.date.day}',
+      ],
+      pointDates: [for (final point in data.weightPoints) point.date],
+      rangeStart: data.weightPoints.firstOrNull?.date,
+      rangeEnd: data.weightPoints.lastOrNull?.date,
+      periodWeeks: _loadedWeeks ?? _selectedWeeks,
+    );
+  }
+
+  ({_Metric load, _Metric reps}) _exerciseRecordMetrics(
+    ProgressData data,
+    ExerciseMetric record,
+  ) {
     final labels = [
       for (final (index, week) in data.weeks.indexed) _weekLabel(week, index),
     ];
-    final periodWeeks = _loadedWeeks ?? _selectedWeeks;
-    final today = DateTime.now();
-    final thisMonday = DateTime(
-      today.year,
-      today.month,
-      today.day - (today.weekday - 1),
-    );
-    final firstWeek = data.weeks.isNotEmpty
-        ? (data.weeks.first.startDate ??
-              thisMonday.subtract(Duration(days: 7 * (periodWeeks - 1))))
-        : thisMonday.subtract(Duration(days: 7 * (periodWeeks - 1)));
-    final lastWeek = data.weeks.isNotEmpty
-        ? (data.weeks.last.startDate ?? thisMonday)
-        : thisMonday;
-    return [
-      for (final item in data.metrics) ...[
-        _Metric(
-          item.label,
-          item.weeklyBestKg,
-          'kg',
-          null,
-          'Exercise weight record',
-          (c) => c.accent,
-          exerciseId: item.exerciseId,
-          kind: 'load',
-          currentRecord: item.bestLoadKg,
-          weekLabels: labels,
-          periodWeeks: periodWeeks,
-        ),
-        _Metric(
-          '${item.label} repetitions',
-          [for (final value in item.weeklyBestRepetitions) value?.toDouble()],
-          ' reps',
-          null,
-          'Exercise repetition record',
-          (c) => c.electric,
-          exerciseId: item.exerciseId,
-          kind: 'repetitions',
-          currentRecord: item.bestRepetitions?.toDouble(),
-          weekLabels: labels,
-          periodWeeks: periodWeeks,
-        ),
-      ],
-      _Metric(
-        'Body Weight',
-        [for (final point in data.weightPoints) point.weightKg],
-        'kg',
-        null,
-        'Body composition',
-        (c) => c.green,
-        kind: 'bodyweight',
-        currentRecord: data.currentWeightKg,
-        weekLabels: [
-          for (final point in data.weightPoints)
-            '${point.date.month}/${point.date.day}',
-        ],
-        pointDates: [for (final point in data.weightPoints) point.date],
-        rangeStart: firstWeek,
-        rangeEnd: lastWeek.add(const Duration(days: 7)),
-        periodWeeks: periodWeeks,
-      ),
-    ];
+    _Metric metric({required bool reps}) {
+      final reported = reps
+          ? record.weeklyBestRepetitions
+          : record.weeklyBestKg;
+      final best = reps
+          ? record.bestRepetitions?.toDouble()
+          : record.bestLoadKg;
+      final values = reported.isEmpty
+          ? _weeklyBestFromHistory(data, record, reps: reps)
+          : [for (final value in reported) value?.toDouble()];
+      final hasOnlyPeriodBest =
+          best != null && values.every((value) => value == null);
+      return _Metric(
+        reps ? '${record.label} repetitions' : '${record.label} load',
+        hasOnlyPeriodBest ? [best] : values,
+        reps ? ' reps' : 'kg',
+        reps ? (c) => c.electric : (c) => c.accent,
+        currentRecord: best,
+        weekLabels: hasOnlyPeriodBest ? const ['Period best'] : labels,
+        periodWeeks: _loadedWeeks ?? _selectedWeeks,
+      );
+    }
+
+    return (load: metric(reps: false), reps: metric(reps: true));
+  }
+
+  List<double?> _weeklyBestFromHistory(
+    ProgressData data,
+    ExerciseMetric record, {
+    required bool reps,
+  }) {
+    final best = List<double?>.filled(data.weeks.length, null);
+    for (final workout in data.history) {
+      final day = DateUtils.dateOnly(workout.performedAtUtc.toLocal());
+      final index = data.weeks.indexWhere((week) {
+        final start = week.startDate;
+        if (start == null) return false;
+        final firstDay = DateUtils.dateOnly(start);
+        final nextWeek = DateTime(start.year, start.month, start.day + 7);
+        return !day.isBefore(firstDay) && day.isBefore(nextWeek);
+      });
+      if (index < 0) continue;
+      for (final set in workout.sets) {
+        final matches = record.exerciseId != null
+            ? set.exerciseId == record.exerciseId
+            : set.exerciseName == record.label;
+        if (!matches) continue;
+        final value = reps ? set.repetitions.toDouble() : set.loadKg;
+        if (value != null && (best[index] == null || value > best[index]!)) {
+          best[index] = value;
+        }
+      }
+    }
+    return best;
   }
 
   String _weekLabel(ProgressWeek week, int index) {
@@ -238,9 +257,8 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
   }
 
   void closeDetail() {
-    if (_selectedMetric != null || _selectedWorkout != null || _showMuscleMap) {
+    if (_selectedWorkout != null || _showMuscleMap) {
       setState(() {
-        _selectedMetric = null;
         _selectedWorkout = null;
         _showMuscleMap = false;
         _historyNotice = null;
@@ -271,20 +289,6 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
         onRetry: (!_loading && _error != null)
             ? () => unawaited(refresh())
             : null,
-      );
-    }
-    if (_selectedMetric case final metric?) {
-      final currentMetric = _metrics.firstWhere(
-        (item) => item.identity == metric.identity,
-        orElse: () => metric,
-      );
-      return _ProgressDetailView(
-        metric: currentMetric,
-        onBack: closeDetail,
-        onOpenWorkouts: widget.onOpenWorkouts,
-        isLoading: _loading,
-        errorMessage: _error,
-        onRetry: refresh,
       );
     }
     if (_selectedWorkout case final workout?) {
@@ -440,10 +444,10 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
     required String unitLabel,
     required Color color,
     required String emptyMessage,
+    required double preferredHeight,
     bool bars = false,
     bool integerAxis = false,
     bool showPeriodTotal = false,
-    double preferredHeight = 620,
   }) {
     final periodData = _loadedWeeks == _selectedWeeks ? _data : null;
     final weeks = periodData?.weeks ?? const <ProgressWeek>[];
@@ -482,7 +486,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
               chartHeight: 220,
             ),
             if (showPeriodTotal && periodData != null) ...[
-              const SizedBox(height: 14),
+              const SizedBox(height: 8),
               Text(
                 '${weeks.fold<int>(0, (sum, week) => sum + (week.bodyweightRepetitions ?? 0))} reps in this period',
                 style: GymTypography.body(color: context.gym.muted),
@@ -490,6 +494,79 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
             ],
           ],
         ),
+      ),
+    );
+  }
+
+  void _openBodyWeightDetails(_Metric metric) {
+    showHomeWidgetDetailSheet(
+      context,
+      preferredHeight: 510 + MediaQuery.paddingOf(context).bottom,
+      backdropKey: const Key('progress-detail-backdrop'),
+      builder: (_) => HomeWidgetDetailSheetScaffold(
+        screenKey: const Key('progress-body-weight-detail-sheet'),
+        backKey: const Key('progress-body-weight-detail-close'),
+        scrollKey: const Key('progress-body-weight-detail-scroll'),
+        headerLabel: metric.label,
+        child: _BodyWeightSheetContent(metric: metric),
+      ),
+    );
+  }
+
+  void _openExerciseRecordDetails(
+    ExerciseMetric record,
+    ({_Metric load, _Metric reps}) metrics, {
+    required bool showRepetitions,
+  }) {
+    final id = record.exerciseId ?? record.label;
+    void selectMode(bool reps) {
+      setState(() {
+        if (reps) {
+          _exerciseRepsSelected.add(id);
+        } else {
+          _exerciseRepsSelected.remove(id);
+        }
+      });
+    }
+
+    selectMode(showRepetitions);
+    showHomeWidgetDetailSheet(
+      context,
+      preferredHeight: 540 + MediaQuery.paddingOf(context).bottom,
+      backdropKey: const Key('progress-detail-backdrop'),
+      builder: (_) => HomeWidgetDetailSheetScaffold(
+        screenKey: const Key('progress-exercise-record-sheet'),
+        backKey: const Key('progress-exercise-record-close'),
+        scrollKey: const Key('progress-exercise-record-scroll'),
+        headerLabel: record.label,
+        child: _ExerciseRecordSheetContent(
+          loadMetric: metrics.load,
+          repetitionsMetric: metrics.reps,
+          initiallyShowRepetitions: showRepetitions,
+          onModeChanged: selectMode,
+        ),
+      ),
+    );
+  }
+
+  Widget _exerciseRecordCard(ProgressData data, ExerciseMetric record) {
+    final metrics = _exerciseRecordMetrics(data, record);
+    final id = record.exerciseId ?? record.label;
+    final showRepetitions = _exerciseRepsSelected.contains(id);
+    void open(bool reps) =>
+        _openExerciseRecordDetails(record, metrics, showRepetitions: reps);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: _ExerciseRecordCard(
+        label: record.label,
+        exerciseKey: id,
+        loadBest: metrics.load.best,
+        repsBest: metrics.reps.best?.toInt(),
+        preview: showRepetitions ? metrics.reps : metrics.load,
+        onPreviewTap: () => open(showRepetitions),
+        onLoadTap: () => open(false),
+        onRepetitionsTap: () => open(true),
       ),
     );
   }
@@ -558,7 +635,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
         bars: true,
         integerAxis: true,
         emptyMessage: 'Log a workout to see weekly session frequency.',
-        preferredHeight: 470,
+        preferredHeight: 420,
       ),
     );
     final bodyweightCard = _ProgressTrendSummaryCard(
@@ -583,8 +660,21 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
         integerAxis: true,
         showPeriodTotal: true,
         emptyMessage: 'Log a bodyweight exercise to see repetitions.',
+        preferredHeight: 455,
       ),
     );
+    final bodyWeightMetric =
+        data != null &&
+            (data.currentWeightKg != null || data.weightPoints.isNotEmpty)
+        ? _bodyWeightMetric(data)
+        : null;
+    final bodyWeightCard = bodyWeightMetric != null
+        ? _MetricCard(
+            key: const Key('progress-body-weight-card'),
+            metric: bodyWeightMetric,
+            onTap: () => _openBodyWeightDetails(bodyWeightMetric),
+          )
+        : null;
     final stackedTrendCards =
         MediaQuery.textScalerOf(context).scale(1) >= 1.5 ||
         MediaQuery.sizeOf(context).width < 350;
@@ -635,6 +725,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
       const SizedBox(height: 12),
       if (periodData != null) ...[
         Container(
+          key: const Key('progress-muscle-radar-card'),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: colors.card,
@@ -669,14 +760,8 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
-              MuscleRadarModeSwitch(
-                detailed: _detailedRadar,
-                onChanged: (detailed) =>
-                    setState(() => _detailedRadar = detailed),
-              ),
               if (!_detailedRadar) ...[
-                const SizedBox(height: 6),
+                const SizedBox(height: 12),
                 Text(
                   'Compared with your most trained region',
                   style: GymTypography.body(fontSize: 11, color: colors.muted),
@@ -684,12 +769,20 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
               ],
               const SizedBox(height: 10),
               Wrap(
+                key: const Key('progress-muscle-radar-percentages'),
                 spacing: 12,
                 runSpacing: 6,
                 children: [
                   for (final (index, item) in radar.indexed)
                     _MuscleLegendItem(item: item, color: radarColors?[index]),
                 ],
+              ),
+              const SizedBox(height: 12),
+              MuscleRadarModeSwitch(
+                key: const Key('progress-muscle-radar-mode-switch'),
+                detailed: _detailedRadar,
+                onChanged: (detailed) =>
+                    setState(() => _detailedRadar = detailed),
               ),
             ],
           ),
@@ -731,16 +824,23 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
           ),
         ),
       const SizedBox(height: 10),
-      bodyweightCard,
-      // Body Weight metric card is temporarily hidden from Progress.
-      // if (data != null &&
-      //     (data.currentWeightKg != null || data.weightPoints.isNotEmpty)) ...[
-      //   const SizedBox(height: 10),
-      //   _MetricCard(
-      //     metric: _metrics.last,
-      //     onTap: () => _openMetric(_metrics.last),
-      //   ),
-      // ],
+      if (bodyWeightCard == null || stackedTrendCards) ...[
+        bodyweightCard,
+        if (bodyWeightCard != null) ...[
+          const SizedBox(height: 10),
+          bodyWeightCard,
+        ],
+      ] else
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: bodyweightCard),
+              const SizedBox(width: 10),
+              Expanded(child: bodyWeightCard),
+            ],
+          ),
+        ),
       const SizedBox(height: 16),
       Text(
         'EXERCISE RECORDS',
@@ -760,25 +860,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
           )
         else
           for (final record in loadedData.metrics)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: _ExerciseRecordCard(
-                record: record,
-                onLoadTap: () => _openMetric(
-                  _metrics.firstWhere(
-                    (metric) =>
-                        metric.identity == _recordIdentity(record, 'load'),
-                  ),
-                ),
-                onRepetitionsTap: () => _openMetric(
-                  _metrics.firstWhere(
-                    (metric) =>
-                        metric.identity ==
-                        _recordIdentity(record, 'repetitions'),
-                  ),
-                ),
-              ),
-            ),
+            _exerciseRecordCard(loadedData, record),
       const SizedBox(height: 8),
       DashboardCard(
         key: const Key('progress-workout-history-card'),
@@ -912,8 +994,6 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
       }),
     );
   }
-
-  void _openMetric(_Metric metric) => setState(() => _selectedMetric = metric);
 
   String _pendingSubtitle(QueuedWorkoutOperation pending) {
     final syncState = ref.watch(workoutSyncStateProvider);
@@ -1361,386 +1441,270 @@ class _EditSetDialogState extends State<_EditSetDialog> {
   }
 }
 
-class _ProgressDetailView extends StatelessWidget {
-  const _ProgressDetailView({
-    required this.metric,
-    required this.onBack,
-    required this.isLoading,
-    required this.errorMessage,
-    required this.onRetry,
-    this.onOpenWorkouts,
-  });
+class _BodyWeightSheetContent extends StatelessWidget {
+  const _BodyWeightSheetContent({required this.metric});
 
   final _Metric metric;
-  final VoidCallback onBack;
-  final VoidCallback? onOpenWorkouts;
-  final bool isLoading;
-  final String? errorMessage;
-  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
     final accent = metric.color(colors);
-    final first = metric.first;
     final latest = metric.latest;
-    final best = metric.best;
+    final first = metric.first;
     final delta = metric.delta;
-    final change = delta == null
-        ? '—'
-        : formatSignedProgressDelta(delta, metric.unit);
-    final goalProgress = metric.goal == null || latest == null
-        ? null
-        : (latest / metric.goal!).clamp(0.0, 1.0);
-    final quote = _detailQuotes[0];
-    final textScaler = MediaQuery.textScalerOf(context);
-    final stackStats = textScaler.scale(14) >= 21;
+    String display(double? value) =>
+        value == null ? '—' : '${formatProgressDecimal(value)}${metric.unit}';
 
-    final statTiles = [
-      _DetailStat(
-        label: 'START',
-        value: first == null
-            ? '—'
-            : '${formatProgressDecimal(first)}${metric.unit}',
-      ),
-      _DetailStat(label: 'CHANGE', value: change, valueColor: accent),
-      _DetailStat(
-        label: 'BEST',
-        value: best == null
-            ? '—'
-            : '${formatProgressDecimal(best)}${metric.unit}',
-      ),
-    ];
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: RadialGradient(
-          center: const Alignment(0.9, -0.98),
-          radius: 1.15,
-          colors: [
-            Color.alphaBlend(
-              colors.accent.withValues(alpha: .10),
-              colors.background,
-            ),
-            colors.background,
-          ],
-        ),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: ListView(
-          key: const Key('progress-detail-screen'),
-          padding: const EdgeInsets.fromLTRB(14, 18, 14, 28),
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Tooltip(
-                  message: 'Back',
-                  child: Semantics(
-                    button: true,
-                    label: 'Back',
-                    child: Material(
-                      color: colors.fill,
-                      shape: RoundedRectangleBorder(
-                        side: BorderSide(color: colors.hairline),
-                        borderRadius: BorderRadius.circular(13),
-                      ),
-                      child: InkWell(
-                        key: const Key('progress-detail-back'),
-                        onTap: onBack,
-                        borderRadius: BorderRadius.circular(13),
-                        child: SizedBox(
-                          width: 48,
-                          height: 48,
-                          child: Icon(
-                            Icons.chevron_left,
-                            size: 22,
-                            color: colors.text,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 11),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        metric.context.toUpperCase(),
-                        style: _detailLabel(colors),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        metric.label,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: GymTypography.display(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w700,
-                          height: 1.05,
-                          color: colors.text,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  flex: 0,
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: latest == null
-                              ? '—'
-                              : formatProgressDecimal(latest),
-                          style: GymTypography.display(
-                            fontSize: 25,
-                            fontWeight: FontWeight.w700,
-                            height: 1,
-                            color: accent,
-                          ),
-                        ),
-                        TextSpan(
-                          text: latest == null ? '' : metric.unit,
-                          style: GymTypography.display(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: accent,
-                          ),
-                        ),
-                      ],
-                    ),
-                    textAlign: TextAlign.end,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 18),
-            Container(
-              padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
-              decoration: _detailCardDecoration(colors, 20),
-              child: Column(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('LAST ${metric.periodWeeks} WEEKS', style: _detailLabel(colors)),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+          decoration: _detailCardDecoration(colors, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
                 children: [
-                  SizedBox(
-                    width: double.infinity,
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: [
-                        Wrap(
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 8,
-                          runSpacing: 2,
-                          children: [
-                            Text(
-                              '${metric.periodWeeks}-WEEK PROGRESS',
-                              style: _detailLabel(colors),
-                            ),
-                            Text(
-                              change,
-                              style: GymTypography.display(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: colors.text,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Text(
-                          metric.kind == 'bodyweight'
-                              ? 'Weight history'
-                              : 'Weekly best',
-                          style: _detailLabel(colors),
-                        ),
-                      ],
+                  Text('Weight history', style: _detailLabel(colors)),
+                  Text(
+                    display(latest),
+                    style: GymTypography.display(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: colors.text,
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Semantics(
+                ],
+              ),
+              const SizedBox(height: 10),
+              if (metric.recorded.isEmpty)
+                SizedBox(
+                  height: 220,
+                  child: Center(
+                    child: Text(
+                      latest == null
+                          ? 'Add your weight in Profile to see it here.'
+                          : 'No weight entries in this period. Your latest profile weight is shown above.',
+                      textAlign: TextAlign.center,
+                      style: GymTypography.body(color: colors.muted),
+                    ),
+                  ),
+                )
+              else
+                SizedBox(
+                  height: 220,
+                  width: double.infinity,
+                  child: Semantics(
                     image: true,
                     label:
-                        '${metric.label} ${metric.periodWeeks}-week progress chart${latest == null ? '' : ', latest ${formatProgressDecimal(latest)}${metric.unit}'}',
-                    child: AspectRatio(
-                      aspectRatio: 320 / 210,
+                        'Body Weight ${metric.periodWeeks}-week progress chart, latest ${display(latest)}',
+                    child: CustomPaint(
+                      key: const Key('progress-body-weight-detail-chart'),
+                      painter: DetailChartPainter(
+                        values: metric.values,
+                        weekLabels: metric.weekLabels,
+                        pointDates: metric.pointDates,
+                        rangeStart: metric.rangeStart,
+                        rangeEnd: metric.rangeEnd,
+                        showSingleValueBaseline: true,
+                        color: accent,
+                        card: colors.card,
+                        hairline: colors.hairline,
+                        muted: colors.muted,
+                        textScaler: MediaQuery.textScalerOf(context),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 20,
+          runSpacing: 12,
+          children: [
+            DetailStatCell(label: 'START', value: display(first)),
+            DetailStatCell(label: 'LATEST', value: display(latest)),
+            DetailStatCell(
+              label: 'CHANGE',
+              value: delta == null
+                  ? '—'
+                  : formatSignedProgressDelta(delta, metric.unit),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ExerciseRecordSheetContent extends StatefulWidget {
+  const _ExerciseRecordSheetContent({
+    required this.loadMetric,
+    required this.repetitionsMetric,
+    required this.initiallyShowRepetitions,
+    required this.onModeChanged,
+  });
+
+  final _Metric loadMetric;
+  final _Metric repetitionsMetric;
+  final bool initiallyShowRepetitions;
+  final ValueChanged<bool> onModeChanged;
+
+  @override
+  State<_ExerciseRecordSheetContent> createState() =>
+      _ExerciseRecordSheetContentState();
+}
+
+class _ExerciseRecordSheetContentState
+    extends State<_ExerciseRecordSheetContent> {
+  late bool _showRepetitions;
+
+  @override
+  void initState() {
+    super.initState();
+    _showRepetitions = widget.initiallyShowRepetitions;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.gym;
+    final metric = _showRepetitions
+        ? widget.repetitionsMetric
+        : widget.loadMetric;
+    final accent = metric.color(colors);
+    final latest = metric.latest;
+    String display(double? value) =>
+        value == null ? '—' : '${formatProgressDecimal(value)}${metric.unit}';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            Text(
+              'LAST ${metric.periodWeeks} WEEKS',
+              style: _detailLabel(colors),
+            ),
+            TwoOptionModeSwitch(
+              secondSelected: _showRepetitions,
+              firstLabel: 'KG',
+              secondLabel: 'Reps',
+              firstSemanticLabel: 'Load in kilograms',
+              secondSemanticLabel: 'Repetitions',
+              firstKey: const Key('progress-record-mode-load'),
+              secondKey: const Key('progress-record-mode-reps'),
+              onChanged: (showRepetitions) {
+                if (_showRepetitions == showRepetitions) return;
+                setState(() => _showRepetitions = showRepetitions);
+                widget.onModeChanged(showRepetitions);
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 180),
+          child: Container(
+            key: ValueKey(_showRepetitions),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+            decoration: _detailCardDecoration(colors, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    Text(
+                      _showRepetitions ? 'BEST REPS' : 'BEST LOAD',
+                      style: _detailLabel(colors),
+                    ),
+                    Text(
+                      display(metric.best),
+                      style: GymTypography.display(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: colors.text,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                if (metric.recorded.isEmpty)
+                  SizedBox(
+                    height: 220,
+                    child: Center(
+                      child: Text(
+                        _showRepetitions
+                            ? 'No repetition record for this exercise in this period.'
+                            : 'No weighted record for this exercise in this period.',
+                        textAlign: TextAlign.center,
+                        style: GymTypography.body(color: colors.muted),
+                      ),
+                    ),
+                  )
+                else
+                  SizedBox(
+                    height: 220,
+                    width: double.infinity,
+                    child: Semantics(
+                      image: true,
+                      label:
+                          '${metric.label} ${metric.periodWeeks}-week progress chart, latest ${display(latest)}',
                       child: CustomPaint(
-                        key: const Key('progress-detail-chart'),
+                        key: const Key('progress-exercise-record-chart'),
                         painter: DetailChartPainter(
                           values: metric.values,
                           weekLabels: metric.weekLabels,
-                          pointDates: metric.pointDates,
-                          rangeStart: metric.rangeStart,
-                          rangeEnd: metric.rangeEnd,
                           color: accent,
                           card: colors.card,
                           hairline: colors.hairline,
                           muted: colors.muted,
-                          integerAxis: metric.kind == 'repetitions',
-                          textScaler: textScaler,
+                          integerAxis: _showRepetitions,
+                          showSingleValueBaseline: true,
+                          connectAcrossGaps: true,
+                          textScaler: MediaQuery.textScalerOf(context),
                         ),
                       ),
                     ),
                   ),
-                  if (isLoading)
-                    const LinearProgressIndicator()
-                  else if (errorMessage != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Column(
-                        children: [
-                          Text(
-                            errorMessage!,
-                            textAlign: TextAlign.center,
-                            style: GymTypography.body(color: colors.muted),
-                          ),
-                          TextButton(
-                            onPressed: onRetry,
-                            style: TextButton.styleFrom(
-                              minimumSize: const Size(48, 48),
-                            ),
-                            child: const Text('Retry'),
-                          ),
-                        ],
-                      ),
-                    )
-                  else if (metric.recorded.isEmpty && latest != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Text(
-                        metric.kind == 'bodyweight'
-                            ? 'No weight entries in this period. Your latest profile weight is shown above.'
-                            : 'The period record is available, but no weekly trend values were returned.',
-                        textAlign: TextAlign.center,
-                        style: GymTypography.body(color: colors.muted),
-                      ),
-                    )
-                  else if (latest == null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Text(
-                        metric.label == 'Body Weight'
-                            ? 'Add your weight in Profile to see it here.'
-                            : 'Log a workout with ${metric.label} to see your progress.',
-                        textAlign: TextAlign.center,
-                        style: GymTypography.body(color: colors.muted),
-                      ),
-                    ),
-                ],
-              ),
+              ],
             ),
-            const SizedBox(height: 12),
-            if (stackStats)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = 0; i < statTiles.length; i++) ...[
-                    if (i > 0) const SizedBox(height: 8),
-                    statTiles[i],
-                  ],
-                ],
-              )
-            else
-              Row(
-                children: [
-                  for (var i = 0; i < statTiles.length; i++) ...[
-                    if (i > 0) const SizedBox(width: 8),
-                    Expanded(child: statTiles[i]),
-                  ],
-                ],
-              ),
-            const SizedBox(height: 12),
-            if (!isLoading &&
-                errorMessage == null &&
-                latest == null &&
-                metric.label != 'Body Weight' &&
-                onOpenWorkouts != null) ...[
-              FilledButton(
-                key: const Key('progress-open-workouts'),
-                style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
-                onPressed: onOpenWorkouts,
-                child: const Text('Open Workouts'),
-              ),
-              const SizedBox(height: 12),
-            ],
-            if (goalProgress != null)
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: _detailCardDecoration(colors, 16),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'GOAL PROGRESS',
-                            style: _detailLabel(colors),
-                          ),
-                        ),
-                        Text(
-                          '${(goalProgress * 100).round()}%',
-                          style: GymTypography.display(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: colors.text,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(99),
-                      child: LinearProgressIndicator(
-                        value: goalProgress,
-                        minHeight: 6,
-                        backgroundColor: colors.track,
-                        valueColor: AlwaysStoppedAnimation(accent),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            Container(
-              margin: const EdgeInsets.fromLTRB(8, 18, 8, 0),
-              padding: const EdgeInsets.fromLTRB(18, 15, 18, 0),
-              decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: colors.hairline)),
-              ),
-              child: Column(
-                children: [
-                  ExcludeSemantics(
-                    child: Text(
-                      '“',
-                      style: TextStyle(
-                        fontFamily: 'Georgia',
-                        fontSize: 36,
-                        height: .7,
-                        fontWeight: FontWeight.w700,
-                        color: colors.accent.withValues(alpha: .8),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    quote,
-                    textAlign: TextAlign.center,
-                    style: GymTypography.body(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      height: 1.55,
-                      color: colors.text,
-                    ).copyWith(fontStyle: FontStyle.italic),
-                  ),
-                ],
-              ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 20,
+          runSpacing: 12,
+          children: [
+            DetailStatCell(label: 'START', value: display(metric.first)),
+            DetailStatCell(label: 'LATEST', value: display(latest)),
+            DetailStatCell(
+              label: 'CHANGE',
+              value: metric.delta == null
+                  ? '—'
+                  : formatSignedProgressDelta(metric.delta!, metric.unit),
             ),
+            DetailStatCell(label: 'BEST', value: display(metric.best)),
           ],
         ),
-      ),
+      ],
     );
   }
 }
@@ -1978,15 +1942,6 @@ class _DetailExerciseGroup {
   String? muscle;
 }
 
-const _detailQuotes = [
-  'Strength grows when you overcome what once felt impossible.',
-  'Small progress is still progress. Keep showing up.',
-  'The work you repeat becomes the strength you keep.',
-  'Measure the day by your courage to return.',
-  'Consistency turns ordinary sessions into extraordinary results.',
-  'Your strongest rep is the decision to begin again.',
-];
-
 BoxDecoration _detailCardDecoration(GymColors colors, double radius) =>
     BoxDecoration(
       color: colors.card,
@@ -2000,45 +1955,6 @@ TextStyle _detailLabel(GymColors colors) => GymTypography.display(
   letterSpacing: .8,
   color: colors.muted,
 );
-
-String _recordIdentity(ExerciseMetric record, String kind) =>
-    '${record.exerciseId ?? record.label}:$kind';
-
-class _DetailStat extends StatelessWidget {
-  const _DetailStat({
-    required this.label,
-    required this.value,
-    this.valueColor,
-  });
-
-  final String label;
-  final String value;
-  final Color? valueColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.gym;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-      decoration: _detailCardDecoration(colors, 14),
-      child: Column(
-        children: [
-          Text(label, textAlign: TextAlign.center, style: _detailLabel(colors)),
-          const SizedBox(height: 5),
-          Text(
-            value,
-            textAlign: TextAlign.center,
-            style: GymTypography.display(
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-              color: valueColor ?? colors.text,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 class _MuscleLegendItem extends StatelessWidget {
   const _MuscleLegendItem({required this.item, this.color});
@@ -2359,25 +2275,35 @@ class _WeeklyChartCard extends StatelessWidget {
 
 class _ExerciseRecordCard extends StatelessWidget {
   const _ExerciseRecordCard({
-    required this.record,
+    required this.label,
+    required this.exerciseKey,
+    required this.loadBest,
+    required this.repsBest,
+    required this.preview,
+    required this.onPreviewTap,
     required this.onLoadTap,
     required this.onRepetitionsTap,
   });
 
-  final ExerciseMetric record;
+  final String label;
+  final String exerciseKey;
+  final double? loadBest;
+  final int? repsBest;
+  final _Metric preview;
+  final VoidCallback onPreviewTap;
   final VoidCallback onLoadTap;
   final VoidCallback onRepetitionsTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
-    final stackTiles = MediaQuery.textScalerOf(context).scale(14) >= 21;
-    final loadLabel = record.bestLoadKg == null
+    final stackHeader =
+        MediaQuery.textScalerOf(context).scale(14) >= 21 ||
+        MediaQuery.sizeOf(context).width < 350;
+    final loadLabel = loadBest == null ? '—' : formatSetLoad(loadBest);
+    final repetitionsLabel = repsBest == null
         ? '—'
-        : formatSetLoad(record.bestLoadKg);
-    final repetitionsLabel = record.bestRepetitions == null
-        ? '—'
-        : '${record.bestRepetitions} ${record.bestRepetitions == 1 ? 'rep' : 'reps'}';
+        : '$repsBest ${repsBest == 1 ? 'rep' : 'reps'}';
     final loadTile = _RecordValue(
       label: 'BEST LOAD',
       value: loadLabel,
@@ -2392,34 +2318,105 @@ class _ExerciseRecordCard extends StatelessWidget {
       onTap: onRepetitionsTap,
       accent: colors.electric,
     );
+    final title = Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onLoadTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Semantics(
+          button: true,
+          hint: 'Opens the load chart',
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: GymTypography.display(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: colors.text,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  preview.unit == 'kg' ? 'Weekly load' : 'Weekly reps',
+                  style: _detailLabel(colors),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final records = Wrap(
+      alignment: WrapAlignment.end,
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final tile in [loadTile, repsTile])
+          if (stackHeader)
+            tile
+          else
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 94),
+              child: tile,
+            ),
+      ],
+    );
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: _detailCardDecoration(colors, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            record.label,
-            style: GymTypography.display(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: colors.text,
-            ),
-          ),
-          const SizedBox(height: 10),
-          if (stackTiles)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [loadTile, const SizedBox(height: 8), repsTile],
-            )
-          else
+          if (stackHeader) ...[
+            title,
+            const SizedBox(height: 6),
+            Align(alignment: AlignmentDirectional.centerEnd, child: records),
+          ] else
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(child: loadTile),
+                Expanded(child: title),
                 const SizedBox(width: 8),
-                Expanded(child: repsTile),
+                records,
               ],
             ),
+          const SizedBox(height: 10),
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onPreviewTap,
+              borderRadius: BorderRadius.circular(8),
+              child: Semantics(
+                label: 'Open ${preview.label} trend',
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 54,
+                  child: preview.recorded.isEmpty
+                      ? Center(
+                          child: Text(
+                            'No trend yet',
+                            style: GymTypography.body(color: colors.muted),
+                          ),
+                        )
+                      : CustomPaint(
+                          key: ValueKey(
+                            'progress-exercise-preview-$exerciseKey',
+                          ),
+                          painter: MiniChartPainter(
+                            preview.values,
+                            preview.color(colors),
+                            showSingleValueBaseline: true,
+                            connectAcrossGaps: true,
+                          ),
+                        ),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -2451,28 +2448,26 @@ class _RecordValue extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: _detailLabel(colors)),
-              const SizedBox(height: 4),
-              Text(
-                value,
-                style: GymTypography.display(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: isMissing ? colors.muted : accent,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: _detailLabel(colors)),
+                const SizedBox(height: 2),
+                Text(
+                  isMissing ? unavailableText : value,
+                  style: GymTypography.display(
+                    fontSize: isMissing ? 10 : 13,
+                    fontWeight: FontWeight.w700,
+                    color: isMissing ? colors.muted : accent,
+                  ),
                 ),
-              ),
-              Text(
-                isMissing ? unavailableText : 'In selected period',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: GymTypography.body(fontSize: 11, color: colors.muted),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -2485,11 +2480,7 @@ class _Metric {
     this.label,
     this.values,
     this.unit,
-    this.goal,
-    this.context,
     this.color, {
-    this.exerciseId,
-    this.kind = 'value',
     this.currentRecord,
     this.weekLabels = const [],
     this.pointDates = const [],
@@ -2500,19 +2491,13 @@ class _Metric {
   final String label;
   final List<double?> values;
   final String unit;
-  final int? goal;
-  final String context;
   final Color Function(GymColors) color;
-  final String? exerciseId;
-  final String kind;
   final double? currentRecord;
   final List<String> weekLabels;
   final List<DateTime> pointDates;
   final DateTime? rangeStart;
   final DateTime? rangeEnd;
   final int periodWeeks;
-
-  String get identity => '${exerciseId ?? label}:$kind';
 
   List<double> get recorded => values.whereType<double>().toList();
   double? get first => recorded.isEmpty ? currentRecord : recorded.first;
@@ -2531,10 +2516,8 @@ class _Metric {
       recorded.length < 2 ? null : recorded.last - recorded.first;
 }
 
-// Kept for the temporarily hidden Body Weight card above.
-// ignore: unused_element
 class _MetricCard extends StatelessWidget {
-  const _MetricCard({required this.metric, required this.onTap});
+  const _MetricCard({super.key, required this.metric, required this.onTap});
   final _Metric metric;
   final VoidCallback? onTap;
 
@@ -2603,6 +2586,7 @@ class _MetricCard extends StatelessWidget {
                         pointDates: metric.pointDates,
                         rangeStart: metric.rangeStart,
                         rangeEnd: metric.rangeEnd,
+                        showSingleValueBaseline: true,
                       ),
                     ),
                   ),

@@ -12,6 +12,7 @@ import 'package:gymtracker/features/dashboard/presentation/widgets/radar_chart.d
 import 'package:gymtracker/features/history/progress_charts.dart';
 import 'package:gymtracker/features/history/progress_repository.dart';
 import 'package:gymtracker/features/history/progress_screen.dart';
+import 'package:gymtracker/features/profile/unit_preference.dart';
 import 'package:gymtracker/features/workouts/workout_repository.dart';
 
 import 'support/test_harness.dart';
@@ -289,6 +290,31 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('bodyweight cards share an equal-width row', (tester) async {
+    await pump(tester, LoadedProgressRepository());
+    final repetitions = find.byKey(const Key('progress-bodyweight-card'));
+    final weight = find.byKey(const Key('progress-body-weight-card'));
+    await tester.scrollUntilVisible(weight, 200);
+    expect(repetitions, findsOneWidget);
+    expect(weight, findsOneWidget);
+    expect(tester.getTopLeft(repetitions).dy, tester.getTopLeft(weight).dy);
+    expect(tester.getSize(repetitions).width, tester.getSize(weight).width);
+    expect(tester.getSize(repetitions).height, tester.getSize(weight).height);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('bodyweight cards stack on narrow screens', (tester) async {
+    await pump(tester, LoadedProgressRepository(), size: const Size(320, 800));
+    final repetitions = find.byKey(const Key('progress-bodyweight-card'));
+    final weight = find.byKey(const Key('progress-body-weight-card'));
+    await tester.scrollUntilVisible(weight, 200);
+    expect(
+      tester.getTopLeft(weight).dy,
+      greaterThan(tester.getBottomLeft(repetitions).dy),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('empty progress explains how to begin without implying records', (
     tester,
   ) async {
@@ -321,7 +347,21 @@ void main() {
     await pump(tester, LoadedProgressRepository());
 
     final radar = find.byKey(const Key('progress-muscle-map-preview'));
+    final card = find.byKey(const Key('progress-muscle-radar-card'));
+    final percentages = find.byKey(
+      const Key('progress-muscle-radar-percentages'),
+    );
+    final modeSwitch = find.byKey(
+      const Key('progress-muscle-radar-mode-switch'),
+    );
     expect(radar, findsOneWidget);
+    expect(card, findsOneWidget);
+    expect(find.descendant(of: card, matching: percentages), findsOneWidget);
+    expect(find.descendant(of: card, matching: modeSwitch), findsOneWidget);
+    expect(
+      tester.getTopLeft(modeSwitch).dy,
+      greaterThan(tester.getBottomLeft(percentages).dy),
+    );
     expect(find.byKey(const Key('progress-ai-insight-button')), findsNothing);
     expect(
       tester.getTopLeft(radar).dy,
@@ -373,22 +413,313 @@ void main() {
     expect(metric.bestRepetitions, 8);
   });
 
-  testWidgets('live metrics open their detail view', (tester) async {
+  testWidgets('live metrics open their bottom panel', (tester) async {
     await pump(tester, LoadedProgressRepository());
     await tester.scrollUntilVisible(find.text('80 kg'), 250);
     await tester.pumpAndSettle();
     await tester.tap(find.text('80 kg'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('progress-detail-screen')), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('progress-detail-chart')),
-      250,
+    expect(
+      find.byKey(const Key('progress-exercise-record-sheet')),
+      findsOneWidget,
     );
-    expect(find.byKey(const Key('progress-detail-chart')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('progress-detail-back')));
+    expect(
+      find.byKey(const Key('progress-exercise-record-chart')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('progress-exercise-record-close')));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('1 set'), 350);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('exercise records switch load and reps in one bottom panel', (
+    tester,
+  ) async {
+    await pump(tester, LoadedProgressRepository());
+    await tester.scrollUntilVisible(find.text('80 kg'), 250);
+    final preview = find.byKey(
+      const ValueKey('progress-exercise-preview-barbell-bench-press'),
+    );
+    MiniChartPainter previewPainter() =>
+        tester.widget<CustomPaint>(preview).painter! as MiniChartPainter;
+    await tester.ensureVisible(preview);
+    expect(previewPainter().values.whereType<double>(), [80, 80]);
+    expect(
+      tester.getTopLeft(find.text('80 kg')).dx,
+      greaterThan(tester.getTopLeft(find.text('Bench Press')).dx),
+    );
+    expect(
+      tester.getTopLeft(preview).dy,
+      greaterThan(tester.getBottomLeft(find.text('12 reps')).dy),
+    );
+    await tester.ensureVisible(find.text('80 kg'));
+    await tester.tap(find.text('80 kg'));
+    await tester.pumpAndSettle();
+
+    final sheet = find.byKey(const Key('progress-exercise-record-sheet'));
+    final chart = find.byKey(const Key('progress-exercise-record-chart'));
+    expect(sheet, findsOneWidget);
+    final sheetElement = tester.element(sheet);
+    expect(find.byKey(const Key('progress-screen')), findsOneWidget);
+    expect(find.text('Bench Press'), findsWidgets);
+    expect(
+      (tester.widget<CustomPaint>(chart).painter! as DetailChartPainter)
+          .values
+          .last,
+      80,
+    );
+
+    await tester.tap(find.byKey(const Key('progress-record-mode-reps')));
+    await tester.pumpAndSettle();
+    expect(sheet, findsOneWidget);
+    expect(tester.element(sheet), same(sheetElement));
+    expect(
+      (tester.widget<CustomPaint>(chart).painter! as DetailChartPainter)
+          .values
+          .last,
+      12,
+    );
+    expect(
+      (tester.widget<CustomPaint>(chart).painter! as DetailChartPainter)
+          .integerAxis,
+      isTrue,
+    );
+    await tester.tap(find.byKey(const Key('progress-record-mode-load')));
+    await tester.pumpAndSettle();
+    expect(sheet, findsOneWidget);
+    expect(tester.element(sheet), same(sheetElement));
+    expect(
+      (tester.widget<CustomPaint>(chart).painter! as DetailChartPainter)
+          .values
+          .last,
+      80,
+    );
+
+    await tester.tap(find.byKey(const Key('progress-exercise-record-close')));
+    await tester.pumpAndSettle();
+    expect(sheet, findsNothing);
+    await tester.tap(find.text('12 reps'));
+    await tester.pumpAndSettle();
+    expect(sheet, findsOneWidget);
+    expect(
+      (tester.widget<CustomPaint>(chart).painter! as DetailChartPainter)
+          .values
+          .last,
+      12,
+    );
+    await tester.tap(find.byKey(const Key('progress-exercise-record-close')));
+    await tester.pumpAndSettle();
+    expect(previewPainter().values.whereType<double>(), [12]);
+    await tester.tap(preview);
+    await tester.pumpAndSettle();
+    expect(
+      (tester.widget<CustomPaint>(chart).painter! as DetailChartPainter)
+          .integerAxis,
+      isTrue,
+    );
+    await tester.tap(find.byKey(const Key('progress-exercise-record-close')));
+    await tester.pumpAndSettle();
+    final exerciseName = find.text('Bench Press');
+    await tester.ensureVisible(exerciseName);
+    await tester.tap(exerciseName);
+    await tester.pumpAndSettle();
+    expect(
+      (tester.widget<CustomPaint>(chart).painter! as DetailChartPainter)
+          .values
+          .last,
+      80,
+    );
+  });
+
+  testWidgets(
+    'exercise preview uses weekly workout bests when trends are missing',
+    (tester) async {
+      await pump(
+        tester,
+        CustomProgressRepository(
+          (_) async => ProgressData(
+            weeks: [
+              for (final day in [7, 14, 21])
+                ProgressWeek(1, 0, startDate: DateTime(2026, 12, day)),
+            ],
+            muscles: const [],
+            metrics: const [ExerciseMetric('Row', [], exerciseId: 'row')],
+            history: [
+              WorkoutHistory(DateTime(2026, 12, 3, 12).toUtc(), const [
+                WorkoutHistorySet('row', 50, 200),
+              ]),
+              WorkoutHistory(DateTime(2026, 12, 9, 12).toUtc(), const [
+                WorkoutHistorySet('row', 12, 45),
+                WorkoutHistorySet('row', 8, 50),
+                WorkoutHistorySet('other', 30, 100),
+              ]),
+              WorkoutHistory(DateTime(2026, 12, 22, 12).toUtc(), const [
+                WorkoutHistorySet('row', 10, 55),
+              ]),
+            ],
+          ),
+        ),
+      );
+      final preview = find.byKey(
+        const ValueKey('progress-exercise-preview-row'),
+      );
+      await tester.scrollUntilVisible(preview.hitTestable(), 150);
+      await tester.pumpAndSettle();
+      MiniChartPainter painter() =>
+          tester.widget<CustomPaint>(preview).painter! as MiniChartPainter;
+      expect(painter().values, [50, null, 55]);
+      expect(find.text('55 kg'), findsOneWidget);
+      await tester.tap(preview);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('progress-record-mode-reps')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('progress-exercise-record-close')));
+      await tester.pumpAndSettle();
+      expect(painter().values, [12, null, 10]);
+      expect(find.text('12 reps'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'one body weight reading draws a flat line to one dot on the right',
+    (tester) async {
+      final date = DateTime(2026, 12, 10);
+      await pump(
+        tester,
+        CustomProgressRepository(
+          (_) async => ProgressData(
+            weeks: const [],
+            muscles: const [],
+            metrics: const [],
+            history: const [],
+            weightPoints: [WeightPoint(date, 74)],
+          ),
+        ),
+      );
+      final card = find.byKey(const Key('progress-body-weight-card'));
+      await tester.scrollUntilVisible(card, 250);
+      final preview =
+          tester
+                  .widget<CustomPaint>(
+                    find.descendant(
+                      of: card,
+                      matching: find.byWidgetPredicate(
+                        (widget) =>
+                            widget is CustomPaint &&
+                            widget.painter is MiniChartPainter,
+                      ),
+                    ),
+                  )
+                  .painter!
+              as MiniChartPainter;
+      expect(preview.pointDates, [date]);
+      expect(
+        (Canvas canvas) => preview.paint(canvas, const Size(100, 40)),
+        paints
+          ..line(p1: const Offset(2, 20), p2: const Offset(98, 20))
+          ..circle(x: 98, y: 20, radius: 2),
+      );
+
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+      final detail =
+          tester
+                  .widget<CustomPaint>(
+                    find.byKey(const Key('progress-body-weight-detail-chart')),
+                  )
+                  .painter!
+              as DetailChartPainter;
+      expect(detail.pointDates, [date]);
+      expect(detail.values, hasLength(1));
+      expect(
+        (Canvas canvas) => detail.paint(canvas, const Size(300, 220)),
+        paints..circle(x: 290, radius: 4),
+      );
+    },
+  );
+
+  testWidgets('dated body weight entries open a chart in the preferred unit', (
+    tester,
+  ) async {
+    tester.platformDispatcher.localeTestValue = const Locale('en', 'US');
+    addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+    final firstDate = DateTime(2026, 12, 3);
+    final secondDate = DateTime(2026, 12, 10);
+    final repository = CustomProgressRepository(
+      (_) async => ProgressData(
+        weeks: [
+          for (var index = 0; index < 8; index++)
+            ProgressWeek(
+              0,
+              0,
+              startDate: DateTime(2026, 10, 26).add(Duration(days: 7 * index)),
+            ),
+        ],
+        muscles: const [],
+        metrics: const [],
+        history: const [],
+        currentWeightKg: 74,
+        weightPoints: [WeightPoint(firstDate, 75), WeightPoint(secondDate, 74)],
+      ),
+    );
+
+    await pump(tester, repository);
+    final card = find.byKey(const Key('progress-body-weight-card'));
+    await tester.scrollUntilVisible(card, 250);
+    expect(card, findsOneWidget);
+    expect(find.text('163.1 lb'), findsOneWidget);
+    final preview = tester.widget<CustomPaint>(
+      find.descendant(
+        of: card,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is CustomPaint && widget.painter is MiniChartPainter,
+        ),
+      ),
+    );
+    final previewPainter = preview.painter! as MiniChartPainter;
+    expect(previewPainter.rangeStart, firstDate);
+    expect(previewPainter.rangeEnd, secondDate);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ProgressScreen)),
+    );
+    container.read(unitPreferenceProvider.notifier).setImperial(false);
+    await tester.pumpAndSettle();
+    expect(find.text('74 kg'), findsOneWidget);
+
+    container.read(unitPreferenceProvider.notifier).setImperial(true);
+    await tester.pumpAndSettle();
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('progress-body-weight-detail-sheet')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('progress-screen')), findsOneWidget);
+    expect(find.text('Body Weight'), findsOneWidget);
+    expect(find.text('Weight history'), findsOneWidget);
+    expect(find.text('165.3 lb'), findsWidgets);
+    expect(find.text('163.1 lb'), findsWidgets);
+    final chart = tester.widget<CustomPaint>(
+      find.byKey(const Key('progress-body-weight-detail-chart')),
+    );
+    final painter = chart.painter! as DetailChartPainter;
+    expect(painter.pointDates, [firstDate, secondDate]);
+    expect(painter.rangeStart, firstDate);
+    expect(painter.rangeEnd, secondDate);
+    expect(painter.values[0], closeTo(165.3, 0.01));
+    expect(painter.values[1], closeTo(163.1, 0.01));
+    await tester.tap(
+      find.byKey(const Key('progress-body-weight-detail-close')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('progress-body-weight-detail-sheet')),
+      findsNothing,
+    );
+    expect(card, findsOneWidget);
   });
 
   testWidgets('transformation opens with empty account photo slots', (
@@ -692,6 +1023,28 @@ void main() {
       expect(find.text('LAST 8 WEEKS'), findsOneWidget);
       expect(find.text('CHEST · 3 sets'), findsNothing);
 
+      final expandedCard = find.byKey(
+        const Key('muscle-focus-detail-radar-card'),
+      );
+      final expandedPercentages = find.byKey(
+        const Key('muscle-focus-radar-percentages'),
+      );
+      final expandedModeSwitch = find.byKey(
+        const Key('muscle-focus-radar-mode-switch'),
+      );
+      expect(
+        find.descendant(of: expandedCard, matching: expandedPercentages),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: expandedCard, matching: expandedModeSwitch),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(expandedModeSwitch).dy,
+        greaterThan(tester.getBottomLeft(expandedPercentages).dy),
+      );
+
       final expandedRadar = tester.widget<RadarChart>(
         find.byKey(const Key('muscle-focus-detail-radar')),
       );
@@ -817,14 +1170,17 @@ void main() {
       await tester.tap(find.text('62.75 kg'));
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('progress-detail-screen')), findsOneWidget);
+      expect(
+        find.byKey(const Key('progress-exercise-record-sheet')),
+        findsOneWidget,
+      );
       expect(find.textContaining('62.25kg'), findsOneWidget);
       expect(find.text('START'), findsOneWidget);
       expect(find.text('CHANGE'), findsOneWidget);
       expect(find.text('BEST'), findsOneWidget);
       expect(find.text('GOAL'), findsNothing);
-      expect(find.text('-0.5kg'), findsNWidgets(2));
-      expect(find.text('62.75kg'), findsNWidgets(2));
+      expect(find.text('-0.5kg'), findsOneWidget);
+      expect(find.text('62.75kg'), findsWidgets);
       expect(tester.takeException(), isNull);
     },
   );
@@ -954,7 +1310,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final detailBackSize = tester.getSize(
-      find.byKey(const Key('progress-detail-back')),
+      find.byKey(const Key('progress-exercise-record-close')),
     );
     expect(detailBackSize.width, greaterThanOrEqualTo(48));
     expect(detailBackSize.height, greaterThanOrEqualTo(48));
@@ -1059,7 +1415,7 @@ void main() {
       expect(find.text('×20'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      // Return to ProgressScreen and open _ProgressDetailView at 200% text scale.
+      // Return to ProgressScreen and open an exercise record panel at 200% text scale.
       await tester.tap(find.byKey(const Key('workout-detail-back')));
       await tester.pumpAndSettle();
 
@@ -1068,8 +1424,20 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('77.5 kg'));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('progress-detail-screen')), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('BEST'), 200);
+      expect(
+        find.byKey(const Key('progress-exercise-record-sheet')),
+        findsOneWidget,
+      );
+      await tester.scrollUntilVisible(
+        find.text('BEST'),
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const Key('progress-exercise-record-sheet')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       expect(tester.takeException(), isNull);
     },
   );

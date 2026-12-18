@@ -298,16 +298,8 @@ class _InteractiveMuscleRadarBodyState
                   );
                 },
               ),
-              const SizedBox(height: 12),
-              MuscleRadarModeSwitch(
-                detailed: _detailedRadar,
-                onChanged: (detailed) => setState(() {
-                  _detailedRadar = detailed;
-                  _selectedIndex = null;
-                }),
-              ),
               if (!_detailedRadar) ...[
-                const SizedBox(height: 6),
+                const SizedBox(height: 12),
                 Text(
                   'Compared with your most trained region',
                   style: GymTypography.body(fontSize: 11, color: colors.muted),
@@ -315,6 +307,7 @@ class _InteractiveMuscleRadarBodyState
               ],
               const SizedBox(height: 12),
               LayoutBuilder(
+                key: const Key('muscle-focus-radar-percentages'),
                 builder: (context, constraints) {
                   final largeText =
                       MediaQuery.textScalerOf(context).scale(1) >= 1.5;
@@ -404,6 +397,15 @@ class _InteractiveMuscleRadarBodyState
                     ],
                   );
                 },
+              ),
+              const SizedBox(height: 12),
+              MuscleRadarModeSwitch(
+                key: const Key('muscle-focus-radar-mode-switch'),
+                detailed: _detailedRadar,
+                onChanged: (detailed) => setState(() {
+                  _detailedRadar = detailed;
+                  _selectedIndex = null;
+                }),
               ),
               AnimatedSwitcher(
                 duration: const Duration(milliseconds: 180),
