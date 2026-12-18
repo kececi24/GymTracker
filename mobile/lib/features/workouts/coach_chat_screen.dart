@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -10,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/api/api_client.dart';
 import '../../core/theme/gym_theme.dart';
 import '../../core/theme/gym_typography.dart';
+import 'workout_repository.dart';
 
 class CoachChatScreen extends ConsumerStatefulWidget {
   const CoachChatScreen({required this.onReviewProgram, super.key});
@@ -40,11 +40,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
 
   Dio get _client => ref.read(apiClientProvider);
 
-  Future<Options> _auth() async {
-    final token = await FirebaseAuth.instance.currentUser?.getIdToken();
-    if (token == null) throw StateError('Sign in to chat.');
-    return Options(headers: {'Authorization': 'Bearer $token'});
-  }
+  Future<Options> _auth() => ref.read(workoutRepositoryProvider).authOptions();
 
   @override
   void initState() {
@@ -215,7 +211,9 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
           'text': value,
           if (image != null) 'imageData': base64Encode(image),
         },
-        options: await _auth(),
+        options: (await _auth()).copyWith(
+          receiveTimeout: const Duration(seconds: 40),
+        ),
         cancelToken: cancel,
       );
       if (!mounted) return;
@@ -226,6 +224,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
         () => _messages.add({
           'role': 'assistant',
           'text': response.data!['text'] as String,
+          'program': response.data!['program'],
           'createdAtUtc':
               response.data!['createdAtUtc'] as String? ??
               DateTime.now().toUtc().toIso8601String(),
@@ -264,19 +263,24 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
     try {
       final response = await _client.post<Map<String, dynamic>>(
         '/api/ai/program-proposal',
-        options: await _auth(),
+        data: {
+          'conversationId': _id,
+          if (_draft.text.trim().isNotEmpty) 'request': _draft.text.trim(),
+        },
+        options: (await _auth()).copyWith(
+          receiveTimeout: const Duration(seconds: 40),
+        ),
         cancelToken: cancel,
       );
-      if (!mounted) return;
+      if (!mounted || cancel.isCancelled) return;
       final proposal = Map<String, dynamic>.from(
         response.data!['proposal'] as Map,
       );
-      Navigator.of(context).pop();
       widget.onReviewProgram(proposal);
     } catch (_) {
-      if (mounted) {
+      if (mounted && !cancel.isCancelled) {
         setState(
-          () => _error = cancel.isCancelled ? 'Request cancelled.' : 'Could not generate a program. Check your goal and equipment in Profile.',
+          () => _error = 'Could not generate a program. Check your connection, goal, experience and equipment, then try again.',
         );
       }
     } finally {
@@ -332,6 +336,16 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
                 Expanded(
                   child: _messages.isEmpty ? _welcome(context) : _feed(context),
                 ),
+                if (_sending)
+                  Row(
+                    children: [
+                      const Expanded(child: LinearProgressIndicator()),
+                      TextButton(
+                        onPressed: () => _sendCancel?.cancel(),
+                        child: const Text('Cancel'),
+                      ),
+                    ],
+                  ),
                 _composer(context),
               ],
             ),
@@ -525,16 +539,6 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
             child: _messageRow(context, _messages[index]),
           ),
         ],
-        if (_sending)
-          Row(
-            children: [
-              const Expanded(child: LinearProgressIndicator()),
-              TextButton(
-                onPressed: () => _sendCancel?.cancel(),
-                child: const Text('Cancel'),
-              ),
-            ],
-          ),
         if (_available)
           Center(
             child: TextButton.icon(
@@ -603,6 +607,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
   Widget _messageRow(BuildContext context, Map<String, dynamic> message) {
     final colors = context.gym;
     final isUser = message['role'] == 'user';
+    final program = message['program'];
     final width = MediaQuery.sizeOf(context).width;
     final bubble = ConstrainedBox(
       constraints: BoxConstraints(maxWidth: width * .74),
@@ -650,6 +655,15 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
                 ),
               ),
             ],
+            if (message['role'] == 'assistant' &&
+                program is Map<String, dynamic>)
+              TextButton.icon(
+                onPressed: _sending
+                    ? null
+                    : () => widget.onReviewProgram(program),
+                icon: const Icon(Icons.edit_outlined, size: 16),
+                label: const Text('Review program'),
+              ),
           ],
         ),
       ),

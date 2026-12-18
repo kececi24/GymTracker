@@ -232,6 +232,10 @@ namespace GymTracker.Api.Data.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("image_mime_type");
 
+                    b.Property<string>("ProgramProposalJson")
+                        .HasColumnType("text")
+                        .HasColumnName("program_proposal_json");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(16)

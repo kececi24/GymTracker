@@ -13,6 +13,7 @@ class TrainingProgram {
     required this.targetLoads,
     required this.accent,
     this.versionId,
+    this.restSeconds = const [],
   });
 
   final String id;
@@ -24,6 +25,7 @@ class TrainingProgram {
   final List<int> targetSets;
   final List<int> targetReps;
   final List<double?> targetLoads;
+  final List<int?> restSeconds;
   final Color accent;
   final String? versionId;
   int get minutes => 60;
@@ -50,6 +52,7 @@ class TrainingProgram {
       targetLoads: exercises
           .map((e) => (e['targetLoadKg'] as num?)?.toDouble())
           .toList(),
+      restSeconds: exercises.map((e) => e['restSeconds'] as int?).toList(),
       accent: accent,
       versionId: versionId,
     );

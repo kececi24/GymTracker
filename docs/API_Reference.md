@@ -448,11 +448,11 @@ Schedule requests accept `localStart` and optional `programVersionId` and `remin
 | `GET /api/coach/conversations/status` | Return whether live AI chat is configured; no API key is exposed. |
 | `GET /api/coach/conversations` | List the caller's conversations. |
 | `POST /api/coach/conversations` | Create a conversation. |
-| `GET /api/coach/conversations/{id}` | Read the caller's messages in order, including timestamps and any saved image. |
-| `POST /api/coach/conversations/{id}/messages` | Submit `{ "text": "..." }`, optionally with a base64 `imageData` JPEG or PNG, and receive an AI adapter reply. The request does not modify workouts or programs. |
+| `GET /api/coach/conversations/{id}` | Read the caller's messages in order, including timestamps, any saved image and optional assistant program drafts. |
+| `POST /api/coach/conversations/{id}/messages` | Submit `{ "text": "..." }`, optionally with a base64 `imageData` JPEG or PNG, and receive text and an optional validated `program` object for a proposed routine. The request does not modify workouts or programs. |
 
 Coach messages are limited to 1000 characters; images are limited to 1 MB. A message can contain text, one image, or both. The server uses a 30-second cancellation window and stores the user's message together with the successful reply. A failed or cancelled generation does not add either message. The mobile app uses native camera and gallery pickers and groups messages by their saved timestamps in the device's local timezone.
-The mobile coach can also request `/api/ai/program-proposal`; its result opens the existing editable program form and is saved only if the user confirms it there.
+Review program opens the exact draft attached to the assistant message. Both this action and separate program generation open the editable program form. Only Save Program submits the edited draft to `POST /api/programs`. Cancel and Discard leave the program library unchanged.
 
 Create and move requests take a local date and time such as `{"localStart":"2028-03-27T18:30:00"}`. Supply hours and minutes, with optional seconds and up to six fractional digits. The API obtains the timezone from the caller's profile and stores it with the converted UTC instant. A caller creating their first session without a local account starts with the default `UTC` timezone.
 
@@ -483,7 +483,7 @@ The joint cancellation endpoint is available only for sessions with at least one
 | `GET /api/ai/provider` | Read configured provider metadata and current cost-control counters. | `200`: provider metadata. |
 | `POST /api/ai/workout-draft-preview` | Convert a natural-language description into a validated, unpersisted workout proposal. | `200`: draft preview. |
 | `POST /api/ai/goal-suggestion` | Suggest a goal using the signed-in user's saved goal and equipment preferences. | `200`: goal proposal. |
-| `POST /api/ai/program-proposal` | Suggest a program using the signed-in user's goal, experience, and available equipment. | `200`: program proposal. |
+| `POST /api/ai/program-proposal` | Suggest a program using the signed-in user's goal, experience, and available equipment. Optional JSON fields include `conversationId` (caller-owned, up to eight recent text turns, 400 characters each) and `request` (up to 1000 characters). An empty body uses the profile alone. | `200`: program proposal. |
 | `POST /api/ai/progress-insight` | Explain the signed-in user's recent training metrics. | `200`: progress explanation. |
 | `POST /api/ai/review-gym-story` | Read the caller's optional `gymStory` (body or saved profile) and write a private server-side AI coaching note (`ai_internal_review`, up to 2000 characters) in PostgreSQL for internal AI personalization; never returns the note text to the client. | `200`: `{ "reviewed": true, "provider": "…", "modelId": "…", "latencyMs": …, "updatedAtUtc": "…" }`. |
 
