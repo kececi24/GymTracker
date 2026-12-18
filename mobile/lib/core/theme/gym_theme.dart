@@ -17,6 +17,8 @@ class GymColors extends ThemeExtension<GymColors> {
     required this.green,
     required this.amber,
     required this.peach,
+    required this.yellow,
+    required this.red,
     required this.hairline,
     required this.fill,
     required this.chip,
@@ -38,6 +40,8 @@ class GymColors extends ThemeExtension<GymColors> {
   final Color green;
   final Color amber;
   final Color peach;
+  final Color yellow;
+  final Color red;
   final Color hairline;
   final Color fill;
   final Color chip;
@@ -59,6 +63,8 @@ class GymColors extends ThemeExtension<GymColors> {
     green: Color(0xFF22C55E),
     amber: Color(0xFFF59E0B),
     peach: Color(0xFFFF8C42),
+    yellow: Color(0xFFFACC15),
+    red: Color(0xFFF24455),
     hairline: Color(0x12FFFFFF),
     fill: Color(0x0AFFFFFF),
     chip: Color(0x8C0C0C14),
@@ -81,6 +87,8 @@ class GymColors extends ThemeExtension<GymColors> {
     green: Color(0xFF15803D),
     amber: Color(0xFFC2410C),
     peach: Color(0xFFB84810),
+    yellow: Color(0xFF8F5A00),
+    red: Color(0xFFC81E32),
     hairline: Color(0x1A141424),
     fill: Color(0x0A141424),
     chip: Color(0xE0FFFFFF),
@@ -104,6 +112,8 @@ class GymColors extends ThemeExtension<GymColors> {
     Color? green,
     Color? amber,
     Color? peach,
+    Color? yellow,
+    Color? red,
     Color? hairline,
     Color? fill,
     Color? chip,
@@ -124,6 +134,8 @@ class GymColors extends ThemeExtension<GymColors> {
     green: green ?? this.green,
     amber: amber ?? this.amber,
     peach: peach ?? this.peach,
+    yellow: yellow ?? this.yellow,
+    red: red ?? this.red,
     hairline: hairline ?? this.hairline,
     fill: fill ?? this.fill,
     chip: chip ?? this.chip,
@@ -149,6 +161,8 @@ class GymColors extends ThemeExtension<GymColors> {
       green: Color.lerp(green, other.green, t)!,
       amber: Color.lerp(amber, other.amber, t)!,
       peach: Color.lerp(peach, other.peach, t)!,
+      yellow: Color.lerp(yellow, other.yellow, t)!,
+      red: Color.lerp(red, other.red, t)!,
       hairline: Color.lerp(hairline, other.hairline, t)!,
       fill: Color.lerp(fill, other.fill, t)!,
       chip: Color.lerp(chip, other.chip, t)!,

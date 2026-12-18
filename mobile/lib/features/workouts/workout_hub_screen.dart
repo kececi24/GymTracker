@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../core/theme/gym_theme.dart';
 import '../../core/theme/gym_typography.dart';
@@ -79,6 +80,7 @@ class _WorkoutHubScreenState extends State<WorkoutHubScreen>
             ? 'Continue your saved sets'
             : 'Track exercises, sets and reps',
         icon: Icons.fitness_center_rounded,
+        iconAsset: null,
         action: widget.onLogWorkout,
       ),
       (
@@ -86,6 +88,7 @@ class _WorkoutHubScreenState extends State<WorkoutHubScreen>
         title: 'Create a program',
         subtitle: 'Build a routine to reuse',
         icon: Icons.edit_note_rounded,
+        iconAsset: null,
         action: widget.onCreateProgram,
       ),
       (
@@ -93,6 +96,7 @@ class _WorkoutHubScreenState extends State<WorkoutHubScreen>
         title: 'Browse workouts',
         subtitle: 'Find a ready-made program',
         icon: Icons.grid_view_rounded,
+        iconAsset: null,
         action: widget.onBrowseWorkouts,
       ),
       (
@@ -100,6 +104,7 @@ class _WorkoutHubScreenState extends State<WorkoutHubScreen>
         title: 'AI Coach',
         subtitle: 'Chat and review suggestions',
         icon: Icons.auto_awesome_rounded,
+        iconAsset: 'assets/images/coach.svg',
         action: widget.onOpenCoach,
       ),
     ];
@@ -114,61 +119,74 @@ class _WorkoutHubScreenState extends State<WorkoutHubScreen>
             final cardWidth = twoColumns ? (maxWidth - 12) / 2 : maxWidth;
             return SingleChildScrollView(
               key: const Key('workout-hub-screen'),
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 112),
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 900),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'GYMVIA',
-                        style: GymTypography.display(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.5,
-                          color: colors.accent,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: Stack(
+                  children: [
+                    const Positioned.fill(
+                      child: GymHeroBackdrop(showAccentGlow: true),
+                    ),
+                    Align(
+                      alignment: Alignment.topCenter,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 112),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 900),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'GYMVIA',
+                                style: GymTypography.display(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 1.5,
+                                  color: colors.accent,
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                'WORKOUT',
+                                style: GymTypography.display(
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.w700,
+                                  color: colors.text,
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                'Choose how you want to train.',
+                                style: GymTypography.body(
+                                  fontSize: 14,
+                                  color: colors.muted,
+                                ),
+                              ),
+                              const SizedBox(height: 24),
+                              Wrap(
+                                spacing: 12,
+                                runSpacing: 12,
+                                children: [
+                                  for (final (index, card) in cards.indexed)
+                                    _HubCard(
+                                      cardKey: Key(card.key),
+                                      width: cardWidth,
+                                      title: card.title,
+                                      subtitle: card.subtitle,
+                                      icon: card.icon,
+                                      iconAsset: card.iconAsset,
+                                      onTap: card.action,
+                                      shineAnimation: _shineController,
+                                      shineIndex: index,
+                                      animationsEnabled: animationsEnabled,
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 5),
-                      Text(
-                        'WORKOUT',
-                        style: GymTypography.display(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w700,
-                          color: colors.text,
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        'Choose how you want to train.',
-                        style: GymTypography.body(
-                          fontSize: 14,
-                          color: colors.muted,
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 12,
-                        children: [
-                          for (final (index, card) in cards.indexed)
-                            _HubCard(
-                              cardKey: Key(card.key),
-                              width: cardWidth,
-                              title: card.title,
-                              subtitle: card.subtitle,
-                              icon: card.icon,
-                              onTap: card.action,
-                              shineAnimation: _shineController,
-                              shineIndex: index,
-                              animationsEnabled: animationsEnabled,
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             );
@@ -186,6 +204,7 @@ class _HubCard extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.icon,
+    this.iconAsset,
     required this.onTap,
     required this.shineAnimation,
     required this.shineIndex,
@@ -197,10 +216,21 @@ class _HubCard extends StatelessWidget {
   final String title;
   final String subtitle;
   final IconData icon;
+  final String? iconAsset;
   final VoidCallback onTap;
   final Animation<double> shineAnimation;
   final int shineIndex;
   final bool animationsEnabled;
+
+  Widget _icon(double size, Color color) => iconAsset == null
+      ? Icon(icon, color: color, size: size)
+      : SvgPicture.asset(
+          iconAsset!,
+          width: size,
+          height: size,
+          fit: BoxFit.contain,
+          excludeFromSemantics: true,
+        );
 
   @override
   Widget build(BuildContext context) {
@@ -305,11 +335,7 @@ class _HubCard extends StatelessWidget {
             Positioned(
               right: -8,
               bottom: -8,
-              child: Icon(
-                icon,
-                size: 110,
-                color: colors.accent.withValues(alpha: .07),
-              ),
+              child: Opacity(opacity: .07, child: _icon(110, colors.accent)),
             ),
             Padding(
               padding: const EdgeInsets.all(18),
@@ -323,7 +349,7 @@ class _HubCard extends StatelessWidget {
                       color: colors.accent.withValues(alpha: .12),
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: Icon(icon, color: colors.accent, size: 27),
+                    child: _icon(27, colors.accent),
                   ),
                   const SizedBox(height: 16),
                   Text(

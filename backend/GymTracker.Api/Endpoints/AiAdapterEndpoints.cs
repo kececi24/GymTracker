@@ -171,14 +171,35 @@ public static partial class AiAdapterEndpoints
     [GeneratedRegex(@"(?:\bat\s+|@\s*)[+-]?\d+(?:[.,]\d+)?(?=\s*(?:[;,!?](?!\d)|\.(?!\d)|$|\b(?:and|then)\b))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex UnitlessLoadPattern();
 
-    private static int GetAiFailureStatus(AiFailureReason reason) => reason switch
+    internal static int GetAiFailureStatus(AiFailureReason reason) => reason switch
     {
         AiFailureReason.InputTooLarge => StatusCodes.Status400BadRequest,
+        AiFailureReason.MissingPermission => StatusCodes.Status403Forbidden,
         AiFailureReason.MalformedOutput or AiFailureReason.SchemaValidationFailed => StatusCodes.Status422UnprocessableEntity,
         AiFailureReason.QuotaExhausted or AiFailureReason.Disabled => StatusCodes.Status429TooManyRequests,
         AiFailureReason.Timeout => StatusCodes.Status504GatewayTimeout,
         _ => StatusCodes.Status503ServiceUnavailable
     };
+
+    internal static HashSet<decimal> ExtractExplicitLoadsKg(string text)
+    {
+        var statedLoads = new HashSet<decimal>();
+        foreach (Match match in StatedLoadPattern().Matches(text))
+        {
+            var number = match.Groups["amount"].Value.Replace(',', '.');
+            if (decimal.TryParse(number, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign,
+                    CultureInfo.InvariantCulture, out var amount) && amount is >= 0 and <= 2500)
+            {
+                var loadKg = match.Groups["unit"].Value.StartsWith("k", StringComparison.OrdinalIgnoreCase)
+                    ? amount
+                    : amount * 0.45359237m;
+                statedLoads.Add(Math.Round(loadKg, 2, MidpointRounding.AwayFromZero));
+            }
+        }
+        return statedLoads;
+    }
+
+    internal static bool ContainsUnitlessLoad(string text) => UnitlessLoadPattern().IsMatch(text);
 
     private static readonly string[] CoachExerciseIds = CatalogSeedData.Exercises
         .Select(exercise => exercise.Id)

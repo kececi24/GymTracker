@@ -14,6 +14,8 @@ import 'package:gymtracker/features/auth/auth_controller.dart';
 import 'package:gymtracker/features/auth/auth_repository.dart';
 import 'package:gymtracker/features/auth/password_reset_controller.dart';
 import 'package:gymtracker/features/auth/password_reset_cooldown_store.dart';
+import 'package:gymtracker/features/coach/data/coach_conversation_link_store.dart';
+import 'package:gymtracker/features/coach/data/coach_repository.dart';
 import 'package:gymtracker/features/goals_preferences/goals_preferences_models.dart';
 import 'package:gymtracker/features/goals_preferences/goals_preferences_repository.dart';
 import 'package:gymtracker/features/history/progress_repository.dart';
@@ -554,6 +556,9 @@ Widget buildTestApp({
           readPersisted: () async => null,
           writePersisted: (_) async {},
         ),
+      ),
+      coachLinkStoreProvider.overrideWithValue(
+        CoachConversationLinkStore.inMemory(),
       ),
       onboardingDraftStoreProvider.overrideWithValue(
         OnboardingDraftStore(

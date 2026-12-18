@@ -24,6 +24,7 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
     public DbSet<WorkoutShare> WorkoutShares => Set<WorkoutShare>();
     public DbSet<CoachConversation> CoachConversations => Set<CoachConversation>();
     public DbSet<CoachMessage> CoachMessages => Set<CoachMessage>();
+    public DbSet<CoachPurposePermission> CoachPurposePermissions => Set<CoachPurposePermission>();
     public DbSet<DeviceToken> DeviceTokens => Set<DeviceToken>();
     public DbSet<AuthEmailRateLimit> AuthEmailRateLimits => Set<AuthEmailRateLimit>();
     public DbSet<AccountDeletionAuditLog> AccountDeletionAuditLogs => Set<AccountDeletionAuditLog>();
@@ -48,6 +49,7 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
         modelBuilder.ApplyConfiguration(new WorkoutShareConfiguration());
         modelBuilder.ApplyConfiguration(new CoachConversationConfiguration());
         modelBuilder.ApplyConfiguration(new CoachMessageConfiguration());
+        modelBuilder.ApplyConfiguration(new CoachPurposePermissionConfiguration());
         modelBuilder.ApplyConfiguration(new DeviceTokenConfiguration());
         modelBuilder.ApplyConfiguration(new AuthEmailRateLimitConfiguration());
         modelBuilder.ApplyConfiguration(new AccountDeletionAuditLogConfiguration());
@@ -115,9 +117,17 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
             exercise.Property(e => e.SecondaryTargetIds).HasColumnName("secondary_target_ids")
                 .HasDefaultValueSql("ARRAY[]::text[]");
             exercise.Property(e => e.IsSelectable).HasColumnName("is_selectable").HasDefaultValue(true);
+            exercise.Property(e => e.OwnerUid).HasColumnName("owner_uid").HasMaxLength(128);
+            exercise.HasOne<UserAccount>()
+                .WithMany()
+                .HasForeignKey(e => e.OwnerUid)
+                .OnDelete(DeleteBehavior.Restrict);
             exercise.HasIndex(e => e.PrimaryTargetId);
             exercise.HasIndex(e => e.PrimaryMuscleGroup);
             exercise.HasIndex(e => e.SourceId).IsUnique();
+            exercise.HasIndex(e => e.OwnerUid)
+                .HasDatabaseName("ix_exercises_owner_uid")
+                .HasFilter("owner_uid IS NOT NULL");
             exercise.HasData(CatalogSeedData.Exercises);
         });
 
@@ -306,6 +316,7 @@ public sealed class Exercise
     public string PrimaryTargetId { get; set; } = "full-body";
     public string[] SecondaryTargetIds { get; set; } = [];
     public bool IsSelectable { get; set; } = true;
+    public string? OwnerUid { get; set; }
 }
 
 public sealed class ProgramTemplate
