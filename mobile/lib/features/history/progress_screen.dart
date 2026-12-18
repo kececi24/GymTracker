@@ -14,6 +14,9 @@ import '../dashboard/presentation/details/detail_scaffold.dart';
 import '../dashboard/presentation/widgets/dashboard_components.dart';
 import '../dashboard/presentation/widgets/home_widget_detail_sheet.dart';
 import '../dashboard/presentation/widgets/radar_chart.dart';
+import '../dashboard/presentation/widgets/body_map_visual.dart';
+import '../dashboard/presentation/widgets/muscle_radar_mode_switch.dart';
+import '../dashboard/presentation/widgets/muscle_radar_regions.dart';
 import '../workouts/workout_move_card.dart';
 import '../workouts/workout_repository.dart';
 import 'progress_charts.dart';
@@ -34,6 +37,7 @@ class ProgressScreen extends ConsumerStatefulWidget {
 class ProgressScreenState extends ConsumerState<ProgressScreen> {
   bool transformation = false;
   bool _showMuscleMap = false;
+  bool _detailedRadar = false;
   _Metric? _selectedMetric;
   WorkoutHistory? _selectedWorkout;
   ProgressData? _data;
@@ -180,9 +184,6 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
   }
 
   List<MuscleFocusValue> get _radarValues {
-    final labels = (_data?.muscles ?? const <MuscleCount>[]).map(
-      (muscle) => muscle.label,
-    );
     const roles = [
       MuscleColorRole.accent,
       MuscleColorRole.peach,
@@ -191,20 +192,47 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
       MuscleColorRole.green,
       MuscleColorRole.amber,
     ];
-    final counts = {
-      for (final item in _data?.muscles ?? const <MuscleCount>[])
-        item.label.toLowerCase(): item.sets,
-    };
-    final maxSets = counts.values.fold<int>(0, math.max);
+    final muscles = _data?.muscles ?? const <MuscleCount>[];
+    final maxSets = muscles.fold<int>(
+      0,
+      (best, item) => math.max(best, item.sets),
+    );
     return [
-      for (final (index, label) in labels.indexed)
+      for (final (index, item) in muscles.indexed)
         MuscleFocusValue(
-          label: label,
-          sets: counts[label.toLowerCase()] ?? 0,
-          value: maxSets == 0
-              ? 0
-              : (counts[label.toLowerCase()] ?? 0) / maxSets * 100,
+          label: item.label,
+          targetId: item.targetId,
+          sets: item.sets,
+          value: maxSets == 0 ? 0 : item.sets / maxSets * 100,
           colorRole: roles[index % roles.length],
+        ),
+    ];
+  }
+
+  List<MuscleFocusValue> get _simpleRadarValues {
+    final regions = MuscleRadarRegions.aggregate([
+      for (final item in _data?.muscles ?? const <MuscleCount>[])
+        BodyMapGroup(item.label, item.sets, 'rest', targetId: item.targetId),
+    ]);
+    const roles = [
+      MuscleColorRole.accent,
+      MuscleColorRole.peach,
+      MuscleColorRole.electric,
+      MuscleColorRole.purple,
+      MuscleColorRole.green,
+      MuscleColorRole.amber,
+    ];
+    final maxSets = regions.fold<int>(
+      0,
+      (best, item) => math.max(best, item.sets),
+    );
+    return [
+      for (final (index, item) in regions.indexed)
+        MuscleFocusValue(
+          label: item.label,
+          sets: item.sets,
+          value: maxSets == 0 ? 0 : item.sets / maxSets * 100,
+          colorRole: roles[index],
         ),
     ];
   }
@@ -476,7 +504,16 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
         : _loading
         ? 'Loading…'
         : '$_selectedWeeks-week trend';
-    final radar = _radarValues;
+    final radar = _detailedRadar ? _radarValues : _simpleRadarValues;
+    final radarColors = _detailedRadar
+        ? null
+        : [
+            for (final item in radar)
+              BodyMapVisual.muscleColor(
+                item.label,
+                Theme.of(context).brightness,
+              ),
+          ];
     final radarSummary = radar
         .map((item) => '${item.label} ${item.value.round()}%')
         .join(', ');
@@ -597,44 +634,64 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
       ),
       const SizedBox(height: 12),
       if (periodData != null) ...[
-        Semantics(
-          button: true,
-          label: 'Open expanded muscle map',
-          child: InkWell(
-            key: const Key('progress-muscle-map-preview'),
-            onTap: () => setState(() => _showMuscleMap = true),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: colors.card,
+            border: Border.all(color: colors.hairline),
             borderRadius: BorderRadius.circular(16),
-            child: Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: colors.card,
-                border: Border.all(color: colors.hairline),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('SETS BY MUSCLE GROUP', style: _detailLabel(colors)),
-                  Center(
-                    child: RadarChart(
-                      data: radar,
-                      size: 220,
-                      minVisualFraction: 0.18,
-                      semanticLabel:
-                          'Sets by muscle group radar chart: $radarSummary',
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 6,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                button: true,
+                label: 'Open expanded muscle map',
+                child: InkWell(
+                  key: const Key('progress-muscle-map-preview'),
+                  onTap: () => setState(() => _showMuscleMap = true),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      for (final item in radar) _MuscleLegendItem(item: item),
+                      Text('SETS BY MUSCLE GROUP', style: _detailLabel(colors)),
+                      Center(
+                        child: RadarChart(
+                          data: radar,
+                          pointColors: radarColors,
+                          size: 220,
+                          minVisualFraction: 0.18,
+                          semanticLabel:
+                              'Sets by muscle group radar chart: $radarSummary',
+                        ),
+                      ),
                     ],
                   ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              MuscleRadarModeSwitch(
+                detailed: _detailedRadar,
+                onChanged: (detailed) =>
+                    setState(() => _detailedRadar = detailed),
+              ),
+              if (!_detailedRadar) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Compared with your most trained region',
+                  style: GymTypography.body(fontSize: 11, color: colors.muted),
+                ),
+              ],
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 12,
+                runSpacing: 6,
+                children: [
+                  for (final (index, item) in radar.indexed)
+                    _MuscleLegendItem(item: item, color: radarColors?[index]),
                 ],
               ),
-            ),
+            ],
           ),
         ),
         const SizedBox(height: 12),
@@ -675,14 +732,15 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
         ),
       const SizedBox(height: 10),
       bodyweightCard,
-      if (data != null &&
-          (data.currentWeightKg != null || data.weightPoints.isNotEmpty)) ...[
-        const SizedBox(height: 10),
-        _MetricCard(
-          metric: _metrics.last,
-          onTap: () => _openMetric(_metrics.last),
-        ),
-      ],
+      // Body Weight metric card is temporarily hidden from Progress.
+      // if (data != null &&
+      //     (data.currentWeightKg != null || data.weightPoints.isNotEmpty)) ...[
+      //   const SizedBox(height: 10),
+      //   _MetricCard(
+      //     metric: _metrics.last,
+      //     onTap: () => _openMetric(_metrics.last),
+      //   ),
+      // ],
       const SizedBox(height: 16),
       Text(
         'EXERCISE RECORDS',
@@ -1983,14 +2041,15 @@ class _DetailStat extends StatelessWidget {
 }
 
 class _MuscleLegendItem extends StatelessWidget {
-  const _MuscleLegendItem({required this.item});
+  const _MuscleLegendItem({required this.item, this.color});
 
   final MuscleFocusValue item;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
-    final color = item.colorRole.resolve(colors);
+    final color = this.color ?? item.colorRole.resolve(colors);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -2472,6 +2531,8 @@ class _Metric {
       recorded.length < 2 ? null : recorded.last - recorded.first;
 }
 
+// Kept for the temporarily hidden Body Weight card above.
+// ignore: unused_element
 class _MetricCard extends StatelessWidget {
   const _MetricCard({required this.metric, required this.onTap});
   final _Metric metric;

@@ -114,6 +114,11 @@ void main() {
       await tester.ensureVisible(
         find.byKey(const Key('progress-sessions-chart')),
       );
+      await tester.drag(
+        find.byKey(const Key('progress-screen')),
+        const Offset(0, -160),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('progress-sessions-chart')));
       await tester.pumpAndSettle();
       expect(find.text('1 session this week'), findsOneWidget);

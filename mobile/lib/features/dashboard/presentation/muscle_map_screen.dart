@@ -521,18 +521,16 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
               : item.sets <= 11
               ? 'building'
               : 'strong',
+          targetId: item.targetId,
         ),
     ];
     final prevCounts = {
       for (final m in widget.previousMuscles ?? const <MuscleCount>[])
-        m.label.trim().toLowerCase(): m.sets,
+        m.targetId: m.sets,
     };
     final previousSets = prevCounts.isEmpty
         ? null
-        : [
-            for (final g in orderedGroups)
-              prevCounts[g.label.toLowerCase()] ?? 0,
-          ];
+        : [for (final g in orderedGroups) prevCounts[g.targetId] ?? 0];
 
     return Scaffold(
       backgroundColor: colors.background,

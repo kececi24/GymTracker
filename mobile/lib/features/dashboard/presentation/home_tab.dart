@@ -7,7 +7,6 @@ import '../../../core/theme/gym_typography.dart';
 import '../../../core/widgets/gym_hero_backdrop.dart';
 import '../../../core/widgets/muscle_map.dart';
 import '../../history/progress_repository.dart';
-import '../domain/home_metrics.dart';
 import 'details/last_30_days_detail_screen.dart';
 import 'details/muscle_focus_detail_screen.dart';
 import 'details/this_week_sets_detail_screen.dart';
@@ -615,6 +614,19 @@ class _MuscleFocusCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.gym;
     final brightness = Theme.of(context).brightness;
+    final rankedGroups =
+        [
+          for (final (index, group)
+              in (data?.groups ?? const <BodyMapGroup>[]).indexed)
+            if (group.sets > 0) (index: index, group: group),
+        ]..sort((a, b) {
+          final bySets = b.group.sets.compareTo(a.group.sets);
+          return bySets != 0 ? bySets : a.index.compareTo(b.index);
+        });
+    final workedGroups = rankedGroups
+        .take(3)
+        .map((entry) => entry.group)
+        .toList();
     return Builder(
       builder: (cardContext) => DashboardCard(
         key: const Key('muscle-focus-card'),
@@ -640,6 +652,14 @@ class _MuscleFocusCard extends StatelessWidget {
                     : 'Loading muscle focus…',
                 style: TextStyle(color: colors.muted),
               )
+            else if (workedGroups.isEmpty)
+              Text(
+                data!.hasWorkoutHistory
+                    ? 'No muscle groups trained this week yet.'
+                    : 'Log your first workout to see muscle focus here.',
+                key: const Key('muscle-focus-empty'),
+                style: GymTypography.body(fontSize: 12, color: colors.muted),
+              )
             else ...[
               LayoutBuilder(
                 builder: (context, constraints) {
@@ -652,21 +672,18 @@ class _MuscleFocusCard extends StatelessWidget {
                   final itemWidth =
                       (constraints.maxWidth - spacing * (columns - 1)) /
                       columns;
-                  final maxSets = data!.groups.fold<int>(
+                  final maxSets = workedGroups.fold<int>(
                     0,
                     (n, group) => group.sets > n ? group.sets : n,
                   );
                   return Wrap(
                     spacing: spacing,
                     runSpacing: 14,
-                    children: data!.groups.map((item) {
+                    children: workedGroups.map((item) {
                       final color = BodyMapVisual.muscleColor(
                         item.label,
                         brightness,
                       );
-                      final setsColor = item.sets > 0
-                          ? color
-                          : color.withValues(alpha: 0.78);
                       return Container(
                         key: Key(
                           'muscle-focus-item-${item.label.toLowerCase()}',
@@ -720,7 +737,7 @@ class _MuscleFocusCard extends StatelessWidget {
                               style: GymTypography.display(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
-                                color: setsColor,
+                                color: color,
                                 height: 1.05,
                               ),
                             ),
@@ -740,12 +757,6 @@ class _MuscleFocusCard extends StatelessWidget {
                     }).toList(),
                   );
                 },
-              ),
-              const SizedBox(height: 14),
-              Text(
-                muscleFocusNudge(data!),
-                key: const Key('muscle-focus-nudge'),
-                style: GymTypography.body(fontSize: 12, color: colors.muted),
               ),
             ],
           ],

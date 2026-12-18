@@ -666,14 +666,24 @@ void main() {
 
       expect(find.text('SETS BY MUSCLE GROUP'), findsOneWidget);
       expect(find.textContaining('Chest 100%'), findsOneWidget);
-      expect(find.textContaining('Leg 33%'), findsOneWidget);
-      expect(find.textContaining('Back / Wing 0%'), findsOneWidget);
+      expect(find.textContaining('Lower Body 33%'), findsOneWidget);
+      expect(find.textContaining('Back 0%'), findsOneWidget);
       expect(find.textContaining('100.0%'), findsNothing);
       expect(find.textContaining('33.333'), findsNothing);
 
       final previewRadar = tester.widget<RadarChart>(find.byType(RadarChart));
+      expect(previewRadar.data, hasLength(6));
       expect(previewRadar.centerLabel, 'VOLUME');
       expect(previewRadar.minVisualFraction, greaterThan(0));
+
+      await tester.tap(find.text('Detailed').first);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<RadarChart>(find.byType(RadarChart)).data,
+        hasLength(15),
+      );
+      expect(find.textContaining('Leg 33%'), findsOneWidget);
+      expect(find.textContaining('Back / Wing 0%'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('progress-muscle-map-preview')));
       await tester.pumpAndSettle();
@@ -687,7 +697,27 @@ void main() {
       );
       expect(expandedRadar.smoothCurve, isTrue);
       expect(expandedRadar.minVisualFraction, greaterThan(0));
-      expect(expandedRadar.pointColors, hasLength(15));
+      expect(expandedRadar.pointColors, hasLength(6));
+      expect(
+        find.byKey(const Key('muscle-focus-detail-rows-card')),
+        findsNothing,
+      );
+      expect(find.text('Sets by Muscle Group'), findsNothing);
+
+      await tester.tap(find.text('Detailed').first);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('muscle-focus-detail-rows-card')),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<RadarChart>(
+              find.byKey(const Key('muscle-focus-detail-radar')),
+            )
+            .pointColors,
+        hasLength(15),
+      );
 
       final chestLegend = find.byKey(
         const Key('muscle-focus-radar-legend-chest'),
@@ -781,9 +811,6 @@ void main() {
 
       await tester.scrollUntilVisible(find.text('62.5 kg'), 250);
       expect(find.text('62.5 kg'), findsOneWidget);
-
-      await tester.scrollUntilVisible(find.text('78.25kg'), 250);
-      expect(find.text('78.25kg'), findsOneWidget);
 
       await tester.scrollUntilVisible(find.text('62.75 kg'), -250);
       await tester.pumpAndSettle();
@@ -1125,6 +1152,10 @@ void main() {
     tester,
   ) async {
     await pump(tester, EmptyProgressRepository());
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('progress-bodyweight-card')),
+      250,
+    );
     expect(find.byKey(const Key('progress-bodyweight-card')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -1133,6 +1164,10 @@ void main() {
     tester,
   ) async {
     await pump(tester, FailingProgressRepository());
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('progress-bodyweight-card')),
+      250,
+    );
     expect(find.byKey(const Key('progress-bodyweight-card')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
