@@ -19,7 +19,7 @@ public sealed class DailyMotivationQuotesTests
             .Select(day => DailyMotivationQuotes.ForDay(start.AddDays(50 + day), start))
             .ToList();
         Assert.Equal(50, nextCycle.Distinct().Count());
-        Assert.NotEqual(DailyMotivationQuotes.All, nextCycle);
+        Assert.False(DailyMotivationQuotes.All.SequenceEqual(nextCycle));
         Assert.Equal(nextCycle[0], DailyMotivationQuotes.ForDay(start.AddDays(50), start));
     }
 }
