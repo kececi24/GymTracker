@@ -114,6 +114,7 @@ class ProgressData {
     required this.metrics,
     required this.history,
     this.currentWeightKg,
+    this.weightPoints = const [],
     this.previousMuscles = const [],
   });
   final List<ProgressWeek> weeks;
@@ -121,6 +122,7 @@ class ProgressData {
   final List<ExerciseMetric> metrics;
   final List<WorkoutHistory> history;
   final double? currentWeightKg;
+  final List<WeightPoint> weightPoints;
   final List<MuscleCount> previousMuscles;
 
   factory ProgressData.fromJson(Map<String, dynamic> json) => ProgressData(
@@ -137,10 +139,28 @@ class ProgressData {
         .map((x) => WorkoutHistory.fromJson(x))
         .toList(),
     currentWeightKg: (json['currentWeightKg'] as num?)?.toDouble(),
+    weightPoints: (json['weightPoints'] as List? ?? const [])
+        .map((x) => WeightPoint.fromJson(x))
+        .toList(),
     previousMuscles: (json['previousMuscles'] as List? ?? const [])
         .map((x) => MuscleCount.fromJson(x))
         .toList(),
   );
+}
+
+class WeightPoint {
+  const WeightPoint(this.date, this.weightKg);
+
+  final DateTime date;
+  final double weightKg;
+
+  factory WeightPoint.fromJson(dynamic value) {
+    final json = value as Map<String, dynamic>;
+    return WeightPoint(
+      DateTime.parse(json['date'] as String),
+      (json['weightKg'] as num).toDouble(),
+    );
+  }
 }
 
 class ProgressWeek {

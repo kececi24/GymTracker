@@ -189,12 +189,15 @@ class WeeklyTrendPainter extends CustomPainter {
 }
 
 /// Paints a metric detail area/line chart directly in logical coordinates (no
-/// distorting non-uniform scaling) with distinct Y-axis ticks, slot-centered
-/// points, and collision-free X-axis labels.
+/// distorting non-uniform scaling) with distinct Y-axis ticks, dated or
+/// slot-centered points, and collision-free X-axis labels.
 class DetailChartPainter extends CustomPainter {
   const DetailChartPainter({
     required this.values,
     required this.weekLabels,
+    this.pointDates = const [],
+    this.rangeStart,
+    this.rangeEnd,
     required this.color,
     required this.card,
     required this.hairline,
@@ -205,6 +208,9 @@ class DetailChartPainter extends CustomPainter {
 
   final List<double?> values;
   final List<String> weekLabels;
+  final List<DateTime> pointDates;
+  final DateTime? rangeStart;
+  final DateTime? rangeEnd;
   final Color color;
   final Color card;
   final Color hairline;
@@ -289,6 +295,19 @@ class DetailChartPainter extends CustomPainter {
       size.height - bottom,
     );
     if (chart.width <= 12 || chart.height <= 12) return;
+    final useDates =
+        pointDates.length == values.length &&
+        rangeStart != null &&
+        rangeEnd != null &&
+        rangeEnd!.isAfter(rangeStart!);
+    double pointX(int index) {
+      if (!useDates) {
+        return chart.left + chart.width / values.length * (index + 0.5);
+      }
+      final total = rangeEnd!.difference(rangeStart!).inMilliseconds;
+      final elapsed = pointDates[index].difference(rangeStart!).inMilliseconds;
+      return chart.left + (elapsed / total).clamp(0.0, 1.0) * chart.width;
+    }
 
     final gridPaint = Paint()
       ..color = hairline
@@ -322,13 +341,11 @@ class DetailChartPainter extends CustomPainter {
       }
 
       if (values.isNotEmpty) {
-        final slotWidth = chart.width / values.length;
-        double slotX(int index) => chart.left + slotWidth * (index + 0.5);
         final points = <Offset?>[
           for (var index = 0; index < values.length; index++)
             if (values[index] case final value?)
               Offset(
-                slotX(index),
+                pointX(index),
                 chart.bottom -
                     ((value - chartMin) / range).clamp(0.0, 1.0) * chart.height,
               )
@@ -376,15 +393,13 @@ class DetailChartPainter extends CustomPainter {
     }
 
     if (values.isNotEmpty) {
-      final slotWidth = chart.width / values.length;
-      double slotX(int index) => chart.left + slotWidth * (index + 0.5);
       _paintXAxisLabels(
         canvas: canvas,
         size: size,
         chart: chart,
         xPainters: xPainters,
         maxXLabelWidth: maxXLabelWidth,
-        slotX: slotX,
+        slotX: pointX,
       );
     }
   }
@@ -393,6 +408,9 @@ class DetailChartPainter extends CustomPainter {
   bool shouldRepaint(covariant DetailChartPainter oldDelegate) =>
       !listEquals(oldDelegate.values, values) ||
       !listEquals(oldDelegate.weekLabels, weekLabels) ||
+      !listEquals(oldDelegate.pointDates, pointDates) ||
+      oldDelegate.rangeStart != rangeStart ||
+      oldDelegate.rangeEnd != rangeEnd ||
       oldDelegate.color != color ||
       oldDelegate.card != card ||
       oldDelegate.hairline != hairline ||
@@ -404,10 +422,19 @@ class DetailChartPainter extends CustomPainter {
 /// Paints a compact sparkline whose slots span the full card width for any
 /// period length (4, 8, or 12 weeks).
 class MiniChartPainter extends CustomPainter {
-  const MiniChartPainter(this.values, this.color);
+  const MiniChartPainter(
+    this.values,
+    this.color, {
+    this.pointDates = const [],
+    this.rangeStart,
+    this.rangeEnd,
+  });
 
   final List<double?> values;
   final Color color;
+  final List<DateTime> pointDates;
+  final DateTime? rangeStart;
+  final DateTime? rangeEnd;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -420,12 +447,26 @@ class MiniChartPainter extends CustomPainter {
     final span = maximum - minimum;
     final slots = math.max(values.length, 1);
     final slotWidth = size.width / slots;
+    final useDates =
+        pointDates.length == values.length &&
+        rangeStart != null &&
+        rangeEnd != null &&
+        rangeEnd!.isAfter(rangeStart!);
+    double pointX(int index) {
+      if (!useDates) return slotWidth * (index + 0.5);
+      final total = rangeEnd!.difference(rangeStart!).inMilliseconds;
+      final elapsed = pointDates[index].difference(rangeStart!).inMilliseconds;
+      return ((elapsed / total).clamp(0.0, 1.0) * size.width).clamp(
+        2.0,
+        math.max(2.0, size.width - 2.0),
+      );
+    }
 
     final points = <Offset?>[
       for (var index = 0; index < values.length; index++)
         if (values[index] case final value?)
           Offset(
-            slotWidth * (index + 0.5),
+            pointX(index),
             span == 0
                 ? size.height * 0.5
                 : size.height -
@@ -471,7 +512,11 @@ class MiniChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant MiniChartPainter oldDelegate) =>
-      !listEquals(oldDelegate.values, values) || oldDelegate.color != color;
+      !listEquals(oldDelegate.values, values) ||
+      !listEquals(oldDelegate.pointDates, pointDates) ||
+      oldDelegate.rangeStart != rangeStart ||
+      oldDelegate.rangeEnd != rangeEnd ||
+      oldDelegate.color != color;
 }
 
 void _paintXAxisLabels({

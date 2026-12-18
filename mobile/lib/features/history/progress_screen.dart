@@ -107,6 +107,19 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
       for (final (index, week) in data.weeks.indexed) _weekLabel(week, index),
     ];
     final periodWeeks = _loadedWeeks ?? _selectedWeeks;
+    final today = DateTime.now();
+    final thisMonday = DateTime(
+      today.year,
+      today.month,
+      today.day - (today.weekday - 1),
+    );
+    final firstWeek = data.weeks.isNotEmpty
+        ? (data.weeks.first.startDate ??
+              thisMonday.subtract(Duration(days: 7 * (periodWeeks - 1))))
+        : thisMonday.subtract(Duration(days: 7 * (periodWeeks - 1)));
+    final lastWeek = data.weeks.isNotEmpty
+        ? (data.weeks.last.startDate ?? thisMonday)
+        : thisMonday;
     return [
       for (final item in data.metrics) ...[
         _Metric(
@@ -138,15 +151,20 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
       ],
       _Metric(
         'Body Weight',
-        [
-          for (var index = 0; index < periodWeeks; index++)
-            if (index == periodWeeks - 1) data.currentWeightKg else null,
-        ],
+        [for (final point in data.weightPoints) point.weightKg],
         'kg',
         null,
         'Body composition',
         (c) => c.green,
         kind: 'bodyweight',
+        currentRecord: data.currentWeightKg,
+        weekLabels: [
+          for (final point in data.weightPoints)
+            '${point.date.month}/${point.date.day}',
+        ],
+        pointDates: [for (final point in data.weightPoints) point.date],
+        rangeStart: firstWeek,
+        rangeEnd: lastWeek.add(const Duration(days: 7)),
         periodWeeks: periodWeeks,
       ),
     ];
@@ -537,6 +555,14 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
           weeks: periodData.weeks,
         ),
       ],
+      if (data != null &&
+          (data.currentWeightKg != null || data.weightPoints.isNotEmpty)) ...[
+        const SizedBox(height: 10),
+        _MetricCard(
+          metric: _metrics.last,
+          onTap: () => _openMetric(_metrics.last),
+        ),
+      ],
       const SizedBox(height: 16),
       Text(
         'EXERCISE RECORDS',
@@ -575,14 +601,6 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
                 ),
               ),
             ),
-      if (data != null && data.currentWeightKg != null)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: _MetricCard(
-            metric: _metrics.last,
-            onTap: () => _openMetric(_metrics.last),
-          ),
-        ),
       const SizedBox(height: 8),
       DashboardCard(
         key: const Key('progress-workout-history-card'),
@@ -1356,7 +1374,12 @@ class _ProgressDetailView extends StatelessWidget {
                             ),
                           ],
                         ),
-                        Text('Weekly best', style: _detailLabel(colors)),
+                        Text(
+                          metric.kind == 'bodyweight'
+                              ? 'Weight history'
+                              : 'Weekly best',
+                          style: _detailLabel(colors),
+                        ),
                       ],
                     ),
                   ),
@@ -1372,6 +1395,9 @@ class _ProgressDetailView extends StatelessWidget {
                         painter: DetailChartPainter(
                           values: metric.values,
                           weekLabels: metric.weekLabels,
+                          pointDates: metric.pointDates,
+                          rangeStart: metric.rangeStart,
+                          rangeEnd: metric.rangeEnd,
                           color: accent,
                           card: colors.card,
                           hairline: colors.hairline,
@@ -1408,7 +1434,9 @@ class _ProgressDetailView extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: Text(
-                        'The period record is available, but no weekly trend values were returned.',
+                        metric.kind == 'bodyweight'
+                            ? 'No weight entries in this period. Your latest profile weight is shown above.'
+                            : 'The period record is available, but no weekly trend values were returned.',
                         textAlign: TextAlign.center,
                         style: GymTypography.body(color: colors.muted),
                       ),
@@ -2193,6 +2221,9 @@ class _Metric {
     this.kind = 'value',
     this.currentRecord,
     this.weekLabels = const [],
+    this.pointDates = const [],
+    this.rangeStart,
+    this.rangeEnd,
     this.periodWeeks = 8,
   });
   final String label;
@@ -2205,6 +2236,9 @@ class _Metric {
   final String kind;
   final double? currentRecord;
   final List<String> weekLabels;
+  final List<DateTime> pointDates;
+  final DateTime? rangeStart;
+  final DateTime? rangeEnd;
   final int periodWeeks;
 
   String get identity => '${exerciseId ?? label}:$kind';
@@ -2282,7 +2316,7 @@ class _MetricCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 8),
-              if (metric.recorded.length > 1)
+              if (metric.recorded.isNotEmpty)
                 Semantics(
                   image: true,
                   label: '${metric.label} trend chart',
@@ -2290,11 +2324,17 @@ class _MetricCard extends StatelessWidget {
                     height: 58,
                     width: double.infinity,
                     child: CustomPaint(
-                      painter: MiniChartPainter(metric.values, color),
+                      painter: MiniChartPainter(
+                        metric.values,
+                        color,
+                        pointDates: metric.pointDates,
+                        rangeStart: metric.rangeStart,
+                        rangeEnd: metric.rangeEnd,
+                      ),
                     ),
                   ),
                 ),
-              if (metric.recorded.length <= 1)
+              if (metric.recorded.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   child: Text(

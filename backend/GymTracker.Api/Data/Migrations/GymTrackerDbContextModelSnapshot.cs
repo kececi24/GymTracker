@@ -1665,6 +1665,36 @@ namespace GymTracker.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("GymTracker.Api.Data.WeightMeasurement", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id")
+                        .UseIdentityByDefaultColumn();
+
+                    b.Property<DateTimeOffset>("MeasuredAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("measured_at_utc");
+
+                    b.Property<string>("OwnerUid")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("owner_uid");
+
+                    b.Property<decimal>("WeightKg")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("weight_kg");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerUid", "MeasuredAtUtc");
+
+                    b.ToTable("weight_measurements", (string)null);
+                });
+
             modelBuilder.Entity("GymTracker.Api.Data.WorkoutRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2009,6 +2039,15 @@ namespace GymTracker.Api.Data.Migrations
                 });
 
             modelBuilder.Entity("GymTracker.Api.Data.UserGoal", b =>
+                {
+                    b.HasOne("GymTracker.Api.Data.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUid")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GymTracker.Api.Data.WeightMeasurement", b =>
                 {
                     b.HasOne("GymTracker.Api.Data.UserAccount", null)
                         .WithMany()

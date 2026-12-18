@@ -6,6 +6,7 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
     : DbContext(options)
 {
     public DbSet<UserAccount> UserAccounts => Set<UserAccount>();
+    public DbSet<WeightMeasurement> WeightMeasurements => Set<WeightMeasurement>();
     public DbSet<UserGoal> UserGoals => Set<UserGoal>();
     public DbSet<Exercise> Exercises => Set<Exercise>();
     public DbSet<ProgramTemplate> ProgramTemplates => Set<ProgramTemplate>();
@@ -56,6 +57,7 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
         modelBuilder.ApplyConfiguration(new DeletedAccountTombstoneConfiguration());
         modelBuilder.ApplyConfiguration(new PendingFirebaseDeletionConfiguration());
         modelBuilder.ApplyConfiguration(new UserGoalConfiguration());
+        modelBuilder.ApplyConfiguration(new WeightMeasurementConfiguration());
         modelBuilder.Entity<UserAccount>(account =>
         {
             account.ToTable("user_accounts", table =>
