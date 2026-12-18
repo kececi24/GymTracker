@@ -35,11 +35,75 @@ public sealed class CoachEndpointsTests(PostgresApiFactory factory)
         Assert.Equal(new[] { "How should I warm up?", first.Text, "What should I train next?", second.Text },
             messages.Select(message => message.Text));
         Assert.Equal("Try a short warm-up.", first.Text);
+        Assert.Null(first.Program);
+        Assert.All(messages, message => Assert.Null(message.Program));
         Assert.Equal(4, messages.Select(message => message.Id).Distinct().Count());
         Assert.Equal(first.CreatedAtUtc, messages[0].CreatedAtUtc);
         Assert.True(messages[0].CreatedAtUtc < messages[1].CreatedAtUtc);
         Assert.Equal(second.CreatedAtUtc, messages[2].CreatedAtUtc);
         Assert.True(messages[2].CreatedAtUtc < messages[3].CreatedAtUtc);
+    }
+
+    [Fact]
+    public async Task ProposedRoutine_RoundTripsOnAssistantOnly_UntilExplicitProgramSave()
+    {
+        const string routine = """
+            {"text":"Do two sets of eight push-ups.","program":{"name":"Short session","exercises":[
+            {"exerciseId":"push-up","targetSets":2,"targetReps":8,"restSeconds":75}]}}
+            """;
+        using var app = WithStub((_, _) => Task.FromResult(routine));
+        using var owner = NewClient(app);
+        using var other = NewClient(app);
+        var conversation = await CreateConversationAsync(owner);
+        await CreateConversationAsync(other);
+        var reply = await SendSuccessfullyAsync(owner, conversation, new CoachSendRequest("Plan a short session"));
+
+        var messages = await ReadMessagesAsync(owner, conversation);
+        Assert.Null(messages[0].Program);
+        Assert.NotNull(reply.Program);
+        var stored = messages[1].Program;
+        Assert.NotNull(stored);
+        Assert.Equal(reply.Program.Name, stored.Name);
+        Assert.Equal(Assert.Single(reply.Program.Exercises), Assert.Single(stored.Exercises));
+        Assert.Equal(75, stored.Exercises[0].RestSeconds);
+        using var stranger = await other.GetAsync(conversation);
+        Assert.Equal(HttpStatusCode.NotFound, stranger.StatusCode);
+        Assert.Empty((await owner.GetFromJsonAsync<object[]>("/api/programs"))!);
+
+        using var save = await owner.PostAsJsonAsync("/api/programs", stored with { Name = "Edited session" });
+        Assert.Equal(HttpStatusCode.Created, save.StatusCode);
+        Assert.Single((await owner.GetFromJsonAsync<object[]>("/api/programs"))!);
+    }
+
+    [Theory]
+    [InlineData("program_creation", true, true)]
+    [InlineData("program_creation", false, false)]
+    [InlineData("nutrition", true, false)]
+    public async Task AttachedRoutine_RequiresProgramPurposeAndGrantedPermission(
+        string purpose, bool granted, bool accepted)
+    {
+        const string routine = """
+            {"text":"Try push-ups.","program":{"name":"Short session","exercises":[
+            {"exerciseId":"push-up","targetSets":2,"targetReps":8}]}}
+            """;
+        using var app = WithStub((_, _) => Task.FromResult(routine));
+        using var client = NewClient(app);
+        using var session = await client.PostAsync("/api/auth/session", null);
+        session.EnsureSuccessStatusCode();
+        using var chat = await client.PostAsJsonAsync(ConversationsPath, new { purpose });
+        chat.EnsureSuccessStatusCode();
+        var conversation = chat.Headers.Location!.OriginalString;
+        using var permission = await client.PutAsJsonAsync($"/api/coach/permissions/{purpose}", new { granted });
+        permission.EnsureSuccessStatusCode();
+        using var reply = await client.PostAsJsonAsync($"{conversation}/messages", new CoachSendRequest("Suggest a session"));
+
+        Assert.Equal(accepted ? HttpStatusCode.OK : HttpStatusCode.UnprocessableEntity, reply.StatusCode);
+        var messages = await ReadMessagesAsync(client, conversation);
+        if (accepted)
+            Assert.Equal("Short session", messages.Last().Program?.Name);
+        else
+            Assert.Empty(messages);
+        Assert.Empty((await client.GetFromJsonAsync<object[]>("/api/programs"))!);
     }
 
     [Fact]
@@ -79,6 +143,8 @@ public sealed class CoachEndpointsTests(PostgresApiFactory factory)
     [Theory]
     [InlineData("{invalid json}", "MalformedOutput")]
     [InlineData("""{"text":" "}""", "SchemaValidationFailed")]
+    [InlineData("""{"text":"Plan","program":{"name":"Bad","exercises":[{"exerciseId":"push-up","targetSets":0,"targetReps":8}]}}""", "SchemaValidationFailed")]
+    [InlineData("""{"text":"Plan","program":{"name":"Bad","exercises":[{"exerciseId":"barbell-back-squat","targetSets":3,"targetReps":8}]}}""", "SchemaValidationFailed")]
     public async Task MalformedOrInvalidReply_PreservesConversationHistory(string invalidReply, string reason)
     {
         var providerReply = ValidReply;
@@ -210,7 +276,7 @@ public sealed class CoachEndpointsTests(PostgresApiFactory factory)
     }
 
     private sealed record Conversation(Message[] Messages);
-    private sealed record Message(Guid Id, string Role, string Text, DateTimeOffset CreatedAtUtc, string? ImageData, string? ImageMimeType);
-    private sealed record SendReply(string Text, DateTimeOffset CreatedAtUtc);
+    private sealed record Message(Guid Id, string Role, string Text, DateTimeOffset CreatedAtUtc, string? ImageData, string? ImageMimeType, ProgramProposal? Program);
+    private sealed record SendReply(string Text, DateTimeOffset CreatedAtUtc, ProgramProposal? Program);
     private sealed record SendError(string Reason);
 }

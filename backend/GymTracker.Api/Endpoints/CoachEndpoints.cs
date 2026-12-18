@@ -185,6 +185,7 @@ public static class CoachEndpoints
                     x.Id,
                     x.Role,
                     x.Text,
+                    Program = x.ProgramProposalJson is null ? null : JsonSerializer.Deserialize<ProgramProposal>(x.ProgramProposalJson),
                     x.CreatedAtUtc,
                     ImageData = x.ImageBytes == null ? null : Convert.ToBase64String(x.ImageBytes),
                     x.ImageMimeType
@@ -401,6 +402,20 @@ public static class CoachEndpoints
             aiOptions.Value.MaxInputCharacters,
             token);
 
+        AiAdapterEndpoints.ProgramRules? rules = null;
+        if (conversation.Purpose == CoachPurposes.Legacy ||
+            (conversation.Purpose == CoachPurposes.ProgramCreation && hasDataPermission))
+        {
+            var equipment = await db.UserAccounts.AsNoTracking().Where(x => x.FirebaseUid == uid)
+                .Select(x => x.AvailableEquipment).SingleAsync(token);
+            rules = await AiAdapterEndpoints.ReadProgramRulesAsync(db, uid, equipment, token);
+            systemInstruction += $"""
+
+                Only when proposing a concrete future routine, include a matching program object alongside text, with the same exercises and targets. Omit program for advice or questions. The user must review and save the draft separately.
+                {rules.Instructions}
+                """;
+        }
+
         var request = new AiStructuredRequest(
             OperationName: "CoachReply",
             UserUid: uid,
@@ -411,7 +426,9 @@ public static class CoachEndpoints
 
         var reply = await ai.GenerateStructuredAsync<CoachReply>(
             request,
-            x => string.IsNullOrWhiteSpace(x.Text) || x.Text.Length > 4000 ? "Invalid coach reply." : null,
+            x => string.IsNullOrWhiteSpace(x.Text) || x.Text.Length > 4000 ? "Invalid coach reply."
+                : x.Program is null ? null
+                : rules is null ? "A program draft is not permitted in this conversation." : rules.Validate(x.Program),
             token);
 
         if (!reply.IsSuccess || reply.Proposal is null)
@@ -443,6 +460,7 @@ public static class CoachEndpoints
             ConversationId = id,
             Role = "assistant",
             Text = reply.Proposal.Text,
+            ProgramProposalJson = reply.Proposal.Program is null ? null : JsonSerializer.Serialize(reply.Proposal.Program),
             // PostgreSQL stores timestamps to microsecond precision.
             CreatedAtUtc = now.AddTicks(TimeSpan.TicksPerMicrosecond)
         });
@@ -452,6 +470,7 @@ public static class CoachEndpoints
         return Results.Ok(new
         {
             text = reply.Proposal.Text,
+            program = reply.Proposal.Program,
             createdAtUtc = now,
             purpose = conversation.Purpose,
             limitedContext = isActivePurpose && !hasDataPermission,
@@ -726,6 +745,6 @@ public static class CoachEndpoints
 
 public sealed record CoachCreateConversationRequest(string? Purpose = null);
 public sealed record CoachSendRequest(string? Text, string? ImageData = null, string? Purpose = null, bool RequireDataAccess = false);
-public sealed record CoachReply(string Text);
+public sealed record CoachReply(string Text, ProgramProposal? Program = null);
 public sealed record CoachPermissionUpdateRequest(bool Granted);
 public sealed record CoachPermissionResponse(string Purpose, string Status, bool Granted, DateTimeOffset? UpdatedAtUtc);
