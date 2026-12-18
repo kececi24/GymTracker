@@ -436,14 +436,8 @@ void main() {
           }
 
           expect(find.byKey(const Key('coach-hub-legacy')), findsNothing);
-          expect(
-            find.byKey(const Key('coach-hub-permissions')),
-            findsNothing,
-          );
-          expect(
-            find.byKey(const Key('coach-hub-settings')),
-            findsOneWidget,
-          );
+          expect(find.byKey(const Key('coach-hub-permissions')), findsNothing);
+          expect(find.byKey(const Key('coach-hub-settings')), findsOneWidget);
           expect(
             tester.getTopLeft(find.byKey(const Key('coach-hub-settings'))).dx,
             greaterThan(tester.getTopLeft(find.text('ONLINE')).dx),
@@ -468,6 +462,10 @@ void main() {
           ],
           child: MaterialApp(
             theme: buildGymTheme(Brightness.dark),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child!,
+            ),
             home: CoachHubScreen(onReviewProgram: (_) {}),
           ),
         ),
@@ -498,7 +496,10 @@ void main() {
       await tester.tap(find.byKey(const Key('coach-hub-logging')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('chat-permissions-menu')), findsOneWidget);
-      expect(find.byKey(const Key('coach-limited-context-banner')), findsOneWidget);
+      expect(
+        find.byKey(const Key('coach-limited-context-banner')),
+        findsOneWidget,
+      );
     },
   );
 
@@ -742,6 +743,9 @@ void main() {
       );
 
       // Discard flow saves no workout!
+      // Let the save confirmation snackbar leave before opening another review.
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
       server.returnUnmatchedKnownRegion = false;
       await tester.enterText(
         find.byKey(const Key('chat-input')),
@@ -756,32 +760,37 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('coach-draft-discard')));
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('coach-draft-review-screen')), findsNothing);
       expect(savedWorkouts.length, 1);
     },
   );
 
-  testWidgets('Legacy chat screen remains intact while its hub entry is hidden', (
-    tester,
-  ) async {
-    final server = _FakeCoachServer();
-    final store = CoachConversationLinkStore.inMemory();
-    final repo = _buildRepo(server, store);
+  testWidgets(
+    'Legacy chat screen remains intact while its hub entry is hidden',
+    (tester) async {
+      final server = _FakeCoachServer();
+      final store = CoachConversationLinkStore.inMemory();
+      final repo = _buildRepo(server, store);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [coachRepositoryProvider.overrideWithValue(repo)],
-        child: MaterialApp(
-          theme: buildGymTheme(Brightness.dark),
-          home: LegacyCoachChatsScreen(onReviewProgram: (_) {}),
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [coachRepositoryProvider.overrideWithValue(repo)],
+          child: MaterialApp(
+            theme: buildGymTheme(Brightness.dark),
+            home: LegacyCoachChatsScreen(onReviewProgram: (_) {}),
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('legacy-coach-chats-screen')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('legacy-chat-conv-legacy-1')));
-    await tester.pumpAndSettle();
-    expect(find.text('Old coach question'), findsOneWidget);
-  });
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('legacy-coach-chats-screen')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('legacy-chat-conv-legacy-1')));
+      await tester.pumpAndSettle();
+      expect(find.text('Old coach question'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'Program creation forwards instructions to program-proposal and opens review callback without auto-saving',
