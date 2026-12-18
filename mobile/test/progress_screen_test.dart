@@ -259,7 +259,6 @@ void main() {
 
     expect(find.byKey(const Key('progress-volume-chart')), findsOneWidget);
     expect(find.byKey(const Key('progress-sessions-chart')), findsOneWidget);
-    expect(find.byKey(const Key('progress-bodyweight-card')), findsOneWidget);
     await tester.tap(find.byKey(const Key('progress-sessions-chart')));
     await tester.pumpAndSettle();
     expect(
@@ -269,6 +268,11 @@ void main() {
     expect(find.text('0 sessions this week'), findsOneWidget);
     await tester.tap(find.byKey(const Key('progress-sessions-detail-close')));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('progress-bodyweight-card')),
+      200,
+    );
+    expect(find.byKey(const Key('progress-bodyweight-card')), findsOneWidget);
 
     await tester.scrollUntilVisible(find.text('Bench Press'), 250);
     expect(find.text('Bench Press'), findsOneWidget);
@@ -440,11 +444,11 @@ void main() {
       await tester.tap(workoutRow);
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Edit'));
+      await tester.tap(find.byKey(const Key('workout-edit-button')));
       await tester.pumpAndSettle();
       expect(find.text('EDIT WORKOUT'), findsOneWidget);
 
-      await tester.tap(find.text('Bench Press'));
+      await tester.tap(find.widgetWithText(ListTile, 'Bench Press'));
       await tester.pumpAndSettle();
       expect(find.text('Edit set'), findsOneWidget);
 
@@ -538,7 +542,7 @@ void main() {
       await tester.tap(find.text('1 set'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Edit'));
+      await tester.tap(find.byKey(const Key('workout-edit-button')));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('SAVE CHANGES'));
@@ -597,7 +601,7 @@ void main() {
       await tester.tap(find.text('1 set'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Delete'));
+      await tester.tap(find.byKey(const Key('workout-delete-button')));
       await tester.pumpAndSettle();
       expect(find.text('Delete workout?'), findsOneWidget);
 
@@ -613,7 +617,7 @@ void main() {
       );
 
       // Closing detail clears the stale notice.
-      await tester.tap(find.text('Progress'));
+      await tester.tap(find.byKey(const Key('workout-detail-back')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('progress-history-notice')), findsNothing);
       expect(tester.takeException(), isNull);
@@ -914,6 +918,11 @@ void main() {
     }
 
     await tester.scrollUntilVisible(find.text('80 kg'), 250);
+    await tester.drag(
+      find.byKey(const Key('progress-screen')),
+      const Offset(0, -160),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('80 kg'));
     await tester.pumpAndSettle();
 
@@ -1001,17 +1010,30 @@ void main() {
       await tester.tap(find.text('2 sets'));
       await tester.pumpAndSettle();
       expect(find.text('WORKOUT DETAILS'), findsOneWidget);
-      await tester.tap(find.text('Delete'));
+      await tester.tap(find.byKey(const Key('workout-delete-button')));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('workout-detail-notice')), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('20 reps · Bodyweight'), 200);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('workout-detail-exercise-1')),
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const Key('workout-detail-scroll')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.ensureVisible(
+        find.byKey(const Key('workout-detail-set-1-0')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('×20'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       // Return to ProgressScreen and open _ProgressDetailView at 200% text scale.
-      await tester.scrollUntilVisible(find.text('Progress'), -200);
-      await tester.tap(find.text('Progress'));
+      await tester.tap(find.byKey(const Key('workout-detail-back')));
       await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(find.text('77.5 kg'), 200);
@@ -1083,6 +1105,11 @@ void main() {
       await tester.ensureVisible(
         find.byKey(const Key('progress-bodyweight-card')),
       );
+      await tester.drag(
+        find.byKey(const Key('progress-screen')),
+        const Offset(0, -160),
+      );
+      await tester.pumpAndSettle();
       expect(find.byKey(const Key('progress-bodyweight-card')), findsOneWidget);
       expect(find.text('Bodyweight repetitions'), findsOneWidget);
       await tester.tap(find.byKey(const Key('progress-bodyweight-card')));
@@ -1182,13 +1209,49 @@ void main() {
       expect(find.text('1 sets'), findsNothing);
       expect(find.text('2 sets'), findsOneWidget);
 
+      await tester.scrollUntilVisible(find.text('2 sets'), 250);
+      await tester.drag(
+        find.byKey(const Key('progress-screen')),
+        const Offset(0, -160),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text('2 sets'));
       await tester.pumpAndSettle();
 
-      expect(find.text('1. Push Up'), findsOneWidget);
-      expect(find.text('15 reps · Bodyweight'), findsOneWidget);
-      expect(find.text('2. Incline Dumbbell Press'), findsOneWidget);
-      expect(find.text('1 rep · 22.5 kg'), findsOneWidget);
+      final pushUp = find.byKey(const Key('workout-detail-exercise-0'));
+      final incline = find.byKey(const Key('workout-detail-exercise-1'));
+      expect(
+        find.descendant(of: pushUp, matching: find.text('Push Up')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: pushUp, matching: find.text('1 set')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: pushUp, matching: find.text('BW')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: pushUp, matching: find.text('×15')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: incline,
+          matching: find.text('Incline Dumbbell Press'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: incline, matching: find.text('22.5kg')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: incline, matching: find.text('×1')),
+        findsOneWidget,
+      );
+      expect(find.text('1 sets'), findsNothing);
       expect(find.textContaining('BW kg'), findsNothing);
       expect(tester.takeException(), isNull);
     },
@@ -1285,7 +1348,7 @@ void main() {
       await tester.tap(find.text('1 set'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Edit'));
+      await tester.tap(find.byKey(const Key('workout-edit-button')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('edit-workout-empty-hint')), findsNothing);
 
@@ -1354,7 +1417,7 @@ void main() {
       await tester.tap(find.text('1 set'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Edit'));
+      await tester.tap(find.byKey(const Key('workout-edit-button')));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('SAVE CHANGES'));
@@ -1420,7 +1483,7 @@ void main() {
     await tester.tap(find.text('1 set'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Edit'));
+    await tester.tap(find.byKey(const Key('workout-edit-button')));
     await tester.pumpAndSettle();
 
     final popScopeFinder = find.ancestor(
@@ -1496,9 +1559,9 @@ void main() {
 
       final syncToShare = find.byKey(const Key('workout-sync-to-share'));
       expect(syncToShare, findsOneWidget);
-      expect(find.text('Sync to share'), findsOneWidget);
+      expect(find.byTooltip('Sync to share'), findsOneWidget);
       expect(find.byKey(const Key('workout-share-button')), findsNothing);
-      expect(tester.widget<TextButton>(syncToShare).onPressed, isNull);
+      expect(tester.widget<IconButton>(syncToShare).onPressed, isNull);
       expect(tester.takeException(), isNull);
     },
   );

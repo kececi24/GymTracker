@@ -23,8 +23,8 @@ class WorkoutMoveCard extends StatelessWidget {
     required this.subtitle,
     required this.status,
     required this.sets,
-    required this.onSetTap,
-    required this.onAddSet,
+    this.onSetTap,
+    this.onAddSet,
     this.onRemoveSet,
     this.activeSetIndex,
     this.onRemove,
@@ -36,8 +36,12 @@ class WorkoutMoveCard extends StatelessWidget {
   final String subtitle;
   final String status;
   final List<WorkoutSetView> sets;
-  final ValueChanged<int> onSetTap;
-  final VoidCallback onAddSet;
+
+  /// Null renders the set chips read-only (for example in workout details).
+  final ValueChanged<int>? onSetTap;
+
+  /// Null hides the `+ SET` chip.
+  final VoidCallback? onAddSet;
   final VoidCallback? onRemoveSet;
   final VoidCallback? onRemove;
   final int? activeSetIndex;
@@ -137,54 +141,55 @@ class WorkoutMoveCard extends StatelessWidget {
                       index: index,
                       set: sets[index],
                       active: activeSetIndex == index,
-                      onTap: () => onSetTap(index),
+                      onTap: onSetTap == null ? null : () => onSetTap!(index),
                     ),
                   ),
-                Semantics(
-                  button: true,
-                  label: 'Add set',
-                  child: InkWell(
-                    key: Key('$setKeyPrefix-add'),
-                    onTap: onAddSet,
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      constraints: const BoxConstraints(
-                        minWidth: 62,
-                        minHeight: 48,
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: colors.text.withValues(alpha: .12),
+                if (onAddSet != null)
+                  Semantics(
+                    button: true,
+                    label: 'Add set',
+                    child: InkWell(
+                      key: Key('$setKeyPrefix-add'),
+                      onTap: onAddSet,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        constraints: const BoxConstraints(
+                          minWidth: 62,
+                          minHeight: 48,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: colors.text.withValues(alpha: .12),
+                          ),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              '+',
+                              style: GymTypography.body(
+                                fontSize: 22,
+                                color: colors.accent,
+                                height: 1,
+                              ),
+                            ),
+                            Text(
+                              'SET',
+                              style: GymTypography.display(
+                                fontSize: 10,
+                                color: colors.muted,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            '+',
-                            style: GymTypography.body(
-                              fontSize: 22,
-                              color: colors.accent,
-                              height: 1,
-                            ),
-                          ),
-                          Text(
-                            'SET',
-                            style: GymTypography.display(
-                              fontSize: 10,
-                              color: colors.muted,
-                            ),
-                          ),
-                        ],
-                      ),
                     ),
                   ),
-                ),
                 if (onRemoveSet != null)
                   Padding(
                     padding: const EdgeInsets.only(left: 8),
@@ -576,7 +581,7 @@ class _SetChip extends StatelessWidget {
   final int index;
   final WorkoutSetView set;
   final bool active;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {

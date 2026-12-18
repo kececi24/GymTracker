@@ -820,18 +820,19 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('1 set'));
       await tester.pumpAndSettle();
-      expect(find.text('8 reps · 60 kg'), findsOneWidget);
+      expect(find.text('60kg'), findsOneWidget);
+      expect(find.text('×8'), findsOneWidget);
 
       serverReachable = false;
       monitor.setOnline(false);
       await tester.pump();
 
       // Edit the workout while offline (falls back to loaded record).
-      await tester.tap(find.text('Edit'));
+      await tester.tap(find.byKey(const Key('workout-edit-button')));
       await tester.pumpAndSettle();
       expect(find.text('EDIT WORKOUT'), findsOneWidget);
 
-      await tester.tap(find.text('Barbell Bench Press'));
+      await tester.tap(find.widgetWithText(ListTile, 'Barbell Bench Press'));
       await tester.pumpAndSettle();
       final textFields = find.byType(TextField);
       await tester.enterText(textFields.at(0), '10');
@@ -872,7 +873,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('1 set'));
       await tester.pumpAndSettle();
-      expect(find.text('10 reps · 85 kg'), findsOneWidget);
+      expect(find.text('85kg'), findsOneWidget);
+      expect(find.text('×10'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

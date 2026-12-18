@@ -14,6 +14,7 @@ import '../dashboard/presentation/details/detail_scaffold.dart';
 import '../dashboard/presentation/widgets/dashboard_components.dart';
 import '../dashboard/presentation/widgets/home_widget_detail_sheet.dart';
 import '../dashboard/presentation/widgets/radar_chart.dart';
+import '../workouts/workout_move_card.dart';
 import '../workouts/workout_repository.dart';
 import 'progress_charts.dart';
 import 'progress_formatters.dart';
@@ -414,12 +415,15 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
     bool bars = false,
     bool integerAxis = false,
     bool showPeriodTotal = false,
+    double preferredHeight = 620,
   }) {
     final periodData = _loadedWeeks == _selectedWeeks ? _data : null;
     final weeks = periodData?.weeks ?? const <ProgressWeek>[];
     showHomeWidgetDetailSheet(
       context,
-      preferredHeight: 620,
+      // The bottom safe-area inset is added so gesture-nav devices keep the
+      // same tight gap under the chart.
+      preferredHeight: preferredHeight + MediaQuery.paddingOf(context).bottom,
       backdropKey: const Key('progress-detail-backdrop'),
       builder: (_) => HomeWidgetDetailSheetScaffold(
         screenKey: Key('progress-$id-detail-sheet'),
@@ -494,6 +498,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
         unitLabel: 'kg·reps',
         color: colors.accent,
         emptyMessage: 'Log a workout to see weekly resistance volume.',
+        preferredHeight: 470,
       ),
     );
     final sessionsCard = _ProgressTrendSummaryCard(
@@ -516,6 +521,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
         bars: true,
         integerAxis: true,
         emptyMessage: 'Log a workout to see weekly session frequency.',
+        preferredHeight: 470,
       ),
     );
     final bodyweightCard = _ProgressTrendSummaryCard(
@@ -1698,38 +1704,132 @@ class _WorkoutDetail extends StatelessWidget {
   final VoidCallback onDelete;
   final VoidCallback onEdit;
 
+  bool get _shareLocked =>
+      workout.performedAtUtc.toUtc().isAfter(DateTime.now().toUtc());
+
+  /// Groups the flat set list by exercise (first-appearance order) so the
+  /// details mirror the live-logging exercise cards.
+  List<_DetailExerciseGroup> _groups() {
+    final groups = <String, _DetailExerciseGroup>{};
+    for (final set in workout.sets) {
+      final name = set.exerciseName?.trim().isNotEmpty == true
+          ? set.exerciseName!.trim()
+          : formatExerciseDisplayName(set.exerciseId, exerciseLabels);
+      final group = groups.putIfAbsent(
+        '${set.exerciseId}|$name',
+        () => _DetailExerciseGroup(name),
+      );
+      group.sets.add(set);
+      if (group.muscle == null &&
+          set.primaryMuscleGroup?.trim().isNotEmpty == true) {
+        group.muscle = set.primaryMuscleGroup!.trim();
+      }
+    }
+    return groups.values.toList();
+  }
+
+  Widget _headerAction({
+    required Key key,
+    required String tooltip,
+    required IconData icon,
+    required VoidCallback? onPressed,
+    required GymColors colors,
+  }) {
+    return IconButton(
+      key: key,
+      tooltip: tooltip,
+      onPressed: onPressed,
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+      icon: Icon(icon),
+      color: colors.text,
+      disabledColor: colors.muted.withValues(alpha: .5),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
+    final workoutId = workout.id;
+    final groups = _groups();
     return ColoredBox(
-      color: colors.background,
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: onBack,
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  icon: const Icon(Icons.chevron_left),
-                  label: const Text('Progress'),
-                ),
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+              child: Row(
+                children: [
+                  IconButton(
+                    key: const Key('workout-detail-back'),
+                    onPressed: onBack,
+                    tooltip: 'Back to progress',
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    icon: const Icon(Icons.chevron_left),
+                    color: colors.text,
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      'WORKOUT DETAILS',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GymTypography.display(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: colors.muted,
+                        letterSpacing: 1.6,
+                      ),
+                    ),
+                  ),
+                  if (workoutId != null) ...[
+                    _headerAction(
+                      key: const Key('workout-edit-button'),
+                      tooltip: 'Edit workout',
+                      icon: Icons.edit_outlined,
+                      onPressed: onEdit,
+                      colors: colors,
+                    ),
+                    _headerAction(
+                      key: const Key('workout-delete-button'),
+                      tooltip: 'Delete workout',
+                      icon: Icons.delete_outline,
+                      onPressed: onDelete,
+                      colors: colors,
+                    ),
+                    _headerAction(
+                      key: const Key('workout-share-button'),
+                      tooltip: 'Share workout',
+                      icon: Icons.share_outlined,
+                      onPressed: _shareLocked
+                          ? null
+                          : () => showDialog<void>(
+                              context: context,
+                              builder: (_) =>
+                                  WorkoutSharingDialog(workoutId: workoutId),
+                            ),
+                      colors: colors,
+                    ),
+                  ] else
+                    _headerAction(
+                      key: const Key('workout-sync-to-share'),
+                      tooltip: 'Sync to share',
+                      icon: Icons.cloud_upload_outlined,
+                      onPressed: null,
+                      colors: colors,
+                    ),
+                ],
               ),
             ),
             Expanded(
               child: ListView(
+                key: const Key('workout-detail-scroll'),
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                 children: [
-                  Text(
-                    'WORKOUT DETAILS',
-                    style: GymTypography.display(
-                      fontSize: 24,
-                      color: colors.text,
-                    ),
-                  ),
                   Text(
                     workout.performedAtUtc
                         .toLocal()
@@ -1738,6 +1838,16 @@ class _WorkoutDetail extends StatelessWidget {
                         .first,
                     style: GymTypography.body(color: colors.muted),
                   ),
+                  if (workoutId == null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Saved locally and private until synced.',
+                      style: GymTypography.body(
+                        fontSize: 12,
+                        color: colors.muted,
+                      ),
+                    ),
+                  ],
                   if (notice != null) ...[
                     const SizedBox(height: 12),
                     Semantics(
@@ -1773,89 +1883,24 @@ class _WorkoutDetail extends StatelessWidget {
                     ),
                   ],
                   const SizedBox(height: 16),
-                  if (workout.id case final workoutId?)
-                    Wrap(
-                      spacing: 4,
-                      runSpacing: 4,
-                      children: [
-                        TextButton.icon(
-                          onPressed: onEdit,
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(48, 48),
+                  for (final (index, group) in groups.indexed)
+                    WorkoutMoveCard(
+                      key: Key('workout-detail-exercise-$index'),
+                      name: group.name,
+                      subtitle: [
+                        '${group.sets.length} ${group.sets.length == 1 ? 'set' : 'sets'}',
+                        ?group.muscle,
+                      ].join(' · '),
+                      status: 'Done',
+                      sets: [
+                        for (final set in group.sets)
+                          WorkoutSetView(
+                            reps: set.repetitions,
+                            loadKg: set.loadKg,
+                            completed: true,
                           ),
-                          icon: const Icon(Icons.edit),
-                          label: const Text('Edit'),
-                        ),
-                        TextButton.icon(
-                          onPressed: onDelete,
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(48, 48),
-                          ),
-                          icon: const Icon(Icons.delete_outline),
-                          label: const Text('Delete'),
-                        ),
-                        TextButton.icon(
-                          key: const Key('workout-share-button'),
-                          onPressed:
-                              workout.performedAtUtc.toUtc().isAfter(
-                                DateTime.now().toUtc(),
-                              )
-                              ? null
-                              : () => showDialog<void>(
-                                  context: context,
-                                  builder: (_) => WorkoutSharingDialog(
-                                    workoutId: workoutId,
-                                  ),
-                                ),
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(48, 48),
-                          ),
-                          icon: const Icon(Icons.share_outlined),
-                          label: const Text('Share'),
-                        ),
                       ],
-                    )
-                  else
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        TextButton.icon(
-                          key: const Key('workout-sync-to-share'),
-                          onPressed: null,
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(48, 48),
-                          ),
-                          icon: const Icon(Icons.cloud_upload_outlined),
-                          label: const Text('Sync to share'),
-                        ),
-                        Text(
-                          'Saved locally and private until synced.',
-                          style: GymTypography.body(
-                            fontSize: 12,
-                            color: colors.muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  const SizedBox(height: 12),
-                  for (final (index, set) in workout.sets.indexed)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: WorkoutTile(
-                        title:
-                            '${index + 1}. ${set.exerciseName?.trim().isNotEmpty == true ? set.exerciseName!.trim() : formatExerciseDisplayName(set.exerciseId, exerciseLabels)}',
-                        subtitleParts: [
-                          '${set.repetitions} ${set.repetitions == 1 ? 'rep' : 'reps'} · ${formatSetLoad(set.loadKg)}',
-                          if (set.primaryMuscleGroup?.trim().isNotEmpty == true)
-                            set.primaryMuscleGroup!.trim(),
-                        ],
-                        badgeText: set.loadKg == null
-                            ? 'BW'
-                            : '${formatProgressDecimal(set.loadKg!)}kg',
-                        completed: true,
-                      ),
+                      setKeyPrefix: 'workout-detail-set-$index',
                     ),
                 ],
               ),
@@ -1865,6 +1910,14 @@ class _WorkoutDetail extends StatelessWidget {
       ),
     );
   }
+}
+
+class _DetailExerciseGroup {
+  _DetailExerciseGroup(this.name);
+
+  final String name;
+  final List<WorkoutHistorySet> sets = [];
+  String? muscle;
 }
 
 const _detailQuotes = [

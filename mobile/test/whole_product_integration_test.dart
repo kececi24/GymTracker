@@ -247,7 +247,7 @@ void main() {
       // then deletes the workout, verifying history empties and session unlinks.
       await useAccount('alice');
       await openWorkoutDetail(loggedDate);
-      await tester.tap(find.text('Edit'));
+      await tester.tap(find.byKey(const Key('workout-edit-button')));
       await tester.pumpAndSettle();
       expect(find.text('EDIT WORKOUT'), findsOneWidget);
       await tester.tap(
@@ -272,7 +272,7 @@ void main() {
       expect(find.text('100 kg'), findsOneWidget);
 
       await openWorkoutDetail(loggedDate);
-      await tester.tap(find.text('Delete'));
+      await tester.tap(find.byKey(const Key('workout-delete-button')));
       await tester.pumpAndSettle();
       expect(find.text('Delete workout?'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
