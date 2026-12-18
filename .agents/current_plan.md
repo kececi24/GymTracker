@@ -2,6 +2,14 @@
 
 Read [AGENTS.md](AGENTS.md) and [PLANS.md](PLANS.md) before starting or resuming substantial work.
 
+## Four-purpose AI Coach
+
+ExecPlan: [four-purpose-ai-coach.md](exec_plans/active/four-purpose-ai-coach.md)
+
+- Implemented end-to-end across backend (`20261217211057_AddFourPurposeCoachAndCustomExercises`, purpose-aware conversations, per-purpose permissions, owner-scoped custom exercises, `/api/coach/logging-draft`, extended `/api/ai/program-proposal`), Flutter (`mobile/lib/features/coach/`, 2×2 hub, `CoachAvatar`, `GymColors` yellow/red tokens, draft review & confirmation card), tests, and docs (`API_Reference.md`, `Project_Plan.md`, `Requirements_Specification.md`, `AI_Use_Log.md`).
+- Verified: `dotnet format` exit 0, `dotnet test` 337/337 passed against PostgreSQL 17, EF `has-pending-model-changes` clean + `update` → `0` → `update` exit 0, Compose `/health` + `/openapi/v1.json` (67 paths) passed, `flutter pub get --enforce-lockfile`, `dart format` 0 changed, `flutter analyze` 0 issues, `flutter test` 173/173 passed.
+- Next: review uncommitted diff with user; Git remains read-only until explicit commit/PR approval.
+
 ## WBS-8.5 goal, program, and insight UI
 
 ExecPlan: [wbs-8-5-goal-program-insight-ui.md](exec_plans/active/wbs-8-5-goal-program-insight-ui.md)

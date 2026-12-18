@@ -241,9 +241,9 @@ public static class WorkoutEndpoints
             return new("Each set requires a catalogue exercise, 1–500 repetitions and an optional load of 0–1000 kg with at most two decimal places.");
         }
         var ids = request.Sets.Select(s => s.ExerciseId.Trim()).Distinct().ToList();
-        if (await db.Exercises.CountAsync(e => ids.Contains(e.Id), cancellationToken) != ids.Count)
+        if (await db.Exercises.CountAsync(e => ids.Contains(e.Id) && (e.OwnerUid == null || e.OwnerUid == uid), cancellationToken) != ids.Count)
         {
-            return new("A referenced exercise is not in the reviewed catalogue.");
+            return new("A referenced exercise is not in the reviewed catalogue or your custom exercises.");
         }
         if (request.ProgramVersionId is Guid versionId)
         {

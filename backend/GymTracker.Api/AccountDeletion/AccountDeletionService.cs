@@ -168,6 +168,10 @@ public sealed class AccountDeletionService(
                 .Where(c => c.OwnerUid == uid)
                 .ExecuteDeleteAsync(cancellationToken);
 
+            var coachPurposePermissions = await db.CoachPurposePermissions
+                .Where(p => p.OwnerUid == uid)
+                .ExecuteDeleteAsync(cancellationToken);
+
             var deviceTokens = await db.DeviceTokens
                 .Where(d => d.OwnerUid == uid)
                 .ExecuteDeleteAsync(cancellationToken);
@@ -193,6 +197,10 @@ public sealed class AccountDeletionService(
                 .Where(p => p.OwnerUid == uid)
                 .ExecuteDeleteAsync(cancellationToken);
 
+            var customExercises = await db.Exercises
+                .Where(e => e.OwnerUid == uid)
+                .ExecuteDeleteAsync(cancellationToken);
+
             var userAccounts = await db.UserAccounts
                 .Where(u => u.FirebaseUid == uid)
                 .ExecuteDeleteAsync(cancellationToken);
@@ -215,6 +223,8 @@ public sealed class AccountDeletionService(
                 ["workout_shares"] = workoutShares,
                 ["coach_conversations"] = coachConversations,
                 ["coach_messages"] = coachMessages,
+                ["coach_purpose_permissions"] = coachPurposePermissions,
+                ["custom_exercises"] = customExercises,
                 ["device_tokens"] = deviceTokens
             };
 

@@ -4,9 +4,14 @@ import '../theme/gym_theme.dart';
 
 /// The gradient and fine grid used behind the Home hero.
 class GymHeroBackdrop extends StatelessWidget {
-  const GymHeroBackdrop({this.showAccentGlow = false, super.key});
+  const GymHeroBackdrop({
+    this.showAccentGlow = false,
+    this.gridOpacity = .055,
+    super.key,
+  });
 
   final bool showAccentGlow;
+  final double gridOpacity;
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +27,9 @@ class GymHeroBackdrop extends StatelessWidget {
               colors: [colors.heroStart, colors.heroEnd],
             ),
           ),
-          child: CustomPaint(painter: _HeroGridPainter(colors.accent)),
+          child: CustomPaint(
+            painter: _HeroGridPainter(colors.accent, gridOpacity),
+          ),
         ),
         if (showAccentGlow)
           DecoratedBox(
@@ -45,14 +52,15 @@ class GymHeroBackdrop extends StatelessWidget {
 }
 
 class _HeroGridPainter extends CustomPainter {
-  const _HeroGridPainter(this.accent);
+  const _HeroGridPainter(this.accent, this.opacity);
 
   final Color accent;
+  final double opacity;
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = accent.withValues(alpha: .055)
+      ..color = accent.withValues(alpha: opacity)
       ..strokeWidth = 1;
     const spacing = 38.0;
     for (var x = 0.0; x <= size.width; x += spacing) {
@@ -65,5 +73,5 @@ class _HeroGridPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _HeroGridPainter oldDelegate) =>
-      accent != oldDelegate.accent;
+      accent != oldDelegate.accent || opacity != oldDelegate.opacity;
 }

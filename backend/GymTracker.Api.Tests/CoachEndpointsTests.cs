@@ -91,7 +91,7 @@ public sealed class CoachEndpointsTests(PostgresApiFactory factory)
 
         using var response = await client.PostAsJsonAsync($"{conversation}/messages", new CoachSendRequest("Second message"));
 
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
         var error = await response.Content.ReadFromJsonAsync<SendError>();
         Assert.Equal(reason, error?.Reason);
         Assert.Equal(previousMessages, await ReadMessagesAsync(client, conversation));

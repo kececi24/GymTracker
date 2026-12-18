@@ -446,6 +446,12 @@ void main() {
         _expectContrast(colors.green, background, 'dark green on $background');
         _expectContrast(colors.amber, background, 'dark amber on $background');
         _expectContrast(colors.peach, background, 'dark peach on $background');
+        _expectContrast(
+          colors.yellow,
+          background,
+          'dark yellow on $background',
+        );
+        _expectContrast(colors.red, background, 'dark red on $background');
       }
 
       _expectContrast(
@@ -488,6 +494,12 @@ void main() {
         _expectContrast(colors.green, background, 'light green on $background');
         _expectContrast(colors.amber, background, 'light amber on $background');
         _expectContrast(colors.peach, background, 'light peach on $background');
+        _expectContrast(
+          colors.yellow,
+          background,
+          'light yellow on $background',
+        );
+        _expectContrast(colors.red, background, 'light red on $background');
       }
 
       _expectContrast(colors.text, colors.page, 'light text on page');

@@ -1,0 +1,1170 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../../../../core/theme/gym_theme.dart';
+import '../../../../core/theme/gym_typography.dart';
+import '../../application/coach_models.dart';
+import '../../application/coach_purpose.dart';
+import '../../data/coach_repository.dart';
+import '../widgets/coach_avatar.dart';
+import '../widgets/coach_composer.dart';
+import '../widgets/coach_exercise_confirmation_card.dart';
+import '../widgets/coach_message_bubble.dart';
+import '../widgets/coach_permission_banner.dart';
+import 'coach_draft_review_screen.dart';
+
+/// Shared conversational AI Coach screen tailored to a server-owned [purpose]
+/// (`logging`, `insights`, `nutrition`, `program_creation`) or an existing
+/// [legacyConversationId].
+class CoachChatScreen extends ConsumerStatefulWidget {
+  const CoachChatScreen({
+    required this.onReviewProgram,
+    this.purpose,
+    this.legacyConversationId,
+    this.catalogue = const [],
+    this.onWorkoutSaved,
+    this.onCustomExerciseCreated,
+    super.key,
+  });
+
+  final ValueChanged<Map<String, dynamic>> onReviewProgram;
+  final CoachPurpose? purpose;
+  final String? legacyConversationId;
+  final List<Map<String, dynamic>> catalogue;
+  final VoidCallback? onWorkoutSaved;
+  final ValueChanged<Map<String, dynamic>>? onCustomExerciseCreated;
+
+  @override
+  ConsumerState<CoachChatScreen> createState() => _CoachChatScreenState();
+}
+
+class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
+  static const _legacyPrompts = [
+    'Help me choose my next workout',
+    'How should I warm up?',
+    'How has my training been lately?',
+  ];
+
+  final _draft = TextEditingController();
+  final _scroll = ScrollController();
+
+  List<CoachMessageItem> _messages = [];
+  late List<Map<String, dynamic>> _catalogue;
+  String? _conversationId;
+  String? _error;
+  bool _loading = true;
+  bool _available = false;
+  bool _sending = false;
+  bool _permissionBusy = false;
+  bool _exerciseConfirmBusy = false;
+  CancelToken? _sendCancel;
+  Uint8List? _imageBytes;
+
+  CoachPermissionState? _permission;
+  DateTime _selectedWorkoutDate = DateTime.now();
+  CoachLoggingDraft? _activeDraft;
+  String? _lastParsedNote;
+
+  CoachRepository get _repo => ref.read(coachRepositoryProvider);
+  CoachPurposeConfig? get _config =>
+      widget.purpose == null ? null : coachConfigFor(widget.purpose!);
+  bool get _isLegacy => widget.purpose == null;
+
+  @override
+  void initState() {
+    super.initState();
+    _catalogue = List<Map<String, dynamic>>.from(widget.catalogue);
+    _open();
+  }
+
+  @override
+  void dispose() {
+    _sendCancel?.cancel();
+    _draft.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  static String _formatDate(DateTime date) {
+    final y = date.year.toString().padLeft(4, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    final d = date.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
+  Future<void> _open() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final status = await _repo.getStatus();
+      CoachConversationDetail detail;
+      CoachPermissionState? permission;
+
+      if (widget.purpose != null) {
+        detail = await _repo.openPurposeConversation(widget.purpose!);
+        try {
+          final permissions = await _repo.listPermissions();
+          for (final item in permissions) {
+            if (item.purpose == widget.purpose) {
+              permission = item;
+              break;
+            }
+          }
+        } catch (_) {
+          permission = CoachPermissionState(
+            purpose: widget.purpose!,
+            status: 'unset',
+            granted: false,
+          );
+        }
+      } else if (widget.legacyConversationId != null) {
+        detail = await _repo.getConversation(widget.legacyConversationId!);
+      } else {
+        final list = await _repo.listConversations();
+        if (list.isEmpty) {
+          final created = await _repo.ensurePurposeConversation(
+            CoachPurpose.insights,
+          );
+          detail = await _repo.getConversation(created.id);
+        } else {
+          detail = await _repo.getConversation(list.first.id);
+        }
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _conversationId = detail.id;
+        _available = status.available;
+        _messages = List<CoachMessageItem>.from(detail.messages);
+        _permission = permission;
+        _loading = false;
+      });
+      _scrollToBottom();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = error is CoachApiException ? error.message : 'Could not load your conversation. Check your connection and retry.';
+      });
+    }
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scroll.hasClients) return;
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      } else {
+        _scroll.animateTo(
+          _scroll.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  Future<void> _setPermission({required bool granted}) async {
+    final purpose = widget.purpose;
+    if (purpose == null || _permissionBusy) return;
+    setState(() {
+      _permissionBusy = true;
+      _error = null;
+    });
+    try {
+      final updated = granted
+          ? await _repo.updatePermission(purpose, granted: true)
+          : (_permission?.granted == true
+                ? await _repo.revokePermission(purpose)
+                : await _repo.updatePermission(purpose, granted: false));
+      if (!mounted) return;
+      setState(() {
+        _permission = updated;
+        _permissionBusy = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _permissionBusy = false;
+        _error = error is CoachApiException
+            ? error.message
+            : 'Could not update permission.';
+      });
+    }
+  }
+
+  Future<void> _pickWorkoutDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedWorkoutDate.isAfter(now)
+          ? now
+          : _selectedWorkoutDate,
+      firstDate: DateTime(2015),
+      lastDate: now,
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedWorkoutDate = picked);
+    }
+  }
+
+  Future<void> _pickImage() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choose photo'),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
+            ),
+            ListTile(
+              leading: const Icon(Icons.camera_alt_outlined),
+              title: const Text('Take photo'),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null) return;
+    try {
+      final image = await ImagePicker().pickImage(
+        source: source,
+        imageQuality: 70,
+        maxWidth: 1200,
+        maxHeight: 1200,
+      );
+      if (image == null) return;
+      final bytes = await image.readAsBytes();
+      if (!mounted) return;
+      if (bytes.length > 1_000_000) {
+        setState(
+          () =>
+              _error = 'Image must be 1 MB or smaller. Choose a smaller photo.',
+        );
+        return;
+      }
+      if (!_supportedImage(bytes)) {
+        setState(() => _error = 'Only JPEG and PNG images are supported.');
+        return;
+      }
+      setState(() {
+        _imageBytes = bytes;
+        _error = null;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not add this photo.');
+    }
+  }
+
+  bool _supportedImage(Uint8List bytes) =>
+      bytes.length >= 3 &&
+          bytes[0] == 0xff &&
+          bytes[1] == 0xd8 &&
+          bytes[2] == 0xff ||
+      bytes.length >= 4 &&
+          bytes[0] == 0x89 &&
+          bytes[1] == 0x50 &&
+          bytes[2] == 0x4e &&
+          bytes[3] == 0x47;
+
+  Future<void> _send([String? suggestion]) async {
+    final value = (suggestion ?? _draft.text).trim();
+    final image = _imageBytes;
+    if ((value.isEmpty && image == null) ||
+        _conversationId == null ||
+        !_available ||
+        _sending) {
+      return;
+    }
+
+    final pendingMessage = CoachMessageItem(
+      role: 'user',
+      text: value,
+      imageData: image == null ? null : base64Encode(image),
+      createdAtUtc: DateTime.now().toUtc(),
+    );
+    _draft.clear();
+    setState(() {
+      _sending = true;
+      _error = null;
+      _imageBytes = null;
+      _messages.add(pendingMessage);
+    });
+    _scrollToBottom();
+
+    final cancel = CancelToken();
+    _sendCancel = cancel;
+    try {
+      final result = await _repo.sendMessage(
+        conversationId: _conversationId!,
+        purpose: widget.purpose?.apiValue ?? 'legacy',
+        text: value,
+        imageBytes: image,
+        cancelToken: cancel,
+      );
+      if (!mounted) return;
+      setState(() {
+        _messages.add(
+          CoachMessageItem(
+            role: 'assistant',
+            text: result.text,
+            createdAtUtc: result.createdAtUtc,
+          ),
+        );
+      });
+      _scrollToBottom();
+    } on CoachApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _messages.remove(pendingMessage);
+        _imageBytes = image;
+        _draft.text = value;
+        if (error.isNotConfigured) _available = false;
+        _error = error.isCancelled
+            ? 'Request cancelled. Your message was not sent.'
+            : error.message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _messages.remove(pendingMessage);
+        _imageBytes = image;
+        _draft.text = value;
+        _error = 'Coach is unavailable. Your message was not saved.';
+      });
+    } finally {
+      if (identical(_sendCancel, cancel)) _sendCancel = null;
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _parseLoggingDraft([String? overrideText]) async {
+    final note = (overrideText ?? _draft.text).trim();
+    final effectiveNote = note.isNotEmpty ? note : (_lastParsedNote ?? '');
+    if (effectiveNote.isEmpty || !_available || _sending) {
+      setState(
+        () => _error = 'Paste or type a workout note to create a draft.',
+      );
+      return;
+    }
+
+    _lastParsedNote = effectiveNote;
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    final cancel = CancelToken();
+    _sendCancel = cancel;
+
+    try {
+      final parsed = await _repo.generateLoggingDraft(
+        text: effectiveNote,
+        workoutDate: _formatDate(_selectedWorkoutDate),
+        conversationId: _conversationId,
+        cancelToken: cancel,
+      );
+      if (!mounted) return;
+      setState(() {
+        _activeDraft = parsed;
+        // Preserve original text so the user never loses their pasted note.
+        if (_draft.text.trim().isEmpty) {
+          _draft.text = parsed.originalText;
+        }
+      });
+      if (parsed.isReady) {
+        await _openDraftReview(parsed);
+      }
+    } on CoachApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        if (error.isNotConfigured) _available = false;
+        if (error.originalText != null && _draft.text.trim().isEmpty) {
+          _draft.text = error.originalText!;
+        }
+        _error = error.isCancelled
+            ? 'Parsing cancelled. Your workout note is preserved.'
+            : error.message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(
+        () => _error =
+            'Could not parse workout note. Your original note is preserved.',
+      );
+    } finally {
+      if (identical(_sendCancel, cancel)) _sendCancel = null;
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _confirmCreateCustomExercise(
+    CoachLoggingDraftExercise entry,
+  ) async {
+    if (_exerciseConfirmBusy || entry.primaryTargetId == null) return;
+    setState(() {
+      _exerciseConfirmBusy = true;
+      _error = null;
+    });
+    try {
+      final created = await _repo.createCustomExercise(
+        name: entry.exerciseName,
+        category: entry.category,
+        primaryTargetId: entry.primaryTargetId!,
+        confirmed: true,
+      );
+      if (!mounted) return;
+      _catalogue = [..._catalogue, created];
+      widget.onCustomExerciseCreated?.call(created);
+      _applyExerciseResolution(
+        entry,
+        resolvedId: created['id'] as String,
+        resolvedName: created['name'] as String,
+        resolvedTargetId:
+            (created['primaryTarget'] as Map?)?['id'] as String? ??
+            entry.primaryTargetId,
+        resolvedTargetLabel:
+            (created['primaryTarget'] as Map?)?['label'] as String? ??
+            entry.primaryTargetLabel,
+      );
+    } on CoachApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error.message);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = 'Could not create custom exercise.');
+    } finally {
+      if (mounted) setState(() => _exerciseConfirmBusy = false);
+    }
+  }
+
+  void _applyExerciseResolution(
+    CoachLoggingDraftExercise targetEntry, {
+    required String resolvedId,
+    required String resolvedName,
+    String? resolvedTargetId,
+    String? resolvedTargetLabel,
+  }) {
+    final draft = _activeDraft;
+    if (draft == null) return;
+    final updatedExercises = draft.exercises.map((item) {
+      if (identical(item, targetEntry)) {
+        return item.copyWith(
+          exerciseId: resolvedId,
+          exerciseName: resolvedName,
+          matched: true,
+          primaryTargetId: resolvedTargetId ?? item.primaryTargetId,
+          primaryTargetLabel: resolvedTargetLabel ?? item.primaryTargetLabel,
+          regionKnown: true,
+          missingFields: item.missingFields
+              .where((f) => f != 'unmatched_exercise' && f != 'muscle_region')
+              .toList(),
+        );
+      }
+      return item;
+    }).toList();
+
+    final hasRemainingUnmatched = updatedExercises.any((e) => !e.matched);
+    final remainingUnresolved = draft.unresolvedFields
+        .where((f) => hasRemainingUnmatched || f != 'unmatched_exercise')
+        .toList();
+    final nowReady =
+        remainingUnresolved.isEmpty &&
+        updatedExercises.isNotEmpty &&
+        updatedExercises.every(
+          (e) => e.matched && e.sets != null && e.repetitions != null,
+        );
+
+    final updatedDraft = draft.copyWith(
+      status: nowReady ? 'ready' : 'needs_clarification',
+      exercises: updatedExercises,
+      unresolvedFields: remainingUnresolved,
+    );
+    setState(() => _activeDraft = updatedDraft);
+    if (nowReady) {
+      _openDraftReview(updatedDraft);
+    }
+  }
+
+  Future<void> _openDraftReview(CoachLoggingDraft draft) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => CoachDraftReviewScreen(
+          draft: draft,
+          catalogue: _catalogue,
+          onWorkoutSaved: widget.onWorkoutSaved,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (saved == true) {
+      setState(() {
+        _activeDraft = null;
+        _draft.clear();
+        _lastParsedNote = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Workout log saved and queued for sync.')),
+      );
+    }
+  }
+
+  Future<void> _proposeProgram() async {
+    if (_sending || !_available) return;
+    final instructionText = _draft.text.trim();
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    final cancel = CancelToken();
+    _sendCancel = cancel;
+    try {
+      final proposal = await _repo.proposeProgram(
+        instructions: instructionText.isEmpty ? null : instructionText,
+        conversationId: widget.purpose == CoachPurpose.programCreation
+            ? _conversationId
+            : null,
+        cancelToken: cancel,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      widget.onReviewProgram(proposal);
+    } on CoachApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        if (error.isNotConfigured) _available = false;
+        _error = error.isCancelled ? 'Request cancelled.' : error.message;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error = cancel.isCancelled ? 'Request cancelled.' : 'Could not generate a program. Check your goal and equipment in Profile.',
+        );
+      }
+    } finally {
+      if (identical(_sendCancel, cancel)) _sendCancel = null;
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.gym;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final accent = _config?.accentColor(colors) ?? colors.accent;
+    final onAccent = _config?.onAccentColor(colors) ?? Colors.white;
+    final confirmableUnmatched = _activeDraft?.firstConfirmableUnmatched;
+
+    return Scaffold(
+      key: Key(
+        widget.purpose == null
+            ? 'coach-chat-legacy'
+            : 'coach-chat-${widget.purpose!.apiValue}',
+      ),
+      backgroundColor: colors.background,
+      body: Stack(
+        children: [
+          if (dark) ...[
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(.8, -1.06),
+                    radius: .78,
+                    colors: [accent.withValues(alpha: .28), Colors.transparent],
+                  ),
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(-.9, -.84),
+                    radius: .5,
+                    colors: [accent.withValues(alpha: .10), Colors.transparent],
+                  ),
+                ),
+              ),
+            ),
+          ],
+          SafeArea(
+            child: Column(
+              children: [
+                _header(context, accent),
+                if (_loading) LinearProgressIndicator(color: accent),
+                if (_error != null) _errorBanner(context, accent),
+                Expanded(
+                  child: _messages.isEmpty
+                      ? _welcome(context, accent, onAccent)
+                      : _feed(context, accent, onAccent),
+                ),
+                // Inline clarification / draft / exercise confirmation cards above composer
+                if (widget.purpose == CoachPurpose.logging &&
+                    confirmableUnmatched != null)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(context).height * 0.44,
+                    ),
+                    child: SingleChildScrollView(
+                      child: CoachExerciseConfirmationCard(
+                        entry: confirmableUnmatched,
+                        accent: accent,
+                        onAccent: onAccent,
+                        busy: _exerciseConfirmBusy,
+                        onConfirmYes: () =>
+                            _confirmCreateCustomExercise(confirmableUnmatched),
+                        onChooseCandidate: (candidate) =>
+                            _applyExerciseResolution(
+                              confirmableUnmatched,
+                              resolvedId: candidate.id,
+                              resolvedName: candidate.name,
+                              resolvedTargetId: candidate.primaryTargetId,
+                              resolvedTargetLabel: candidate.primaryTargetLabel,
+                            ),
+                        onEditDraft: () => _openDraftReview(_activeDraft!),
+                        onDismiss: () => setState(() => _activeDraft = null),
+                      ),
+                    ),
+                  )
+                else if (widget.purpose == CoachPurpose.logging &&
+                    _activeDraft != null)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(context).height * 0.32,
+                    ),
+                    child: SingleChildScrollView(
+                      child: _loggingDraftStatusCard(context, accent, onAccent),
+                    ),
+                  ),
+                CoachComposer(
+                  controller: _draft,
+                  accent: accent,
+                  onAccent: onAccent,
+                  hintText: _config?.composerHint ?? 'Ask your coach...',
+                  enabled: _available && !_loading,
+                  sending: _sending,
+                  maxLength: widget.purpose == CoachPurpose.logging
+                      ? 2000
+                      : 1000,
+                  imageBytes: _imageBytes,
+                  onPickImage: _pickImage,
+                  onRemoveImage: () => setState(() => _imageBytes = null),
+                  onChanged: () => setState(() {}),
+                  onSend: () => _send(),
+                  topBar: widget.purpose == CoachPurpose.logging
+                      ? _loggingComposerBar(context, accent, onAccent)
+                      : widget.purpose == CoachPurpose.programCreation
+                      ? _programComposerBar(context, accent, onAccent)
+                      : null,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context, Color accent) {
+    final colors = context.gym;
+    final title = _config?.title ?? 'Previous Coach Chat';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+      child: Row(
+        children: [
+          Semantics(
+            button: true,
+            container: true,
+            excludeSemantics: true,
+            label: 'Back',
+            child: InkWell(
+              key: const Key('chat-back'),
+              onTap: () => Navigator.of(context).pop(),
+              customBorder: const CircleBorder(),
+              child: Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: colors.card,
+                  border: Border.all(color: colors.text.withValues(alpha: .12)),
+                ),
+                child: Icon(Icons.chevron_left, size: 23, color: colors.text),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          CoachAvatar(
+            accent: accent,
+            size: 36,
+            badgeIcon: _config?.icon,
+            avatarAsset: _config?.avatarAsset,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GymTypography.display(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: colors.text,
+                  ),
+                ),
+                Text(
+                  _available ? 'Online · Server gateway' : 'Unavailable',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GymTypography.body(fontSize: 11, color: colors.muted),
+                ),
+              ],
+            ),
+          ),
+          if (widget.purpose != null)
+            PopupMenuButton<String>(
+              key: const Key('chat-permissions-menu'),
+              tooltip: 'Data access settings',
+              icon: Icon(Icons.more_vert_rounded, color: colors.text),
+              onSelected: (choice) {
+                if (choice == 'grant') {
+                  _setPermission(granted: true);
+                } else if (choice == 'revoke') {
+                  _setPermission(granted: false);
+                }
+              },
+              itemBuilder: (_) => [
+                if (_permission?.granted == true)
+                  const PopupMenuItem<String>(
+                    value: 'revoke',
+                    child: Text('Revoke history & goals access'),
+                  )
+                else
+                  const PopupMenuItem<String>(
+                    value: 'grant',
+                    child: Text('Allow history & goals access'),
+                  ),
+              ],
+            )
+          else
+            const SizedBox(width: 48),
+        ],
+      ),
+    );
+  }
+
+  Widget _nutritionDisclaimer(BuildContext context, Color accent) {
+    final colors = context.gym;
+    return Container(
+      key: const Key('nutrition-disclaimer-banner'),
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: accent.withValues(alpha: .35)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.health_and_safety_outlined, size: 16, color: accent),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              _config!.disclaimerNotice!,
+              style: GymTypography.body(
+                fontSize: 11,
+                color: colors.muted,
+                height: 1.35,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _errorBanner(BuildContext context, Color accent) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              _error!,
+              key: const Key('chat-error-text'),
+              style: GymTypography.body(fontSize: 12, color: accent),
+            ),
+          ),
+          TextButton(onPressed: _open, child: const Text('Retry')),
+        ],
+      ),
+    );
+  }
+
+  Widget _programComposerBar(
+    BuildContext context,
+    Color accent,
+    Color onAccent,
+  ) {
+    return Align(
+      alignment: Alignment.centerRight,
+      child: FilledButton.icon(
+        key: const Key('coach-generate-program'),
+        onPressed: _available && !_sending ? _proposeProgram : null,
+        style: FilledButton.styleFrom(
+          backgroundColor: accent,
+          foregroundColor: onAccent,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        ),
+        icon: const Icon(Icons.auto_awesome, size: 17),
+        label: const Text('Generate an editable program'),
+      ),
+    );
+  }
+
+  Widget _loggingComposerBar(
+    BuildContext context,
+    Color accent,
+    Color onAccent,
+  ) {
+    final colors = context.gym;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        ActionChip(
+          key: const Key('logging-date-picker'),
+          avatar: Icon(Icons.calendar_today_rounded, size: 15, color: accent),
+          label: Text(
+            'Date: ${_formatDate(_selectedWorkoutDate)}',
+            style: GymTypography.body(fontSize: 11, color: colors.text),
+          ),
+          backgroundColor: colors.card,
+          side: BorderSide(color: colors.hairline),
+          onPressed: _sending ? null : _pickWorkoutDate,
+        ),
+        FilledButton.icon(
+          key: const Key('logging-parse-draft'),
+          onPressed:
+              _available &&
+                  !_sending &&
+                  (_draft.text.trim().isNotEmpty || _lastParsedNote != null)
+              ? () => _parseLoggingDraft()
+              : null,
+          style: FilledButton.styleFrom(
+            backgroundColor: accent,
+            foregroundColor: onAccent,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          ),
+          icon: const Icon(Icons.fact_check_outlined, size: 17),
+          label: const Text('Review as log'),
+        ),
+      ],
+    );
+  }
+
+  Widget _loggingDraftStatusCard(
+    BuildContext context,
+    Color accent,
+    Color onAccent,
+  ) {
+    final colors = context.gym;
+    final draft = _activeDraft!;
+    return Container(
+      key: const Key('coach-logging-draft-card'),
+      margin: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: accent.withValues(alpha: .5)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Icon(
+                draft.isReady
+                    ? Icons.check_circle_outline_rounded
+                    : Icons.help_outline_rounded,
+                color: accent,
+                size: 18,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  draft.isReady
+                      ? 'WORKOUT DRAFT READY'
+                      : 'CLARIFICATION NEEDED',
+                  style: GymTypography.display(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: .7,
+                    color: accent,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Dismiss draft card',
+                visualDensity: VisualDensity.compact,
+                onPressed: () => setState(() => _activeDraft = null),
+                icon: Icon(Icons.close, size: 18, color: colors.muted),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            draft.clarificationQuestion ?? draft.summary,
+            style: GymTypography.body(
+              fontSize: 12,
+              color: colors.text,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              FilledButton(
+                key: const Key('coach-open-draft-review'),
+                onPressed: () => _openDraftReview(draft),
+                style: FilledButton.styleFrom(
+                  backgroundColor: accent,
+                  foregroundColor: onAccent,
+                ),
+                child: Text(draft.isReady ? 'Review & Approve' : 'Edit draft'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _topContextBanners(BuildContext context, Color accent) => [
+    if (_config?.disclaimerNotice != null)
+      _nutritionDisclaimer(context, accent),
+    if (_config != null && _permission != null)
+      CoachPermissionBanner(
+        config: _config!,
+        permission: _permission!,
+        busy: _permissionBusy,
+        onGrant: () => _setPermission(granted: true),
+        onDecline: () => _setPermission(granted: false),
+      ),
+  ];
+
+  Widget _welcome(BuildContext context, Color accent, Color onAccent) {
+    final colors = context.gym;
+    final prompts = _config?.prompts ?? _legacyPrompts;
+    return ListView(
+      key: const Key('chat-welcome'),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      children: [
+        ..._topContextBanners(context, accent),
+        const SizedBox(height: 16),
+        Center(
+          child: CoachAvatar(
+            accent: accent,
+            size: 64,
+            badgeIcon: _config?.icon,
+            avatarAsset: _config?.avatarAsset,
+          ),
+        ),
+        const SizedBox(height: 14),
+        Text(
+          'GYMVIA COACH',
+          textAlign: TextAlign.center,
+          style: GymTypography.display(
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            color: accent,
+            letterSpacing: 1.5,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          _config?.welcomeHeadline ??
+              'How can I help with\nyour training today?',
+          textAlign: TextAlign.center,
+          style: GymTypography.body(
+            fontSize: 24,
+            color: colors.text,
+            height: 1.24,
+            letterSpacing: -.6,
+          ),
+        ),
+        if (_config?.welcomeDescription != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            _config!.welcomeDescription,
+            textAlign: TextAlign.center,
+            style: GymTypography.body(
+              fontSize: 13,
+              color: colors.muted,
+              height: 1.45,
+            ),
+          ),
+        ],
+        const SizedBox(height: 28),
+        if (!_loading && !_available && _error == null) ...[
+          Text(
+            'AI coach is not available yet.',
+            textAlign: TextAlign.center,
+            style: GymTypography.body(fontSize: 12, color: colors.muted),
+          ),
+          const SizedBox(height: 8),
+          Center(
+            child: TextButton(
+              onPressed: _open,
+              child: const Text('Check again'),
+            ),
+          ),
+        ],
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final prompt in prompts)
+                  _promptChip(context, prompt, accent),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 22),
+        if (_available && _isLegacy)
+          Center(
+            child: FilledButton.icon(
+              key: const Key('coach-generate-program'),
+              onPressed: _sending ? null : _proposeProgram,
+              style: FilledButton.styleFrom(
+                backgroundColor: accent,
+                foregroundColor: onAccent,
+              ),
+              icon: const Icon(Icons.auto_awesome, size: 17),
+              label: const Text('Generate an editable program'),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _promptChip(BuildContext context, String prompt, Color accent) {
+    final colors = context.gym;
+    return InkWell(
+      key: Key('chat-prompt-$prompt'),
+      onTap: _available && !_sending
+          ? () {
+              if (widget.purpose == CoachPurpose.logging &&
+                  prompt.contains('x')) {
+                setState(() => _draft.text = prompt);
+                _parseLoggingDraft(prompt);
+              } else {
+                _send(prompt);
+              }
+            }
+          : null,
+      borderRadius: BorderRadius.circular(99),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        decoration: BoxDecoration(
+          color: colors.card,
+          border: Border.all(color: accent.withValues(alpha: .32)),
+          borderRadius: BorderRadius.circular(99),
+        ),
+        child: Center(
+          widthFactor: 1,
+          child: Text(
+            prompt,
+            textAlign: TextAlign.center,
+            style: GymTypography.body(
+              fontSize: 12,
+              color: _available ? colors.text : colors.muted,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _feed(BuildContext context, Color accent, Color onAccent) {
+    return ListView(
+      controller: _scroll,
+      key: const Key('chat-feed'),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+      children: [
+        ..._topContextBanners(context, accent),
+        const SizedBox(height: 6),
+        for (var index = 0; index < _messages.length; index++) ...[
+          if (index == 0 ||
+              !CoachDateDivider.sameDay(
+                _messages[index].createdAtUtc.toLocal(),
+                _messages[index - 1].createdAtUtc.toLocal(),
+              ))
+            CoachDateDivider(date: _messages[index].createdAtUtc.toLocal()),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: CoachMessageBubble(
+              message: _messages[index],
+              accent: accent,
+              onAccent: onAccent,
+              avatarAsset: _config?.avatarAsset,
+            ),
+          ),
+        ],
+        if (_sending)
+          Row(
+            children: [
+              Expanded(child: LinearProgressIndicator(color: accent)),
+              TextButton(
+                key: const Key('chat-cancel-send'),
+                onPressed: () => _sendCancel?.cancel(),
+                child: const Text('Cancel'),
+              ),
+            ],
+          ),
+        if (_available && _isLegacy)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Center(
+              child: FilledButton.icon(
+                key: const Key('coach-generate-program'),
+                onPressed: _sending ? null : _proposeProgram,
+                style: FilledButton.styleFrom(
+                  backgroundColor: accent,
+                  foregroundColor: onAccent,
+                ),
+                icon: const Icon(Icons.auto_awesome, size: 16),
+                label: const Text('Generate an editable program'),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}

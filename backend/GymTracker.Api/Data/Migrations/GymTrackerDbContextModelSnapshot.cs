@@ -197,15 +197,31 @@ namespace GymTracker.Api.Data.Migrations
                         .HasColumnType("character varying(128)")
                         .HasColumnName("owner_uid");
 
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("legacy")
+                        .HasColumnName("purpose");
+
                     b.Property<DateTimeOffset>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at_utc");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("OwnerUid", "Purpose")
+                        .IsUnique()
+                        .HasDatabaseName("ux_coach_conversations_owner_active_purpose")
+                        .HasFilter("purpose IN ('logging', 'insights', 'nutrition', 'program_creation')");
+
                     b.HasIndex("OwnerUid", "UpdatedAtUtc");
 
-                    b.ToTable("coach_conversations", (string)null);
+                    b.ToTable("coach_conversations", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_coach_conversations_purpose", "purpose IN ('logging', 'insights', 'nutrition', 'program_creation', 'legacy')");
+                        });
                 });
 
             modelBuilder.Entity("GymTracker.Api.Data.CoachMessage", b =>
@@ -249,6 +265,38 @@ namespace GymTracker.Api.Data.Migrations
                     b.HasIndex("ConversationId", "CreatedAtUtc");
 
                     b.ToTable("coach_messages", (string)null);
+                });
+
+            modelBuilder.Entity("GymTracker.Api.Data.CoachPurposePermission", b =>
+                {
+                    b.Property<string>("OwnerUid")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("owner_uid");
+
+                    b.Property<string>("Purpose")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("purpose");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("OwnerUid", "Purpose");
+
+                    b.ToTable("coach_purpose_permissions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_coach_purpose_permissions_purpose", "purpose IN ('logging', 'insights', 'nutrition', 'program_creation')");
+
+                            t.HasCheckConstraint("ck_coach_purpose_permissions_status", "status IN ('granted', 'declined', 'revoked')");
+                        });
                 });
 
             modelBuilder.Entity("GymTracker.Api.Data.DeletedAccountTombstone", b =>
@@ -379,6 +427,11 @@ namespace GymTracker.Api.Data.Migrations
                         .HasColumnType("character varying(120)")
                         .HasColumnName("name");
 
+                    b.Property<string>("OwnerUid")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("owner_uid");
+
                     b.Property<string>("PrimaryMuscleGroup")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -420,6 +473,10 @@ namespace GymTracker.Api.Data.Migrations
                         .HasColumnName("source_id");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("OwnerUid")
+                        .HasDatabaseName("ix_exercises_owner_uid")
+                        .HasFilter("owner_uid IS NOT NULL");
 
                     b.HasIndex("PrimaryMuscleGroup");
 
@@ -1790,6 +1847,15 @@ namespace GymTracker.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("GymTracker.Api.Data.CoachPurposePermission", b =>
+                {
+                    b.HasOne("GymTracker.Api.Data.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUid")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GymTracker.Api.Data.DeviceToken", b =>
                 {
                     b.HasOne("GymTracker.Api.Data.UserAccount", null)
@@ -1797,6 +1863,14 @@ namespace GymTracker.Api.Data.Migrations
                         .HasForeignKey("OwnerUid")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("GymTracker.Api.Data.Exercise", b =>
+                {
+                    b.HasOne("GymTracker.Api.Data.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerUid")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("GymTracker.Api.Data.FriendConnection", b =>

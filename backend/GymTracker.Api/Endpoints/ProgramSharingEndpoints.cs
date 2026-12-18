@@ -66,6 +66,17 @@ public static class ProgramSharingEndpoints
 
         if (request.Published.Value)
         {
+            var containsCustomExercise = await db.ProgramVersionExercises
+                .AsNoTracking()
+                .Where(item => item.ProgramVersionId == program.CurrentVersionId)
+                .Join(db.Exercises.AsNoTracking(), item => item.ExerciseId, ex => ex.Id, (_, ex) => ex.OwnerUid)
+                .AnyAsync(ownerUid => ownerUid != null, cancellationToken);
+            if (containsCustomExercise)
+            {
+                return TypedResults.BadRequest(new ApiErrorResponse(
+                    "Programs containing owner-scoped custom exercises cannot be published publicly."));
+            }
+
             // A retry of publish must preserve the version that was intentionally shared.
             if (program.PublishedVersionId is null)
             {

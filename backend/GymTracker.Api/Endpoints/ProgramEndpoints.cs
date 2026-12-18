@@ -18,12 +18,24 @@ public static class ProgramEndpoints
 
         group.MapGet("/exercises", ListExercisesAsync)
             .WithName("ListExercises")
-            .WithSummary("Browse reviewed exercises with optional exact primary target and legacy muscle group filters")
+            .WithSummary("Browse reviewed exercises and the caller's custom exercises with optional primary target and muscle group filters")
             .Produces<ApiErrorResponse>(StatusCodes.Status401Unauthorized);
+
+        group.MapGet("/exercises/custom", ListCustomExercisesAsync)
+            .WithName("ListCustomExercises")
+            .WithSummary("List owner-scoped custom exercises created by the authenticated user")
+            .Produces<ApiErrorResponse>(StatusCodes.Status401Unauthorized);
+
+        group.MapPost("/exercises/custom", CreateCustomExerciseAsync)
+            .WithName("CreateCustomExercise")
+            .WithSummary("Create an owner-scoped custom exercise after explicit user confirmation")
+            .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
+            .Produces<ApiErrorResponse>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiErrorResponse>(StatusCodes.Status409Conflict);
 
         group.MapGet("/exercises/{exerciseId}", GetExerciseByIdAsync)
             .WithName("GetExercise")
-            .WithSummary("Get catalogue exercise details by ID")
+            .WithSummary("Get catalogue or owned custom exercise details by ID")
             .Produces<ApiErrorResponse>(StatusCodes.Status401Unauthorized);
 
         group.MapGet("/program-templates", ListTemplatesAsync)
@@ -96,10 +108,13 @@ public static class ProgramEndpoints
     private static async Task<Ok<IReadOnlyList<ExerciseDto>>> ListExercisesAsync(
         string? muscleGroup,
         string? primaryTargetId,
+        ClaimsPrincipal principal,
         GymTrackerDbContext db,
         CancellationToken cancellationToken)
     {
-        var query = db.Exercises.AsNoTracking().Where(exercise => exercise.IsSelectable);
+        var uid = principal.GetFirebaseUid()!;
+        var query = db.Exercises.AsNoTracking()
+            .Where(exercise => exercise.IsSelectable && (exercise.OwnerUid == null || exercise.OwnerUid == uid));
         if (!string.IsNullOrWhiteSpace(primaryTargetId))
         {
             var target = ExerciseTargets.Find(primaryTargetId.Trim().ToLowerInvariant());
@@ -147,14 +162,182 @@ public static class ProgramEndpoints
                 null,
                 null,
                 ExerciseTargets.Find(e.PrimaryTargetId),
-                e.SecondaryTargetIds))
+                e.SecondaryTargetIds,
+                e.IsSelectable,
+                e.OwnerUid != null))
             .ToListAsync(cancellationToken);
 
         return TypedResults.Ok<IReadOnlyList<ExerciseDto>>(items);
     }
 
+    private static async Task<Ok<IReadOnlyList<ExerciseDto>>> ListCustomExercisesAsync(
+        ClaimsPrincipal principal,
+        GymTrackerDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var uid = principal.GetFirebaseUid()!;
+        var items = await db.Exercises.AsNoTracking()
+            .Where(e => e.OwnerUid == uid && e.IsSelectable)
+            .OrderBy(e => e.Name)
+            .ThenBy(e => e.Id)
+            .Select(e => new ExerciseDto(
+                e.Id,
+                e.Name,
+                e.PrimaryMuscleGroup,
+                e.Category,
+                e.DefaultEquipment,
+                e.Description,
+                e.PrimaryMuscles,
+                e.SecondaryMuscles,
+                e.Difficulty,
+                e.Instructions,
+                null,
+                null,
+                null,
+                null,
+                ExerciseTargets.Find(e.PrimaryTargetId),
+                e.SecondaryTargetIds,
+                e.IsSelectable,
+                true))
+            .ToListAsync(cancellationToken);
+
+        return TypedResults.Ok<IReadOnlyList<ExerciseDto>>(items);
+    }
+
+    private static readonly Dictionary<string, string> AllowedCustomCategories = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Resistance"] = "Resistance",
+        ["Bodyweight"] = "Bodyweight",
+        ["Cardio"] = "Cardio"
+    };
+
+    private static async Task<Results<Created<ExerciseDto>, BadRequest<ApiErrorResponse>, Conflict<ApiErrorResponse>>> CreateCustomExerciseAsync(
+        CreateCustomExerciseRequest request,
+        ClaimsPrincipal principal,
+        GymTrackerDbContext db,
+        TimeProvider timeProvider,
+        CancellationToken cancellationToken)
+    {
+        if (!request.Confirmed)
+        {
+            return TypedResults.BadRequest(new ApiErrorResponse(
+                "Explicit user confirmation is required before creating a custom exercise."));
+        }
+
+        var rawName = request.Name ?? string.Empty;
+        if (rawName.Contains('\0') || rawName.Any(char.IsControl))
+        {
+            return TypedResults.BadRequest(new ApiErrorResponse("Exercise name contains invalid characters."));
+        }
+
+        var name = rawName.Trim();
+        if (name.Length is < 2 or > 120)
+        {
+            return TypedResults.BadRequest(new ApiErrorResponse("Exercise name must be between 2 and 120 characters."));
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Category) ||
+            !AllowedCustomCategories.TryGetValue(request.Category.Trim(), out var normalizedCategory))
+        {
+            return TypedResults.BadRequest(new ApiErrorResponse(
+                "Exercise category must be Resistance, Bodyweight, or Cardio."));
+        }
+
+        var target = ExerciseTargets.Find(request.PrimaryTargetId?.Trim().ToLowerInvariant());
+        if (target is null)
+        {
+            return TypedResults.BadRequest(new ApiErrorResponse(
+                "A valid canonical muscle region/target (primaryTargetId) is required."));
+        }
+
+        var equipment = string.IsNullOrWhiteSpace(request.DefaultEquipment)
+            ? (normalizedCategory == "Bodyweight" ? "Bodyweight" : "Custom")
+            : request.DefaultEquipment.Trim();
+        if (equipment.Length > 64 || equipment.Any(char.IsControl))
+        {
+            return TypedResults.BadRequest(new ApiErrorResponse("Default equipment must be 64 characters or fewer."));
+        }
+
+        var uid = principal.GetFirebaseUid()!;
+        var normalizedName = name.ToLowerInvariant();
+        var duplicateExists = await db.Exercises.AsNoTracking()
+            .AnyAsync(e => e.OwnerUid == uid && EF.Functions.Collate(e.Name, "C").ToLower() == normalizedName, cancellationToken);
+        if (duplicateExists)
+        {
+            return TypedResults.Conflict(new ApiErrorResponse(
+                $"You already have a custom exercise named '{name}'."));
+        }
+
+        var id = BuildCustomExerciseId(name);
+        var exercise = new Exercise
+        {
+            Id = id,
+            OwnerUid = uid,
+            Name = name,
+            PrimaryMuscleGroup = target.Label,
+            Category = normalizedCategory,
+            DefaultEquipment = equipment,
+            Description = string.Empty,
+            PrimaryMuscles = [],
+            SecondaryMuscles = [],
+            Instructions = [],
+            PrimaryTargetId = target.Id,
+            SecondaryTargetIds = [],
+            IsSelectable = true
+        };
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await UserAccountPersistence.EnsureExistsAsync(db, principal, timeProvider.GetUtcNow(), cancellationToken);
+        db.Exercises.Add(exercise);
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        var dto = new ExerciseDto(
+            exercise.Id,
+            exercise.Name,
+            exercise.PrimaryMuscleGroup,
+            exercise.Category,
+            exercise.DefaultEquipment,
+            exercise.Description,
+            exercise.PrimaryMuscles,
+            exercise.SecondaryMuscles,
+            exercise.Difficulty,
+            exercise.Instructions,
+            null,
+            null,
+            null,
+            null,
+            target,
+            exercise.SecondaryTargetIds,
+            exercise.IsSelectable,
+            true);
+
+        return TypedResults.Created($"/api/exercises/{exercise.Id}", dto);
+    }
+
+    private static string BuildCustomExerciseId(string name)
+    {
+        var token = Guid.NewGuid().ToString("N")[..8];
+        var slugChars = name.ToLowerInvariant()
+            .Select(ch => char.IsAsciiLetterOrDigit(ch) ? ch : '-')
+            .ToArray();
+        var slug = string.Join('-', new string(slugChars).Split('-', StringSplitOptions.RemoveEmptyEntries));
+        if (string.IsNullOrEmpty(slug))
+        {
+            slug = "exercise";
+        }
+        var prefix = $"custom-{token}-";
+        var maxSlugLength = MaxCatalogueKeyLength - prefix.Length;
+        if (slug.Length > maxSlugLength)
+        {
+            slug = slug[..maxSlugLength].TrimEnd('-');
+        }
+        return $"{prefix}{slug}";
+    }
+
     private static async Task<Results<Ok<ExerciseDto>, NotFound<ApiErrorResponse>>> GetExerciseByIdAsync(
         string exerciseId,
+        ClaimsPrincipal principal,
         GymTrackerDbContext db,
         CancellationToken cancellationToken)
     {
@@ -163,9 +346,10 @@ public static class ProgramEndpoints
             return TypedResults.NotFound(new ApiErrorResponse("Exercise not found."));
         }
 
+        var uid = principal.GetFirebaseUid()!;
         var exercise = await db.Exercises
             .AsNoTracking()
-            .Where(e => e.Id == normalizedId)
+            .Where(e => e.Id == normalizedId && (e.OwnerUid == null || e.OwnerUid == uid))
             .Select(e => new ExerciseDto(
                 e.Id,
                 e.Name,
@@ -183,7 +367,8 @@ public static class ProgramEndpoints
                 e.SourceId,
                 ExerciseTargets.Find(e.PrimaryTargetId),
                 e.SecondaryTargetIds,
-                e.IsSelectable))
+                e.IsSelectable,
+                e.OwnerUid != null))
             .SingleOrDefaultAsync(cancellationToken);
 
         return exercise is null
@@ -326,7 +511,7 @@ public static class ProgramEndpoints
             }
         }
 
-        var (validationError, exerciseMap) = await ValidateProgramInputAsync(resolvedName, resolvedExercises, db, cancellationToken);
+        var (validationError, exerciseMap) = await ValidateProgramInputAsync(resolvedName, resolvedExercises, uid, db, cancellationToken);
         if (validationError is not null)
         {
             return TypedResults.BadRequest(new ApiErrorResponse(validationError));
@@ -488,7 +673,7 @@ public static class ProgramEndpoints
         var resolvedDescription = request.Description?.Trim();
         var resolvedExercises = request.Exercises?.ToList();
 
-        var (validationError, exerciseMap) = await ValidateProgramInputAsync(resolvedName, resolvedExercises, db, cancellationToken);
+        var (validationError, exerciseMap) = await ValidateProgramInputAsync(resolvedName, resolvedExercises, program.OwnerUid, db, cancellationToken);
         if (validationError is not null)
         {
             return TypedResults.BadRequest(new ApiErrorResponse(validationError));
@@ -553,6 +738,7 @@ public static class ProgramEndpoints
     private static async Task<(string? Error, Dictionary<string, Exercise> ExercisesById)> ValidateProgramInputAsync(
         string? name,
         IReadOnlyList<ProgramExerciseInput>? exercises,
+        string ownerUid,
         GymTrackerDbContext db,
         CancellationToken cancellationToken)
     {
@@ -584,7 +770,7 @@ public static class ProgramEndpoints
 
         var catalogExercises = await db.Exercises
             .AsNoTracking()
-            .Where(e => requestedIds.Contains(e.Id))
+            .Where(e => requestedIds.Contains(e.Id) && (e.OwnerUid == null || e.OwnerUid == ownerUid))
             .ToDictionaryAsync(e => e.Id, StringComparer.Ordinal, cancellationToken);
 
         return (ValidateProgramExercises(exercises, catalogExercises), catalogExercises);
@@ -780,7 +966,15 @@ public sealed record ExerciseDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SourceId = null,
     ExerciseTarget? PrimaryTarget = null,
     string[]? SecondaryTargetIds = null,
-    bool IsSelectable = true);
+    bool IsSelectable = true,
+    bool IsCustom = false);
+
+public sealed record CreateCustomExerciseRequest(
+    string Name,
+    string Category,
+    string PrimaryTargetId,
+    bool Confirmed,
+    string? DefaultEquipment = null);
 
 public sealed record ProgramTemplateDto(
     string Id,
