@@ -250,8 +250,38 @@ public sealed class AccountDeletionTests(PostgresApiFactory baseFactory)
             {
                 Id = convoId,
                 OwnerUid = ownerUid,
+                Purpose = CoachPurposes.Insights,
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now
+            });
+            db.CoachPurposePermissions.Add(new CoachPurposePermission
+            {
+                OwnerUid = ownerUid,
+                Purpose = CoachPurposes.Insights,
+                Status = CoachPermissionStatuses.Granted,
+                UpdatedAtUtc = now
+            });
+            var customExerciseId = $"custom-{suffix}-belt-squat";
+            db.Exercises.Add(new Exercise
+            {
+                Id = customExerciseId,
+                OwnerUid = ownerUid,
+                Name = "Belt Squat Machine",
+                PrimaryMuscleGroup = "Leg",
+                Category = "Resistance",
+                DefaultEquipment = "Custom",
+                Description = string.Empty,
+                PrimaryTargetId = "leg",
+                IsSelectable = true
+            });
+            db.WorkoutSets.Add(new WorkoutSet
+            {
+                Id = Guid.NewGuid(),
+                WorkoutId = workoutId,
+                DisplayOrder = 2,
+                ExerciseId = customExerciseId,
+                Repetitions = 12,
+                LoadKg = 80
             });
             db.CoachMessages.Add(new CoachMessage
             {
@@ -297,10 +327,12 @@ public sealed class AccountDeletionTests(PostgresApiFactory baseFactory)
         Assert.Equal(1, receipt.ErasedSummary["user_accounts"]);
         Assert.Equal(1, receipt.ErasedSummary["scheduled_sessions"]);
         Assert.Equal(1, receipt.ErasedSummary["workout_records"]);
-        Assert.Equal(1, receipt.ErasedSummary["workout_sets"]);
+        Assert.Equal(2, receipt.ErasedSummary["workout_sets"]);
         Assert.Equal(1, receipt.ErasedSummary["training_programs"]);
         Assert.Equal(1, receipt.ErasedSummary["transformation_photos"]);
         Assert.Equal(1, receipt.ErasedSummary["coach_messages"]);
+        Assert.Equal(1, receipt.ErasedSummary["coach_purpose_permissions"]);
+        Assert.Equal(1, receipt.ErasedSummary["custom_exercises"]);
         Assert.Equal(1, receipt.ErasedSummary["device_tokens"]);
         Assert.Equal(1, receipt.ErasedSummary["friend_connections"]);
         Assert.Equal(1, receipt.ErasedSummary["workout_shares"]);
@@ -336,6 +368,8 @@ public sealed class AccountDeletionTests(PostgresApiFactory baseFactory)
             Assert.Equal(0, await db.ScheduledSessions.CountAsync(x => x.OwnerUid == ownerUid));
             Assert.Equal(0, await db.TransformationPhotos.CountAsync(x => x.OwnerUid == ownerUid));
             Assert.Equal(0, await db.CoachConversations.CountAsync(x => x.OwnerUid == ownerUid));
+            Assert.Equal(0, await db.CoachPurposePermissions.CountAsync(x => x.OwnerUid == ownerUid));
+            Assert.Equal(0, await db.Exercises.CountAsync(x => x.OwnerUid == ownerUid));
             Assert.Equal(0, await db.DeviceTokens.CountAsync(x => x.OwnerUid == ownerUid));
             Assert.Equal(0, await db.FriendConnections.CountAsync(x => x.FirstUid == ownerUid || x.SecondUid == ownerUid));
             Assert.Equal(0, await db.WorkoutShares.CountAsync(x => x.RecipientUid == ownerUid));

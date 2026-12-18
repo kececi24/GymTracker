@@ -11,6 +11,7 @@ import '../../core/sync/workout_sync_service.dart';
 import '../history/collage_export_io.dart'
     if (dart.library.html) '../history/collage_export_web.dart';
 import '../onboarding/data/onboarding_draft_store.dart';
+import '../coach/data/coach_repository.dart';
 import '../profile/profile_repository.dart';
 import 'auth_repository.dart';
 import 'password_reset_cooldown_store.dart';
@@ -184,6 +185,7 @@ class AuthController extends Notifier<AuthState> {
       if (uid != null) {
         await ref.read(localWorkoutRepositoryProvider).clearAccountData(uid);
         await ref.read(onboardingDraftStoreProvider).clear(uid);
+        await ref.read(coachLinkStoreProvider).clearAccountData(uid);
       }
       await ref.read(authRepositoryProvider).signOut();
       _lastSyncedUid = null;
@@ -243,6 +245,7 @@ class AuthController extends Notifier<AuthState> {
 
       await ref.read(localWorkoutRepositoryProvider).clearAccountData(uid);
       await ref.read(onboardingDraftStoreProvider).clear(uid);
+      await ref.read(coachLinkStoreProvider).clearAccountData(uid);
       await ref.read(passwordResetCooldownStoreProvider).clear();
       try {
         await ref.read(savedCollageCleanerProvider)();

@@ -183,7 +183,9 @@ public sealed class AiFeatureEndpointsTests(PostgresApiFactory factory)
         using var other = NewClient(app, otherUid);
         await SetUpProfileAsync(client, uid);
         await SetUpProfileAsync(other, otherUid);
-        using var chat = await client.PostAsync("/api/coach/conversations", null);
+        using var permission = await client.PutAsJsonAsync("/api/coach/permissions/program_creation", new { granted = true });
+        permission.EnsureSuccessStatusCode();
+        using var chat = await client.PostAsJsonAsync("/api/coach/conversations", new { purpose = "program_creation" });
         chat.EnsureSuccessStatusCode();
         var conversationId = (await chat.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
         using var turn = await client.PostAsJsonAsync($"/api/coach/conversations/{conversationId}/messages",
@@ -194,7 +196,7 @@ public sealed class AiFeatureEndpointsTests(PostgresApiFactory factory)
         using var forbidden = await other.PostAsJsonAsync(ProgramProposal, input);
         Assert.Equal(HttpStatusCode.NotFound, forbidden.StatusCode);
         using var tooLong = await client.PostAsJsonAsync(ProgramProposal, new { request = new string('a', 1001) });
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, tooLong.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);
         Assert.Empty(prompts);
 
         using var contextual = await client.PostAsJsonAsync(ProgramProposal, input);

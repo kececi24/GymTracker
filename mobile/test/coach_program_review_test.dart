@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/core/api/api_client.dart';
 import 'package:gymtracker/core/storage/local_workout_repository.dart';
 import 'package:gymtracker/core/theme/gym_theme.dart';
+import 'package:gymtracker/features/coach/data/coach_conversation_link_store.dart';
+import 'package:gymtracker/features/coach/data/coach_repository.dart';
 import 'package:gymtracker/features/workouts/workout_repository.dart';
 import 'package:gymtracker/features/workouts/workout_screen.dart';
 
@@ -65,9 +67,20 @@ void main() {
           final data = switch (options.path) {
             '/api/coach/conversations/status' => {'available': true},
             '/api/coach/conversations' => [
-              {'id': 'conversation'},
+              {'id': 'conversation', 'purpose': 'program_creation'},
             ],
-            '/api/coach/conversations/conversation' => {'messages': messages},
+            '/api/coach/conversations/conversation' => {
+              'id': 'conversation',
+              'purpose': 'program_creation',
+              'messages': messages,
+            },
+            '/api/coach/permissions' => [
+              {
+                'purpose': 'program_creation',
+                'status': 'granted',
+                'granted': true,
+              },
+            ],
             _ => throw StateError(options.path),
           };
           handler.resolve(
@@ -76,11 +89,21 @@ void main() {
         },
       ),
     );
+    final store = CoachConversationLinkStore.inMemory();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           inMemoryWorkoutDatabaseOverride(),
           apiClientProvider.overrideWithValue(dio),
+          coachLinkStoreProvider.overrideWithValue(store),
+          coachRepositoryProvider.overrideWithValue(
+            CoachRepository(
+              client: dio,
+              linkStore: store,
+              tokenProvider: () async => 'test-token',
+              ownerUidProvider: () => 'owner',
+            ),
+          ),
           workoutRepositoryProvider.overrideWith((ref) {
             repo = _Programs(ref.watch(localWorkoutRepositoryProvider));
             return repo;
@@ -88,15 +111,22 @@ void main() {
         ],
         child: MaterialApp(
           theme: buildGymTheme(Brightness.dark),
-          home: const MediaQuery(
-            data: MediaQueryData(size: Size(430, 900), disableAnimations: true),
-            child: Scaffold(body: WorkoutScreen()),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
           ),
+          home: const Scaffold(body: WorkoutScreen()),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('workout-hub-coach')));
+    final hub = find.byKey(const Key('workout-hub-coach'));
+    await tester.ensureVisible(hub);
+    await tester.tap(hub);
+    await tester.pumpAndSettle();
+    final card = find.byKey(const Key('coach-hub-program_creation'));
+    await tester.ensureVisible(card);
+    await tester.tap(card);
     await tester.pumpAndSettle();
   }
 
@@ -110,7 +140,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       expect(generation.data, {
         'conversationId': 'conversation',
-        'request': 'No jumping',
+        'instructions': 'No jumping',
       });
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();

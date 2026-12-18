@@ -75,6 +75,37 @@ public sealed class CoachEndpointsTests(PostgresApiFactory factory)
         Assert.Single((await owner.GetFromJsonAsync<object[]>("/api/programs"))!);
     }
 
+    [Theory]
+    [InlineData("program_creation", true, true)]
+    [InlineData("program_creation", false, false)]
+    [InlineData("nutrition", true, false)]
+    public async Task AttachedRoutine_RequiresProgramPurposeAndGrantedPermission(
+        string purpose, bool granted, bool accepted)
+    {
+        const string routine = """
+            {"text":"Try push-ups.","program":{"name":"Short session","exercises":[
+            {"exerciseId":"push-up","targetSets":2,"targetReps":8}]}}
+            """;
+        using var app = WithStub((_, _) => Task.FromResult(routine));
+        using var client = NewClient(app);
+        using var session = await client.PostAsync("/api/auth/session", null);
+        session.EnsureSuccessStatusCode();
+        using var chat = await client.PostAsJsonAsync(ConversationsPath, new { purpose });
+        chat.EnsureSuccessStatusCode();
+        var conversation = chat.Headers.Location!.OriginalString;
+        using var permission = await client.PutAsJsonAsync($"/api/coach/permissions/{purpose}", new { granted });
+        permission.EnsureSuccessStatusCode();
+        using var reply = await client.PostAsJsonAsync($"{conversation}/messages", new CoachSendRequest("Suggest a session"));
+
+        Assert.Equal(accepted ? HttpStatusCode.OK : HttpStatusCode.UnprocessableEntity, reply.StatusCode);
+        var messages = await ReadMessagesAsync(client, conversation);
+        if (accepted)
+            Assert.Equal("Short session", messages.Last().Program?.Name);
+        else
+            Assert.Empty(messages);
+        Assert.Empty((await client.GetFromJsonAsync<object[]>("/api/programs"))!);
+    }
+
     [Fact]
     public async Task ImageOnlyMessage_PersistsAttachmentOnTheUserTurn()
     {
@@ -126,7 +157,7 @@ public sealed class CoachEndpointsTests(PostgresApiFactory factory)
 
         using var response = await client.PostAsJsonAsync($"{conversation}/messages", new CoachSendRequest("Second message"));
 
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
         var error = await response.Content.ReadFromJsonAsync<SendError>();
         Assert.Equal(reason, error?.Reason);
         Assert.Equal(previousMessages, await ReadMessagesAsync(client, conversation));

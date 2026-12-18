@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/sync/workout_sync_service.dart';
@@ -16,7 +17,7 @@ import 'workout_library_screen.dart';
 import 'workout_hub_screen.dart';
 import 'workout_move_card.dart';
 import 'workout_repository.dart';
-import 'coach_chat_screen.dart';
+import '../coach/presentation/screens/coach_hub_screen.dart';
 
 class _LiveSet {
   _LiveSet(this.weight, this.reps, {this.completed = false});
@@ -74,13 +75,14 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
   bool _saving = false;
   bool? _coachAvailable;
   Future<void> _saveChain = Future<void>.value();
+  Future<void>? _initialLoad;
   WorkoutRepository get _repo => ref.read(workoutRepositoryProvider);
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _load(restoreDraft: true);
+    _initialLoad = _load(restoreDraft: true);
     unawaited(_refreshCoachStatus());
   }
 
@@ -284,7 +286,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     unawaited(_persist());
   }
 
-  Future<void> _editProgram(
+  Future<bool> _editProgram(
     TrainingProgram? existing, {
     bool asNew = false,
   }) async {
@@ -308,7 +310,9 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
         );
       }
       await _load();
+      return true;
     }
+    return false;
   }
 
   @override
@@ -493,6 +497,22 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     });
   }
 
+  /// Opens the existing new-program editor directly. Returns true when saved.
+  Future<bool> openCreateProgramEditor() async {
+    if (_loading && _initialLoad != null) {
+      await _initialLoad;
+    } else if (_catalogue.isEmpty) {
+      await _load();
+    }
+    if (!mounted) return false;
+    setState(() {
+      _view = _exercises.isNotEmpty && !_finished
+          ? _WorkoutView.logger
+          : _WorkoutView.hub;
+    });
+    return _editProgram(null);
+  }
+
   void _reviewProgramProposal(Map<String, dynamic> proposal) {
     final names = {for (final item in _catalogue) item['id']: item['name']};
     final program = TrainingProgram.fromApi({
@@ -588,11 +608,24 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
   Future<void> _openCoach() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            CoachChatScreen(onReviewProgram: _reviewProgramProposal),
+        builder: (_) => CoachHubScreen(
+          onReviewProgram: _reviewProgramProposal,
+          catalogue: _catalogue,
+          onWorkoutSaved: () {
+            unawaited(_refreshAfterSync());
+          },
+          onCustomExerciseCreated: (exercise) {
+            if (mounted) {
+              setState(() => _catalogue = [..._catalogue, exercise]);
+            }
+          },
+        ),
       ),
     );
-    if (mounted) unawaited(_refreshCoachStatus());
+    if (mounted) {
+      unawaited(_refreshCoachStatus());
+      unawaited(_refreshAfterSync());
+    }
   }
 
   @override
@@ -606,6 +639,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
       },
     );
     return SafeArea(
+      bottom: _view != _WorkoutView.hub,
       child: _loading
           ? const Center(child: CircularProgressIndicator())
           : _view == _WorkoutView.library
@@ -1029,10 +1063,13 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                     ),
                   ],
                 ),
-                child: const Icon(
-                  Icons.chat_bubble_outline,
-                  size: 23,
-                  color: Colors.white,
+                child: Center(
+                  child: SvgPicture.asset(
+                    'assets/images/Happy_biceps.svg',
+                    width: 23,
+                    height: 23,
+                    excludeFromSemantics: true,
+                  ),
                 ),
               ),
             ),

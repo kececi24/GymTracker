@@ -90,14 +90,16 @@ Invalid profile/onboarding fields return `400`. A path UID different from the au
 
 | Method and path | Purpose | Success response |
 | --- | --- | --- |
-| `GET /api/exercises` | Browse the 80 reviewed, rep-based exercises, sorted deterministically by `(primaryMuscleGroup, name, id)`. | `200`: exercise array. |
-| `GET /api/exercises?muscleGroup=Legs` | Exact-match filter by primary muscle group using trimmed, case-insensitive input. Blank input returns the full catalogue. | `200`: matching exercise array, or `[]`. |
+| `GET /api/exercises` | Browse the 80 reviewed, rep-based exercises plus the caller's own custom exercises, sorted deterministically by `(primaryMuscleGroup, name, id)`. | `200`: exercise array. |
+| `GET /api/exercises?muscleGroup=Legs` | Exact-match filter by primary muscle group using trimmed, case-insensitive input. Blank input returns the full caller-visible catalogue. | `200`: matching exercise array, or `[]`. |
 | `GET /api/exercises?primaryTargetId=biceps` | Exact-match filter on the canonical target ID, with surrounding whitespace and case ignored. Secondary targets are excluded. Unknown IDs return an empty array. | `200`: matching exercise array. |
-| `GET /api/exercises/{exerciseId}` | Retrieve one exercise by trimmed, exact-case ID, including historical entries excluded from browsing. | `200`: exercise object. `404`: `ApiErrorResponse`. |
+| `GET /api/exercises/custom` | List owner-scoped custom exercises created by the authenticated caller. | `200`: custom exercise array. |
+| `POST /api/exercises/custom` | Create an owner-scoped custom exercise after explicit user confirmation (`confirmed: true`), with validated `name` (2–120 chars), `category` (`Resistance`, `Bodyweight`, or `Cardio`), canonical `primaryTargetId`, and optional `defaultEquipment`. No generated definition or instructions are required. | `201`: created `ExerciseDto` (`isCustom: true`); `400` if unconfirmed or invalid; `409` on duplicate name for the same owner. |
+| `GET /api/exercises/{exerciseId}` | Retrieve one reviewed exercise or caller-owned custom exercise by trimmed, exact-case ID (including historical entries excluded from browsing). Another user's custom exercise returns `404`. | `200`: exercise object. `404`: `ApiErrorResponse`. |
 | `GET /api/program-templates` | Retrieve predefined training program templates, sorted deterministically by template `id`, with prescriptions ordered by `(displayOrder, exerciseId)`. | `200`: template array with ordered hydrated exercise prescriptions. |
 | `GET /api/program-templates/{templateId}` | Retrieve a single predefined training program template by trimmed, exact-case ID with ordered hydrated exercise prescriptions. | `200`: template object; `404` (`ApiErrorResponse`) if not found. |
 
-An exercise contains `id`, `name`, `primaryMuscleGroup`, `category`, `defaultEquipment`, `description`, `primaryMuscles`, `secondaryMuscles`, and `difficulty`. List and detail responses include ordered `instructions`, `primaryTarget` (an object with `id` and `label`), `secondaryTargetIds`, and `isSelectable`. Details add `force`, `mechanic`, `source`, and `sourceId` when available. The workout and program pickers search the loaded catalogue and filter by primary or secondary muscle, equipment, and difficulty.
+An exercise contains `id`, `name`, `primaryMuscleGroup`, `category`, `defaultEquipment`, `description`, `primaryMuscles`, `secondaryMuscles`, and `difficulty`. List and detail responses include ordered `instructions`, `primaryTarget` (an object with `id` and `label`), `secondaryTargetIds`, `isSelectable`, and `isCustom`. Details add `force`, `mechanic`, `source`, and `sourceId` when available. Owner-scoped custom exercises (`owner_uid` non-null) are visible and usable only by their owner across catalogue browsing, workout validation, program validation, and progress aggregation; programs containing custom exercises cannot be published publicly, and custom exercises are erased during `DELETE /api/users/{uid}`. The workout and program pickers search the loaded catalogue and filter by primary or secondary muscle, equipment, and difficulty.
 
 The catalogue migration ships a pinned snapshot of the [Free Exercise DB v1.1.0 JSON](https://github.com/yuhonas/free-exercise-db/releases/tag/v1.1.0), whose exercise data is released under [the Unlicense](https://github.com/yuhonas/free-exercise-db/blob/v1.1.0/LICENSE). The snapshot contains exercise metadata and instructions. The source's media references were removed. Existing GymTracker IDs are reused for matching exercises.
 
@@ -441,18 +443,33 @@ Schedule requests accept `localStart` and optional `programVersionId` and `remin
 `PUT /api/devices/{deviceId}` registers or refreshes `{ "token": "...", "platform": "android" }` for the caller using a persistent per-install UUID; `DELETE /api/devices/{deviceId}` removes an owned device registration with no request body. The mobile Plan screen requests notification permission when a reminder is selected, refreshes authorized devices on app launch and token rotation, and performs a best-effort unregister on sign-out. The reminder service automatically prunes tokens rejected by FCM (`UNREGISTERED` / `INVALID_ARGUMENT`) and expires stale registrations older than 60 days. Keep Firebase service-account credentials out of source control.
 `GET /api/devices/reminders/available` reports whether FCM credentials are configured.
 
-## Workout coach
+## Workout coach (four-purpose AI gateway)
 
-| Method and path | Purpose |
-| --- | --- |
-| `GET /api/coach/conversations/status` | Return whether live AI chat is configured; no API key is exposed. |
-| `GET /api/coach/conversations` | List the caller's conversations. |
-| `POST /api/coach/conversations` | Create a conversation. |
-| `GET /api/coach/conversations/{id}` | Read the caller's messages in order, including timestamps, any saved image and optional assistant program drafts. |
-| `POST /api/coach/conversations/{id}/messages` | Submit `{ "text": "..." }`, optionally with a base64 `imageData` JPEG or PNG, and receive text and an optional validated `program` object for a proposed routine. The request does not modify workouts or programs. |
+The AI Coach exposes four server-owned coaching purposes — `logging` (Log workouts), `insights` (Training insights), `nutrition` (Nutrition coach), and `program_creation` (Create a program) — plus `legacy` for pre-existing unclassified conversations. A partial unique database constraint on `(owner_uid, purpose)` guarantees one persistent thread per active purpose per account across devices, while existing unclassified threads remain accessible under `purpose=legacy`.
 
-Coach messages are limited to 1000 characters; images are limited to 1 MB. A message can contain text, one image, or both. The server uses a 30-second cancellation window and stores the user's message together with the successful reply. A failed or cancelled generation does not add either message. The mobile app uses native camera and gallery pickers and groups messages by their saved timestamps in the device's local timezone.
-Review program opens the exact draft attached to the assistant message. Both this action and separate program generation open the editable program form. Only Save Program submits the edited draft to `POST /api/programs`. Cancel and Discard leave the program library unchanged.
+| Method and path | Purpose | Success response |
+| --- | --- | --- |
+| `GET /api/coach/conversations/status` | Return whether live AI chat is configured (`available`) and the active `purposes` list; no API key is exposed. | `200`: `{ "available": true, "purposes": ["logging", "insights", "nutrition", "program_creation"] }`. |
+| `GET /api/coach/conversations?purpose=<optional>` | List the caller's conversations with `id`, `purpose`, `createdAtUtc`, and `updatedAtUtc`, optionally filtered by `purpose` (including `legacy`). | `200`: conversation summary array; `400` on unknown purpose. |
+| `POST /api/coach/conversations` | Create or retrieve a conversation. Passing `{ "purpose": "logging" \| "insights" \| "nutrition" \| "program_creation" }` creates (`201`) or idempotently returns (`200`) the owner's unique thread for that purpose. Omitting the body creates a `legacy` thread (`201`) for backward compatibility. | `201` or `200`: `{ id, purpose, createdAtUtc, updatedAtUtc }`. |
+| `GET /api/coach/conversations/{id}` | Read the caller's conversation `purpose` and messages in order, including timestamps, any saved image, and any validated program draft attached to an assistant message. | `200`: `{ id, purpose, createdAtUtc, updatedAtUtc, messages }`; `404` if missing or not owned. |
+| `POST /api/coach/conversations/{id}/messages` | Submit `{ "text": "...", "imageData"?: "<base64 JPEG/PNG>", "purpose"?: "...", "requireDataAccess"?: false }`. The server always routes using the stored `conversation.Purpose` and server-owned system instructions (never accepting client system prompts) and rejects a mismatched optional `purpose` with `400 PurposeMismatch`. Does not modify workouts, programs, exercises, or nutrition tables. | `200`: `{ text, program, createdAtUtc, purpose, limitedContext, permissionStatus }`. |
+| `GET /api/coach/permissions` | Return per-purpose data-access consent state (`unset`, `granted`, `declined`, `revoked`) for workout history and goals across all four active purposes. | `200`: permission state array. |
+| `PUT /api/coach/permissions/{purpose}` | Store `{ "granted": true \| false }` for an active purpose (`granted`, `declined`, or `revoked`). | `200`: updated permission state. |
+| `DELETE /api/coach/permissions/{purpose}` | Revoke workout history and goals access (`status: "revoked"`) for an active purpose. | `200`: updated permission state. |
+| `POST /api/coach/logging-draft` | Parse a pasted workout note `{ "text": "...", "workoutDate"?: "YYYY-MM-DD", "conversationId"?: "<logging-id>" }` into an unpersisted structured draft with `status: "ready" \| "needs_clarification"`, preserved `originalText`, `proposedWorkoutDate`, `exercises`, `unresolvedFields`, `clarificationQuestion`, and `candidateMatches` against reviewed + owner custom exercises. | `200`: `CoachLoggingDraftResponse` (`requiresUserConfirmation: true`, `persisted: false`). |
+
+Purpose-specific data access and safety rules:
+- **Per-purpose consent**: Before assembling workout history, goals, gym story, or progress metrics into model context, the gateway checks `coach_purpose_permissions` for `(owner_uid, purpose)`. When permission is `unset`, `declined`, or `revoked`, chat remains available with limited context (`limitedContext: true`) and never injects personal history/goals into the prompt; requests requiring personal data access (`requireDataAccess: true` or `POST /api/ai/program-proposal` with a `program_creation` `conversationId`) return `403` with `failureReason: "MissingPermission"`.
+- **Logging flow**: `/api/coach/logging-draft` never silently invents a load, unit (kg/lb), date, or exercise identity, and never persists workouts or custom exercises. Unmatched exercises with an unknown muscle region ask for the region in chat (`unresolvedFields` includes `"muscle_region"`, `regionKnown: false`) before offering confirmation; once the canonical region is known (`regionKnown: true`), the client shows an inline confirmation card and only explicit user confirmation (`POST /api/exercises/custom` with `confirmed: true`) creates the custom exercise. Approving the edited workout draft saves via `POST /api/workouts` with an idempotent UUID `operationId`.
+- **Insights**: Grounded in saved goals, gym story, internal review, and computed progress metrics (last 30d vs prior 30d); explicitly flags `insufficientHistory` when total workouts < 2.
+- **Nutrition**: Provides chat-only meal and timing discussion with a visible AI disclaimer notice; never logs food or creates saved meal-plan records.
+- **Program creation**: Discusses split, schedule, and constraints in chat; `POST /api/ai/program-proposal` accepts optional `{ "instructions": "...", "conversationId": "<program_creation-id>" }` (while preserving empty-body callers) and opens the existing editable program form without persisting until confirmed.
+- **Typed coach gateway errors**: `400` (`PurposeMismatch`, `InputTooLarge`, `InvalidInput`), `403` (`MissingPermission`), `422` (`MalformedOutput`, `SchemaValidationFailed`), `429` (`QuotaExhausted`, `Disabled`), `503` (`ProviderUnavailable`, `NotConfigured`, `Cancelled`), `504` (`Timeout`).
+
+In program-creation chats with permission, the assistant may attach a validated `program` draft to a concrete routine. Legacy conversations also support drafts. **Review program** opens that exact draft, without calling the AI again. Only **Save Program** submits it to `POST /api/programs`; canceling generation or discarding edits leaves the library unchanged.
+
+Coach messages are limited to 1000 characters (logging-draft notes up to 2000 characters); images are limited to 1 MB. A message can contain text, one image, or both. The server uses a 30-second timeout/cancellation window and stores the user's message together with the successful reply. A failed or cancelled generation does not add either message. The mobile app caches card-to-conversation IDs in owner-scoped local storage and reconciles them with `GET /api/coach/conversations` on launch so the server remains authoritative after reinstall.
 
 Create and move requests take a local date and time such as `{"localStart":"2028-03-27T18:30:00"}`. Supply hours and minutes, with optional seconds and up to six fractional digits. The API obtains the timezone from the caller's profile and stores it with the converted UTC instant. A caller creating their first session without a local account starts with the default `UTC` timezone.
 
@@ -483,7 +500,7 @@ The joint cancellation endpoint is available only for sessions with at least one
 | `GET /api/ai/provider` | Read configured provider metadata and current cost-control counters. | `200`: provider metadata. |
 | `POST /api/ai/workout-draft-preview` | Convert a natural-language description into a validated, unpersisted workout proposal. | `200`: draft preview. |
 | `POST /api/ai/goal-suggestion` | Suggest a goal using the signed-in user's saved goal and equipment preferences. | `200`: goal proposal. |
-| `POST /api/ai/program-proposal` | Suggest a program using the signed-in user's goal, experience, and available equipment. Optional JSON fields include `conversationId` (caller-owned, up to eight recent text turns, 400 characters each) and `request` (up to 1000 characters). An empty body uses the profile alone. | `200`: program proposal. |
+| `POST /api/ai/program-proposal` | Suggest a program using the signed-in user's goal, experience, available equipment, and optional `{ "instructions"?: "...", "conversationId"?: "..." }` preferences. `request` is an alias for `instructions` (up to 1000 characters). A caller-owned program-creation conversation with permission contributes up to eight recent text turns, up to 400 characters each, subject to the prompt budget. Empty bodies use the profile alone. | `200`: program proposal. |
 | `POST /api/ai/progress-insight` | Explain the signed-in user's recent training metrics. | `200`: progress explanation. |
 | `POST /api/ai/review-gym-story` | Read the caller's optional `gymStory` (body or saved profile) and write a private server-side AI coaching note (`ai_internal_review`, up to 2000 characters) in PostgreSQL for internal AI personalization; never returns the note text to the client. | `200`: `{ "reviewed": true, "provider": "…", "modelId": "…", "latencyMs": …, "updatedAtUtc": "…" }`. |
 
@@ -518,7 +535,7 @@ The preview never saves a workout. Let the user review and edit it first. To sav
 
 ### Planning requests and responses
 
-The three planning endpoints require authentication and accept an empty body. Save a primary goal in the profile before requesting a goal suggestion. Program proposals also require an experience level. Progress insights compare sessions, resistance volume, and bodyweight repetitions across the latest 30 days and the preceding 30 days. They require at least one workout in those 60 days.
+The three planning endpoints require authentication and accept an empty body. `POST /api/ai/program-proposal` also accepts an optional JSON body `{ "instructions": "...", "conversationId": "<program_creation-conversation-id>" }` (up to 1000 characters) to incorporate chat preferences alongside saved profile fields; when `conversationId` is supplied, the conversation must belong to the caller with purpose `program_creation` and granted `program_creation` data permission (`403 MissingPermission` otherwise). Save a primary goal in the profile before requesting a goal suggestion. Program proposals also require an experience level. Progress insights compare sessions, resistance volume, and bodyweight repetitions across the latest 30 days and the preceding 30 days. They require at least one workout in those 60 days.
 
 Program proposals use bodyweight exercises and catalogue equipment listed in `availableEquipment` (for example, `Barbell, dumbbells`). Equipment names are matched case-insensitively. `Full Gym` enables all catalogue equipment. If the profile lists no recognized equipment, only bodyweight exercises are used. A provider proposal that requires unavailable equipment returns `422` with `SchemaValidationFailed`.
 
@@ -534,7 +551,8 @@ Each response has `proposal`, `requiresUserConfirmation`, `persisted` (always `f
 
 | Status | `failureReason` | Meaning |
 | --- | --- | --- |
-| `400` | `InputTooLarge` | Description exceeds the configured character limit. |
+| `400` | `InputTooLarge` or `PurposeMismatch` | Input exceeds the configured character limit or targets a conversation with a different purpose. |
+| `403` | `MissingPermission` | Workout history and goals access has not been granted for the requested coach purpose. |
 | `422` | `MalformedOutput` or `SchemaValidationFailed` | Provider output failed validation, workout input was incomplete, or the planning request lacked required data. |
 | `429` | `QuotaExhausted` or `Disabled` | A local or provider limit was reached, or AI is disabled. |
 | `504` | `Timeout` | Adapter timeout. |
