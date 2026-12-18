@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
@@ -19,6 +18,7 @@ import 'widgets/consistency_card.dart';
 import 'widgets/dashboard_components.dart';
 import 'widgets/home_smart_banners.dart';
 import 'widgets/home_widget_zoom_route.dart';
+import 'widgets/home_widget_detail_sheet.dart';
 import 'widgets/this_week_activity_card.dart';
 import 'widgets/today_workout_card.dart';
 import 'widgets/weekly_bento_row.dart';
@@ -101,66 +101,10 @@ class HomeTab extends StatelessWidget {
     required WidgetBuilder builder,
     required double preferredHeight,
   }) {
-    showGeneralDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: 'Dismiss details',
-      barrierColor: Colors.transparent,
-      transitionDuration: const Duration(milliseconds: 300),
-      pageBuilder: (routeContext, animation, secondaryAnimation) {
-        final dark = Theme.of(routeContext).brightness == Brightness.dark;
-        return AnimatedBuilder(
-          animation: animation,
-          builder: (context, child) {
-            final progress = MediaQuery.disableAnimationsOf(context)
-                ? 1.0
-                : Curves.easeOutCubic.transform(animation.value);
-            return Stack(
-              children: [
-                Positioned.fill(
-                  child: GestureDetector(
-                    key: const Key('home-detail-backdrop'),
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => Navigator.of(routeContext).pop(),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(
-                        sigmaX: 5 * progress,
-                        sigmaY: 5 * progress,
-                      ),
-                      child: ColoredBox(
-                        color: Colors.black.withValues(
-                          alpha: (dark ? .42 : .30) * progress,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Transform.translate(
-                    offset: Offset(
-                      0,
-                      MediaQuery.sizeOf(context).height * (1 - progress),
-                    ),
-                    child: SizedBox(
-                      height: math.min(
-                        MediaQuery.sizeOf(context).height * .74,
-                        preferredHeight,
-                      ),
-                      child: ClipRRect(
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(24),
-                        ),
-                        child: builder(routeContext),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-        );
-      },
+    showHomeWidgetDetailSheet(
+      context,
+      builder: builder,
+      preferredHeight: preferredHeight,
     );
   }
 

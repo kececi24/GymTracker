@@ -111,7 +111,24 @@ void main() {
 
       await tester.tap(find.text('Progress'));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const Key('progress-sessions-chart')),
+      );
+      await tester.tap(find.byKey(const Key('progress-sessions-chart')));
+      await tester.pumpAndSettle();
       expect(find.text('1 session this week'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('progress-sessions-detail-close')));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('progress-period-4')),
+        -250,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const Key('progress-screen')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       await tester.tap(find.byKey(const Key('progress-period-4')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('progress-period-12')));
