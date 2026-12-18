@@ -955,15 +955,15 @@ void main() {
       expect(tester.takeException(), isNull);
 
       // Scroll through the entire ProgressScreen at 200% text scale.
+      expect(
+        find.byKey(const Key('progress-muscle-map-preview')),
+        findsOneWidget,
+      );
       await tester.scrollUntilVisible(
         find.byKey(const Key('progress-bodyweight-card')),
         200,
       );
       await tester.scrollUntilVisible(find.text('77.5 kg'), 200);
-      await tester.scrollUntilVisible(
-        find.byKey(const Key('progress-muscle-map-preview')),
-        200,
-      );
       await tester.scrollUntilVisible(find.text('2 sets'), 200);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
@@ -1442,6 +1442,8 @@ void main() {
 
       // Opening an unsynced workout (no server id) shows Sync to share disabled, never Share.
       await tester.scrollUntilVisible(find.text('2026-12-05'), 250);
+      await tester.ensureVisible(find.text('2026-12-05'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('2026-12-05'));
       await tester.pumpAndSettle();
 

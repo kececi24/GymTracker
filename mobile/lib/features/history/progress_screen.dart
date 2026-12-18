@@ -584,60 +584,87 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
           ),
         ),
       const SizedBox(height: 8),
-      Text(
-        'WORKOUT HISTORY',
-        style: GymTypography.display(fontSize: 20, color: colors.text),
-      ),
-      for (final pending in _pendingWorkouts)
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.cloud_upload_outlined),
-            title: Text(
-              pending.method == 'POST'
-                  ? 'Workout saved locally'
-                  : 'Workout edit pending',
+      DashboardCard(
+        key: const Key('progress-workout-history-card'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'WORKOUT HISTORY',
+              style: GymTypography.display(fontSize: 20, color: colors.text),
             ),
-            subtitle: Text(_pendingSubtitle(pending)),
-            trailing: pending.method == 'POST'
-                ? Text(
-                    'Sync to share',
-                    key: Key('pending-sync-to-share-${pending.operationId}'),
-                    style: GymTypography.body(
-                      fontSize: 12,
-                      color: colors.muted,
+            const SizedBox(height: 12),
+            for (final pending in _pendingWorkouts)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Card(
+                  margin: EdgeInsets.zero,
+                  child: ListTile(
+                    leading: const Icon(Icons.cloud_upload_outlined),
+                    title: Text(
+                      pending.method == 'POST'
+                          ? 'Workout saved locally'
+                          : 'Workout edit pending',
                     ),
-                  )
-                : null,
-            onTap: _retryPending,
-          ),
+                    subtitle: Text(_pendingSubtitle(pending)),
+                    trailing: pending.method == 'POST'
+                        ? Text(
+                            'Sync to share',
+                            key: Key(
+                              'pending-sync-to-share-${pending.operationId}',
+                            ),
+                            style: GymTypography.body(
+                              fontSize: 12,
+                              color: colors.muted,
+                            ),
+                          )
+                        : null,
+                    onTap: _retryPending,
+                  ),
+                ),
+              ),
+            if (_historyNotice != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _historyNotice!,
+                    key: const Key('progress-history-notice'),
+                    style: GymTypography.body(color: colors.accent),
+                  ),
+                ),
+              ),
+            if (_data?.history.isEmpty ?? true) ...[
+              Text(
+                _error != null
+                    ? 'Workout history is unavailable.'
+                    : _loading
+                    ? 'Loading workout history…'
+                    : 'No completed workouts yet. Log a workout to start tracking progress.',
+                style: GymTypography.body(color: colors.muted),
+              ),
+              if (!_loading && _error == null && data != null) ...[
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  key: const Key('progress-start-workout'),
+                  onPressed: widget.onOpenWorkouts,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
+                  icon: const Icon(Icons.fitness_center),
+                  label: const Text('Start Workout'),
+                ),
+              ],
+            ],
+            for (final workout in _data?.history ?? const <WorkoutHistory>[])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _buildWorkoutHistoryTile(workout),
+              ),
+          ],
         ),
-      if (_historyNotice != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Semantics(
-            liveRegion: true,
-            child: Text(
-              _historyNotice!,
-              key: const Key('progress-history-notice'),
-              style: GymTypography.body(color: colors.accent),
-            ),
-          ),
-        ),
-      const SizedBox(height: 10),
-      if (_data?.history.isEmpty ?? true)
-        Text(
-          _error != null
-              ? 'Workout history is unavailable.'
-              : _loading
-              ? 'Loading workout history…'
-              : 'No completed workouts yet. Log a workout to start tracking progress.',
-          style: GymTypography.body(color: colors.muted),
-        ),
-      for (final workout in _data?.history ?? const <WorkoutHistory>[])
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: _buildWorkoutHistoryTile(workout),
-        ),
+      ),
     ];
   }
 

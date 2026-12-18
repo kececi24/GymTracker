@@ -188,6 +188,20 @@ class _TransformationViewState extends State<TransformationView> {
     return '${months[date.month - 1]} ${date.day}, ${date.year.toString().substring(2)}';
   }
 
+  Future<void> _showScanAlert() => showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Scan'),
+      content: const Text('We are developing this feature.'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: const Text('OK'),
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final c = context.gym;
@@ -204,40 +218,36 @@ class _TransformationViewState extends State<TransformationView> {
         Row(
           children: [
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    "SEE HOW FAR YOU'VE COME",
-                    style: GymTypography.display(
-                      fontSize: 8,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 1.2,
-                      color: c.accent,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    'YOUR TRANSFORMATION',
-                    style: GymTypography.display(
-                      fontSize: 25,
-                      fontWeight: FontWeight.w700,
-                      height: 1,
-                      color: c.text,
-                    ),
-                  ),
-                ],
+              child: Text(
+                'TRANSFORMATION',
+                style: GymTypography.display(
+                  fontSize: 25,
+                  fontWeight: FontWeight.w700,
+                  height: 1,
+                  color: c.text,
+                ),
               ),
             ),
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: c.accent.withValues(alpha: .1),
-                border: Border.all(color: c.accent.withValues(alpha: .3)),
-                borderRadius: BorderRadius.circular(14),
+            Semantics(
+              button: true,
+              label: 'Scan',
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: _showScanAlert,
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: c.accent.withValues(alpha: .1),
+                      border: Border.all(color: c.accent.withValues(alpha: .3)),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(Icons.crop_free, size: 20, color: c.accent),
+                  ),
+                ),
               ),
-              child: Icon(Icons.crop_free, size: 20, color: c.accent),
             ),
           ],
         ),
