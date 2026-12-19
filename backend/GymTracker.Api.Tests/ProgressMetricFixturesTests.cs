@@ -64,6 +64,7 @@ public sealed class ProgressMetricFixturesTests(PostgresApiFactory factory)
             new FixtureSet("barbell-bench-press", 50, 500m));
 
         var recorded = await GetProgressAsync(owner);
+        Assert.Equal(new[] { 17, 8, 0, 0, 2, 0, 0, 0 }, recorded.Weeks.Select(week => week.WeightedRepetitions));
         AssertWeek(recorded.Weeks[0], sessions: 2, volumeKg: 1_650m, bodyweightRepetitions: 19);
         AssertWeek(recorded.Weeks[1], sessions: 1, volumeKg: 480m, bodyweightRepetitions: 10);
         AssertWeek(recorded.Weeks[4], sessions: 1, volumeKg: 150m, bodyweightRepetitions: 5);
@@ -419,7 +420,8 @@ public sealed class ProgressMetricFixturesTests(PostgresApiFactory factory)
     private sealed record ProgressPayload(IReadOnlyList<ProgressWeekPayload> Weeks,
         IReadOnlyList<MuscleMetric> Muscles,
         IReadOnlyList<ProgressMetricPayload> Metrics, IReadOnlyList<WorkoutHistory> History);
-    private sealed record ProgressWeekPayload(string StartDate, int Sessions, decimal VolumeKg, int BodyweightRepetitions);
+    private sealed record ProgressWeekPayload(string StartDate, int Sessions, decimal VolumeKg, int BodyweightRepetitions,
+        int WeightedRepetitions);
     private sealed record ProgressMetricPayload(string Label, string ExerciseId, decimal? BestLoadKg,
         int? BestRepetitions, IReadOnlyList<decimal?> WeeklyBestKg, IReadOnlyList<int?> WeeklyBestRepetitions);
 }

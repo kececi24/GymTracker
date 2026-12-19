@@ -3,8 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import '../../core/theme/gym_typography.dart';
-import 'progress_formatters.dart';
+import '../../../../core/theme/gym_typography.dart';
+import '../progress_formatters.dart';
 
 /// Paints a weekly bar or line trend chart with dynamic Y-axis gutter sizing,
 /// deduplicated nice ticks, slot-centered X geometry, and collision-free X

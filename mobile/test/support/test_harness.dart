@@ -18,7 +18,10 @@ import 'package:gymtracker/features/coach/data/coach_conversation_link_store.dar
 import 'package:gymtracker/features/coach/data/coach_repository.dart';
 import 'package:gymtracker/features/goals_preferences/goals_preferences_models.dart';
 import 'package:gymtracker/features/goals_preferences/goals_preferences_repository.dart';
-import 'package:gymtracker/features/history/progress_repository.dart';
+import 'package:gymtracker/features/progress/data/progress_repository.dart';
+import 'package:gymtracker/features/progress/domain/progress_models.dart';
+import 'package:gymtracker/features/progress/domain/home_summary_models.dart';
+import 'package:gymtracker/features/progress/domain/progress_repository.dart';
 import 'package:gymtracker/features/onboarding/data/onboarding_draft_store.dart';
 import 'package:gymtracker/features/plan/plan_repository.dart';
 import 'package:gymtracker/features/profile/friend_sharing_repository.dart';
@@ -68,7 +71,7 @@ class FakeWorkoutRepository extends WorkoutRepository {
   List<QueuedWorkoutOperation> pendingOperations = [];
 }
 
-class FakeProgressRepository extends ProgressRepository {
+class FakeProgressRepository implements ProgressRepository {
   FakeProgressRepository({
     BodyMapData? bodyMap,
     ProgressData? progress,
@@ -104,8 +107,7 @@ class FakeProgressRepository extends ProgressRepository {
              metrics: [],
              history: [],
            ),
-       _customSummary = summary,
-       super(Dio());
+       _customSummary = summary;
 
   BodyMapData bodyMap;
   ProgressData progress;
@@ -116,6 +118,9 @@ class FakeProgressRepository extends ProgressRepository {
   final List<(String, String)> invitationResponses = [];
 
   set summary(HomeSummaryData? value) => _customSummary = value;
+
+  @override
+  Future<List<MuscleCount>> currentWeekMuscles() async => progress.muscles;
 
   @override
   Future<BodyMapData> currentWeekBodyMap() async {

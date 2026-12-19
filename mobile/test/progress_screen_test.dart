@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:gymtracker/features/workouts/exercise_targets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,29 +8,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/core/storage/local_workout_repository.dart';
 import 'package:gymtracker/core/theme/gym_theme.dart';
 import 'package:gymtracker/features/dashboard/presentation/widgets/radar_chart.dart';
-import 'package:gymtracker/features/history/progress_charts.dart';
-import 'package:gymtracker/features/history/progress_repository.dart';
-import 'package:gymtracker/features/history/progress_screen.dart';
+import 'package:gymtracker/features/progress/presentation/metrics/progress_charts.dart';
+import 'package:gymtracker/features/progress/data/progress_repository.dart';
+import 'package:gymtracker/features/progress/domain/progress_models.dart';
+import 'package:gymtracker/features/progress/domain/progress_repository.dart';
+import 'package:gymtracker/features/progress/data/progress_json.dart';
+import 'package:gymtracker/features/progress/presentation/progress_screen.dart';
 import 'package:gymtracker/features/profile/unit_preference.dart';
 import 'package:gymtracker/features/workouts/workout_repository.dart';
 
 import 'support/test_harness.dart';
 
-class LoadedProgressRepository extends ProgressRepository {
-  LoadedProgressRepository() : super(Dio());
+class LoadedProgressRepository extends FakeProgressRepository {
   final requestedPeriods = <int>[];
-  String insightText =
-      'Session frequency is stable and resistance volume increased.';
-  bool failInsight = false;
-  int insightRequests = 0;
-
-  @override
-  Future<String> insight({CancelToken? cancelToken}) async {
-    insightRequests++;
-    if (failInsight) throw StateError('AI unavailable');
-    return insightText;
-  }
-
   @override
   Future<ProgressData> load({int weeks = 8}) async {
     requestedPeriods.add(weeks);
@@ -102,16 +91,13 @@ class LoadedProgressRepository extends ProgressRepository {
   }
 }
 
-class FailingProgressRepository extends ProgressRepository {
-  FailingProgressRepository() : super(Dio());
+class FailingProgressRepository extends FakeProgressRepository {
   @override
   Future<ProgressData> load({int weeks = 8}) =>
       Future.error(StateError('offline'));
 }
 
-class EmptyProgressRepository extends ProgressRepository {
-  EmptyProgressRepository() : super(Dio());
-
+class EmptyProgressRepository extends FakeProgressRepository {
   @override
   Future<ProgressData> load({int weeks = 8}) async => ProgressData(
     weeks: [
@@ -176,8 +162,8 @@ class ConfigurableWorkoutRepository extends FakeWorkoutRepository {
   }
 }
 
-class CustomProgressRepository extends ProgressRepository {
-  CustomProgressRepository(this._loader) : super(Dio());
+class CustomProgressRepository extends FakeProgressRepository {
+  CustomProgressRepository(this._loader);
 
   final Future<ProgressData> Function(int weeks) _loader;
   int loadCalls = 0;
@@ -388,13 +374,51 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('an older period response cannot replace the selected period', (
+    tester,
+  ) async {
+    final fourWeeks = Completer<ProgressData>();
+    final twelveWeeks = Completer<ProgressData>();
+    ProgressData result(String record) => ProgressData(
+      weeks: const [ProgressWeek(1, 400)],
+      muscles: const [],
+      metrics: [
+        ExerciseMetric(record, const [80]),
+      ],
+      history: const [],
+    );
+    final repository = CustomProgressRepository(
+      (weeks) => switch (weeks) {
+        4 => fourWeeks.future,
+        12 => twelveWeeks.future,
+        _ => Future.value(result('Initial record')),
+      },
+    );
+    await pump(tester, repository);
+
+    await tester.tap(find.byKey(const Key('progress-period-4')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('progress-period-12')));
+    await tester.pump();
+    expect(repository.loadCalls, 3);
+
+    twelveWeeks.complete(result('Latest record'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Latest record'), 250);
+
+    fourWeeks.complete(result('Stale record'));
+    await tester.pumpAndSettle();
+    expect(find.text('Latest record'), findsOneWidget);
+    expect(find.text('Stale record'), findsNothing);
+  });
+
   test('parsers preserve missing data and explicit zero load records', () {
-    final week = ProgressWeek.fromJson({
+    final week = parseProgressWeek({
       'startDate': '2026-12-07',
       'sessions': null,
       'volumeKg': null,
     });
-    final metric = ExerciseMetric.fromJson({
+    final metric = parseExerciseMetric({
       'exerciseId': 'zero-load-lift',
       'label': 'Zero Load Lift',
       'weeklyBestKg': [null, 0],
@@ -1445,13 +1469,15 @@ void main() {
   testWidgets(
     '7-I bodyweight repetitions card renders weekly and period totals when present',
     (tester) async {
-      final parsedWeek = ProgressWeek.fromJson({
+      final parsedWeek = parseProgressWeek({
         'startDate': '2026-12-07',
         'sessions': 2,
         'volumeKg': 1200,
         'bodyweightRepetitions': 45,
+        'weightedRepetitions': 24,
       });
       expect(parsedWeek.bodyweightRepetitions, 45);
+      expect(parsedWeek.weightedRepetitions, 24);
 
       final repoWithBodyweight = CustomProgressRepository(
         (weeks) async => ProgressData(
@@ -1461,6 +1487,7 @@ void main() {
               400,
               startDate: DateTime.utc(2026, 11, 16),
               bodyweightRepetitions: 10,
+              weightedRepetitions: 8,
             ),
             ProgressWeek(
               1,
@@ -1479,6 +1506,7 @@ void main() {
               600,
               startDate: DateTime.utc(2026, 12, 7),
               bodyweightRepetitions: 15,
+              weightedRepetitions: 12,
             ),
           ],
           muscles: const [MuscleCount('Chest', 2)],
@@ -1512,6 +1540,21 @@ void main() {
       expect(find.text('BODYWEIGHT REPETITIONS'), findsWidgets);
       expect(find.text('15 reps this week'), findsOneWidget);
       expect(find.text('45 reps in this period'), findsOneWidget);
+      final sheet = find.byKey(const Key('progress-bodyweight-detail-sheet'));
+      final sheetElement = tester.element(sheet);
+      await tester.tap(find.byKey(const Key('progress-reps-mode-weighted')));
+      await tester.pumpAndSettle();
+      expect(tester.element(sheet), same(sheetElement));
+      expect(find.text('12 reps this week'), findsOneWidget);
+      expect(find.text('20 reps in this period'), findsOneWidget);
+      await tester.tap(
+        find.byKey(const Key('progress-bodyweight-detail-close')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Weighted repetitions'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('progress-bodyweight-card')));
+      await tester.pumpAndSettle();
+      expect(find.text('12 reps this week'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

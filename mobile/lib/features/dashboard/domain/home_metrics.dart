@@ -2,7 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
-import '../../history/progress_repository.dart';
+import '../../progress/domain/progress_models.dart';
+import '../../progress/domain/home_summary_models.dart';
 import 'home_models.dart';
 
 enum VolumeMetricMode { resistance, bodyweight }

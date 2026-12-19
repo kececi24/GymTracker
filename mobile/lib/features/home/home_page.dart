@@ -9,11 +9,30 @@ import '../../core/widgets/muscle_map.dart';
 import '../auth/auth_controller.dart';
 import '../dashboard/presentation/home_tab.dart';
 import '../dashboard/presentation/muscle_map_screen.dart';
-import '../history/progress_repository.dart';
+import '../progress/data/progress_repository.dart';
+import '../progress/domain/progress_models.dart';
+import '../progress/domain/home_summary_models.dart';
 import '../onboarding/data/onboarding_options.dart';
 import '../profile/profile_repository.dart';
 import '../workouts/training_programs.dart';
 import '../workouts/workout_repository.dart';
+
+extension _HomeTrainingProgram on HomeTodaySession {
+  TrainingProgram toTrainingProgram({Color accent = const Color(0xFFFF3D00)}) =>
+      TrainingProgram(
+        id: programId ?? programVersionId ?? sessionId ?? '',
+        name: programName,
+        category: isScheduled ? 'Scheduled' : 'My Program',
+        description: '',
+        moves: exercises.map((e) => e.exerciseName).toList(),
+        exerciseIds: exercises.map((e) => e.exerciseId).toList(),
+        targetSets: exercises.map((e) => e.targetSets).toList(),
+        targetReps: exercises.map((e) => e.targetReps).toList(),
+        targetLoads: exercises.map((e) => e.targetLoadKg).toList(),
+        accent: accent,
+        versionId: programVersionId,
+      );
+}
 
 @visibleForTesting
 int calculateWorkoutStreak(List<WorkoutHistory> history, {DateTime? now}) {

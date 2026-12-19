@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../auth/auth_controller.dart';
-import '../goals_preferences/goals_preferences_models.dart';
-import '../goals_preferences/goals_preferences_repository.dart';
-import '../profile/friend_sharing_repository.dart';
+import '../../../auth/auth_controller.dart';
+import '../../../goals_preferences/goals_preferences_models.dart';
+import '../../../goals_preferences/goals_preferences_repository.dart';
+import '../../../profile/friend_sharing_repository.dart';
 
 class WorkoutSharingDialog extends ConsumerStatefulWidget {
   const WorkoutSharingDialog({required this.workoutId, super.key});

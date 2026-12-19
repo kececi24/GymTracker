@@ -13,8 +13,10 @@ import 'package:gymtracker/core/storage/workout_database.dart';
 import 'package:gymtracker/core/sync/connectivity_monitor.dart';
 import 'package:gymtracker/core/sync/workout_sync_service.dart';
 import 'package:gymtracker/core/theme/gym_theme.dart';
-import 'package:gymtracker/features/history/progress_repository.dart';
-import 'package:gymtracker/features/history/progress_screen.dart';
+import 'package:gymtracker/features/progress/data/progress_repository.dart';
+import 'package:gymtracker/features/progress/domain/progress_models.dart';
+import 'package:gymtracker/features/progress/data/progress_json.dart';
+import 'package:gymtracker/features/progress/presentation/progress_screen.dart';
 import 'package:gymtracker/features/workouts/workout_repository.dart';
 
 import 'support/test_harness.dart';
@@ -130,8 +132,8 @@ Map<String, Object?> _workoutPayload({
   ],
 };
 
-class _DynamicProgressRepository extends ProgressRepository {
-  _DynamicProgressRepository(this.loadFn) : super(Dio());
+class _DynamicProgressRepository extends FakeProgressRepository {
+  _DynamicProgressRepository(this.loadFn);
 
   final Future<ProgressData> Function() loadFn;
 
@@ -743,7 +745,7 @@ void main() {
         }
         final stored = adapter.workouts['workout-1']!;
         final sets = (stored['sets'] as List)
-            .map((raw) => WorkoutHistorySet.fromJson(raw))
+            .map((raw) => parseWorkoutHistorySet(raw))
             .toList();
         return ProgressData(
           weeks: const [ProgressWeek(1, 480)],
