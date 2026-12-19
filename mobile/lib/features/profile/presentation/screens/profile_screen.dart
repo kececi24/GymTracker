@@ -299,10 +299,11 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
     return lead == 0 ? 'Off' : '$lead min before';
   }
 
-  String get _displayName =>
+  String? get accountDisplayName =>
       _profile?['displayName'] as String? ??
-      ref.read(authControllerProvider).displayName ??
-      'Athlete';
+      ref.read(authControllerProvider).displayName;
+
+  String get _displayName => accountDisplayName ?? 'Athlete';
 
   String get _initials {
     final parts = _displayName.trim().split(RegExp(r'\s+'));

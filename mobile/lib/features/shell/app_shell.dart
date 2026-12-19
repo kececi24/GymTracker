@@ -97,7 +97,11 @@ class _AppShellState extends State<AppShell> {
           setState(() => _selectedIndex = 2);
         },
       ),
-      WorkoutsPage(workoutKey: _workoutKey, isActive: _selectedIndex == 2),
+      WorkoutsPage(
+        workoutKey: _workoutKey,
+        isActive: _selectedIndex == 2,
+        accountDisplayName: () => _profileKey.currentState?.accountDisplayName,
+      ),
       PlanPage(
         key: _planKey,
         onCreateProgram: _createProgramFromPlan,

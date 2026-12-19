@@ -18,7 +18,7 @@ import '../domain/home_models.dart';
 import 'details/body_measurement_detail_screens.dart';
 import 'details/target_exercises_screen.dart';
 import 'widgets/body_map_visual.dart';
-import 'widgets/home_widget_zoom_route.dart';
+import 'widgets/home_widget_detail_sheet.dart';
 import 'widgets/interactive_muscle_radar_body.dart';
 
 class MuscleMapScreen extends ConsumerStatefulWidget {
@@ -164,34 +164,28 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
     return '$base. $summary';
   }
 
-  void _openHeightDetail(BuildContext badgeContext, bool imperial) {
-    Navigator.of(context).push(
-      HomeWidgetZoomRoute<void>(
-        sourceRect: captureWidgetRect(badgeContext),
-        sourceBorderRadius: 8,
-        sourceColor: context.gym.card,
-        builder: (_) => HeightDetailScreen(
-          heightCm: widget.heightCm,
-          weightKg: widget.weightKg,
-          imperial: imperial,
-          profileName: widget.profileName,
-        ),
+  void _openHeightDetail(bool imperial) {
+    showHomeWidgetDetailSheet(
+      context,
+      preferredHeight: 440 + MediaQuery.paddingOf(context).bottom,
+      builder: (_) => HeightDetailScreen(
+        heightCm: widget.heightCm,
+        weightKg: widget.weightKg,
+        imperial: imperial,
+        profileName: widget.profileName,
       ),
     );
   }
 
-  void _openWeightDetail(BuildContext badgeContext, bool imperial) {
-    Navigator.of(context).push(
-      HomeWidgetZoomRoute<void>(
-        sourceRect: captureWidgetRect(badgeContext),
-        sourceBorderRadius: 8,
-        sourceColor: context.gym.card,
-        builder: (_) => WeightDetailScreen(
-          weightKg: widget.weightKg,
-          heightCm: widget.heightCm,
-          imperial: imperial,
-          profileName: widget.profileName,
-        ),
+  void _openWeightDetail(bool imperial) {
+    showHomeWidgetDetailSheet(
+      context,
+      preferredHeight: 440 + MediaQuery.paddingOf(context).bottom,
+      builder: (_) => WeightDetailScreen(
+        weightKg: widget.weightKg,
+        heightCm: widget.heightCm,
+        imperial: imperial,
+        profileName: widget.profileName,
       ),
     );
   }
@@ -215,34 +209,32 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
           Expanded(child: Container(width: 2, color: colors.accent)),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Builder(
-              builder: (badgeContext) => Semantics(
-                button: true,
-                label: 'Open height details',
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: () => _openHeightDetail(badgeContext, imperial),
-                    child: Container(
-                      key: const Key('muscle-map-height'),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colors.fill,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: colors.accent),
-                      ),
-                      child: Text(
-                        displayHeight(widget.heightCm, imperial: imperial),
-                        textAlign: TextAlign.center,
-                        style: GymTypography.body(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: colors.text,
-                        ),
+            child: Semantics(
+              button: true,
+              label: 'Open height details',
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => _openHeightDetail(imperial),
+                  child: Container(
+                    key: const Key('muscle-map-height'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.fill,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: colors.accent),
+                    ),
+                    child: Text(
+                      displayHeight(widget.heightCm, imperial: imperial),
+                      textAlign: TextAlign.center,
+                      style: GymTypography.body(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: colors.text,
                       ),
                     ),
                   ),
@@ -422,37 +414,34 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
                             ),
                           ),
                           const SizedBox(height: 12),
-                          Builder(
-                            builder: (badgeContext) => Semantics(
-                              button: true,
-                              label: 'Open weight details',
-                              child: Material(
-                                color: Colors.transparent,
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(8),
-                                  onTap: () =>
-                                      _openWeightDetail(badgeContext, imperial),
-                                  child: Container(
-                                    key: const Key('muscle-map-weight'),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 10,
+                          Semantics(
+                            button: true,
+                            label: 'Open weight details',
+                            child: Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: () => _openWeightDetail(imperial),
+                                child: Container(
+                                  key: const Key('muscle-map-weight'),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 10,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: colors.fill,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: colors.accent),
+                                  ),
+                                  child: Text(
+                                    displayWeight(
+                                      widget.weightKg,
+                                      imperial: imperial,
                                     ),
-                                    decoration: BoxDecoration(
-                                      color: colors.fill,
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(color: colors.accent),
-                                    ),
-                                    child: Text(
-                                      displayWeight(
-                                        widget.weightKg,
-                                        imperial: imperial,
-                                      ),
-                                      style: GymTypography.body(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
-                                        color: colors.text,
-                                      ),
+                                    style: GymTypography.body(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: colors.text,
                                     ),
                                   ),
                                 ),

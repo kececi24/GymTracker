@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -12,6 +11,7 @@ import '../../core/theme/gym_typography.dart';
 import '../../core/widgets/gym_hero_backdrop.dart';
 import '../../core/widgets/gym_action_card.dart';
 import 'exercise_picker.dart';
+import 'program_editor_screen.dart';
 import 'training_programs.dart';
 import 'workout_library_screen.dart';
 import 'workout_hub_screen.dart';
@@ -40,9 +40,14 @@ class _LiveExercise {
 List<_LiveExercise> _initialExercises() => [];
 
 class WorkoutScreen extends ConsumerStatefulWidget {
-  const WorkoutScreen({this.isActiveTab = true, super.key});
+  const WorkoutScreen({
+    this.isActiveTab = true,
+    this.accountDisplayName,
+    super.key,
+  });
 
   final bool isActiveTab;
+  final String? Function()? accountDisplayName;
 
   @override
   ConsumerState<WorkoutScreen> createState() => WorkoutScreenState();
@@ -292,18 +297,19 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     TrainingProgram? existing, {
     bool asNew = false,
   }) async {
-    final saved = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      enableDrag: !asNew,
-      isDismissible: !asNew,
-      builder: (_) => _ProgramEditorSheet(
-        imperial: ref.read(useImperialUnitsProvider),
-        existing: existing,
-        asNew: asNew,
-        catalogue: _catalogue,
-        onSave: (body) =>
-            _repo.saveProgram(body, id: asNew ? null : existing?.id),
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => ProgramEditorScreen(
+          imperial: ref.read(useImperialUnitsProvider),
+          existing: existing,
+          ownerName: existing == null
+              ? widget.accountDisplayName?.call()
+              : null,
+          asNew: asNew,
+          catalogue: _catalogue,
+          onSave: (body) =>
+              _repo.saveProgram(body, id: asNew ? null : existing?.id),
+        ),
       ),
     );
     if (saved == true && mounted) {
@@ -1280,281 +1286,6 @@ class _RenameWorkoutDialogState extends State<_RenameWorkoutDialog> {
           child: Text('Save', style: GymTypography.display(fontSize: 13)),
         ),
       ],
-    );
-  }
-}
-
-class _ProgramEditorSheet extends StatefulWidget {
-  const _ProgramEditorSheet({
-    required this.existing,
-    required this.asNew,
-    required this.catalogue,
-    required this.onSave,
-    required this.imperial,
-  });
-
-  final TrainingProgram? existing;
-  final bool asNew;
-  final bool imperial;
-  final List<Map<String, dynamic>> catalogue;
-  final Future<void> Function(Map<String, Object?> body) onSave;
-
-  @override
-  State<_ProgramEditorSheet> createState() => _ProgramEditorSheetState();
-}
-
-class _ProgramEditorSheetState extends State<_ProgramEditorSheet> {
-  late final TextEditingController _name;
-  late final TextEditingController _description;
-  late final List<Map<String, Object?>> _exercises;
-  bool _saving = false;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    final existing = widget.existing;
-    _name = TextEditingController(text: existing?.name ?? '');
-    _description = TextEditingController(text: existing?.description ?? '');
-    _exercises = <Map<String, Object?>>[
-      if (existing != null)
-        for (var i = 0; i < existing.moves.length; i++)
-          {
-            'exerciseId': existing.exerciseIds[i],
-            'exerciseName': existing.moves[i],
-            'targetSets': existing.targetSets[i],
-            'targetReps': existing.targetReps[i],
-            'targetLoadKg': existing.targetLoads[i],
-            'restSeconds': existing.restSeconds.elementAtOrNull(i),
-          },
-    ];
-  }
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _description.dispose();
-    super.dispose();
-  }
-
-  String _exerciseName(Map<String, Object?> item) {
-    final exerciseId = item['exerciseId'];
-    return item['exerciseName'] as String? ??
-        widget.catalogue
-            .where((exercise) => exercise['id'] == exerciseId)
-            .map((exercise) => exercise['name'] as String)
-            .firstOrNull ??
-        exerciseId.toString();
-  }
-
-  Future<void> _save() async {
-    if (_saving) return;
-    if (_name.text.trim().isEmpty || _exercises.isEmpty) {
-      setState(() => _error = 'A program needs a name and exercise.');
-      return;
-    }
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-    try {
-      await widget.onSave({
-        'name': _name.text.trim(),
-        'description': _description.text.trim(),
-        'exercises': [
-          for (final item in _exercises)
-            Map<String, Object?>.of(item)..remove('exerciseName'),
-        ],
-      });
-      if (!mounted) return;
-      Navigator.pop(context, true);
-    } catch (error) {
-      if (mounted) {
-        final data = error is DioException ? error.response?.data : null;
-        final detail = data is Map ? data['error'] : null;
-        setState(() {
-          _saving = false;
-          _error = detail is String && detail.isNotEmpty
-              ? detail
-              : 'Could not save program. Check your connection and try again.';
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.gym;
-    return PopScope(
-      canPop: !_saving,
-      child: SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            18,
-            18,
-            18,
-            MediaQuery.viewInsetsOf(context).bottom + 18,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  widget.existing == null || widget.asNew
-                      ? 'CREATE PROGRAM'
-                      : 'EDIT PROGRAM',
-                  style: GymTypography.display(
-                    fontSize: 22,
-                    color: colors.text,
-                  ),
-                ),
-                TextField(
-                  controller: _name,
-                  enabled: !_saving,
-                  style: GymTypography.display(
-                    fontSize: 15,
-                    color: colors.text,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: 'Name',
-                    labelStyle: GymTypography.display(
-                      fontSize: 13,
-                      color: colors.muted,
-                    ),
-                  ),
-                ),
-                TextField(
-                  controller: _description,
-                  enabled: !_saving,
-                  style: GymTypography.display(
-                    fontSize: 15,
-                    color: colors.text,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: 'Description',
-                    labelStyle: GymTypography.display(
-                      fontSize: 13,
-                      color: colors.muted,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                for (final item in _exercises)
-                  WorkoutMoveCard(
-                    imperial: widget.imperial,
-                    name: _exerciseName(item),
-                    subtitle: item['restSeconds'] == null
-                        ? 'PROGRAM EXERCISE'
-                        : 'REST ${item['restSeconds']} SEC',
-                    status: 'Plan',
-                    sets: [
-                      for (
-                        var setIndex = 0;
-                        setIndex < (item['targetSets'] as int);
-                        setIndex++
-                      )
-                        WorkoutSetView(
-                          reps: item['targetReps'] as int,
-                          loadKg: (item['targetLoadKg'] as num?)?.toDouble(),
-                        ),
-                    ],
-                    setKeyPrefix: 'program-${item['exerciseId']}',
-                    onSetTap: (setIndex) async {
-                      if (_saving) return;
-                      final result = await showWorkoutSetEditor(
-                        context,
-                        imperial: widget.imperial,
-                        exerciseName: _exerciseName(item),
-                        setNumber: setIndex + 1,
-                        initial: WorkoutSetView(
-                          reps: item['targetReps'] as int,
-                          loadKg: (item['targetLoadKg'] as num?)?.toDouble(),
-                        ),
-                        allowCompletion: false,
-                      );
-                      if (result != null && mounted) {
-                        setState(() {
-                          item['targetReps'] = result.reps;
-                          item['targetLoadKg'] = result.loadKg;
-                        });
-                      }
-                    },
-                    onAddSet: () {
-                      if (!_saving && (item['targetSets'] as int) < 50) {
-                        setState(
-                          () => item['targetSets'] =
-                              (item['targetSets'] as int) + 1,
-                        );
-                      }
-                    },
-                    onRemoveSet: () {
-                      if (!_saving && (item['targetSets'] as int) > 1) {
-                        setState(
-                          () => item['targetSets'] =
-                              (item['targetSets'] as int) - 1,
-                        );
-                      }
-                    },
-                    onRemove: () {
-                      if (!_saving) {
-                        setState(() => _exercises.remove(item));
-                      }
-                    },
-                  ),
-                GymActionCard(
-                  title: 'ADD EXERCISE',
-                  subtitle: 'Choose from the exercise library',
-                  icon: Icons.add,
-                  onTap: () async {
-                    if (_saving) return;
-                    final picked = await pickCatalogueExercise(
-                      context,
-                      widget.catalogue,
-                    );
-                    if (picked != null && mounted) {
-                      setState(
-                        () => _exercises.add({
-                          'exerciseId': picked['id'],
-                          'targetSets': 3,
-                          'targetReps': 10,
-                          'targetLoadKg': null,
-                          'restSeconds': null,
-                        }),
-                      );
-                    }
-                  },
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    _error!,
-                    style: GymTypography.body(color: colors.accent),
-                  ),
-                ],
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: _saving ? null : _save,
-                  child: Text(
-                    'SAVE PROGRAM',
-                    style: GymTypography.display(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                if (widget.asNew)
-                  TextButton(
-                    onPressed: _saving
-                        ? null
-                        : () => Navigator.pop(context, false),
-                    child: const Text('Discard'),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

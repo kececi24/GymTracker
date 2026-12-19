@@ -172,9 +172,10 @@ class _BodyMeasurementDetailView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
-    return HomeWidgetDetailScaffold(
+    return HomeWidgetDetailSheetScaffold(
       screenKey: screenKey,
       backKey: backKey,
+      scrollKey: ValueKey('body-measurement-${title.toLowerCase()}-scroll'),
       headerLabel: title,
       child: DashboardCard(
         padding: const EdgeInsets.all(20),

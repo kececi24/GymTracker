@@ -267,7 +267,7 @@ void main() {
       await pumpThroughExitAnimation(tester);
       expect(find.text('Push Day'), findsOneWidget);
 
-      // 3. Create program modal sheet closes cleanly while focused.
+      // 3. The program editor closes cleanly while focused.
       await tester.tap(find.byKey(const Key('workout-library-launcher')));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
@@ -394,7 +394,7 @@ void main() {
       tester.view.resetViewInsets();
       await tester.pump();
 
-      // Program editor: keyboard visible when the sheet is dismissed.
+      // Program editor: keyboard visible when navigating back.
       await tester.tap(find.byKey(const Key('workout-library-launcher')));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
@@ -418,9 +418,9 @@ void main() {
       tester.view.viewInsets = const FakeViewPadding(bottom: 320);
       await tester.pump();
 
-      // Dismiss through the modal barrier instead of the save action.
-      await tester.tapAt(const Offset(5, 5));
+      await tester.tap(find.byKey(const Key('program-editor-back')));
       await pumpThroughExitAnimation(tester);
+      expect(find.byKey(const Key('program-editor-screen')), findsNothing);
     },
   );
 }

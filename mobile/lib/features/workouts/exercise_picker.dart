@@ -289,34 +289,80 @@ class _ExerciseFilter extends StatelessWidget {
   final ValueChanged<String> onSelected;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(right: 8),
-    child: PopupMenuButton<String>(
-      tooltip: 'Filter by ${label.toLowerCase()}',
-      initialValue: value,
-      onSelected: onSelected,
-      itemBuilder: (_) => [
-        PopupMenuItem(value: '', child: Text('Any ${label.toLowerCase()}')),
-        for (final option in options)
-          PopupMenuItem(value: option, child: Text(option)),
-      ],
-      child: Chip(
-        label: Text(value.isEmpty ? label : value),
-        avatar: const Icon(Icons.arrow_drop_down, size: 18),
-        backgroundColor: value.isEmpty
-            ? context.gym.card
-            : GymModeSwitch.selectedFill(context),
-        labelStyle: GymTypography.display(
-          fontSize: 11,
-          color: value.isEmpty ? context.gym.text : Colors.white,
+  Widget build(BuildContext context) {
+    final colors = context.gym;
+    final activeFill = GymModeSwitch.selectedFill(context);
+
+    PopupMenuItem<String> menuItem(String option, String title) {
+      final selected = value == option;
+      return PopupMenuItem(
+        value: option,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Semantics(
+          selected: selected,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: selected ? activeFill : Colors.transparent,
+              borderRadius: BorderRadius.circular(GymModeSwitch.optionRadius),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: GymTypography.display(
+                      fontSize: 13,
+                      color: selected ? Colors.white : colors.text,
+                    ),
+                  ),
+                ),
+                if (selected) ...[
+                  const SizedBox(width: 8),
+                  const Icon(Icons.check, size: 16, color: Colors.white),
+                ],
+              ],
+            ),
+          ),
         ),
-        iconTheme: IconThemeData(
-          color: value.isEmpty ? context.gym.muted : Colors.white,
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: PopupMenuButton<String>(
+        tooltip: 'Filter by ${label.toLowerCase()}',
+        position: PopupMenuPosition.under,
+        offset: const Offset(0, 4),
+        color: colors.card,
+        surfaceTintColor: Colors.transparent,
+        menuPadding: const EdgeInsets.symmetric(vertical: 6),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: colors.hairline),
         ),
-        side: BorderSide(
-          color: value.isEmpty ? context.gym.hairline : Colors.transparent,
+        onSelected: onSelected,
+        itemBuilder: (_) => [
+          menuItem('', 'Any ${label.toLowerCase()}'),
+          for (final option in options) menuItem(option, option),
+        ],
+        child: Chip(
+          label: Text(value.isEmpty ? label : value),
+          avatar: const Icon(Icons.arrow_drop_down, size: 18),
+          backgroundColor: value.isEmpty ? colors.card : activeFill,
+          labelStyle: GymTypography.display(
+            fontSize: 11,
+            color: value.isEmpty ? colors.text : Colors.white,
+          ),
+          iconTheme: IconThemeData(
+            color: value.isEmpty ? colors.muted : Colors.white,
+          ),
+          side: BorderSide(
+            color: value.isEmpty ? colors.hairline : Colors.transparent,
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

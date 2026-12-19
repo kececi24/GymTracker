@@ -124,8 +124,7 @@ void main() {
       expect(find.text('CREATE PROGRAM'), findsOneWidget);
       expect(find.text('SAVE PROGRAM'), findsOneWidget);
 
-      // Dismiss the bottom sheet editor without saving.
-      await tester.tapAt(const Offset(10, 10));
+      await tester.tap(find.byKey(const Key('program-editor-back')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 

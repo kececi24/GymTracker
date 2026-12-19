@@ -83,14 +83,16 @@ class WorkoutMoveCard extends StatelessWidget {
                           letterSpacing: .36,
                         ),
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        subtitle,
-                        style: GymTypography.body(
-                          fontSize: 12,
-                          color: colors.muted,
+                      if (subtitle.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          subtitle,
+                          style: GymTypography.body(
+                            fontSize: 12,
+                            color: colors.muted,
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
