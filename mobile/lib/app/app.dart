@@ -6,12 +6,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/sync/workout_sync_service.dart';
 import '../core/theme/gym_theme.dart';
 import '../core/theme/gym_typography.dart';
+import '../core/time/device_timezone.dart';
 import '../features/auth/auth_controller.dart';
 import '../features/auth/email_verification_screen.dart';
 import '../features/auth/entry_screen.dart';
 import '../features/auth/widgets/auth_widgets.dart';
 import '../features/onboarding/data/onboarding_options.dart';
 import '../features/onboarding/presentation/onboarding_screen.dart';
+import '../features/profile/data/goals_preferences_repository.dart';
 import '../features/profile/data/profile_repository.dart';
 import '../features/shell/app_shell.dart';
 import 'startup_screen.dart';
@@ -60,19 +62,22 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
     });
     try {
       final profile = await ref.read(profileRepositoryProvider).load();
-      if (!mounted) return;
+      if (!_isSignedInAs(uid)) return;
+      final timezone = await _syncDeviceTimezone(
+        uid,
+        profile['displayTimezone'] as String?,
+      );
+      if (!_isSignedInAs(uid)) return;
       final currentAuth = ref.read(authControllerProvider);
-      if (currentAuth.status != AuthStatus.signedIn ||
-          (currentAuth.uid ?? '') != uid) {
-        return;
-      }
       final savedTheme = profile['themePreference'] as String?;
       final needsOnboarding =
           isNewAccount ||
           currentAuth.isNewAccount ||
           profile['onboardingCompleted'] == false;
       setState(() {
-        _loadedProfile = profile;
+        _loadedProfile = timezone == null
+            ? profile
+            : {...profile, 'displayTimezone': timezone};
         _requiresOnboarding = needsOnboarding;
         // Only apply server theme automatically for established accounts;
         // new/onboarding accounts keep the active app theme until the user chooses one.
@@ -84,17 +89,51 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
         _loadingProfile = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!_isSignedInAs(uid)) return;
       final currentAuth = ref.read(authControllerProvider);
-      if (currentAuth.status != AuthStatus.signedIn ||
-          (currentAuth.uid ?? '') != uid) {
-        return;
-      }
       setState(() {
         _loadedProfile = null;
         _requiresOnboarding = isNewAccount || currentAuth.isNewAccount;
         _loadingProfile = false;
       });
+    }
+  }
+
+  bool _isSignedInAs(String uid) {
+    if (!mounted) return false;
+    final auth = ref.read(authControllerProvider);
+    return auth.status == AuthStatus.signedIn &&
+        auth.emailVerified &&
+        (auth.uid ?? '') == uid;
+  }
+
+  Future<String?> _syncDeviceTimezone(String uid, String? savedTimezone) async {
+    try {
+      final timezone = await ref.read(deviceTimezoneReaderProvider)();
+      if (timezone == null ||
+          timezone == savedTimezone ||
+          !_isSignedInAs(uid)) {
+        return null;
+      }
+      final preferences = await ref
+          .read(goalsPreferencesRepositoryProvider)
+          .updatePreferences({'displayTimezone': timezone});
+      return preferences.displayTimezone;
+    } catch (_) {
+      // Keep the saved zone if the device lookup or preference update fails.
+      return null;
+    }
+  }
+
+  Future<void> _refreshDeviceTimezone(String uid) async {
+    final profile = _loadedProfile;
+    if (_loadingProfile || _profileUid != uid || profile == null) return;
+    final timezone = await _syncDeviceTimezone(
+      uid,
+      profile['displayTimezone'] as String?,
+    );
+    if (timezone != null && _isSignedInAs(uid)) {
+      _loadedProfile = {...?_loadedProfile, 'displayTimezone': timezone};
     }
   }
 
@@ -121,6 +160,9 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
       final authState = ref.read(authControllerProvider);
       if (authState.status == AuthStatus.signedIn && authState.emailVerified) {
         unawaited(ref.read(workoutSyncServiceProvider).onAppResumed());
+        if (!_requiresOnboarding) {
+          unawaited(_refreshDeviceTimezone(authState.uid ?? ''));
+        }
       }
     }
   }
@@ -188,6 +230,7 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
                       _themeMode = themeModeFromBackend(savedTheme);
                     }
                   });
+                  unawaited(_refreshDeviceTimezone(authState.uid ?? ''));
                 },
               )
             : AppShell(

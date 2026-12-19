@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
 import '../../../../core/widgets/ai_request_sheet.dart';
+import '../../../../core/widgets/gym_mode_switch.dart';
 import '../../domain/goals_preferences_models.dart';
 import '../../data/goals_preferences_repository.dart';
 import '../widgets/goal_editor_sheet.dart';
@@ -24,11 +25,11 @@ class _GoalsPreferencesScreenState
   List<UserGoal> _goals = const [];
   bool _loading = true;
   bool _savingPrefs = false;
+  bool _showPreferences = true;
   String? _error;
   String? _goalsNotice;
   bool _goalsNoticeIsError = false;
-  String? _prefsNotice;
-  bool _prefsNoticeIsError = false;
+  String? _prefsError;
 
   UserPreferences _preferences = const UserPreferences();
 
@@ -72,32 +73,28 @@ class _GoalsPreferencesScreenState
   Future<void> _saveTrainingAndNotificationPreferences(
     Map<String, Object?> patch,
   ) async {
+    if (_savingPrefs) return;
     setState(() {
       _savingPrefs = true;
-      _prefsNotice = null;
-      _prefsNoticeIsError = false;
+      _prefsError = null;
     });
     try {
       await ref
           .read(goalsPreferencesRepositoryProvider)
           .updatePreferences(patch);
-      if (!mounted) return;
-      setState(() {
-        _savingPrefs = false;
-        _prefsNotice = 'Preferences saved.';
-        _prefsNoticeIsError = false;
-      });
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _savingPrefs = false;
-        _prefsNotice = goalsPreferencesError(
+        _prefsError = goalsPreferencesError(
           error,
-          'Could not save preferences. Please check your timezone and retry.',
+          'Could not save preferences. Please try again.',
         );
-        _prefsNoticeIsError = true;
       });
+      return;
     }
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    Navigator.pop(context, true);
   }
 
   Future<void> _suggestGoalWithAi() async {
@@ -309,25 +306,75 @@ class _GoalsPreferencesScreenState
                   ),
                 ),
               )
-            : ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+            : Column(
                 children: [
-                  TrainingGoalsSection(
-                    goals: _goals,
-                    notice: _goalsNotice,
-                    noticeIsError: _goalsNoticeIsError,
-                    onAdd: () => _openGoalEditor(),
-                    onSuggest: _suggestGoalWithAi,
-                    onEdit: (goal) => _openGoalEditor(existing: goal),
-                    onDelete: _deleteGoal,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    child: GymModeSwitch(
+                      first: const (
+                        label: 'Goals',
+                        semanticLabel: 'Goals view',
+                        key: Key('goals-preferences-mode-goals'),
+                        width: 80,
+                      ),
+                      second: const (
+                        label: 'Preferences',
+                        semanticLabel: 'Preferences view',
+                        key: Key('goals-preferences-mode-preferences'),
+                        width: 120,
+                      ),
+                      secondSelected: _showPreferences,
+                      onChanged: (showPreferences) {
+                        if (_savingPrefs ||
+                            _showPreferences == showPreferences) {
+                          return;
+                        }
+                        FocusManager.instance.primaryFocus?.unfocus();
+                        setState(() => _showPreferences = showPreferences);
+                      },
+                    ),
                   ),
-                  const SizedBox(height: 12),
-                  TrainingPreferencesForm(
-                    preferences: _preferences,
-                    saving: _savingPrefs,
-                    notice: _prefsNotice,
-                    noticeIsError: _prefsNoticeIsError,
-                    onSave: _saveTrainingAndNotificationPreferences,
+                  Expanded(
+                    child: IndexedStack(
+                      index: _showPreferences ? 1 : 0,
+                      sizing: StackFit.expand,
+                      children: [
+                        ExcludeFocus(
+                          excluding: _showPreferences,
+                          child: ListView(
+                            primary: false,
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                            children: [
+                              TrainingGoalsSection(
+                                goals: _goals,
+                                notice: _goalsNotice,
+                                noticeIsError: _goalsNoticeIsError,
+                                onAdd: () => _openGoalEditor(),
+                                onSuggest: _suggestGoalWithAi,
+                                onEdit: (goal) =>
+                                    _openGoalEditor(existing: goal),
+                                onDelete: _deleteGoal,
+                              ),
+                            ],
+                          ),
+                        ),
+                        ExcludeFocus(
+                          excluding: !_showPreferences,
+                          child: ListView(
+                            primary: false,
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                            children: [
+                              TrainingPreferencesForm(
+                                preferences: _preferences,
+                                saving: _savingPrefs,
+                                error: _prefsError,
+                                onSave: _saveTrainingAndNotificationPreferences,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),

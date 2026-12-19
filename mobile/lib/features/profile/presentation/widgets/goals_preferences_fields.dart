@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
 
+final preferencesOptionFill = GymColors.light.heroEnd;
+final preferencesOptionText = GymColors.light.text;
+final preferencesOptionBorder = BorderSide(color: GymColors.light.hairline);
+
 InputDecoration goalsFieldDecoration(
   BuildContext context, {
   required String label,

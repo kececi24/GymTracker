@@ -183,7 +183,9 @@ class DevicePushService {
   final Future<String?> Function() _getAuthToken;
   final String _platform;
 
-  StreamSubscription<String>? _registrationSubscription;
+  StreamSubscription<void>? _registrationSubscription;
+  Completer<void>? _pendingRegistration;
+  Future<bool>? _registrationInFlight;
 
   Future<Options> _authOptions({Duration? timeout}) async {
     final token = await _getAuthToken();
@@ -210,20 +212,31 @@ class DevicePushService {
       status == AuthorizationStatus.provisional;
 
   void _ensureRegistrationListener() {
-    _registrationSubscription ??= gateway.onRegistered.listen((token) {
-      if (token.trim().isEmpty) {
-        return;
-      }
-      unawaited(
-        upsertDeviceToken(token).catchError((Object _) {
-          // Best-effort refresh; next app launch will retry.
-        }),
-      );
-    }, onError: (Object _) {});
+    _registrationSubscription ??= gateway.onRegistered
+        .where((token) => token.trim().isNotEmpty)
+        .asyncMap(upsertDeviceToken)
+        .listen(
+          (_) {
+            final pending = _pendingRegistration;
+            if (pending != null && !pending.isCompleted) pending.complete();
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            final pending = _pendingRegistration;
+            if (pending != null && !pending.isCompleted) {
+              pending.completeError(error, stackTrace);
+            }
+            // Startup refreshes are best-effort when there is no pending request.
+          },
+        );
   }
 
   /// Explicitly requests notification permission and registers this device.
-  Future<bool> registerReminders() async {
+  Future<bool> registerReminders() =>
+      _registrationInFlight ??= _registerReminders().whenComplete(() {
+        _registrationInFlight = null;
+      });
+
+  Future<bool> _registerReminders() async {
     if (!await _isReminderServiceAvailable()) {
       return false;
     }
@@ -234,14 +247,18 @@ class DevicePushService {
     if (!_isAuthorized(status)) {
       return false;
     }
-    _ensureRegistrationListener();
-    final registration = gateway.onRegistered.first.timeout(
-      const Duration(seconds: 15),
-    );
-    await gateway.register();
-    final token = await registration;
-    await upsertDeviceToken(token);
-    return true;
+    final pending = Completer<void>();
+    _pendingRegistration = pending;
+    try {
+      _ensureRegistrationListener();
+      await Future.wait<void>([
+        pending.future,
+        Future<void>.sync(gateway.register),
+      ], eagerError: true).timeout(const Duration(seconds: 15));
+      return true;
+    } finally {
+      _pendingRegistration = null;
+    }
   }
 
   /// Best-effort sync called on app launch and sign-in.

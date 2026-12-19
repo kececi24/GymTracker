@@ -18,6 +18,7 @@ import '../../data/profile_repository.dart';
 import '../../domain/profile_training_metrics.dart';
 import '../unit_preference.dart';
 import '../widgets/edit_profile_sheet.dart';
+import '../widgets/goals_preferences_fields.dart';
 import '../widgets/profile_account_sheets.dart';
 import '../widgets/profile_card.dart';
 import '../widgets/profile_hero_card.dart';
@@ -237,9 +238,27 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
   }
 
   Future<void> _openGoalsAndPreferences() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => const GoalsPreferencesScreen()),
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(builder: (_) => const GoalsPreferencesScreen()),
     );
+    if (!mounted) return;
+    if (saved == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: context.gym.card,
+          padding: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          content: const PreferencesStatusBanner(
+            key: ValueKey('profile-prefs-saved-banner'),
+            message: 'Preferences saved.',
+            isError: false,
+          ),
+        ),
+      );
+    }
     await _load();
   }
 

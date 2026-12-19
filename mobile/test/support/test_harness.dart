@@ -25,6 +25,7 @@ import 'package:gymtracker/features/profile/data/friend_sharing_repository.dart'
 import 'package:gymtracker/features/profile/data/profile_repository.dart';
 import 'package:gymtracker/features/profile/domain/account_deletion_receipt.dart';
 import 'package:gymtracker/features/workouts/workout_repository.dart';
+import 'package:gymtracker/core/time/device_timezone.dart';
 
 class FakeWorkoutRepository extends WorkoutRepository {
   FakeWorkoutRepository(LocalWorkoutRepository local) : super(Dio(), local);
@@ -523,11 +524,15 @@ Widget buildTestApp({
   FriendSharingRepository? friendSharingRepository,
   GoalsPreferencesRepository? goalsPreferencesRepository,
   ConnectivityMonitor? connectivityMonitor,
+  Future<String?> Function()? deviceTimezoneReader,
   WorkoutRepository Function(LocalWorkoutRepository local)?
   workoutRepositoryFactory,
 }) {
   return ProviderScope(
     overrides: [
+      deviceTimezoneReaderProvider.overrideWithValue(
+        deviceTimezoneReader ?? () async => null,
+      ),
       authRepositoryProvider.overrideWithValue(
         repository ?? FakeAuthRepository(),
       ),
