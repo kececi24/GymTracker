@@ -53,6 +53,7 @@ class CoachMessageItem {
     required this.createdAtUtc,
     this.imageData,
     this.imageMimeType,
+    this.program,
   });
 
   final String? id;
@@ -61,6 +62,7 @@ class CoachMessageItem {
   final DateTime createdAtUtc;
   final String? imageData;
   final String? imageMimeType;
+  final Map<String, dynamic>? program;
 
   bool get isUser => role == 'user';
 
@@ -74,6 +76,7 @@ class CoachMessageItem {
             DateTime.now().toUtc(),
         imageData: json['imageData'] as String?,
         imageMimeType: json['imageMimeType'] as String?,
+        program: json['program'] as Map<String, dynamic>?,
       );
 }
 
@@ -140,6 +143,7 @@ class CoachSendResult {
     required this.purpose,
     required this.limitedContext,
     required this.permissionStatus,
+    this.program,
   });
 
   final String text;
@@ -147,6 +151,7 @@ class CoachSendResult {
   final String purpose;
   final bool limitedContext;
   final String permissionStatus;
+  final Map<String, dynamic>? program;
 
   factory CoachSendResult.fromJson(Map<String, dynamic> json) =>
       CoachSendResult(
@@ -157,6 +162,7 @@ class CoachSendResult {
         purpose: json['purpose'] as String? ?? 'legacy',
         limitedContext: json['limitedContext'] == true,
         permissionStatus: json['permissionStatus'] as String? ?? 'unset',
+        program: json['program'] as Map<String, dynamic>?,
       );
 }
 

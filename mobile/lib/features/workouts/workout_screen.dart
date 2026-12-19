@@ -4,7 +4,6 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/sync/workout_sync_service.dart';
@@ -112,13 +111,11 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
 
   Future<void> _refreshCoachStatus() async {
     try {
-      final token = await FirebaseAuth.instance.currentUser?.getIdToken();
-      if (token == null) return;
       final response = await ref
           .read(apiClientProvider)
           .get<Map<String, dynamic>>(
             '/api/coach/conversations/status',
-            options: Options(headers: {'Authorization': 'Bearer $token'}),
+            options: await _repo.authOptions(),
           );
       if (mounted) {
         setState(() => _coachAvailable = response.data?['available'] == true);
@@ -296,6 +293,8 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      enableDrag: !asNew,
+      isDismissible: !asNew,
       builder: (_) => _ProgramEditorSheet(
         existing: existing,
         asNew: asNew,
@@ -305,6 +304,11 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
       ),
     );
     if (saved == true && mounted) {
+      if (asNew) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Program saved to your library.')),
+        );
+      }
       await _load();
       return true;
     }
@@ -510,31 +514,15 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
   }
 
   void _reviewProgramProposal(Map<String, dynamic> proposal) {
-    final exercises = (proposal['exercises'] as List)
-        .cast<Map<String, dynamic>>();
-    final program = TrainingProgram(
-      id: '',
-      name: proposal['name'] as String,
-      category: 'AI proposal',
-      description: proposal['description'] as String? ?? '',
-      moves: exercises
-          .map(
-            (e) =>
-                _catalogue
-                    .where((x) => x['id'] == e['exerciseId'])
-                    .map((x) => x['name'] as String)
-                    .firstOrNull ??
-                e['exerciseId'] as String,
-          )
-          .toList(),
-      exerciseIds: exercises.map((e) => e['exerciseId'] as String).toList(),
-      targetSets: exercises.map((e) => e['targetSets'] as int).toList(),
-      targetReps: exercises.map((e) => e['targetReps'] as int).toList(),
-      targetLoads: exercises
-          .map((e) => (e['targetLoadKg'] as num?)?.toDouble())
-          .toList(),
-      accent: const Color(0xFFFF3D00),
-    );
+    final names = {for (final item in _catalogue) item['id']: item['name']};
+    final program = TrainingProgram.fromApi({
+      ...proposal,
+      'exercises': [
+        for (final item
+            in (proposal['exercises'] as List).cast<Map<String, dynamic>>())
+          {...item, 'exerciseName': names[item['exerciseId']]},
+      ],
+    });
     _editProgram(program, asNew: true);
   }
 
@@ -1322,7 +1310,7 @@ class _ProgramEditorSheetState extends State<_ProgramEditorSheet> {
             'targetSets': existing.targetSets[i],
             'targetReps': existing.targetReps[i],
             'targetLoadKg': existing.targetLoads[i],
-            'restSeconds': null,
+            'restSeconds': existing.restSeconds.elementAtOrNull(i),
           },
     ];
   }
@@ -1365,11 +1353,15 @@ class _ProgramEditorSheetState extends State<_ProgramEditorSheet> {
       });
       if (!mounted) return;
       Navigator.pop(context, true);
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
+        final data = error is DioException ? error.response?.data : null;
+        final detail = data is Map ? data['error'] : null;
         setState(() {
           _saving = false;
-          _error = 'Could not save program.';
+          _error = detail is String && detail.isNotEmpty
+              ? detail
+              : 'Could not save program. Check your connection and try again.';
         });
       }
     }
@@ -1436,7 +1428,9 @@ class _ProgramEditorSheetState extends State<_ProgramEditorSheet> {
                 for (final item in _exercises)
                   WorkoutMoveCard(
                     name: _exerciseName(item),
-                    subtitle: 'PROGRAM EXERCISE',
+                    subtitle: item['restSeconds'] == null
+                        ? 'PROGRAM EXERCISE'
+                        : 'REST ${item['restSeconds']} SEC',
                     status: 'Plan',
                     sets: [
                       for (
@@ -1532,6 +1526,13 @@ class _ProgramEditorSheetState extends State<_ProgramEditorSheet> {
                     ),
                   ),
                 ),
+                if (widget.asNew)
+                  TextButton(
+                    onPressed: _saving
+                        ? null
+                        : () => Navigator.pop(context, false),
+                    child: const Text('Discard'),
+                  ),
               ],
             ),
           ),

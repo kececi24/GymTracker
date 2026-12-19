@@ -166,6 +166,55 @@ public sealed class AiFeatureEndpointsTests(PostgresApiFactory factory)
         Assert.Empty(await ReadArrayAsync(client, "/api/programs"));
     }
 
+    [Fact]
+    public async Task ProgramProposal_UsesOnlyOwnedRecentTextAndComposer_AndStillSupportsNoBody()
+    {
+        var prompts = new List<string>();
+        using var app = StubProvider((request, _) =>
+        {
+            if (request.OperationName == "CoachReply")
+                return Task.FromResult("""{"text":"Keep it short."}""");
+            prompts.Add(request.UserPrompt);
+            return Task.FromResult(ProgramJson);
+        });
+        var uid = NewUid();
+        var otherUid = NewUid();
+        using var client = NewClient(app, uid);
+        using var other = NewClient(app, otherUid);
+        await SetUpProfileAsync(client, uid);
+        await SetUpProfileAsync(other, otherUid);
+        using var permission = await client.PutAsJsonAsync("/api/coach/permissions/program_creation", new { granted = true });
+        permission.EnsureSuccessStatusCode();
+        using var chat = await client.PostAsJsonAsync("/api/coach/conversations", new { purpose = "program_creation" });
+        chat.EnsureSuccessStatusCode();
+        var conversationId = (await chat.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        using var turn = await client.PostAsJsonAsync($"/api/coach/conversations/{conversationId}/messages",
+            new { text = "Avoid jumping" });
+        turn.EnsureSuccessStatusCode();
+
+        var input = new { conversationId, request = "Only ten minutes" };
+        using var forbidden = await other.PostAsJsonAsync(ProgramProposal, input);
+        Assert.Equal(HttpStatusCode.NotFound, forbidden.StatusCode);
+        using var tooLong = await client.PostAsJsonAsync(ProgramProposal, new { request = new string('a', 1001) });
+        Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);
+        Assert.Empty(prompts);
+
+        using var contextual = await client.PostAsJsonAsync(ProgramProposal, input);
+        contextual.EnsureSuccessStatusCode();
+        var prompt = Assert.Single(prompts);
+        Assert.Contains("Avoid jumping", prompt);
+        Assert.Contains("Keep it short.", prompt);
+        Assert.Contains(input.request, prompt);
+        Assert.Contains(Goal, prompt);
+        Assert.DoesNotContain(conversationId.ToString(), prompt);
+
+        using var standalone = await client.PostAsync(ProgramProposal, null);
+        standalone.EnsureSuccessStatusCode();
+        Assert.Equal(2, prompts.Count);
+        Assert.DoesNotContain("Avoid jumping", prompts[1]);
+        Assert.Empty(await ReadArrayAsync(client, "/api/programs"));
+    }
+
     [Theory]
     [InlineData("barbell-back-squat", null, false)]
     [InlineData("barbell-back-squat", "Dumbbells and a mat", false)]

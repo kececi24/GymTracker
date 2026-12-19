@@ -319,6 +319,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
           CoachMessageItem(
             role: 'assistant',
             text: result.text,
+            program: result.program,
             createdAtUtc: result.createdAtUtc,
           ),
         );
@@ -537,8 +538,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
         cancelToken: cancel,
       );
       if (!mounted) return;
-      Navigator.of(context).pop();
-      widget.onReviewProgram(proposal);
+      if (!cancel.isCancelled) widget.onReviewProgram(proposal);
     } on CoachApiException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -646,6 +646,17 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
                     child: SingleChildScrollView(
                       child: _loggingDraftStatusCard(context, accent, onAccent),
                     ),
+                  ),
+                if (_sending)
+                  Row(
+                    children: [
+                      Expanded(child: LinearProgressIndicator(color: accent)),
+                      TextButton(
+                        key: const Key('chat-cancel-send'),
+                        onPressed: () => _sendCancel?.cancel(),
+                        child: const Text('Cancel'),
+                      ),
+                    ],
                   ),
                 CoachComposer(
                   controller: _draft,
@@ -1136,18 +1147,18 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
               avatarAsset: _config?.avatarAsset,
             ),
           ),
-        ],
-        if (_sending)
-          Row(
-            children: [
-              Expanded(child: LinearProgressIndicator(color: accent)),
-              TextButton(
-                key: const Key('chat-cancel-send'),
-                onPressed: () => _sendCancel?.cancel(),
-                child: const Text('Cancel'),
+          if (!_messages[index].isUser && _messages[index].program != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _sending
+                    ? null
+                    : () => widget.onReviewProgram(_messages[index].program!),
+                icon: const Icon(Icons.edit_outlined, size: 16),
+                label: const Text('Review program'),
               ),
-            ],
-          ),
+            ),
+        ],
         if (_available && _isLegacy)
           Padding(
             padding: const EdgeInsets.only(top: 6),
