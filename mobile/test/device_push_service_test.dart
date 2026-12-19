@@ -170,7 +170,7 @@ void main() {
     final putRequests = adapter.requests
         .where((r) => r.method == 'PUT')
         .toList();
-    expect(putRequests, isNotEmpty);
+    expect(putRequests, hasLength(1));
     expect(putRequests.first.path, '/api/devices/$deviceId');
     expect(putRequests.first.data, {
       'token': 'fcm-abc-123',

@@ -13,6 +13,7 @@ import android.os.Handler;
 import android.os.Looper;
 
 import java.io.ByteArrayOutputStream;
+import java.util.TimeZone;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -26,6 +27,7 @@ public final class MainActivity extends FlutterActivity {
     private static final String CONNECTIVITY_EVENT_CHANNEL = "com.gymtracker.app/connectivity";
     private static final String CONNECTIVITY_METHOD_CHANNEL = "com.gymtracker.app/connectivity_status";
     private static final String IMAGE_ENCODER_CHANNEL = "com.gymtracker.app/image_encoder";
+    private static final String DEVICE_TIMEZONE_CHANNEL = "com.gymtracker.app/device_timezone";
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     @Nullable
@@ -40,6 +42,15 @@ public final class MainActivity extends FlutterActivity {
         super.configureFlutterEngine(flutterEngine);
 
         connectivityManager = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+
+        new MethodChannel(flutterEngine.getDartExecutor().getBinaryMessenger(), DEVICE_TIMEZONE_CHANNEL)
+                .setMethodCallHandler((call, result) -> {
+                    if ("getTimeZone".equals(call.method)) {
+                        result.success(TimeZone.getDefault().getID());
+                    } else {
+                        result.notImplemented();
+                    }
+                });
 
         new MethodChannel(flutterEngine.getDartExecutor().getBinaryMessenger(), CONNECTIVITY_METHOD_CHANNEL)
                 .setMethodCallHandler((call, result) -> {

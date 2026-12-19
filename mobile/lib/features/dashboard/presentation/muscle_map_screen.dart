@@ -12,7 +12,7 @@ import 'package:gymtracker/core/widgets/set_count_label.dart';
 import '../../progress/data/progress_repository.dart';
 import '../../progress/domain/progress_models.dart';
 import '../../onboarding/data/onboarding_options.dart';
-import '../../profile/unit_preference.dart';
+import '../../profile/presentation/unit_preference.dart';
 import '../../workouts/workout_repository.dart';
 import '../domain/home_models.dart';
 import 'details/body_measurement_detail_screens.dart';

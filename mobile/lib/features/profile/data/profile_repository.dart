@@ -1,51 +1,10 @@
 import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/api/api_client.dart';
+import '../../../core/api/api_client.dart';
 
-@immutable
-class AccountDeletionReceipt {
-  const AccountDeletionReceipt({
-    required this.deletionId,
-    required this.status,
-    required this.legalLogRetentionDays,
-    this.completedAtUtc,
-    this.erasedSummary = const {},
-  });
-
-  factory AccountDeletionReceipt.fromJson(Map<String, dynamic> json) {
-    final rawSummary = json['erasedSummary'];
-    final summary = <String, int>{};
-    if (rawSummary is Map) {
-      for (final entry in rawSummary.entries) {
-        final value = entry.value;
-        if (entry.key is String && value is num) {
-          summary[entry.key as String] = value.toInt();
-        }
-      }
-    }
-
-    final completedRaw = json['completedAtUtc'] as String?;
-    return AccountDeletionReceipt(
-      deletionId: (json['deletionId'] as String? ?? '').trim(),
-      status: (json['status'] as String? ?? 'completed').trim(),
-      legalLogRetentionDays:
-          (json['legalLogRetentionDays'] as num?)?.toInt() ?? 1096,
-      completedAtUtc: completedRaw == null
-          ? null
-          : DateTime.tryParse(completedRaw),
-      erasedSummary: Map.unmodifiable(summary),
-    );
-  }
-
-  final String deletionId;
-  final String status;
-  final int legalLogRetentionDays;
-  final DateTime? completedAtUtc;
-  final Map<String, int> erasedSummary;
-}
+import '../domain/account_deletion_receipt.dart';
 
 final profileRepositoryProvider = Provider<ProfileRepository>(
   (ref) => ProfileRepository(ref.watch(apiClientProvider)),
@@ -104,8 +63,31 @@ class ProfileRepository {
         sendTimeout: const Duration(seconds: 15),
       ),
     );
-    return AccountDeletionReceipt.fromJson(
-      response.data ?? const <String, dynamic>{},
-    );
+    return _readDeletionReceipt(response.data ?? const <String, dynamic>{});
   }
+}
+
+AccountDeletionReceipt _readDeletionReceipt(Map<String, dynamic> json) {
+  final rawSummary = json['erasedSummary'];
+  final summary = <String, int>{};
+  if (rawSummary is Map) {
+    for (final entry in rawSummary.entries) {
+      final value = entry.value;
+      if (entry.key is String && value is num) {
+        summary[entry.key as String] = value.toInt();
+      }
+    }
+  }
+
+  final completedRaw = json['completedAtUtc'] as String?;
+  return AccountDeletionReceipt(
+    deletionId: (json['deletionId'] as String? ?? '').trim(),
+    status: (json['status'] as String? ?? 'completed').trim(),
+    legalLogRetentionDays:
+        (json['legalLogRetentionDays'] as num?)?.toInt() ?? 1096,
+    completedAtUtc: completedRaw == null
+        ? null
+        : DateTime.tryParse(completedRaw),
+    erasedSummary: Map.unmodifiable(summary),
+  );
 }

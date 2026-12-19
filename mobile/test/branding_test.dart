@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/core/theme/gym_theme.dart';
 import 'package:gymtracker/features/auth/widgets/animated_gym_tracker_brand.dart';
 import 'package:gymtracker/features/onboarding/presentation/screens/age_step_screen.dart';
-import 'package:gymtracker/features/profile/friend_sharing_repository.dart';
+import 'package:gymtracker/features/profile/domain/friend_sharing_models.dart';
 import 'package:gymtracker/features/workouts/coach_chat_screen.dart';
 import 'package:gymtracker/features/workouts/workout_hub_screen.dart';
 import 'package:gymtracker/features/workouts/workout_library_screen.dart';

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/features/auth/password_reset_cooldown_store.dart';
-import 'package:gymtracker/features/profile/profile_repository.dart';
+import 'package:gymtracker/features/profile/domain/account_deletion_receipt.dart';
 
 import 'support/test_harness.dart';
 

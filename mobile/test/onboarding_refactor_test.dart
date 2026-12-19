@@ -2,7 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/core/theme/gym_theme.dart';
-import 'package:gymtracker/features/goals_preferences/goals_preferences_repository.dart';
+import 'package:gymtracker/features/profile/data/goals_preferences_repository.dart';
 import 'package:gymtracker/features/onboarding/data/onboarding_draft_store.dart';
 import 'package:gymtracker/features/onboarding/data/onboarding_options.dart';
 import 'package:gymtracker/features/onboarding/domain/onboarding_state.dart';
@@ -15,7 +15,7 @@ import 'package:gymtracker/features/onboarding/presentation/screens/goal_step_sc
 import 'package:gymtracker/features/onboarding/presentation/screens/gym_story_step_screen.dart';
 import 'package:gymtracker/features/onboarding/presentation/screens/summary_step_screen.dart';
 import 'package:gymtracker/features/onboarding/presentation/screens/training_styles_step_screen.dart';
-import 'package:gymtracker/features/profile/profile_repository.dart';
+import 'package:gymtracker/features/profile/data/profile_repository.dart';
 
 class _StubProfileRepository extends ProfileRepository {
   _StubProfileRepository({this.errorToThrow}) : super(Dio());

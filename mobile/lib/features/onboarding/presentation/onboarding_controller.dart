@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
-import '../../goals_preferences/goals_preferences_repository.dart';
-import '../../profile/profile_repository.dart';
+import '../../profile/data/goals_preferences_repository.dart';
+import '../../profile/data/profile_repository.dart';
 import '../data/onboarding_draft_store.dart';
 import '../data/onboarding_options.dart';
 import '../domain/onboarding_state.dart';

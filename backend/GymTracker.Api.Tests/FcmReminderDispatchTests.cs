@@ -33,6 +33,33 @@ public sealed class FcmReminderDispatchTests(PostgresApiFactory factory)
         Assert.NotNull(session.ReminderSentAtUtc);
     }
 
+    [Theory]
+    [InlineData(15)]
+    [InlineData(30)]
+    [InlineData(60)]
+    public async Task Dispatch_SendsOnceAtTheConfiguredLeadTime(int leadMinutes)
+    {
+        var start = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()).AddHours(2);
+        var reminderAt = start.AddMinutes(-leadMinutes);
+        var clock = new TestClock(reminderAt.AddSeconds(-1));
+        var (_, sessionId) = await SeedDueSessionAsync(start, leadMinutes);
+        var handler = new FcmTestHandler();
+        var service = CreateService(handler, clock);
+
+        await service.DispatchAsync(CancellationToken.None);
+        Assert.Equal(0, handler.MessageCount);
+
+        clock.Now = reminderAt;
+        await service.DispatchAsync(CancellationToken.None);
+        await service.DispatchAsync(CancellationToken.None);
+
+        Assert.Equal(1, handler.MessageCount);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<GymTrackerDbContext>();
+        var session = await db.ScheduledSessions.AsNoTracking().SingleAsync(x => x.Id == sessionId);
+        Assert.Equal(reminderAt, session.ReminderSentAtUtc);
+    }
+
     [Fact]
     public async Task Dispatch_RechecksCancellationAfterAccessTokenRefreshBeforeSending()
     {
@@ -60,7 +87,9 @@ public sealed class FcmReminderDispatchTests(PostgresApiFactory factory)
         Assert.Null(session.ReminderSentAtUtc);
     }
 
-    private async Task<(string OwnerUid, Guid SessionId)> SeedDueSessionAsync()
+    private async Task<(string OwnerUid, Guid SessionId)> SeedDueSessionAsync(
+        DateTimeOffset? start = null,
+        int leadMinutes = 30)
     {
         var ownerUid = $"reminder-test-{Guid.NewGuid():N}";
         var sessionId = Guid.NewGuid();
@@ -79,9 +108,9 @@ public sealed class FcmReminderDispatchTests(PostgresApiFactory factory)
         {
             Id = sessionId,
             OwnerUid = ownerUid,
-            StartAtUtc = now.AddMinutes(10),
+            StartAtUtc = start ?? now.AddMinutes(10),
             DisplayTimezone = "UTC",
-            ReminderLeadMinutes = 30
+            ReminderLeadMinutes = leadMinutes
         });
         db.DeviceTokens.Add(new DeviceToken
         {
@@ -96,7 +125,7 @@ public sealed class FcmReminderDispatchTests(PostgresApiFactory factory)
         return (ownerUid, sessionId);
     }
 
-    private FcmReminderService CreateService(FcmTestHandler handler)
+    private FcmReminderService CreateService(FcmTestHandler handler, TimeProvider? clock = null)
     {
         using var rsa = RSA.Create(2048);
         var credentials = JsonSerializer.Serialize(new
@@ -118,7 +147,14 @@ public sealed class FcmReminderDispatchTests(PostgresApiFactory factory)
             new FcmTestHttpClientFactory(handler),
             configuration,
             NullLogger<FcmReminderService>.Instance,
-            TimeProvider.System);
+            clock ?? TimeProvider.System);
+    }
+
+    private sealed class TestClock(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+
+        public override DateTimeOffset GetUtcNow() => Now;
     }
 
     private sealed class FcmTestHttpClientFactory(HttpMessageHandler handler) : IHttpClientFactory

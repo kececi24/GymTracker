@@ -40,16 +40,6 @@ class UserGoal {
   final String? targetDate;
   final bool isPrimary;
   final bool isActive;
-
-  factory UserGoal.fromJson(Map<String, dynamic> json) => UserGoal(
-    id: json['id'] as String,
-    goalType: GoalType.fromApi(json['goalType'] as String?),
-    title: json['title'] as String? ?? '',
-    targetMetric: json['targetMetric'] as String?,
-    targetDate: json['targetDate'] as String?,
-    isPrimary: json['isPrimary'] as bool? ?? false,
-    isActive: json['isActive'] as bool? ?? true,
-  );
 }
 
 @immutable
@@ -81,26 +71,6 @@ class UserPreferences {
   final bool friendRequestsPromptAnswered;
   final bool workoutSharingPromptDismissed;
   final String? sex;
-
-  factory UserPreferences.fromJson(Map<String, dynamic> json) =>
-      UserPreferences(
-        experienceLevel: json['experienceLevel'] as String?,
-        availableEquipment: json['availableEquipment'] as String?,
-        preferredTrainingStyles: json['preferredTrainingStyles'] as String?,
-        themePreference: json['themePreference'] as String? ?? 'dark',
-        displayTimezone: json['displayTimezone'] as String? ?? 'UTC',
-        workoutRemindersEnabled:
-            json['workoutRemindersEnabled'] as bool? ?? true,
-        defaultReminderLeadMinutes:
-            (json['defaultReminderLeadMinutes'] as num?)?.round() ?? 30,
-        allowFriendRequests: json['allowFriendRequests'] as bool? ?? false,
-        allowWorkoutSharing: json['allowWorkoutSharing'] as bool? ?? false,
-        friendRequestsPromptAnswered:
-            json['friendRequestsPromptAnswered'] as bool? ?? false,
-        workoutSharingPromptDismissed:
-            json['workoutSharingPromptDismissed'] as bool? ?? false,
-        sex: json['sex'] as String?,
-      );
 
   UserPreferences copyWith({
     String? experienceLevel,

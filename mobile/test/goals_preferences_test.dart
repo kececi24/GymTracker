@@ -2,23 +2,26 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/core/notifications/device_push_service.dart';
 import 'package:gymtracker/core/storage/local_workout_repository.dart';
 import 'package:gymtracker/core/sync/connectivity_monitor.dart';
 import 'package:gymtracker/core/theme/gym_theme.dart';
+import 'package:gymtracker/core/time/device_timezone.dart';
 import 'package:gymtracker/core/widgets/muscle_map.dart';
 import 'package:gymtracker/features/auth/auth_repository.dart';
 import 'package:gymtracker/features/auth/auth_screen.dart';
-import 'package:gymtracker/features/goals_preferences/goals_preferences_models.dart';
-import 'package:gymtracker/features/goals_preferences/goals_preferences_repository.dart';
-import 'package:gymtracker/features/goals_preferences/goals_preferences_screen.dart';
+import 'package:gymtracker/features/profile/domain/goals_preferences_models.dart';
+import 'package:gymtracker/features/profile/data/goals_preferences_repository.dart';
+import 'package:gymtracker/features/profile/presentation/screens/goals_preferences_screen.dart';
+import 'package:gymtracker/features/profile/presentation/widgets/goals_preferences_fields.dart';
 import 'package:gymtracker/features/onboarding/data/onboarding_draft_store.dart';
 import 'package:gymtracker/features/onboarding/presentation/onboarding_screen.dart';
-import 'package:gymtracker/features/profile/profile_page.dart';
-import 'package:gymtracker/features/profile/profile_repository.dart';
-import 'package:gymtracker/features/profile/unit_preference.dart';
+import 'package:gymtracker/features/profile/presentation/screens/profile_screen.dart';
+import 'package:gymtracker/features/profile/data/profile_repository.dart';
+import 'package:gymtracker/features/profile/domain/weight_formatters.dart';
 import 'package:gymtracker/features/progress/data/progress_repository.dart';
 import 'package:gymtracker/features/progress/domain/progress_models.dart';
 import 'package:gymtracker/features/workouts/workout_repository.dart';
@@ -186,6 +189,15 @@ class FakeGoalsPreferencesRepository extends GoalsPreferencesRepository {
   Future<void> acknowledgeGymStoryViewed() async {
     acknowledgedStoryCount++;
   }
+}
+
+Future<void> _selectGoalsPreferencesView(
+  WidgetTester tester, {
+  required bool preferences,
+}) async {
+  final mode = preferences ? 'preferences' : 'goals';
+  await tester.tap(find.byKey(Key('goals-preferences-mode-$mode')));
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -677,6 +689,71 @@ void main() {
       await tester.tap(find.text('RETRY'));
       await tester.pumpAndSettle();
 
+      Material sectionMaterial(String title) {
+        final card = find.ancestor(
+          of: find.text(title),
+          matching: find.byType(PreferencesSectionCard),
+        );
+        expect(card, findsOneWidget);
+        return tester.widget<Material>(
+          find.descendant(of: card, matching: find.byType(Material)).first,
+        );
+      }
+
+      expect(find.text('EXPERIENCE LEVEL'), findsOneWidget);
+      expect(find.text('MANUAL TRAINING GOALS'), findsNothing);
+      expect(find.text('DISPLAY TIMEZONE'), findsNothing);
+      final sectionCards = <Material>{};
+      for (final title in [
+        'EXPERIENCE LEVEL',
+        'AVAILABLE EQUIPMENT',
+        'TRAINING STYLES (OPTIONAL, UP TO 3)',
+        'WORKOUT REMINDERS',
+      ]) {
+        expect(sectionCards.add(sectionMaterial(title)), isTrue);
+      }
+
+      ChoiceChip experienceChip(String label) => tester.widget<ChoiceChip>(
+        find.ancestor(of: find.text(label), matching: find.byType(ChoiceChip)),
+      );
+      final selected = experienceChip('Intermediate');
+      final unselected = experienceChip('Beginner');
+      expect(selected.selected, isTrue);
+      expect(selected.selectedColor, const Color(0xFFC93000));
+      expect(unselected.selected, isFalse);
+      expect(unselected.backgroundColor, GymColors.light.heroEnd);
+      expect(
+        unselected.shape,
+        const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(9)),
+        ),
+      );
+
+      await _selectGoalsPreferencesView(tester, preferences: false);
+      expect(find.text('EXPERIENCE LEVEL'), findsNothing);
+      final goalsCard = sectionMaterial('MANUAL TRAINING GOALS');
+      for (final preferenceCard in sectionCards) {
+        expect(preferenceCard.color, goalsCard.color);
+        expect(preferenceCard.shape, goalsCard.shape);
+      }
+
+      Finder goalSurface(String label, Color? fill) => find.ancestor(
+        of: find.text(label),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Container &&
+              widget.decoration is BoxDecoration &&
+              (widget.decoration as BoxDecoration).color == fill,
+        ),
+      );
+      expect(
+        goalSurface(
+          'No manual goals yet. Add a training goal to guide your plan.',
+          unselected.backgroundColor,
+        ),
+        findsOneWidget,
+      );
+
       // Add a Strength goal with custom text
       await tester.tap(find.byKey(const ValueKey('add-goal-button')));
       await tester.pumpAndSettle();
@@ -690,6 +767,19 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Bench 100 kg'), findsOneWidget);
+      expect(
+        goalSurface('Bench 100 kg', selected.selectedColor),
+        findsOneWidget,
+      );
+      final askCoach = find.byKey(const ValueKey('suggest-goal-button'));
+      expect(
+        find.descendant(of: askCoach, matching: find.text('ASK AI COACH')),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(askCoach).dy,
+        greaterThan(tester.getBottomLeft(find.text('Bench 100 kg')).dy),
+      );
 
       // Standalone Privacy & Access tile and tracking setting are completely removed.
       expect(
@@ -724,6 +814,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await _selectGoalsPreferencesView(tester, preferences: false);
       await tester.tap(find.byKey(const ValueKey('suggest-goal-button')));
       await tester.pumpAndSettle();
 
@@ -781,6 +872,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await _selectGoalsPreferencesView(tester, preferences: false);
     await tester.tap(find.byKey(const ValueKey('suggest-goal-button')));
     await tester.pumpAndSettle();
 
@@ -1043,7 +1135,7 @@ void main() {
   );
 
   testWidgets(
-    'ProfilePage displays gym story once, acknowledges it on backend, and hides on reload',
+    'ProfileScreen displays gym story once, acknowledges it on backend, and hides on reload',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -1088,7 +1180,7 @@ void main() {
         child: MaterialApp(
           theme: buildGymTheme(Brightness.dark),
           home: Scaffold(
-            body: ProfilePage(
+            body: ProfileScreen(
               themeMode: ThemeMode.dark,
               onThemeChanged: (_) {},
             ),
@@ -1145,7 +1237,7 @@ void main() {
   );
 
   testWidgets(
-    'ProfilePage editing height and tapping SAVE PROFILE closes sheet cleanly without disposal assertion',
+    'ProfileScreen editing height and tapping SAVE PROFILE closes sheet cleanly without disposal assertion',
     (tester) async {
       tester.platformDispatcher.localeTestValue = const Locale('tr', 'TR');
       addTearDown(tester.platformDispatcher.clearLocaleTestValue);
@@ -1199,7 +1291,7 @@ void main() {
           child: MaterialApp(
             theme: buildGymTheme(Brightness.dark),
             home: Scaffold(
-              body: ProfilePage(
+              body: ProfileScreen(
                 themeMode: ThemeMode.dark,
                 onThemeChanged: (_) {},
               ),
@@ -1278,7 +1370,7 @@ void main() {
   });
 
   testWidgets(
-    'ProfilePage omits trailing subtitle dot without createdAtUtc, uses unit preference for records, accepts blank imperial inches, and preserves reminder lead time',
+    'ProfileScreen omits trailing subtitle dot without createdAtUtc, uses unit preference for records, accepts blank imperial inches, and preserves reminder lead time',
     (tester) async {
       tester.platformDispatcher.localeTestValue = const Locale('tr', 'TR');
       addTearDown(tester.platformDispatcher.clearLocaleTestValue);
@@ -1343,7 +1435,7 @@ void main() {
           child: MaterialApp(
             theme: buildGymTheme(Brightness.dark),
             home: Scaffold(
-              body: ProfilePage(
+              body: ProfileScreen(
                 themeMode: ThemeMode.dark,
                 onThemeChanged: (_) {},
               ),
@@ -1517,7 +1609,7 @@ void main() {
           child: MaterialApp(
             theme: buildGymTheme(Brightness.dark),
             home: Scaffold(
-              body: ProfilePage(
+              body: ProfileScreen(
                 themeMode: ThemeMode.dark,
                 onThemeChanged: (_) {},
               ),
@@ -1573,7 +1665,7 @@ void main() {
   );
 
   testWidgets(
-    'GoalsPreferencesScreen preserves saved reminder lead minutes when reminders are disabled',
+    'Saving preferences preserves reminder changes and confirms on Profile',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -1593,18 +1685,33 @@ void main() {
           allowWorkoutSharing: false,
         );
 
+      final auth = FakeAuthRepository();
+      await auth.signInWithEmail(
+        email: 'ahmet@example.com',
+        password: 'secret123',
+      );
       await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            goalsPreferencesRepositoryProvider.overrideWithValue(fakeRepo),
-          ],
-          child: MaterialApp(
-            theme: buildGymTheme(Brightness.dark),
-            home: const GoalsPreferencesScreen(),
-          ),
+        buildTestApp(repository: auth, goalsPreferencesRepository: fakeRepo),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('dashboard-nav-Profile')));
+      await tester.pumpAndSettle();
+
+      final managePreferences = find.byKey(
+        const ValueKey('profile-manage-goals-prefs'),
+      );
+      await tester.scrollUntilVisible(
+        managePreferences,
+        250,
+        scrollable: find.descendant(
+          of: find.byKey(const Key('profile-screen')),
+          matching: find.byType(Scrollable),
         ),
       );
       await tester.pumpAndSettle();
+      await tester.tap(managePreferences);
+      await tester.pumpAndSettle();
+      expect(find.byType(GoalsPreferencesScreen), findsOneWidget);
 
       final reminderSwitch = find.byKey(
         const ValueKey('prefs-reminders-switch'),
@@ -1619,6 +1726,13 @@ void main() {
       await tester.tap(reminderSwitch);
       await tester.pumpAndSettle();
 
+      await _selectGoalsPreferencesView(tester, preferences: false);
+      expect(
+        find.byKey(const ValueKey('add-goal-button')).hitTestable(),
+        findsOneWidget,
+      );
+      await _selectGoalsPreferencesView(tester, preferences: true);
+
       final saveButton = find.byKey(const ValueKey('save-preferences-button'));
       await tester.scrollUntilVisible(
         saveButton,
@@ -1632,6 +1746,10 @@ void main() {
 
       expect(fakeRepo.preferenceUpdates, hasLength(1));
       expect(
+        fakeRepo.preferenceUpdates.single.containsKey('displayTimezone'),
+        isFalse,
+      );
+      expect(
         fakeRepo.preferenceUpdates.single['workoutRemindersEnabled'],
         false,
       );
@@ -1639,9 +1757,16 @@ void main() {
         fakeRepo.preferenceUpdates.single['defaultReminderLeadMinutes'],
         60,
       );
-      // Save confirmation banner is shown inline next to SAVE PREFERENCES (visible on screen).
-      final statusBanner = find.byKey(const ValueKey('prefs-status-banner'));
+      expect(find.byType(GoalsPreferencesScreen), findsNothing);
+      expect(find.byType(ProfileScreen), findsOneWidget);
+      final statusBanner = find.byKey(
+        const ValueKey('profile-prefs-saved-banner'),
+      );
       expect(statusBanner, findsOneWidget);
+      expect(
+        tester.widget<PreferencesStatusBanner>(statusBanner).isError,
+        isFalse,
+      );
       expect(find.text('Preferences saved.'), findsOneWidget);
       expect(tester.getTopLeft(statusBanner).dy, greaterThanOrEqualTo(0));
       expect(tester.getBottomLeft(statusBanner).dy, lessThanOrEqualTo(844));
@@ -1673,6 +1798,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // 1. Goal editor surfaces backend DioException error.
+      await _selectGoalsPreferencesView(tester, preferences: false);
       await tester.tap(find.byKey(const ValueKey('add-goal-button')));
       await tester.pumpAndSettle();
       final saveGoalBtn = find.byKey(const ValueKey('goal-save-button'));
@@ -1685,6 +1811,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // 2. Preferences save surfaces backend DioException error right next to SAVE PREFERENCES.
+      await _selectGoalsPreferencesView(tester, preferences: true);
       final savePrefsBtn = find.byKey(
         const ValueKey('save-preferences-button'),
       );
@@ -1698,13 +1825,66 @@ void main() {
       await tester.tap(savePrefsBtn);
       await tester.pumpAndSettle();
 
-      expect(find.text('Display timezone is not recognized.'), findsOneWidget);
+      expect(find.text('Could not update workout reminders.'), findsOneWidget);
       final prefsBanner = find.byKey(const ValueKey('prefs-status-banner'));
       expect(tester.getTopLeft(prefsBanner).dy, greaterThanOrEqualTo(0));
       expect(tester.getBottomLeft(prefsBanner).dy, lessThanOrEqualTo(844));
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('sign-in and resume sync the device timezone automatically', (
+    tester,
+  ) async {
+    const channel = MethodChannel('com.gymtracker.app/device_timezone');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    var timezone = 'Europe/Istanbul';
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'getTimeZone');
+      return timezone;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    final preferences = FakeGoalsPreferencesRepository();
+    await tester.pumpWidget(
+      buildTestApp(
+        deviceTimezoneReader: readDeviceTimezone,
+        goalsPreferencesRepository: preferences,
+        profileRepository: FakeProfileRepository(
+          initialProfile: const {
+            'displayName': 'Athlete',
+            'onboardingCompleted': true,
+            'displayTimezone': 'UTC',
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('entry-sign-in')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('auth-email')),
+      'ahmet@example.com',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('auth-password')),
+      'secret123',
+    );
+    await tester.tap(find.byKey(const ValueKey('auth-submit')));
+    await tester.pumpAndSettle();
+    expect(preferences.preferenceUpdates, [
+      {'displayTimezone': 'Europe/Istanbul'},
+    ]);
+
+    timezone = 'America/New_York';
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(preferences.preferenceUpdates, [
+      {'displayTimezone': 'Europe/Istanbul'},
+      {'displayTimezone': 'America/New_York'},
+    ]);
+  });
 }
 
 class _FailingGoalsPreferencesRepository
@@ -1718,7 +1898,7 @@ class _FailingGoalsPreferencesRepository
       response: Response(
         requestOptions: RequestOptions(path: '/api/users/uid-1/preferences'),
         statusCode: 400,
-        data: const {'error': 'Display timezone is not recognized.'},
+        data: const {'error': 'Could not update workout reminders.'},
       ),
     );
   }

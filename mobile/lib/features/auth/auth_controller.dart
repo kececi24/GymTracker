@@ -11,7 +11,8 @@ import '../../core/storage/local_workout_repository.dart';
 import '../../core/sync/workout_sync_service.dart';
 import '../onboarding/data/onboarding_draft_store.dart';
 import '../coach/data/coach_repository.dart';
-import '../profile/profile_repository.dart';
+import '../profile/data/profile_repository.dart';
+import '../profile/domain/account_deletion_receipt.dart';
 import 'auth_repository.dart';
 import 'password_reset_cooldown_store.dart';
 

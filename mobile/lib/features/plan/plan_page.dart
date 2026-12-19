@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/gym_theme.dart';
 import '../workouts/training_programs.dart';
 import '../workouts/workout_repository.dart';
-import '../profile/profile_repository.dart';
+import '../profile/data/profile_repository.dart';
 import 'plan_repository.dart';
 import 'plan_widgets.dart';
 
