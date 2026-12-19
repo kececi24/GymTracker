@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/features/auth/auth_repository.dart';
 import 'package:gymtracker/features/goals_preferences/goals_preferences_models.dart';
-import 'package:gymtracker/features/history/progress_repository.dart';
+import 'package:gymtracker/features/progress/domain/progress_models.dart';
 import 'package:gymtracker/features/plan/plan_repository.dart';
 import 'package:gymtracker/features/profile/friend_sharing_repository.dart';
 import 'package:gymtracker/features/profile/profile_repository.dart';

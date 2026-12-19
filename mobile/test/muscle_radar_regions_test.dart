@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/features/dashboard/presentation/widgets/muscle_radar_regions.dart';
-import 'package:gymtracker/features/history/progress_repository.dart';
+import 'package:gymtracker/features/progress/domain/progress_models.dart';
 import 'package:gymtracker/features/workouts/exercise_targets.dart';
 
 void main() {

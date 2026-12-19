@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
-import '../../../history/progress_repository.dart';
+import '../../../progress/domain/home_summary_models.dart';
 import '../../domain/home_metrics.dart';
 import '../widgets/dashboard_components.dart';
 import '../widgets/volume_trend_painter.dart';

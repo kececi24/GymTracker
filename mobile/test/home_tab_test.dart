@@ -16,7 +16,10 @@ import 'package:gymtracker/features/dashboard/presentation/details/target_exerci
 import 'package:gymtracker/features/dashboard/presentation/widgets/body_map_visual.dart';
 import 'package:gymtracker/features/dashboard/presentation/widgets/dashboard_components.dart';
 import 'package:gymtracker/features/dashboard/presentation/widgets/radar_chart.dart';
-import 'package:gymtracker/features/history/progress_repository.dart';
+import 'package:gymtracker/features/progress/data/progress_repository.dart';
+import 'package:gymtracker/features/progress/domain/progress_models.dart';
+import 'package:gymtracker/features/progress/domain/home_summary_models.dart';
+import 'package:gymtracker/features/progress/domain/progress_repository.dart';
 import 'package:gymtracker/features/home/home_page.dart';
 import 'package:gymtracker/features/profile/profile_repository.dart';
 import 'package:gymtracker/features/workouts/workout_repository.dart';
@@ -1723,7 +1726,10 @@ void main() {
       findsNothing,
     );
 
-    await tester.tap(find.text('Detailed'));
+    final detailed = find.byKey(const Key('muscle-radar-mode-detailed'));
+    await tester.ensureVisible(detailed);
+    await tester.pumpAndSettle();
+    await tester.tap(detailed);
     await tester.pumpAndSettle();
     expect(radar().data, hasLength(15));
     expect(
