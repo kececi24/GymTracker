@@ -16,13 +16,14 @@ import 'package:gymtracker/features/auth/password_reset_controller.dart';
 import 'package:gymtracker/features/auth/password_reset_cooldown_store.dart';
 import 'package:gymtracker/features/coach/data/coach_conversation_link_store.dart';
 import 'package:gymtracker/features/coach/data/coach_repository.dart';
-import 'package:gymtracker/features/goals_preferences/goals_preferences_models.dart';
-import 'package:gymtracker/features/goals_preferences/goals_preferences_repository.dart';
+import 'package:gymtracker/features/profile/domain/goals_preferences_models.dart';
+import 'package:gymtracker/features/profile/data/goals_preferences_repository.dart';
 import 'package:gymtracker/features/history/progress_repository.dart';
 import 'package:gymtracker/features/onboarding/data/onboarding_draft_store.dart';
 import 'package:gymtracker/features/plan/plan_repository.dart';
-import 'package:gymtracker/features/profile/friend_sharing_repository.dart';
-import 'package:gymtracker/features/profile/profile_repository.dart';
+import 'package:gymtracker/features/profile/data/friend_sharing_repository.dart';
+import 'package:gymtracker/features/profile/data/profile_repository.dart';
+import 'package:gymtracker/features/profile/domain/account_deletion_receipt.dart';
 import 'package:gymtracker/features/workouts/workout_repository.dart';
 
 class FakeWorkoutRepository extends WorkoutRepository {

@@ -2,8 +2,8 @@ import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/api/api_client.dart';
-import 'goals_preferences_models.dart';
+import '../../../core/api/api_client.dart';
+import '../domain/goals_preferences_models.dart';
 
 final goalsPreferencesRepositoryProvider = Provider<GoalsPreferencesRepository>(
   (ref) => GoalsPreferencesRepository(ref.watch(apiClientProvider)),
@@ -32,7 +32,7 @@ class GoalsPreferencesRepository {
       '/api/users/$uid/preferences',
       options: options,
     );
-    return UserPreferences.fromJson(response.data!);
+    return _readPreferences(response.data!);
   }
 
   Future<UserPreferences> updatePreferences(Map<String, Object?> patch) async {
@@ -42,7 +42,7 @@ class GoalsPreferencesRepository {
       data: patch,
       options: options,
     );
-    return UserPreferences.fromJson(response.data!);
+    return _readPreferences(response.data!);
   }
 
   Future<List<UserGoal>> listGoals() async {
@@ -52,7 +52,7 @@ class GoalsPreferencesRepository {
       options: options,
     );
     return (response.data ?? const [])
-        .map((raw) => UserGoal.fromJson(Map<String, dynamic>.from(raw as Map)))
+        .map((raw) => _readGoal(Map<String, dynamic>.from(raw as Map)))
         .toList();
   }
 
@@ -77,7 +77,7 @@ class GoalsPreferencesRepository {
       },
       options: options,
     );
-    return UserGoal.fromJson(response.data!);
+    return _readGoal(response.data!);
   }
 
   Future<UserGoal> updateGoal({
@@ -104,7 +104,7 @@ class GoalsPreferencesRepository {
       },
       options: options,
     );
-    return UserGoal.fromJson(response.data!);
+    return _readGoal(response.data!);
   }
 
   Future<void> deleteGoal(String goalId) async {
@@ -184,4 +184,45 @@ class GoalsPreferencesRepository {
       options: options,
     );
   }
+}
+
+UserGoal _readGoal(Map<String, dynamic> json) => UserGoal(
+  id: json['id'] as String,
+  goalType: GoalType.fromApi(json['goalType'] as String?),
+  title: json['title'] as String? ?? '',
+  targetMetric: json['targetMetric'] as String?,
+  targetDate: json['targetDate'] as String?,
+  isPrimary: json['isPrimary'] as bool? ?? false,
+  isActive: json['isActive'] as bool? ?? true,
+);
+
+UserPreferences _readPreferences(Map<String, dynamic> json) => UserPreferences(
+  experienceLevel: json['experienceLevel'] as String?,
+  availableEquipment: json['availableEquipment'] as String?,
+  preferredTrainingStyles: json['preferredTrainingStyles'] as String?,
+  themePreference: json['themePreference'] as String? ?? 'dark',
+  displayTimezone: json['displayTimezone'] as String? ?? 'UTC',
+  workoutRemindersEnabled: json['workoutRemindersEnabled'] as bool? ?? true,
+  defaultReminderLeadMinutes:
+      (json['defaultReminderLeadMinutes'] as num?)?.round() ?? 30,
+  allowFriendRequests: json['allowFriendRequests'] as bool? ?? false,
+  allowWorkoutSharing: json['allowWorkoutSharing'] as bool? ?? false,
+  friendRequestsPromptAnswered:
+      json['friendRequestsPromptAnswered'] as bool? ?? false,
+  workoutSharingPromptDismissed:
+      json['workoutSharingPromptDismissed'] as bool? ?? false,
+  sex: json['sex'] as String?,
+);
+
+String goalsPreferencesError(Object error, String fallback) {
+  if (error is DioException) {
+    final data = error.response?.data;
+    if (data is Map) {
+      final backendError = data['error'];
+      if (backendError is String && backendError.trim().isNotEmpty) {
+        return backendError.trim();
+      }
+    }
+  }
+  return fallback;
 }

@@ -12,7 +12,7 @@ import '../features/auth/entry_screen.dart';
 import '../features/auth/widgets/auth_widgets.dart';
 import '../features/onboarding/data/onboarding_options.dart';
 import '../features/onboarding/presentation/onboarding_screen.dart';
-import '../features/profile/profile_repository.dart';
+import '../features/profile/data/profile_repository.dart';
 import '../features/shell/app_shell.dart';
 import 'startup_screen.dart';
 

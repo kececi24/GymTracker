@@ -5,7 +5,7 @@ import 'package:gymtracker/core/theme/gym_theme.dart';
 import 'package:gymtracker/features/auth/auth_repository.dart';
 import 'package:gymtracker/features/plan/plan_repository.dart';
 import 'package:gymtracker/features/plan/plan_widgets.dart';
-import 'package:gymtracker/features/profile/profile_repository.dart';
+import 'package:gymtracker/features/profile/data/profile_repository.dart';
 
 import 'support/test_harness.dart';
 

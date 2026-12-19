@@ -11,7 +11,7 @@ import '../dashboard/presentation/home_tab.dart';
 import '../dashboard/presentation/muscle_map_screen.dart';
 import '../history/progress_repository.dart';
 import '../onboarding/data/onboarding_options.dart';
-import '../profile/profile_repository.dart';
+import '../profile/data/profile_repository.dart';
 import '../workouts/training_programs.dart';
 import '../workouts/workout_repository.dart';
 

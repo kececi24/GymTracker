@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../history/progress_screen.dart';
 import '../home/home_page.dart';
-import '../profile/profile_page.dart';
+import '../profile/presentation/screens/profile_screen.dart';
 import '../plan/plan_page.dart';
 import '../workouts/training_programs.dart';
 import '../workouts/workout_screen.dart';
@@ -27,7 +27,7 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   final _progressKey = GlobalKey<ProgressScreenState>();
-  final _profileKey = GlobalKey<ProfilePageState>();
+  final _profileKey = GlobalKey<ProfileScreenState>();
   final _homeKey = GlobalKey<HomePageState>();
   final _planKey = GlobalKey<PlanPageState>();
   final _workoutKey = GlobalKey<WorkoutScreenState>();
@@ -111,7 +111,7 @@ class _AppShellState extends State<AppShell> {
           );
         },
       ),
-      ProfilePage(
+      ProfileScreen(
         key: _profileKey,
         themeMode: widget.themeMode,
         onThemeChanged: widget.onThemeChanged,

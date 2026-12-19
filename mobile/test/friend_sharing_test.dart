@@ -2,10 +2,11 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/features/auth/auth_repository.dart';
-import 'package:gymtracker/features/goals_preferences/goals_preferences_models.dart';
-import 'package:gymtracker/features/goals_preferences/goals_preferences_repository.dart';
+import 'package:gymtracker/features/profile/domain/goals_preferences_models.dart';
+import 'package:gymtracker/features/profile/data/goals_preferences_repository.dart';
 import 'package:gymtracker/features/history/progress_repository.dart';
-import 'package:gymtracker/features/profile/friend_sharing_repository.dart';
+import 'package:gymtracker/features/profile/data/friend_sharing_repository.dart';
+import 'package:gymtracker/features/profile/domain/friend_sharing_models.dart';
 
 import 'support/test_harness.dart';
 
@@ -417,8 +418,8 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  test('WorkoutSharing.fromJson parses hasUnrevokedShares with fallback', () {
-    final accountWide = WorkoutSharing.fromJson({
+  test('readWorkoutSharing parses hasUnrevokedShares with fallback', () {
+    final accountWide = readWorkoutSharing({
       'sharingEnabled': false,
       'shares': <Map<String, dynamic>>[],
       'hasUnrevokedShares': true,
@@ -427,13 +428,13 @@ void main() {
     expect(accountWide.shares, isEmpty);
     expect(accountWide.hasUnrevokedShares, isTrue);
 
-    final legacyEmpty = WorkoutSharing.fromJson({
+    final legacyEmpty = readWorkoutSharing({
       'sharingEnabled': false,
       'shares': <Map<String, dynamic>>[],
     });
     expect(legacyEmpty.hasUnrevokedShares, isFalse);
 
-    final legacyWithShare = WorkoutSharing.fromJson({
+    final legacyWithShare = readWorkoutSharing({
       'sharingEnabled': false,
       'shares': [
         {'id': 's1', 'recipientUid': 'bob', 'displayName': 'Bob'},

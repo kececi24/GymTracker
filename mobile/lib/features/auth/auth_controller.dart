@@ -12,7 +12,8 @@ import '../history/collage_export_io.dart'
     if (dart.library.html) '../history/collage_export_web.dart';
 import '../onboarding/data/onboarding_draft_store.dart';
 import '../coach/data/coach_repository.dart';
-import '../profile/profile_repository.dart';
+import '../profile/data/profile_repository.dart';
+import '../profile/domain/account_deletion_receipt.dart';
 import 'auth_repository.dart';
 import 'password_reset_cooldown_store.dart';
 

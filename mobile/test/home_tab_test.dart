@@ -18,7 +18,7 @@ import 'package:gymtracker/features/dashboard/presentation/widgets/dashboard_com
 import 'package:gymtracker/features/dashboard/presentation/widgets/radar_chart.dart';
 import 'package:gymtracker/features/history/progress_repository.dart';
 import 'package:gymtracker/features/home/home_page.dart';
-import 'package:gymtracker/features/profile/profile_repository.dart';
+import 'package:gymtracker/features/profile/data/profile_repository.dart';
 import 'package:gymtracker/features/workouts/workout_repository.dart';
 import 'package:gymtracker/features/workouts/exercise_targets.dart';
 

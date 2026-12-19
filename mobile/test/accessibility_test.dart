@@ -14,15 +14,15 @@ import 'package:gymtracker/features/auth/password_reset_cooldown_store.dart';
 import 'package:gymtracker/features/auth/widgets/auth_widgets.dart';
 import 'package:gymtracker/features/dashboard/presentation/home_tab.dart';
 import 'package:gymtracker/features/dashboard/presentation/muscle_map_screen.dart';
-import 'package:gymtracker/features/goals_preferences/goals_preferences_models.dart';
-import 'package:gymtracker/features/goals_preferences/goals_preferences_repository.dart';
+import 'package:gymtracker/features/profile/domain/goals_preferences_models.dart';
+import 'package:gymtracker/features/profile/data/goals_preferences_repository.dart';
 import 'package:gymtracker/features/history/progress_repository.dart';
 import 'package:gymtracker/features/onboarding/data/onboarding_draft_store.dart';
 import 'package:gymtracker/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:gymtracker/features/onboarding/presentation/widgets/gym_story_editor.dart';
 import 'package:gymtracker/features/onboarding/presentation/widgets/onboarding_widgets.dart';
-import 'package:gymtracker/features/profile/profile_page.dart';
-import 'package:gymtracker/features/profile/profile_repository.dart';
+import 'package:gymtracker/features/profile/presentation/screens/profile_screen.dart';
+import 'package:gymtracker/features/profile/data/profile_repository.dart';
 import 'package:gymtracker/features/workouts/workout_repository.dart';
 
 import 'support/test_harness.dart';
@@ -1002,7 +1002,7 @@ void main() {
             child: MaterialApp(
               theme: buildGymTheme(Brightness.dark),
               home: Scaffold(
-                body: ProfilePage(
+                body: ProfileScreen(
                   themeMode: ThemeMode.dark,
                   onThemeChanged: (_) {},
                 ),

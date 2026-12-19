@@ -9,7 +9,7 @@ import '../../../core/widgets/muscle_map.dart';
 import '../../history/progress_formatters.dart';
 import '../../history/progress_repository.dart';
 import '../../onboarding/data/onboarding_options.dart';
-import '../../profile/unit_preference.dart';
+import '../../profile/presentation/unit_preference.dart';
 import '../../workouts/workout_repository.dart';
 import '../domain/home_models.dart';
 import 'details/body_measurement_detail_screens.dart';

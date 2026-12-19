@@ -11,14 +11,14 @@ import 'package:gymtracker/core/theme/gym_theme.dart';
 import 'package:gymtracker/core/widgets/muscle_map.dart';
 import 'package:gymtracker/features/auth/auth_repository.dart';
 import 'package:gymtracker/features/auth/auth_screen.dart';
-import 'package:gymtracker/features/goals_preferences/goals_preferences_models.dart';
-import 'package:gymtracker/features/goals_preferences/goals_preferences_repository.dart';
-import 'package:gymtracker/features/goals_preferences/goals_preferences_screen.dart';
+import 'package:gymtracker/features/profile/domain/goals_preferences_models.dart';
+import 'package:gymtracker/features/profile/data/goals_preferences_repository.dart';
+import 'package:gymtracker/features/profile/presentation/screens/goals_preferences_screen.dart';
 import 'package:gymtracker/features/onboarding/data/onboarding_draft_store.dart';
 import 'package:gymtracker/features/onboarding/presentation/onboarding_screen.dart';
-import 'package:gymtracker/features/profile/profile_page.dart';
-import 'package:gymtracker/features/profile/profile_repository.dart';
-import 'package:gymtracker/features/profile/unit_preference.dart';
+import 'package:gymtracker/features/profile/presentation/screens/profile_screen.dart';
+import 'package:gymtracker/features/profile/data/profile_repository.dart';
+import 'package:gymtracker/features/profile/domain/weight_formatters.dart';
 import 'package:gymtracker/features/history/progress_repository.dart';
 import 'package:gymtracker/features/workouts/workout_repository.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
@@ -1042,7 +1042,7 @@ void main() {
   );
 
   testWidgets(
-    'ProfilePage displays gym story once, acknowledges it on backend, and hides on reload',
+    'ProfileScreen displays gym story once, acknowledges it on backend, and hides on reload',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -1087,7 +1087,7 @@ void main() {
         child: MaterialApp(
           theme: buildGymTheme(Brightness.dark),
           home: Scaffold(
-            body: ProfilePage(
+            body: ProfileScreen(
               themeMode: ThemeMode.dark,
               onThemeChanged: (_) {},
             ),
@@ -1144,7 +1144,7 @@ void main() {
   );
 
   testWidgets(
-    'ProfilePage editing height and tapping SAVE PROFILE closes sheet cleanly without disposal assertion',
+    'ProfileScreen editing height and tapping SAVE PROFILE closes sheet cleanly without disposal assertion',
     (tester) async {
       tester.platformDispatcher.localeTestValue = const Locale('tr', 'TR');
       addTearDown(tester.platformDispatcher.clearLocaleTestValue);
@@ -1198,7 +1198,7 @@ void main() {
           child: MaterialApp(
             theme: buildGymTheme(Brightness.dark),
             home: Scaffold(
-              body: ProfilePage(
+              body: ProfileScreen(
                 themeMode: ThemeMode.dark,
                 onThemeChanged: (_) {},
               ),
@@ -1277,7 +1277,7 @@ void main() {
   });
 
   testWidgets(
-    'ProfilePage omits trailing subtitle dot without createdAtUtc, uses unit preference for records, accepts blank imperial inches, and preserves reminder lead time',
+    'ProfileScreen omits trailing subtitle dot without createdAtUtc, uses unit preference for records, accepts blank imperial inches, and preserves reminder lead time',
     (tester) async {
       tester.platformDispatcher.localeTestValue = const Locale('tr', 'TR');
       addTearDown(tester.platformDispatcher.clearLocaleTestValue);
@@ -1342,7 +1342,7 @@ void main() {
           child: MaterialApp(
             theme: buildGymTheme(Brightness.dark),
             home: Scaffold(
-              body: ProfilePage(
+              body: ProfileScreen(
                 themeMode: ThemeMode.dark,
                 onThemeChanged: (_) {},
               ),
@@ -1516,7 +1516,7 @@ void main() {
           child: MaterialApp(
             theme: buildGymTheme(Brightness.dark),
             home: Scaffold(
-              body: ProfilePage(
+              body: ProfileScreen(
                 themeMode: ThemeMode.dark,
                 onThemeChanged: (_) {},
               ),
@@ -1572,7 +1572,7 @@ void main() {
   );
 
   testWidgets(
-    'GoalsPreferencesScreen preserves saved reminder lead minutes when reminders are disabled',
+    'GoalsPreferencesScreen preserves reminder changes while scrolled away',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -1590,7 +1590,15 @@ void main() {
           defaultReminderLeadMinutes: 60,
           allowFriendRequests: false,
           allowWorkoutSharing: false,
-        );
+        )
+        ..goals.addAll([
+          for (var index = 0; index < 12; index++)
+            UserGoal(
+              id: 'goal-$index',
+              goalType: GoalType.strength,
+              title: 'Training goal $index',
+            ),
+        ]);
 
       await tester.pumpWidget(
         ProviderScope(
@@ -1618,11 +1626,20 @@ void main() {
       await tester.tap(reminderSwitch);
       await tester.pumpAndSettle();
 
+      final scrollable = find.byType(Scrollable).first;
+      final position = tester.state<ScrollableState>(scrollable).position;
+      position.jumpTo(position.minScrollExtent);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('add-goal-button')).hitTestable(),
+        findsOneWidget,
+      );
+
       final saveButton = find.byKey(const ValueKey('save-preferences-button'));
       await tester.scrollUntilVisible(
         saveButton,
         250,
-        scrollable: find.byType(Scrollable).first,
+        scrollable: scrollable,
       );
       await tester.ensureVisible(saveButton);
       await tester.pumpAndSettle();
