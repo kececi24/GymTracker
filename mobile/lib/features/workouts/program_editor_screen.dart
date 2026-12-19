@@ -289,17 +289,14 @@ class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
                               widget.catalogue,
                             );
                             if (picked != null && mounted) {
-                              final category = picked['category'] as String?;
-                              final defaultLoadKg =
-                                  category?.trim().toLowerCase() == 'resistance'
-                                  ? 10.0
-                                  : null;
                               setState(
                                 () => _exercises.add({
                                   'exerciseId': picked['id'],
                                   'targetSets': 3,
                                   'targetReps': 10,
-                                  'targetLoadKg': defaultLoadKg,
+                                  'targetLoadKg': defaultExerciseLoadKg(
+                                    picked['category'] as String?,
+                                  ),
                                   'restSeconds': null,
                                 }),
                               );

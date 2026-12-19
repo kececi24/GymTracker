@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/gym_theme.dart';
 import '../../core/theme/gym_typography.dart';
 import '../../core/widgets/gym_mode_switch.dart';
+import 'exercise_catalogue_tile.dart';
 import 'exercise_details_screen.dart';
 import 'exercise_targets.dart';
 
@@ -87,6 +88,19 @@ class _ExercisePickerState extends State<_ExercisePicker> {
   void dispose() {
     _search.dispose();
     super.dispose();
+  }
+
+  Future<void> _openDetails(Map<String, dynamic> exercise) async {
+    final addExercise = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => ExerciseDetailsScreen(exercise: exercise, canAdd: true),
+      ),
+    );
+    if (mounted &&
+        addExercise == true &&
+        ModalRoute.of(context)?.isCurrent == true) {
+      Navigator.pop(context, exercise);
+    }
   }
 
   @override
@@ -217,54 +231,12 @@ class _ExercisePickerState extends State<_ExercisePicker> {
               itemCount: results.length,
               itemBuilder: (context, index) {
                 final exercise = results[index];
-                final primary = (exercise['primaryMuscles'] as List?)
-                    ?.whereType<String>()
-                    .join(', ');
-                final target = exercise['primaryTarget'] as Map?;
-                final shape = RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(color: colors.hairline),
-                );
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: Material(
-                    color: colors.card,
-                    shape: shape,
-                    clipBehavior: Clip.antiAlias,
-                    child: ListTile(
-                      title: Text(exercise['name'] as String),
-                      titleTextStyle: GymTypography.display(
-                        fontSize: 14,
-                        color: colors.text,
-                      ),
-                      subtitleTextStyle: GymTypography.body(
-                        fontSize: 12,
-                        color: colors.muted,
-                      ),
-                      subtitle: Text(
-                        [
-                          if (target != null)
-                            target['label']
-                          else if (primary != null && primary.isNotEmpty)
-                            primary
-                          else
-                            exercise['primaryMuscleGroup'],
-                          exercise['defaultEquipment'],
-                          exercise['difficulty'],
-                        ].whereType<String>().join(' · '),
-                      ),
-                      trailing: IconButton(
-                        tooltip: 'Exercise details',
-                        onPressed: () => Navigator.of(context).push<void>(
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                ExerciseDetailsScreen(exercise: exercise),
-                          ),
-                        ),
-                        icon: const Icon(Icons.info_outline),
-                      ),
-                      onTap: () => Navigator.pop(context, exercise),
-                    ),
+                  child: ExerciseCatalogueTile(
+                    exercise: exercise,
+                    onTap: () => Navigator.pop(context, exercise),
+                    onDetails: () => _openDetails(exercise),
                   ),
                 );
               },

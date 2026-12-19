@@ -147,6 +147,24 @@ class _WorkoutLibraryScreenState extends State<WorkoutLibraryScreen> {
             ],
           ),
         ),
+        if (_selected == null) ...[
+          const SizedBox(width: 12),
+          IconButton.outlined(
+            key: const Key('workout-library-create'),
+            tooltip: 'Create program',
+            onPressed: widget.onCreate,
+            style: IconButton.styleFrom(
+              minimumSize: const Size.square(48),
+              backgroundColor: colors.card,
+              foregroundColor: colors.accent,
+              side: BorderSide(color: colors.hairline),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            icon: const Icon(Icons.add_rounded, size: 22),
+          ),
+        ],
       ],
     );
   }
@@ -229,7 +247,7 @@ class _WorkoutLibraryScreenState extends State<WorkoutLibraryScreen> {
     return Container(
       key: Key('program-card-${program.name}'),
       width: double.infinity,
-      constraints: const BoxConstraints(minHeight: 214),
+      constraints: const BoxConstraints(minHeight: 180),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: colors.card,
@@ -238,7 +256,7 @@ class _WorkoutLibraryScreenState extends State<WorkoutLibraryScreen> {
       ),
       child: Stack(
         children: [
-          Positioned.fill(child: _programArt(context, program)),
+          Positioned.fill(child: _programArt(context, program, compact: true)),
           Positioned.fill(
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -254,7 +272,7 @@ class _WorkoutLibraryScreenState extends State<WorkoutLibraryScreen> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.fromLTRB(18, 14, 55, 14),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -262,7 +280,7 @@ class _WorkoutLibraryScreenState extends State<WorkoutLibraryScreen> {
                 Text(
                   program.category.toUpperCase(),
                   style: GymTypography.display(
-                    fontSize: 8,
+                    fontSize: 9.6,
                     fontWeight: FontWeight.w600,
                     color: colors.accent,
                     letterSpacing: .96,
@@ -285,7 +303,7 @@ class _WorkoutLibraryScreenState extends State<WorkoutLibraryScreen> {
                   child: Text(
                     program.description,
                     style: GymTypography.body(
-                      fontSize: 11,
+                      fontSize: 13.2,
                       color: colors.muted,
                       height: 1.45,
                     ),
@@ -293,29 +311,34 @@ class _WorkoutLibraryScreenState extends State<WorkoutLibraryScreen> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                const SizedBox(height: 18),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 13,
+                  runSpacing: 6,
                   children: [
                     _inlineStat(
                       context,
                       Icons.access_time_outlined,
                       '${program.minutes} min',
                     ),
-                    const SizedBox(width: 13),
-                    SizedBox.square(
-                      dimension: 14,
-                      child: CustomPaint(
-                        painter: _DumbbellPainter(colors.accent),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      '${program.moves.length}',
-                      style: GymTypography.body(
-                        fontSize: 9,
-                        color: colors.text,
-                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox.square(
+                          dimension: 14,
+                          child: CustomPaint(
+                            painter: _DumbbellPainter(colors.accent),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${program.moves.length}',
+                          style: GymTypography.body(
+                            fontSize: 10.8,
+                            color: colors.text,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -323,33 +346,38 @@ class _WorkoutLibraryScreenState extends State<WorkoutLibraryScreen> {
             ),
           ),
           Positioned(
-            right: 17,
-            bottom: 17,
+            right: 14,
+            top: 14,
+            child: Container(
+              width: 29,
+              height: 29,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: colors.accent,
+                boxShadow: [
+                  BoxShadow(
+                    color: colors.accent.withValues(alpha: .35),
+                    blurRadius: 10,
+                  ),
+                ],
+              ),
+              child: const Icon(
+                Icons.arrow_forward,
+                size: 11,
+                color: Colors.white,
+              ),
+            ),
+          ),
+          Positioned.fill(
             child: Semantics(
               button: true,
               label: 'Explore ${program.name}',
-              child: InkWell(
-                key: Key('explore-${program.name}'),
-                onTap: () => _showFromTop(() => _selected = program),
-                customBorder: const CircleBorder(),
-                child: Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: colors.accent,
-                    boxShadow: [
-                      BoxShadow(
-                        color: colors.accent.withValues(alpha: .35),
-                        blurRadius: 16,
-                      ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.arrow_forward,
-                    size: 18,
-                    color: Colors.white,
-                  ),
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  key: Key('explore-${program.name}'),
+                  borderRadius: BorderRadius.circular(24),
+                  onTap: () => _showFromTop(() => _selected = program),
                 ),
               ),
             ),
@@ -359,7 +387,11 @@ class _WorkoutLibraryScreenState extends State<WorkoutLibraryScreen> {
     );
   }
 
-  Widget _programArt(BuildContext context, TrainingProgram program) {
+  Widget _programArt(
+    BuildContext context,
+    TrainingProgram program, {
+    bool compact = false,
+  }) {
     final colors = context.gym;
     return Stack(
       children: [
@@ -390,11 +422,11 @@ class _WorkoutLibraryScreenState extends State<WorkoutLibraryScreen> {
         ),
         Positioned(
           right: 24,
-          top: 0,
-          bottom: 0,
+          top: compact ? 12 : 0,
+          bottom: compact ? null : 0,
           child: Center(
             child: SizedBox.square(
-              dimension: 76,
+              dimension: compact ? 68 : 76,
               child: CustomPaint(
                 painter: _DumbbellPainter(
                   program.accent.withValues(alpha: .44),
@@ -418,7 +450,7 @@ class _WorkoutLibraryScreenState extends State<WorkoutLibraryScreen> {
         Text(
           text,
           style: GymTypography.body(
-            fontSize: 9,
+            fontSize: 10.8,
             fontWeight: FontWeight.w500,
             color: colors.text,
           ),

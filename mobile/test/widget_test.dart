@@ -73,13 +73,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('workout-screen')), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('workout-back-to-hub')));
-    await tester.pump();
-    expect(find.text('Resume workout'), findsOneWidget);
-
     await tester.tap(find.text('Progress'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Workout'));
+    await tester.pump();
+    expect(find.byKey(const Key('workout-hub-screen')), findsOneWidget);
+    expect(find.text('Resume workout'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('workout-hub-log')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('workout-screen')), findsOneWidget);
   });

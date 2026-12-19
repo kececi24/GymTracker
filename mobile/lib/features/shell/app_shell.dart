@@ -134,7 +134,7 @@ class _AppShellState extends State<AppShell> {
             _progressKey.currentState?.refresh();
           }
           if (index == 4) _profileKey.currentState?.refresh();
-          if (index == 2) _workoutKey.currentState?.showPreferredLanding();
+          if (index == 2) _workoutKey.currentState?.showHub();
           setState(() => _selectedIndex = index);
         },
       ),

@@ -24,6 +24,7 @@ void main() {
         'secondaryMuscles': ['Trapezius'],
         'defaultEquipment': 'Dumbbell',
         'difficulty': 'Intermediate',
+        'instructions': ['Pull the dumbbell toward your hip.'],
       },
       {
         'id': 'pull-up',
@@ -81,7 +82,20 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Dumbbell Shrug'), findsNothing);
-    await tester.tap(find.text('Dumbbell Row'));
+    await tester.tap(find.byTooltip('Exercise details'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pull the dumbbell toward your hip.'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      'ROW dumbbell',
+    );
+    expect(find.text('Dumbbell Shrug'), findsNothing);
+
+    await tester.tap(find.byTooltip('Exercise details'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Add Exercise'));
     await tester.pumpAndSettle();
     expect(picked?['id'], 'row');
   });

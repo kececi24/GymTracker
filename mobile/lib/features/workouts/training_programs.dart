@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+double? defaultExerciseLoadKg(String? category) =>
+    category?.trim().toLowerCase() == 'resistance' ? 10.0 : null;
+
 class TrainingProgram {
   const TrainingProgram({
     required this.id,

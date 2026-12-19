@@ -75,9 +75,9 @@ class _WorkoutHubScreenState extends State<WorkoutHubScreen>
     final cards = [
       (
         key: 'workout-hub-log',
-        title: widget.hasDraft ? 'Resume workout' : 'Log a workout',
+        title: 'Live workout',
         subtitle: widget.hasDraft
-            ? 'Continue your saved sets'
+            ? 'Resume workout'
             : 'Track exercises, sets and reps',
         icon: Icons.fitness_center_rounded,
         iconAsset: null,
@@ -88,7 +88,7 @@ class _WorkoutHubScreenState extends State<WorkoutHubScreen>
         title: 'Create a program',
         subtitle: 'Build a routine to reuse',
         icon: Icons.edit_note_rounded,
-        iconAsset: null,
+        iconAsset: 'assets/images/training.svg',
         action: widget.onCreateProgram,
       ),
       (
