@@ -26,7 +26,7 @@ class SectionHeading extends StatelessWidget {
   const SectionHeading({super.key, required this.title, this.trailing});
 
   final String title;
-  final String? trailing;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -44,11 +44,7 @@ class SectionHeading extends StatelessWidget {
             ),
           ),
         ),
-        if (trailing != null)
-          Text(
-            trailing!,
-            style: GymTypography.body(fontSize: 12, color: colors.accent),
-          ),
+        ?trailing,
       ],
     );
   }

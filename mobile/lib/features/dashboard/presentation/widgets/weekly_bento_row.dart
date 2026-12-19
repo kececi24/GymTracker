@@ -15,6 +15,7 @@ class WeeklyBentoRow extends StatelessWidget {
   const WeeklyBentoRow({
     required this.summary,
     required this.unavailable,
+    this.imperial = false,
     this.onOpenVolume,
     this.onOpenTrainingOutput,
     this.onOpenProgress,
@@ -23,6 +24,7 @@ class WeeklyBentoRow extends StatelessWidget {
 
   final HomeWeeklySummary? summary;
   final bool unavailable;
+  final bool imperial;
   final ValueChanged<Rect?>? onOpenVolume;
   final ValueChanged<Rect?>? onOpenTrainingOutput;
   final VoidCallback? onOpenProgress;
@@ -31,7 +33,7 @@ class WeeklyBentoRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.gym;
     final data = summary;
-    final volume = VolumeTrendMetrics.fromSummary(data);
+    final volume = VolumeTrendMetrics.fromSummary(data, imperial: imperial);
 
     final sessionsDelta = data == null
         ? null

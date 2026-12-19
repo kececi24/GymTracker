@@ -15,7 +15,7 @@ import 'detail_scaffold.dart';
 /// Features a zero-anchored baseline with Y-axis value labels, real
 /// Monday–Sunday week ranges, interactive week selection updating the hero
 /// metric and breakdown (volume, workouts, sets + open workouts), and an
-/// explicit toggle between Training volume (kg-reps) and Bodyweight (reps).
+/// explicit toggle between training volume and bodyweight repetitions.
 class VolumeDetailScreen extends StatefulWidget {
   const VolumeDetailScreen({
     required this.summary,
@@ -23,6 +23,7 @@ class VolumeDetailScreen extends StatefulWidget {
     this.now,
     this.onOpenWorkouts,
     this.asSheet = false,
+    this.imperial = false,
     super.key,
   });
 
@@ -31,6 +32,7 @@ class VolumeDetailScreen extends StatefulWidget {
   final DateTime? now;
   final VoidCallback? onOpenWorkouts;
   final bool asSheet;
+  final bool imperial;
 
   @override
   State<VolumeDetailScreen> createState() => _VolumeDetailScreenState();
@@ -44,9 +46,6 @@ class _VolumeDetailScreenState extends State<VolumeDetailScreen> {
     if (mode == VolumeMetricMode.bodyweight) return '${value.round()}';
     return formatCompactVolume(value);
   }
-
-  String _unitFor(VolumeMetricMode mode) =>
-      mode == VolumeMetricMode.bodyweight ? 'bw reps' : 'kg-reps';
 
   Widget _modeChip(
     BuildContext context, {
@@ -100,9 +99,15 @@ class _VolumeDetailScreenState extends State<VolumeDetailScreen> {
   Widget build(BuildContext context) {
     final colors = context.gym;
     final data = widget.summary;
-    final metrics = VolumeTrendMetrics.fromSummary(data, mode: _mode);
+    final metrics = VolumeTrendMetrics.fromSummary(
+      data,
+      mode: _mode,
+      imperial: widget.imperial,
+    );
     final weeks = resolveWeeklyTrendPoints(data, now: widget.now);
-    final trend = [for (final w in weeks) w.valueFor(_mode)];
+    final trend = [
+      for (final week in weeks) week.valueFor(_mode, imperial: widget.imperial),
+    ];
     final hasTrend = trend.isNotEmpty && trend.any((v) => v > 0);
     final selectedIdx = weeks.isEmpty
         ? null
@@ -110,7 +115,9 @@ class _VolumeDetailScreenState extends State<VolumeDetailScreen> {
     final selectedWeek = selectedIdx == null ? null : weeks[selectedIdx];
     final isCurrentWeekSelected =
         selectedIdx != null && selectedIdx == weeks.length - 1;
-    final selectedRaw = selectedWeek?.valueFor(_mode) ?? metrics.currentRaw;
+    final selectedRaw = selectedIdx == null
+        ? metrics.currentRaw
+        : trend[selectedIdx];
     final selectedRangeLabel = selectedWeek == null
         ? null
         : formatWeekRange(selectedWeek.startDate);
@@ -217,7 +224,7 @@ class _VolumeDetailScreenState extends State<VolumeDetailScreen> {
                       if (data != null) ...[
                         const SizedBox(width: 6),
                         Text(
-                          _unitFor(_mode),
+                          metrics.unit,
                           style: GymTypography.body(
                             fontSize: 15,
                             color: colors.muted,

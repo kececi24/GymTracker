@@ -10,6 +10,7 @@ import '../../../../core/media/avatar_webp_encoder.dart';
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/widgets/gym_action_card.dart';
 import '../../../auth/auth_controller.dart';
+import '../../../dashboard/domain/home_metrics.dart';
 import '../../../onboarding/data/onboarding_options.dart';
 import '../../../progress/data/progress_repository.dart';
 import '../../../progress/domain/progress_models.dart';
@@ -17,6 +18,7 @@ import '../../../workouts/workout_repository.dart';
 import '../../data/goals_preferences_repository.dart';
 import '../../data/profile_repository.dart';
 import '../../domain/profile_training_metrics.dart';
+import '../../domain/weight_formatters.dart';
 import '../unit_preference.dart';
 import '../widgets/edit_profile_sheet.dart';
 import '../widgets/goals_preferences_fields.dart';
@@ -51,6 +53,7 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
   bool _showOneTimeGymStory = false;
   bool _gymStoryAcknowledgedThisSession = false;
   bool _photoPromptDismissed = false;
+  int _profileRevision = 0;
 
   @override
   void initState() {
@@ -61,7 +64,7 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
 
   @override
   void didChangeLocales(List<Locale>? locales) {
-    if (mounted) setState(() {});
+    if (mounted) ref.invalidate(useImperialUnitsProvider);
   }
 
   @override
@@ -71,9 +74,20 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
   }
 
   Future<void> _load() async {
+    final revision = ++_profileRevision;
+    final uid = ref.read(authControllerProvider).uid;
     try {
       final profile = await ref.read(profileRepositoryProvider).load();
-      if (mounted) {
+      if (mounted &&
+          revision == _profileRevision &&
+          ref.read(authControllerProvider).uid == uid) {
+        if (profile[measurementUnitPreferenceKey] case final preference?) {
+          unawaited(
+            ref
+                .read(unitPreferenceProvider.notifier)
+                .rememberAccountPreference(uid, preference),
+          );
+        }
         final rawStory = (profile['gymStory'] as String? ?? '').trim();
         final viewed = profile['gymStoryProfileViewed'] == true;
         final shouldShowOnce =
@@ -98,7 +112,7 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
         }
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && revision == _profileRevision) {
         setState(
           () => _notice = 'Account details are unavailable. Tap to retry.',
         );
@@ -307,9 +321,12 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
-    final imperial = resolveImperialUnits(ref.watch(unitPreferenceProvider));
+    final imperial = ref.watch(useImperialUnitsProvider);
     final auth = ref.watch(authControllerProvider);
     final history = _progress?.history ?? const <WorkoutHistory>[];
+    final volumeKg = totalTrainingVolume(
+      _progress?.weeks.map((week) => week.volumeKg) ?? const [],
+    );
     final gymStory = (_profile?['gymStory'] as String? ?? '').trim();
     return ColoredBox(
       color: colors.background,
@@ -342,11 +359,12 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
                 history.map((workout) => workout.performedAtUtc.toLocal()),
                 today: DateTime.now(),
               ),
-              volume:
-                  totalTrainingVolume(
-                    _progress?.weeks.map((week) => week.volumeKg) ?? const [],
-                  )?.round().toString() ??
-                  '?',
+              volume: volumeKg == null
+                  ? '?'
+                  : formatCompactVolume(
+                      weightForDisplay(volumeKg, imperial: imperial),
+                    ),
+              volumeUnit: volumeUnit(imperial: imperial),
             ),
             if (_notice != null)
               Padding(
@@ -363,18 +381,7 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
             if (_showOneTimeGymStory && gymStory.isNotEmpty)
               ProfileGymStory(story: gymStory, onDismiss: _dismissGymStory),
             ProfilePersonalRecords(
-              records: personalRecords(
-                history.expand(
-                  (workout) => workout.sets.map(
-                    (set) => (
-                      exerciseId: set.exerciseId,
-                      repetitions: set.repetitions,
-                      loadKg: set.loadKg,
-                      performedAt: workout.performedAtUtc,
-                    ),
-                  ),
-                ),
-              ),
+              progress: _progress,
               exerciseNames: _exerciseNames,
               imperial: imperial,
             ),
@@ -459,12 +466,13 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
   Future<void> _editProfile() async {
     final profile = _profile;
     if (profile == null) return;
-    final initialImperial = resolveImperialUnits(
-      ref.read(unitPreferenceProvider),
-    );
+    final uid = ref.read(authControllerProvider).uid;
+    final initialPreference = ref.read(unitPreferenceProvider);
     final saved = await showModalBottomSheet<Map<String, dynamic>>(
       context: context,
       isScrollControlled: true,
+      isDismissible: false,
+      enableDrag: false,
       backgroundColor: context.gym.background,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
@@ -474,15 +482,30 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
         child: EditProfileSheet(
           profile: profile,
           themeMode: widget.themeMode,
-          initialImperial: initialImperial,
-          onUnitPreferenceChanged: (imperial) =>
-              ref.read(unitPreferenceProvider.notifier).setImperial(imperial),
-          onSave: (payload) =>
-              ref.read(profileRepositoryProvider).save(payload),
+          initialPreference: initialPreference,
+          onSave: (payload) async {
+            final saved = await ref
+                .read(profileRepositoryProvider)
+                .save(payload);
+            if (mounted && ref.read(authControllerProvider).uid == uid) {
+              _profileRevision++;
+              final preference =
+                  saved[measurementUnitPreferenceKey] ??
+                  payload[measurementUnitPreferenceKey];
+              if (preference != null) {
+                await ref
+                    .read(unitPreferenceProvider.notifier)
+                    .rememberAccountPreference(uid, preference);
+              }
+            }
+            return saved;
+          },
         ),
       ),
     );
-    if (saved != null && mounted) {
+    if (saved != null &&
+        mounted &&
+        ref.read(authControllerProvider).uid == uid) {
       setState(() {
         _profile = saved;
         _notice = null;

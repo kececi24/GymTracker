@@ -6,6 +6,7 @@ import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
 import '../../../../core/widgets/set_count_label.dart';
 import '../../../dashboard/presentation/widgets/dashboard_components.dart';
+import '../../../profile/domain/weight_formatters.dart';
 import '../../domain/progress_models.dart';
 import '../progress_formatters.dart';
 
@@ -21,6 +22,7 @@ class WorkoutHistoryCard extends StatelessWidget {
     required this.onRetryPending,
     required this.onOpenWorkouts,
     required this.onSelect,
+    this.imperial = false,
     super.key,
   });
 
@@ -34,6 +36,7 @@ class WorkoutHistoryCard extends StatelessWidget {
   final VoidCallback onRetryPending;
   final VoidCallback? onOpenWorkouts;
   final ValueChanged<WorkoutHistory> onSelect;
+  final bool imperial;
 
   @override
   Widget build(BuildContext context) {
@@ -114,6 +117,7 @@ class WorkoutHistoryCard extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 10),
               child: _WorkoutHistoryTile(
                 workout: workout,
+                imperial: imperial,
                 onTap: () => onSelect(workout),
               ),
             ),
@@ -141,9 +145,14 @@ class WorkoutHistoryCard extends StatelessWidget {
 }
 
 class _WorkoutHistoryTile extends StatelessWidget {
-  const _WorkoutHistoryTile({required this.workout, required this.onTap});
+  const _WorkoutHistoryTile({
+    required this.workout,
+    required this.imperial,
+    required this.onTap,
+  });
 
   final WorkoutHistory workout;
+  final bool imperial;
   final VoidCallback onTap;
 
   @override
@@ -174,9 +183,7 @@ class _WorkoutHistoryTile extends StatelessWidget {
     );
     final badgeText = !hasWeightedSet
         ? 'BW'
-        : totalVolumeKg > 0
-        ? '${formatCompactAxisValue(totalVolumeKg)} kg'
-        : '0 kg';
+        : '${formatCompactAxisValue(weightForDisplay(totalVolumeKg, imperial: imperial))} ${volumeUnit(imperial: imperial)}';
     final title = hasProgramName ? programName : dateLabel;
     return WorkoutTile(
       title: title,

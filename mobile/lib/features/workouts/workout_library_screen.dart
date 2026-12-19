@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/gym_theme.dart';
 import '../../core/theme/gym_typography.dart';
+import '../progress/presentation/progress_formatters.dart';
 import 'training_programs.dart';
 
 class WorkoutLibraryScreen extends StatefulWidget {
@@ -14,6 +15,7 @@ class WorkoutLibraryScreen extends StatefulWidget {
     required this.history,
     required this.onEdit,
     required this.onCreate,
+    this.imperial = false,
     super.key,
   });
 
@@ -23,6 +25,7 @@ class WorkoutLibraryScreen extends StatefulWidget {
   final List<Map<String, dynamic>> history;
   final ValueChanged<TrainingProgram> onEdit;
   final VoidCallback onCreate;
+  final bool imperial;
 
   @override
   State<WorkoutLibraryScreen> createState() => _WorkoutLibraryScreenState();
@@ -643,7 +646,10 @@ class _WorkoutLibraryScreenState extends State<WorkoutLibraryScreen> {
           if ((raw as Map)['exerciseId'] == exerciseId)
             MovementRecord(
               (workout['performedAtUtc'] as String).split('T').first,
-              raw['loadKg'] == null ? 'Bodyweight' : '${raw['loadKg']} kg',
+              formatSetLoad(
+                (raw['loadKg'] as num?)?.toDouble(),
+                imperial: widget.imperial,
+              ),
               raw['repetitions'] as int,
             ),
     ];

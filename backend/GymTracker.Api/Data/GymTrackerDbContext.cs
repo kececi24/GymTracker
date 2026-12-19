@@ -80,6 +80,7 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
             account.Property(user => user.PreferredTrainingStyles).HasColumnName("preferred_training_styles").HasMaxLength(256);
             account.Property(user => user.AvailableEquipment).HasColumnName("available_equipment").HasMaxLength(512);
             account.Property(user => user.ThemePreference).HasColumnName("theme_preference").HasMaxLength(16).HasDefaultValue("dark");
+            account.Property(user => user.MeasurementUnitPreference).HasColumnName("measurement_unit_preference").HasMaxLength(8).HasDefaultValue("auto");
             account.Property(user => user.WorkoutRemindersEnabled).HasColumnName("workout_reminders_enabled").HasDefaultValue(true).ValueGeneratedNever();
             account.Property(user => user.DefaultReminderLeadMinutes).HasColumnName("default_reminder_lead_minutes").HasDefaultValue(30).ValueGeneratedNever();
             account.Property(user => user.AllowFriendRequests).HasColumnName("allow_friend_requests").HasDefaultValue(false).ValueGeneratedNever();
@@ -283,6 +284,7 @@ public sealed class UserAccount
     public string? PreferredTrainingStyles { get; set; }
     public string? AvailableEquipment { get; set; }
     public string ThemePreference { get; set; } = "dark";
+    public string MeasurementUnitPreference { get; set; } = "auto";
     public bool WorkoutRemindersEnabled { get; set; } = true;
     public int DefaultReminderLeadMinutes { get; set; } = 30;
     public bool AllowFriendRequests { get; set; }

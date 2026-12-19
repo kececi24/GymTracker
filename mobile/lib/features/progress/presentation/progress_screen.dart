@@ -95,6 +95,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
       }
     });
     final colors = context.gym;
+    final imperial = ref.watch(useImperialUnitsProvider);
     final data = _controller.data;
     final loadedWeeks = _controller.loadedWeeks;
     final selectedWeeks = _controller.selectedWeeks;
@@ -116,6 +117,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
     }
     if (_selectedWorkout case final workout?) {
       return WorkoutHistoryDetail(
+        imperial: imperial,
         workout: workout,
         exerciseLabels: _exerciseLabelsById,
         notice: _historyNotice,
@@ -166,9 +168,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
                   else ...[
                     ProgressOverview(
                       controller: _controller,
-                      imperial: resolveImperialUnits(
-                        ref.watch(unitPreferenceProvider),
-                      ),
+                      imperial: imperial,
                       detailedRadar: _detailedRadar,
                       onRadarModeChanged: (value) =>
                           setState(() => _detailedRadar = value),
@@ -191,6 +191,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
                     ),
                     SliverToBoxAdapter(
                       child: WorkoutHistoryCard(
+                        imperial: imperial,
                         workouts: data?.history ?? const [],
                         pendingWorkouts: _controller.pendingWorkouts,
                         syncState: ref.watch(workoutSyncStateProvider),
@@ -325,6 +326,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
         context: context,
         isScrollControlled: true,
         builder: (_) => WorkoutEditSheet(
+          imperial: ref.read(useImperialUnitsProvider),
           initialSets: editable.sets,
           exerciseLabels: _exerciseLabelsById,
           onSave: (sets) => activeSave = editor.save(workoutId, editable, sets),

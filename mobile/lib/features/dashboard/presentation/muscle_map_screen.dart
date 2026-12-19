@@ -261,7 +261,7 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
     if (widget.values != null) return _legacyRadar(context);
     final colors = context.gym;
     final neutralColor = BodyMapVisual.neutralFor(Theme.of(context).brightness);
-    final imperial = resolveImperialUnits(ref.watch(unitPreferenceProvider));
+    final imperial = ref.watch(useImperialUnitsProvider);
     return Scaffold(
       backgroundColor: colors.background,
       body: Stack(

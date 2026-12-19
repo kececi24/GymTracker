@@ -125,6 +125,12 @@ public static class IdentityAndProfileEndpoints
         }
 
         var (_, normalizedTimezone) = GoalsAndPreferencesValidator.ValidateDisplayTimezone(request.DisplayTimezone);
+        var measurementUnitPreference = request.MeasurementUnitPreference?.Trim().ToLowerInvariant();
+        if (measurementUnitPreference is not (null or "auto" or "kg" or "lb"))
+        {
+            return TypedResults.BadRequest(new ApiErrorResponse("Measurement unit preference must be auto, kg, or lb."));
+        }
+
         var (storyError, normalizedStory) = GoalsAndPreferencesValidator.ValidateGymStory(request.GymStory);
         if (storyError is not null)
         {
@@ -152,6 +158,10 @@ public static class IdentityAndProfileEndpoints
         }
         account.HeightCm = request.HeightCm;
         account.WeightKg = request.WeightKg;
+        if (measurementUnitPreference is not null)
+        {
+            account.MeasurementUnitPreference = measurementUnitPreference;
+        }
         if (request.WeightKg.HasValue && request.WeightKg != previousWeightKg)
         {
             db.WeightMeasurements.Add(new WeightMeasurement
@@ -513,7 +523,8 @@ public static class IdentityAndProfileEndpoints
             account.GymStoryProfileViewed,
             account.Sex,
             account.FriendRequestsPromptAnswered,
-            account.WorkoutSharingPromptDismissed);
+            account.WorkoutSharingPromptDismissed,
+            account.MeasurementUnitPreference);
 }
 
 public sealed record UpdateProfileRequest(
@@ -533,7 +544,8 @@ public sealed record UpdateProfileRequest(
     bool? AllowWorkoutSharing = null,
     string? AvatarData = null,
     string? GymStory = null,
-    string? Sex = null);
+    string? Sex = null,
+    string? MeasurementUnitPreference = null);
 
 public sealed record CompleteOnboardingRequest(
     string DisplayName,
@@ -580,4 +592,5 @@ public sealed record UserProfileResponse(
     bool GymStoryProfileViewed = false,
     string? Sex = null,
     bool FriendRequestsPromptAnswered = false,
-    bool WorkoutSharingPromptDismissed = false);
+    bool WorkoutSharingPromptDismissed = false,
+    string MeasurementUnitPreference = "auto");

@@ -1334,7 +1334,7 @@ void main() {
       );
       expect(
         find.descendant(of: weightScreen, matching: find.text('165 lb')),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
         find.descendant(of: weightScreen, matching: find.text('NORMAL')),
@@ -1859,13 +1859,13 @@ void main() {
       await tester.ensureVisible(volumeCard);
       await tester.pumpAndSettle();
 
-      // Home card clearly labels Training volume (kg-reps).
+      // Home card labels Training volume in kilogram-repetitions.
       expect(
         find.descendant(of: volumeCard, matching: find.text('Training volume')),
         findsOneWidget,
       );
       expect(
-        find.descendant(of: volumeCard, matching: find.text('kg-reps')),
+        find.descendant(of: volumeCard, matching: find.text('kg·reps')),
         findsOneWidget,
       );
 

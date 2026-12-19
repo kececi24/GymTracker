@@ -10,6 +10,8 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../core/storage/collage_export.dart';
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
+import '../../../profile/domain/weight_formatters.dart';
+import '../../../profile/presentation/unit_preference.dart';
 import '../../data/transformation_photo_repository.dart';
 import '../../domain/transformation_photo.dart';
 import 'transformation_photo_comparison.dart';
@@ -158,7 +160,12 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
     final days = pair[1].date.difference(pair[0].date).inDays.abs();
     final details = <String>[];
     if (pair.every((photo) => photo.weight > 0)) {
-      details.add('${_signed(pair[1].weight - pair[0].weight)} kg');
+      final imperial = ref.read(useImperialUnitsProvider);
+      final delta = weightForDisplay(
+        pair[1].weight - pair[0].weight,
+        imperial: imperial,
+      );
+      details.add('${_signed(delta)} ${weightUnit(imperial: imperial)}');
     }
     if (pair.every((photo) => photo.fat > 0)) {
       details.add('${_signed(pair[1].fat - pair[0].fat)} body-fat points');
@@ -224,6 +231,7 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
 
   @override
   Widget build(BuildContext context) {
+    final imperial = ref.watch(useImperialUnitsProvider);
     final c = context.gym;
     final pair = _pair;
     final hasPair = pair.every((photo) => photo.isSaved);
@@ -231,7 +239,10 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
     final days = pair[1].date.difference(pair[0].date).inDays.abs();
     final scoreDelta = pair[1].score - pair[0].score;
     final fatDelta = pair[1].fat - pair[0].fat;
-    final weightDelta = pair[1].weight - pair[0].weight;
+    final weightDelta = weightForDisplay(
+      pair[1].weight - pair[0].weight,
+      imperial: imperial,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -372,6 +383,7 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
         RepaintBoundary(
           key: _collageKey,
           child: TransformationPhotoComparison(
+            imperial: imperial,
             photos: pair,
             pose: _activePose,
             latestFirst: _pairing == 'Latest first',
@@ -486,7 +498,7 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Weight change: ${pair.every((photo) => photo.weight > 0) ? '${_signed(weightDelta)} kg' : 'not recorded'}. Body-fat change: ${pair.every((photo) => photo.fat > 0) ? '${_signed(fatDelta)} percentage points' : 'not recorded'}.',
+                  'Weight change: ${pair.every((photo) => photo.weight > 0) ? '${_signed(weightDelta)} ${weightUnit(imperial: imperial)}' : 'not recorded'}. Body-fat change: ${pair.every((photo) => photo.fat > 0) ? '${_signed(fatDelta)} percentage points' : 'not recorded'}.',
                   style: GymTypography.body(
                     fontSize: 10,
                     height: 1.45,
@@ -715,6 +727,7 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
 
   Widget _buildEditor(TransformationPhotoSlot slot) =>
       TransformationPhotoEditor(
+        imperial: ref.watch(useImperialUnitsProvider),
         slot: slot,
         photo: _photoAt(slot),
         onClose: () => setState(() => _editor = null),

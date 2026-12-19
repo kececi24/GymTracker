@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
+import '../../../profile/domain/weight_formatters.dart';
 import '../../domain/progress_models.dart';
 import '../../domain/workout_set_validation.dart';
 import '../progress_formatters.dart';
@@ -11,12 +12,14 @@ class WorkoutEditSheet extends StatefulWidget {
     required this.initialSets,
     required this.exerciseLabels,
     required this.onSave,
+    this.imperial = false,
     super.key,
   });
 
   final List<WorkoutHistorySet> initialSets;
   final Map<String, String> exerciseLabels;
   final Future<void> Function(List<WorkoutHistorySet>) onSave;
+  final bool imperial;
 
   @override
   State<WorkoutEditSheet> createState() => _WorkoutEditSheetState();
@@ -34,6 +37,7 @@ class _WorkoutEditSheetState extends State<WorkoutEditSheet> {
       builder: (_) => _EditSetDialog(
         initialReps: set.repetitions,
         initialLoadKg: set.loadKg,
+        imperial: widget.imperial,
       ),
     );
     if (updated == null || !mounted) return;
@@ -117,7 +121,7 @@ class _WorkoutEditSheetState extends State<WorkoutEditSheet> {
                       ),
                     ),
                     subtitle: Text(
-                      '${set.repetitions} ${set.repetitions == 1 ? 'rep' : 'reps'} · ${formatSetLoad(set.loadKg)}',
+                      '${set.repetitions} ${set.repetitions == 1 ? 'rep' : 'reps'} · ${formatSetLoad(set.loadKg, imperial: widget.imperial)}',
                     ),
                     onTap: _saving ? null : () => _editSet(index),
                     trailing: IconButton(
@@ -168,10 +172,12 @@ class _EditSetDialog extends StatefulWidget {
   const _EditSetDialog({
     required this.initialReps,
     required this.initialLoadKg,
+    required this.imperial,
   });
 
   final int initialReps;
   final double? initialLoadKg;
+  final bool imperial;
 
   @override
   State<_EditSetDialog> createState() => _EditSetDialogState();
@@ -190,7 +196,7 @@ class _EditSetDialogState extends State<_EditSetDialog> {
     _load = TextEditingController(
       text: widget.initialLoadKg == null
           ? ''
-          : formatProgressDecimal(widget.initialLoadKg!),
+          : formatWeightInput(widget.initialLoadKg!, imperial: widget.imperial),
     );
   }
 
@@ -202,7 +208,12 @@ class _EditSetDialogState extends State<_EditSetDialog> {
   }
 
   void _apply() {
-    final result = validateWorkoutSetInput(_reps.text, _load.text);
+    final result = validateWorkoutSetInput(
+      _reps.text,
+      _load.text,
+      imperial: widget.imperial,
+      initialLoadKg: widget.initialLoadKg,
+    );
     if (!result.isValid) {
       setState(() {
         _repsError = result.repsError;
@@ -241,7 +252,8 @@ class _EditSetDialogState extends State<_EditSetDialog> {
               if (_loadError != null) setState(() => _loadError = null);
             },
             decoration: InputDecoration(
-              labelText: 'Load kg (blank for bodyweight)',
+              labelText:
+                  'Load ${weightUnit(imperial: widget.imperial)} (blank for bodyweight)',
               errorText: _loadError,
               errorMaxLines: 2,
             ),

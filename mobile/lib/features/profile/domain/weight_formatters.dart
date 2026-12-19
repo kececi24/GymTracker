@@ -1,14 +1,29 @@
-String _formatTrimmedNumber(double value) => value == value.roundToDouble()
-    ? value.toInt().toString()
-    : value.toString();
+const poundsPerKilogram = 2.20462262185;
 
-/// Converts stored kilograms to the selected display unit (one decimal in lb).
-double weightForDisplay(double kg, {required bool imperial}) =>
-    imperial ? ((kg * 2.20462) * 10).round() / 10 : kg;
+String weightUnit({required bool imperial}) => imperial ? 'lb' : 'kg';
 
-/// Formats a weight load stored in kilograms for display in metric (`kg`) or
-/// imperial (`lb`).
-String formatWeightLoad(double kg, {required bool imperial}) {
-  final value = weightForDisplay(kg, imperial: imperial);
-  return '${_formatTrimmedNumber(value)} ${imperial ? 'lb' : 'kg'}';
+String volumeUnit({required bool imperial}) =>
+    '${weightUnit(imperial: imperial)}·reps';
+
+String weightLimitLabel(num maxKg, {required bool imperial}) =>
+    '${formatWeightInput(maxKg, imperial: imperial)} ${weightUnit(imperial: imperial)}';
+
+/// Also converts resistance volume because repetitions are unitless.
+double weightForDisplay(num kg, {required bool imperial}) =>
+    imperial ? kg * poundsPerKilogram : kg.toDouble();
+
+double weightFromDisplay(num value, {required bool imperial}) =>
+    imperial ? value / poundsPerKilogram : value.toDouble();
+
+double roundWeightToStoragePrecision(double kg) => (kg * 100).round() / 100;
+
+String formatWeightNumber(double value, {int decimals = 2}) {
+  final text = value.toStringAsFixed(decimals);
+  return decimals == 0 ? text : text.replaceFirst(RegExp(r'\.?0+$'), '');
 }
+
+String formatWeightInput(num kg, {required bool imperial}) =>
+    formatWeightNumber(weightForDisplay(kg, imperial: imperial));
+
+String formatWeightLoad(num kg, {required bool imperial}) =>
+    '${formatWeightNumber(weightForDisplay(kg, imperial: imperial), decimals: imperial ? 1 : 2)} ${weightUnit(imperial: imperial)}';

@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/gym_theme.dart';
 import '../../core/theme/gym_typography.dart';
+import '../profile/domain/weight_formatters.dart';
+import '../progress/domain/workout_set_validation.dart';
 
 class WorkoutSetView {
   const WorkoutSetView({
@@ -29,6 +31,7 @@ class WorkoutMoveCard extends StatelessWidget {
     this.activeSetIndex,
     this.onRemove,
     this.setKeyPrefix = 'set',
+    this.imperial = false,
     super.key,
   });
 
@@ -46,6 +49,7 @@ class WorkoutMoveCard extends StatelessWidget {
   final VoidCallback? onRemove;
   final int? activeSetIndex;
   final String setKeyPrefix;
+  final bool imperial;
 
   @override
   Widget build(BuildContext context) {
@@ -137,6 +141,7 @@ class WorkoutMoveCard extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: _SetChip(
+                      imperial: imperial,
                       key: Key('$setKeyPrefix-$index'),
                       index: index,
                       set: sets[index],
@@ -248,6 +253,7 @@ Future<WorkoutSetEditResult?> showWorkoutSetEditor(
   required int setNumber,
   required WorkoutSetView initial,
   bool allowCompletion = true,
+  bool imperial = false,
 }) {
   return showModalBottomSheet<WorkoutSetEditResult>(
     context: context,
@@ -258,6 +264,7 @@ Future<WorkoutSetEditResult?> showWorkoutSetEditor(
       setNumber: setNumber,
       initial: initial,
       allowCompletion: allowCompletion,
+      imperial: imperial,
     ),
   );
 }
@@ -268,20 +275,20 @@ class _WorkoutSetEditorSheet extends StatefulWidget {
     required this.setNumber,
     required this.initial,
     required this.allowCompletion,
+    required this.imperial,
   });
 
   final String exerciseName;
   final int setNumber;
   final WorkoutSetView initial;
   final bool allowCompletion;
+  final bool imperial;
 
   @override
   State<_WorkoutSetEditorSheet> createState() => _WorkoutSetEditorSheetState();
 }
 
 class _WorkoutSetEditorSheetState extends State<_WorkoutSetEditorSheet> {
-  static final RegExp _loadPattern = RegExp(r'^\d+(?:\.\d{1,2})?$');
-
   late final TextEditingController _reps;
   late final TextEditingController _load;
   late bool _completed;
@@ -295,9 +302,7 @@ class _WorkoutSetEditorSheetState extends State<_WorkoutSetEditorSheet> {
     _load = TextEditingController(
       text: initialLoad == null
           ? ''
-          : initialLoad == initialLoad.roundToDouble()
-          ? '${initialLoad.toInt()}'
-          : '$initialLoad',
+          : formatWeightInput(initialLoad, imperial: widget.imperial),
     );
     _completed = widget.initial.completed;
   }
@@ -310,26 +315,23 @@ class _WorkoutSetEditorSheetState extends State<_WorkoutSetEditorSheet> {
   }
 
   void _submit({bool? completedOverride}) {
-    final trimmedReps = _reps.text.trim();
-    final trimmedLoad = _load.text.trim();
-    final r = int.tryParse(trimmedReps, radix: 10);
-    final l = trimmedLoad.isEmpty ? null : double.tryParse(trimmedLoad);
-    final loadInvalid =
-        trimmedLoad.isNotEmpty &&
-        (l == null ||
-            !l.isFinite ||
-            l < 0 ||
-            l > 1000 ||
-            !_loadPattern.hasMatch(trimmedLoad));
-    if (r == null || r < 1 || r > 500 || loadInvalid) {
-      setState(
-        () => _error = 'Use 1–500 reps and 0–1000 kg with up to two decimals.',
-      );
+    final result = validateWorkoutSetInput(
+      _reps.text,
+      _load.text,
+      imperial: widget.imperial,
+      initialLoadKg: widget.initial.loadKg,
+    );
+    if (!result.isValid) {
+      setState(() => _error = result.repsError ?? result.loadError);
       return;
     }
     Navigator.pop(
       context,
-      WorkoutSetEditResult(r, l, completedOverride ?? _completed),
+      WorkoutSetEditResult(
+        result.repetitions!,
+        result.loadKg,
+        completedOverride ?? _completed,
+      ),
     );
   }
 
@@ -410,7 +412,7 @@ class _WorkoutSetEditorSheetState extends State<_WorkoutSetEditorSheet> {
                   Expanded(
                     child: _SetInput(
                       label: 'WEIGHT',
-                      unit: 'KG',
+                      unit: weightUnit(imperial: widget.imperial).toUpperCase(),
                       controller: _load,
                       decimal: true,
                     ),
@@ -576,12 +578,14 @@ class _SetChip extends StatelessWidget {
     required this.set,
     required this.active,
     required this.onTap,
+    required this.imperial,
     super.key,
   });
   final int index;
   final WorkoutSetView set;
   final bool active;
   final VoidCallback? onTap;
+  final bool imperial;
 
   @override
   Widget build(BuildContext context) {
@@ -592,11 +596,10 @@ class _SetChip extends StatelessWidget {
         : active
         ? colors.accent
         : colors.text;
-    final weight = set.loadKg == null
+    final loadKg = set.loadKg;
+    final weight = loadKg == null
         ? 'BW'
-        : set.loadKg == set.loadKg!.roundToDouble()
-        ? '${set.loadKg!.toInt()}kg'
-        : '${set.loadKg}kg';
+        : formatWeightLoad(loadKg, imperial: imperial).replaceFirst(' ', '');
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),

@@ -18,10 +18,12 @@ import 'workout_hub_screen.dart';
 import 'workout_move_card.dart';
 import 'workout_repository.dart';
 import '../coach/presentation/screens/coach_hub_screen.dart';
+import '../profile/domain/weight_formatters.dart';
+import '../profile/presentation/unit_preference.dart';
 
 class _LiveSet {
   _LiveSet(this.weight, this.reps, {this.completed = false});
-  double weight;
+  double? weight;
   int reps;
   bool completed;
   _LiveSet copy() => _LiveSet(weight, reps, completed: completed);
@@ -215,7 +217,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
           (e['sets'] as List)
               .map(
                 (s) => _LiveSet(
-                  ((s as Map)['weight'] as num).toDouble(),
+                  ((s as Map)['weight'] as num?)?.toDouble(),
                   s['reps'] as int,
                   completed: s['completed'] as bool,
                 ),
@@ -296,6 +298,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
       enableDrag: !asNew,
       isDismissible: !asNew,
       builder: (_) => _ProgramEditorSheet(
+        imperial: ref.read(useImperialUnitsProvider),
         existing: existing,
         asNew: asNew,
         catalogue: _catalogue,
@@ -348,14 +351,21 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     final sets = <Map<String, Object?>>[];
     for (final exercise in _exercises) {
       for (final set in exercise.sets.where((set) => set.completed)) {
+        final load = set.weight;
         if (set.reps < 1 ||
             set.reps > 500 ||
-            set.weight < 0 ||
-            set.weight > 1000 ||
-            (set.weight * 100).roundToDouble() != set.weight * 100) {
+            (load != null &&
+                (!load.isFinite ||
+                    load < 0 ||
+                    load > 1000 ||
+                    roundWeightToStoragePrecision(load) != load))) {
+          final limit = weightLimitLabel(
+            1000,
+            imperial: ref.read(useImperialUnitsProvider),
+          );
           setState(
             () => _notice =
-                'Use 1â€“500 reps and 0â€“1000 kg with at most two decimals.',
+                'Use 1–500 reps and 0–$limit with at most two decimals.',
           );
           return;
         }
@@ -472,8 +482,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
             'Program exercise',
             List.generate(
               program.targetSets[i],
-              (_) =>
-                  _LiveSet(program.targetLoads[i] ?? 0, program.targetReps[i]),
+              (_) => _LiveSet(program.targetLoads[i], program.targetReps[i]),
             ),
           ),
       ];
@@ -554,18 +563,19 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     final previous = exercise.sets.isEmpty ? null : exercise.sets.last;
     final result = await showWorkoutSetEditor(
       context,
+      imperial: ref.read(useImperialUnitsProvider),
       exerciseName: exercise.name,
       setNumber: exercise.sets.length + 1,
       initial: WorkoutSetView(
         reps: previous?.reps ?? 10,
-        loadKg: previous?.weight ?? 0,
+        loadKg: previous == null ? 0 : previous.weight,
         completed: false,
       ),
     );
     if (result == null || !mounted) return;
     setState(() {
       exercise.sets.add(
-        _LiveSet(result.loadKg ?? 0, result.reps, completed: result.completed),
+        _LiveSet(result.loadKg, result.reps, completed: result.completed),
       );
     });
     if (result.completed && !_running) _setRunning(true);
@@ -577,6 +587,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     final set = exercise.sets[setIndex];
     final result = await showWorkoutSetEditor(
       context,
+      imperial: ref.read(useImperialUnitsProvider),
       exerciseName: exercise.name,
       setNumber: setIndex + 1,
       initial: WorkoutSetView(
@@ -587,7 +598,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     );
     if (result == null || !mounted) return;
     setState(() {
-      set.weight = result.loadKg ?? 0;
+      set.weight = result.loadKg;
       set.reps = result.reps;
       set.completed = result.completed;
     });
@@ -644,6 +655,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
           ? const Center(child: CircularProgressIndicator())
           : _view == _WorkoutView.library
           ? WorkoutLibraryScreen(
+              imperial: ref.watch(useImperialUnitsProvider),
               onBack: () => setState(() => _view = _WorkoutView.hub),
               onStart: _loadProgram,
               programs: _programs,
@@ -974,6 +986,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     final done =
         exercise.sets.isNotEmpty && exercise.sets.every((set) => set.completed);
     return WorkoutMoveCard(
+      imperial: ref.watch(useImperialUnitsProvider),
       name: exercise.name,
       subtitle: exercise.muscles,
       status: done
@@ -1277,10 +1290,12 @@ class _ProgramEditorSheet extends StatefulWidget {
     required this.asNew,
     required this.catalogue,
     required this.onSave,
+    required this.imperial,
   });
 
   final TrainingProgram? existing;
   final bool asNew;
+  final bool imperial;
   final List<Map<String, dynamic>> catalogue;
   final Future<void> Function(Map<String, Object?> body) onSave;
 
@@ -1427,6 +1442,7 @@ class _ProgramEditorSheetState extends State<_ProgramEditorSheet> {
                 const SizedBox(height: 10),
                 for (final item in _exercises)
                   WorkoutMoveCard(
+                    imperial: widget.imperial,
                     name: _exerciseName(item),
                     subtitle: item['restSeconds'] == null
                         ? 'PROGRAM EXERCISE'
@@ -1448,6 +1464,7 @@ class _ProgramEditorSheetState extends State<_ProgramEditorSheet> {
                       if (_saving) return;
                       final result = await showWorkoutSetEditor(
                         context,
+                        imperial: widget.imperial,
                         exerciseName: _exerciseName(item),
                         setNumber: setIndex + 1,
                         initial: WorkoutSetView(

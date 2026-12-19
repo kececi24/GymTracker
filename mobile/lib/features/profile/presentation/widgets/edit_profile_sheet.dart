@@ -5,6 +5,8 @@ import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
 import '../../../onboarding/data/onboarding_options.dart';
 import '../../../onboarding/presentation/widgets/onboarding_widgets.dart';
+import '../../domain/weight_formatters.dart';
+import '../unit_preference.dart';
 
 import 'profile_card.dart';
 
@@ -13,15 +15,13 @@ class EditProfileSheet extends StatefulWidget {
     super.key,
     required this.profile,
     required this.themeMode,
-    required this.initialImperial,
+    required this.initialPreference,
     required this.onSave,
-    this.onUnitPreferenceChanged,
   });
 
   final Map<String, dynamic> profile;
   final ThemeMode themeMode;
-  final bool initialImperial;
-  final ValueChanged<bool>? onUnitPreferenceChanged;
+  final bool? initialPreference;
   final Future<Map<String, dynamic>> Function(Map<String, Object?> payload)
   onSave;
 
@@ -35,9 +35,15 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
   late final TextEditingController _height;
   late final TextEditingController _heightInches;
   late final TextEditingController _weight;
-  late String _heightUnit;
-  late String _weightUnit;
   bool? _selectedImperial;
+  late bool _imperial;
+  num? _heightCm;
+  num? _weightKg;
+  late String _renderedHeight;
+  late String _renderedInches;
+  late String _renderedWeight;
+  String get _heightUnit => _imperial ? 'ft' : 'cm';
+  String get _weightUnit => weightUnit(imperial: _imperial);
   String? _sex;
   String? _error;
   bool _saving = false;
@@ -50,27 +56,14 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
       text: profile['displayName'] as String? ?? '',
     );
     _age = TextEditingController(text: '${profile['age'] ?? ''}');
-    final imperial = widget.initialImperial;
-    _heightUnit = imperial ? 'ft' : 'cm';
-    _weightUnit = imperial ? 'lb' : 'kg';
-    final heightCm = profile['heightCm'] as num?;
-    final totalInches = heightCm == null ? null : (heightCm / 2.54).round();
-    _height = TextEditingController(
-      text: heightCm == null
-          ? ''
-          : (imperial ? '${totalInches! ~/ 12}' : heightCm.toString()),
-    );
-    _heightInches = TextEditingController(
-      text: totalInches == null ? '' : '${totalInches % 12}',
-    );
-    final weightKg = profile['weightKg'] as num?;
-    _weight = TextEditingController(
-      text: weightKg == null
-          ? ''
-          : (imperial
-                ? '${(weightKg * 2.20462).round()}'
-                : weightKg.toString()),
-    );
+    _selectedImperial = widget.initialPreference;
+    _imperial = resolveImperialUnits(_selectedImperial);
+    _heightCm = profile['heightCm'] as num?;
+    _weightKg = profile['weightKg'] as num?;
+    _height = TextEditingController();
+    _heightInches = TextEditingController();
+    _weight = TextEditingController();
+    _renderMeasurements();
     final rawSex = sexIdFromBackend(profile['sex'] as String?);
     _sex = rawSex.isEmpty ? null : rawSex;
   }
@@ -85,78 +78,93 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
     super.dispose();
   }
 
-  void _changeHeightUnit(String unit) {
-    if (unit == _heightUnit) return;
-    final height = double.tryParse(_height.text.trim());
-    if (unit == 'ft') {
-      final totalInches = height == null ? null : (height / 2.54).round();
-      _height.text = totalInches == null ? '' : '${totalInches ~/ 12}';
-      _heightInches.text = totalInches == null ? '' : '${totalInches % 12}';
-    } else {
-      final feet = int.tryParse(_height.text.trim());
-      final inchesInput = _heightInches.text.trim();
-      final inches = inchesInput.isEmpty ? 0 : int.tryParse(inchesInput);
-      _height.text =
-          feet == null || inches == null || inches < 0 || inches >= 12
-          ? ''
-          : cmFromFeetAndInches(feet, inches).toString();
-    }
-    _selectedImperial = unit == 'ft';
-    setState(() => _heightUnit = unit);
+  void _renderMeasurements() {
+    final height = _heightCm;
+    final weight = _weightKg;
+    final inches = height == null ? null : (height / 2.54).round();
+    _renderedHeight = height == null
+        ? ''
+        : _imperial
+        ? '${inches! ~/ 12}'
+        : formatWeightNumber(height.toDouble());
+    _renderedInches = _imperial && inches != null ? '${inches % 12}' : '';
+    _renderedWeight = weight == null
+        ? ''
+        : formatWeightInput(weight, imperial: _imperial);
+    _height.text = _renderedHeight;
+    _heightInches.text = _renderedInches;
+    _weight.text = _renderedWeight;
   }
 
-  void _changeWeightUnit(String unit) {
-    if (unit == _weightUnit) return;
-    final value = double.tryParse(_weight.text.trim());
-    _weight.text = value == null
-        ? ''
-        : (unit == 'lb'
-              ? '${(value * 2.20462).round()}'
-              : '${((value / 2.20462) * 10).round() / 10}');
-    _selectedImperial = unit == 'lb';
-    setState(() => _weightUnit = unit);
+  void _changeUnits(String unit) {
+    if (_saving) return;
+    final preference = parseMeasurementUnitPreference(unit);
+    if (preference == _selectedImperial) return;
+    final imperial = resolveImperialUnits(preference);
+    if (_imperial != imperial) {
+      final height = _readHeight();
+      final weight = _readWeight();
+      if (!_measurementsAreValid(height, weight)) {
+        setState(
+          () => _error = 'Check your height and weight before changing units.',
+        );
+        return;
+      }
+      _heightCm = height;
+      _weightKg = weight;
+      _imperial = imperial;
+      _renderMeasurements();
+    }
+    setState(() {
+      _selectedImperial = preference;
+      _error = null;
+    });
   }
+
+  num? _readHeight() {
+    final heightInput = _height.text.trim();
+    final inchesInput = _heightInches.text.trim();
+    if (heightInput == _renderedHeight && inchesInput == _renderedInches) {
+      return _heightCm;
+    }
+    if (heightInput.isEmpty) return null;
+    if (!_imperial) return double.tryParse(heightInput);
+    final feet = int.tryParse(heightInput);
+    final inches = inchesInput.isEmpty ? 0 : int.tryParse(inchesInput);
+    if (feet == null || inches == null || inches < 0 || inches >= 12) {
+      return null;
+    }
+    return cmFromFeetAndInches(feet, inches);
+  }
+
+  num? _readWeight() {
+    final weightInput = _weight.text.trim();
+    if (weightInput == _renderedWeight) return _weightKg;
+    final value = double.tryParse(weightInput);
+    if (value == null || !value.isFinite) return null;
+    final max = double.parse(formatWeightInput(500, imperial: _imperial));
+    if (value <= 0 || value > max) return null;
+    final kg = weightFromDisplay(value, imperial: _imperial);
+    return roundWeightToStoragePrecision(kg);
+  }
+
+  bool _measurementsAreValid(num? height, num? weight) =>
+      (_height.text.trim().isEmpty
+          ? !_imperial || _heightInches.text.trim().isEmpty
+          : height != null && height.isFinite && height > 0 && height <= 300) &&
+      (_weight.text.trim().isEmpty ||
+          (weight != null && weight.isFinite && weight > 0 && weight <= 500));
 
   Future<void> _submit() async {
     FocusManager.instance.primaryFocus?.unfocus();
-    final parsedAge = _age.text.trim().isEmpty
-        ? null
-        : int.tryParse(_age.text.trim());
-    final heightInput = _height.text.trim();
-    final inchesInput = _heightInches.text.trim();
-    double? parsedHeight;
-    if (heightInput.isNotEmpty) {
-      if (_heightUnit == 'cm') {
-        parsedHeight = double.tryParse(heightInput);
-      } else {
-        final feet = int.tryParse(heightInput);
-        final inches = inchesInput.isEmpty ? 0 : int.tryParse(inchesInput);
-        if (feet != null && inches != null && inches >= 0 && inches < 12) {
-          parsedHeight = cmFromFeetAndInches(feet, inches);
-        }
-      }
-    }
-    final weightInput = _weight.text.trim();
-    final inputWeight = double.tryParse(weightInput);
-    final parsedWeight = inputWeight == null
-        ? null
-        : _weightUnit == 'kg'
-        ? inputWeight
-        : ((inputWeight / 2.20462) * 10).round() / 10;
+    final ageText = _age.text.trim();
+    final parsedAge = int.tryParse(ageText);
+    final parsedHeight = _readHeight();
+    final parsedWeight = _readWeight();
     if (_name.text.trim().isEmpty ||
-        (_age.text.trim().isNotEmpty &&
+        (ageText.isNotEmpty &&
             (parsedAge == null || parsedAge < 16 || parsedAge > 120)) ||
-        (heightInput.isNotEmpty &&
-            (parsedHeight == null ||
-                parsedHeight <= 0 ||
-                parsedHeight > 300)) ||
-        (_heightUnit == 'ft' &&
-            heightInput.isEmpty &&
-            inchesInput.isNotEmpty) ||
-        (weightInput.isNotEmpty &&
-            (parsedWeight == null ||
-                parsedWeight <= 0 ||
-                parsedWeight > 500))) {
+        !_measurementsAreValid(parsedHeight, parsedWeight)) {
       setState(
         () => _error = 'Check the name, age, height, and weight values.',
       );
@@ -174,11 +182,12 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
         'heightCm': parsedHeight,
         'weightKg': parsedWeight,
         'themePreference': themeModeToBackend(widget.themeMode),
+        if (_selectedImperial != widget.initialPreference)
+          measurementUnitPreferenceKey: measurementUnitPreferenceValue(
+            _selectedImperial,
+          ),
       });
       if (!mounted) return;
-      if (_selectedImperial != null) {
-        widget.onUnitPreferenceChanged?.call(_selectedImperial!);
-      }
       Navigator.pop(context, saved);
     } catch (error) {
       if (!mounted) return;
@@ -243,232 +252,232 @@ class _EditProfileSheetState extends State<EditProfileSheet> {
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(context).bottom,
-        ),
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.fromLTRB(12, 14, 18, 14),
-              decoration: BoxDecoration(
-                color: colors.background,
-                border: Border(bottom: BorderSide(color: colors.hairline)),
-              ),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Back to profile',
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(Icons.arrow_back, color: colors.text),
-                  ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      'EDIT PROFILE',
-                      style: GymTypography.display(
-                        fontSize: 21,
-                        color: colors.text,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+    return PopScope(
+      canPop: !_saving,
+      child: SafeArea(
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: Column(
+            children: [
+              Container(
+                padding: const EdgeInsets.fromLTRB(12, 14, 18, 14),
+                decoration: BoxDecoration(
+                  color: colors.background,
+                  border: Border(bottom: BorderSide(color: colors.hairline)),
+                ),
+                child: Row(
                   children: [
-                    ProfileCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const SectionHeading(title: 'Account Details'),
-                          const SizedBox(height: 16),
-                          _textField(
-                            key: const ValueKey('edit-profile-name'),
-                            controller: _name,
-                            label: 'Display name',
-                            icon: Icons.badge_outlined,
-                            maxLength: 120,
-                          ),
-                          const SizedBox(height: 12),
-                          _textField(
-                            key: const ValueKey('edit-profile-age'),
-                            controller: _age,
-                            label: 'Age',
-                            icon: Icons.cake_outlined,
-                            keyboardType: TextInputType.number,
-                          ),
-                          const SizedBox(height: 12),
-                          DropdownButtonFormField<String>(
-                            key: const ValueKey('edit-profile-sex'),
-                            initialValue: _sex,
-                            style: GymTypography.body(
-                              fontSize: 14,
-                              color: colors.text,
-                            ),
-                            dropdownColor: colors.card,
-                            decoration: _fieldDecoration(
-                              'Sex (Body map view)',
-                              Icons.person_outline,
-                            ),
-                            items: const [
-                              DropdownMenuItem(
-                                value: 'male',
-                                child: Text('Male'),
-                              ),
-                              DropdownMenuItem(
-                                value: 'female',
-                                child: Text('Female'),
-                              ),
-                            ],
-                            onChanged: (value) => setState(() => _sex = value),
-                          ),
-                        ],
-                      ),
+                    IconButton(
+                      tooltip: 'Back to profile',
+                      onPressed: _saving
+                          ? null
+                          : () => Navigator.of(context).pop(),
+                      icon: Icon(Icons.arrow_back, color: colors.text),
                     ),
-                    const SizedBox(height: 12),
-                    ProfileCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const SectionHeading(title: 'Body Metrics'),
-                          const SizedBox(height: 14),
-                          _EditUnitHeading(
-                            label: 'HEIGHT',
-                            toggle: InlineUnitToggle(
-                              values: const ['cm', 'ft'],
-                              selected: _heightUnit,
-                              onSelected: _changeHeightUnit,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _textField(
-                                  key: const ValueKey('edit-profile-height'),
-                                  controller: _height,
-                                  label: _heightUnit == 'cm'
-                                      ? 'Height cm'
-                                      : 'Feet',
-                                  icon: Icons.height,
-                                  keyboardType:
-                                      const TextInputType.numberWithOptions(
-                                        decimal: true,
-                                      ),
-                                ),
-                              ),
-                              if (_heightUnit == 'ft') ...[
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: _textField(
-                                    key: const ValueKey(
-                                      'edit-profile-height-inches',
-                                    ),
-                                    controller: _heightInches,
-                                    label: 'Inches',
-                                    icon: Icons.straighten,
-                                    keyboardType: TextInputType.number,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          const SizedBox(height: 18),
-                          _EditUnitHeading(
-                            label: 'WEIGHT',
-                            toggle: InlineUnitToggle(
-                              values: const ['kg', 'lb'],
-                              selected: _weightUnit,
-                              onSelected: _changeWeightUnit,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          _textField(
-                            key: const ValueKey('edit-profile-weight'),
-                            controller: _weight,
-                            label: 'Weight $_weightUnit',
-                            icon: Icons.monitor_weight_outlined,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    ProfileCard(
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.tune_outlined,
-                            size: 18,
-                            color: colors.muted,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              'Edit training goals, experience, equipment, and reminders in Goals & Preferences.',
-                              style: GymTypography.body(
-                                fontSize: 12,
-                                color: colors.muted,
-                                height: 1.4,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (_error != null) ...[
-                      const SizedBox(height: 12),
-                      ProfileCard(
-                        child: Row(
-                          children: [
-                            Icon(Icons.error_outline, color: colors.accent),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                _error!,
-                                style: GymTypography.body(
-                                  fontSize: 12,
-                                  color: colors.accent,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-                    FilledButton(
-                      key: const ValueKey('edit-profile-save'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: colors.accent,
-                        foregroundColor: Colors.white,
-                        minimumSize: const Size(0, 52),
-                        shape: const StadiumBorder(),
-                      ),
-                      onPressed: _saving ? null : _submit,
+                    const SizedBox(width: 4),
+                    Expanded(
                       child: Text(
-                        _saving ? 'SAVING…' : 'SAVE PROFILE',
+                        'EDIT PROFILE',
                         style: GymTypography.display(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                          letterSpacing: .8,
+                          fontSize: 21,
+                          color: colors.text,
                         ),
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
-          ],
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ProfileCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const SectionHeading(title: 'Account Details'),
+                            const SizedBox(height: 16),
+                            _textField(
+                              key: const ValueKey('edit-profile-name'),
+                              controller: _name,
+                              label: 'Display name',
+                              icon: Icons.badge_outlined,
+                              maxLength: 120,
+                            ),
+                            const SizedBox(height: 12),
+                            _textField(
+                              key: const ValueKey('edit-profile-age'),
+                              controller: _age,
+                              label: 'Age',
+                              icon: Icons.cake_outlined,
+                              keyboardType: TextInputType.number,
+                            ),
+                            const SizedBox(height: 12),
+                            DropdownButtonFormField<String>(
+                              key: const ValueKey('edit-profile-sex'),
+                              initialValue: _sex,
+                              style: GymTypography.body(
+                                fontSize: 14,
+                                color: colors.text,
+                              ),
+                              dropdownColor: colors.card,
+                              decoration: _fieldDecoration(
+                                'Sex (Body map view)',
+                                Icons.person_outline,
+                              ),
+                              items: const [
+                                DropdownMenuItem(
+                                  value: 'male',
+                                  child: Text('Male'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'female',
+                                  child: Text('Female'),
+                                ),
+                              ],
+                              onChanged: (value) =>
+                                  setState(() => _sex = value),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      ProfileCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const SectionHeading(title: 'Body Metrics'),
+                            const SizedBox(height: 14),
+                            _EditUnitHeading(
+                              label: 'MEASUREMENT UNITS',
+                              toggle: InlineUnitToggle(
+                                values: const ['auto', 'kg', 'lb'],
+                                selected: measurementUnitPreferenceValue(
+                                  _selectedImperial,
+                                ),
+                                onSelected: _changeUnits,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _textField(
+                                    key: const ValueKey('edit-profile-height'),
+                                    controller: _height,
+                                    label: _heightUnit == 'cm'
+                                        ? 'Height cm'
+                                        : 'Feet',
+                                    icon: Icons.height,
+                                    keyboardType:
+                                        const TextInputType.numberWithOptions(
+                                          decimal: true,
+                                        ),
+                                  ),
+                                ),
+                                if (_heightUnit == 'ft') ...[
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: _textField(
+                                      key: const ValueKey(
+                                        'edit-profile-height-inches',
+                                      ),
+                                      controller: _heightInches,
+                                      label: 'Inches',
+                                      icon: Icons.straighten,
+                                      keyboardType: TextInputType.number,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: 18),
+                            _textField(
+                              key: const ValueKey('edit-profile-weight'),
+                              controller: _weight,
+                              label: 'Weight $_weightUnit',
+                              icon: Icons.monitor_weight_outlined,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      ProfileCard(
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.tune_outlined,
+                              size: 18,
+                              color: colors.muted,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Edit training goals, experience, equipment, and reminders in Goals & Preferences.',
+                                style: GymTypography.body(
+                                  fontSize: 12,
+                                  color: colors.muted,
+                                  height: 1.4,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (_error != null) ...[
+                        const SizedBox(height: 12),
+                        ProfileCard(
+                          child: Row(
+                            children: [
+                              Icon(Icons.error_outline, color: colors.accent),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  _error!,
+                                  style: GymTypography.body(
+                                    fontSize: 12,
+                                    color: colors.accent,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        key: const ValueKey('edit-profile-save'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: colors.accent,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(0, 52),
+                          shape: const StadiumBorder(),
+                        ),
+                        onPressed: _saving ? null : _submit,
+                        child: Text(
+                          _saving ? 'SAVING…' : 'SAVE PROFILE',
+                          style: GymTypography.display(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                            letterSpacing: .8,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

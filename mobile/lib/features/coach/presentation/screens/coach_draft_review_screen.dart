@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
 import '../../../../core/widgets/gym_hero_backdrop.dart';
+import '../../../profile/presentation/unit_preference.dart';
+import '../../../progress/presentation/progress_formatters.dart';
 import '../../../workouts/exercise_picker.dart';
 import '../../../workouts/workout_move_card.dart';
 import '../../../workouts/workout_repository.dart';
@@ -168,6 +170,7 @@ class _CoachDraftReviewScreenState
     final set = entry.sets[setIndex];
     final result = await showWorkoutSetEditor(
       context,
+      imperial: ref.read(useImperialUnitsProvider),
       exerciseName: entry.name,
       setNumber: setIndex + 1,
       initial: WorkoutSetView(reps: set.reps, loadKg: set.loadKg),
@@ -279,6 +282,7 @@ class _CoachDraftReviewScreenState
 
   @override
   Widget build(BuildContext context) {
+    final imperial = ref.watch(useImperialUnitsProvider);
     final colors = context.gym;
     final accent = colors.yellow;
     final onAccent = accent.computeLuminance() > 0.35
@@ -456,6 +460,7 @@ class _CoachDraftReviewScreenState
                         const SizedBox(height: 14),
                         for (var i = 0; i < _entries.length; i++) ...[
                           _DraftExerciseCard(
+                            imperial: imperial,
                             entry: _entries[i],
                             accent: accent,
                             disabled: _saving,
@@ -555,11 +560,13 @@ class _DraftExerciseCard extends StatelessWidget {
     required this.onTapSet,
     required this.onRemoveSet,
     required this.onAddSet,
+    required this.imperial,
   });
 
   final _EditableExercise entry;
   final Color accent;
   final bool disabled;
+  final bool imperial;
   final VoidCallback onChangeExercise;
   final VoidCallback onRemoveExercise;
   final ValueChanged<int> onTapSet;
@@ -647,9 +654,7 @@ class _DraftExerciseCard extends StatelessWidget {
                     const SizedBox(width: 14),
                     Expanded(
                       child: Text(
-                        entry.sets[i].loadKg != null
-                            ? '${entry.sets[i].reps} reps · ${entry.sets[i].loadKg!.toStringAsFixed(entry.sets[i].loadKg == entry.sets[i].loadKg!.roundToDouble() ? 0 : 1)} kg'
-                            : '${entry.sets[i].reps} reps · Bodyweight',
+                        '${entry.sets[i].reps} reps · ${formatSetLoad(entry.sets[i].loadKg, imperial: imperial)}',
                         style: GymTypography.body(
                           fontSize: 13,
                           color: colors.text,

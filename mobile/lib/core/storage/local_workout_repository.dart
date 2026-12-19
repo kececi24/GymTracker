@@ -253,6 +253,7 @@ class LocalWorkoutRepository {
       await (_database.delete(
         _database.workoutDraftEntries,
       )..where((row) => row.ownerUid.equals(ownerUid))).go();
+      await _database.clearMeasurementUnit(ownerUid);
     });
   }
 

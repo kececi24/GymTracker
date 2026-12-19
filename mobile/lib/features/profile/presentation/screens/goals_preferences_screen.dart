@@ -7,6 +7,7 @@ import '../../../../core/widgets/ai_request_sheet.dart';
 import '../../../../core/widgets/gym_mode_switch.dart';
 import '../../domain/goals_preferences_models.dart';
 import '../../data/goals_preferences_repository.dart';
+import '../unit_preference.dart';
 import '../widgets/goal_editor_sheet.dart';
 import '../widgets/goals_preferences_fields.dart';
 import '../widgets/training_goals_section.dart';
@@ -127,6 +128,7 @@ class _GoalsPreferencesScreenState
       isScrollControlled: true,
       backgroundColor: context.gym.background,
       builder: (_) => GoalEditorSheet(
+        imperial: ref.read(useImperialUnitsProvider),
         existing: existing,
         initialTitle: initialTitle,
         aiSuggestion: aiSuggestion,

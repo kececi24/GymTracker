@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
+import '../../../profile/domain/weight_formatters.dart';
 import '../../domain/transformation_photo.dart';
 import 'transformation_photo_formatter.dart';
 
@@ -17,6 +18,7 @@ class TransformationPhotoComparison extends StatelessWidget {
     required this.brightness,
     required this.onSplitChanged,
     required this.onEdit,
+    this.imperial = false,
     super.key,
   });
 
@@ -30,6 +32,7 @@ class TransformationPhotoComparison extends StatelessWidget {
   final double brightness;
   final ValueChanged<double> onSplitChanged;
   final ValueChanged<int> onEdit;
+  final bool imperial;
 
   @override
   Widget build(BuildContext context) {
@@ -259,7 +262,10 @@ class TransformationPhotoComparison extends StatelessWidget {
                     TextSpan(
                       children: [
                         TextSpan(
-                          text: formatPhotoNumber(photo.weight),
+                          text: formatWeightNumber(
+                            weightForDisplay(photo.weight, imperial: imperial),
+                            decimals: imperial ? 1 : 2,
+                          ),
                           style: GymTypography.display(
                             fontSize: 22,
                             fontWeight: FontWeight.w700,
@@ -267,7 +273,7 @@ class TransformationPhotoComparison extends StatelessWidget {
                           ),
                         ),
                         TextSpan(
-                          text: ' kg',
+                          text: ' ${weightUnit(imperial: imperial)}',
                           style: GymTypography.display(
                             fontSize: 10,
                             fontWeight: FontWeight.w700,

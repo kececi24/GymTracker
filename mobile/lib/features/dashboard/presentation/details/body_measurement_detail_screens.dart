@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
 import '../../../onboarding/data/onboarding_options.dart';
+import '../../../profile/domain/weight_formatters.dart';
 import '../widgets/dashboard_components.dart';
 import 'detail_scaffold.dart';
 
@@ -107,9 +108,11 @@ class WeightDetailScreen extends StatelessWidget {
             1.0,
           )
         : null;
-    final scaleLabels = imperial
-        ? const ['90', '145', '200', '255', '310 lb']
-        : const ['40', '65', '90', '115', '140 kg'];
+    final scaleLabels = [
+      for (var i = 0; i < 4; i++)
+        '${weightForDisplay(minKg + (maxKg - minKg) * i / 4, imperial: imperial).round()}',
+      '${weightForDisplay(maxKg, imperial: imperial).round()} ${weightUnit(imperial: imperial)}',
+    ];
 
     return _BodyMeasurementDetailView(
       screenKey: const Key('weight-detail-screen'),
@@ -126,8 +129,6 @@ class WeightDetailScreen extends StatelessWidget {
       emptyHint: 'Add your weight in Profile to see your scale marker.',
       normalized: normalized,
       scaleLabels: scaleLabels,
-      metricValue: hasWeight ? displayWeight(weightKg, imperial: false) : '—',
-      imperialValue: hasWeight ? displayWeight(weightKg, imperial: true) : '—',
       bmiValue: bmi == null ? '—' : bmi.toStringAsFixed(1),
     );
   }
@@ -147,8 +148,8 @@ class _BodyMeasurementDetailView extends StatelessWidget {
     required this.emptyHint,
     required this.normalized,
     required this.scaleLabels,
-    required this.metricValue,
-    required this.imperialValue,
+    this.metricValue,
+    this.imperialValue,
     required this.bmiValue,
   });
 
@@ -164,8 +165,8 @@ class _BodyMeasurementDetailView extends StatelessWidget {
   final String emptyHint;
   final double? normalized;
   final List<String> scaleLabels;
-  final String metricValue;
-  final String imperialValue;
+  final String? metricValue;
+  final String? imperialValue;
   final String bmiValue;
 
   @override
@@ -293,15 +294,14 @@ class _BodyMeasurementDetailView extends StatelessWidget {
             const SizedBox(height: 14),
             Row(
               children: [
-                Expanded(
-                  child: DetailStatCell(label: 'METRIC', value: metricValue),
-                ),
-                Expanded(
-                  child: DetailStatCell(
-                    label: 'IMPERIAL',
-                    value: imperialValue,
+                if (metricValue case final value?)
+                  Expanded(
+                    child: DetailStatCell(label: 'METRIC', value: value),
                   ),
-                ),
+                if (imperialValue case final value?)
+                  Expanded(
+                    child: DetailStatCell(label: 'IMPERIAL', value: value),
+                  ),
                 Expanded(
                   child: DetailStatCell(label: 'BMI', value: bmiValue),
                 ),

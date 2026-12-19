@@ -16,12 +16,14 @@ class WorkoutHistoryDetail extends StatelessWidget {
     required this.onDelete,
     required this.onEdit,
     this.notice,
+    this.imperial = false,
     super.key,
   });
 
   final WorkoutHistory workout;
   final Map<String, String> exerciseLabels;
   final String? notice;
+  final bool imperial;
   final VoidCallback onBack;
   final VoidCallback onDelete;
   final VoidCallback onEdit;
@@ -207,6 +209,7 @@ class WorkoutHistoryDetail extends StatelessWidget {
                   const SizedBox(height: 16),
                   for (final (index, group) in groups.indexed)
                     WorkoutMoveCard(
+                      imperial: imperial,
                       key: Key('workout-detail-exercise-$index'),
                       name: group.name,
                       subtitle: [

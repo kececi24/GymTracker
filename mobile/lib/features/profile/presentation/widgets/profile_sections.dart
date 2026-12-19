@@ -253,9 +253,12 @@ class ProfileGymStory extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SectionHeading(
+            SectionHeading(
               title: 'Your Gym Story',
-              trailing: 'Shown once',
+              trailing: Text(
+                'Shown once',
+                style: GymTypography.body(fontSize: 12, color: colors.accent),
+              ),
             ),
             const SizedBox(height: 10),
             Text(
