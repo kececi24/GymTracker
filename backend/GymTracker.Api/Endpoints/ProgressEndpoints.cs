@@ -422,7 +422,10 @@ public static class ProgressEndpoints
             todaySession,
             weeklySummary,
             consistency,
-            pendingInvitations));
+            pendingInvitations,
+            DailyMotivationQuotes.ForDay(todayDate,
+                account is null ? null : DateOnly.FromDateTime(
+                    TimeZoneInfo.ConvertTime(account.CreatedAtUtc, timezone).Date))));
     }
 
     private static async Task<IResult> GetProgressAsync(ClaimsPrincipal principal, int? weeks,
@@ -442,6 +445,17 @@ public static class ProgressEndpoints
         var firstWeek = thisWeek.AddDays(-7 * (periodWeeks - 1));
         var from = ToUtcStart(firstWeek.ToDateTime(TimeOnly.MinValue), timezone);
         var until = ToUtcStart(thisWeek.AddDays(7).ToDateTime(TimeOnly.MinValue), timezone);
+        var weightMeasurements = await db.WeightMeasurements.AsNoTracking()
+            .Where(x => x.OwnerUid == uid && x.MeasuredAtUtc >= from && x.MeasuredAtUtc < until
+                && x.MeasuredAtUtc <= nowUtc)
+            .OrderBy(x => x.MeasuredAtUtc).ThenBy(x => x.Id)
+            .ToListAsync(cancellationToken);
+        var weightPoints = weightMeasurements
+            .GroupBy(x => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(x.MeasuredAtUtc, timezone).Date))
+            .Select(group => new WeightPoint(
+                group.Key.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                group.Last().WeightKg))
+            .ToList();
         var historyRecords = await db.WorkoutRecords.AsNoTracking().Include(x => x.Sets)
             .Where(x => x.OwnerUid == uid).OrderByDescending(x => x.PerformedAtUtc).ThenBy(x => x.Id)
             .ToListAsync(cancellationToken);
@@ -536,7 +550,8 @@ public static class ProgressEndpoints
             x.ProgramVersionId.HasValue && programNamesByVersion.TryGetValue(x.ProgramVersionId.Value, out var name)
                 ? name
                 : null)).ToList();
-        return Results.Ok(new ProgressResponse(progressWeeks, muscle, metrics, history, account?.WeightKg, previousMuscles));
+        return Results.Ok(new ProgressResponse(progressWeeks, muscle, metrics, history, account?.WeightKg,
+            previousMuscles, weightPoints));
     }
 
     private static Task<Dictionary<string, ExerciseActivity>> ReadUsedExercisesAsync(
@@ -636,7 +651,7 @@ public sealed record HomePendingInvitation(Guid InvitationId, Guid SessionId, st
     string OwnerDisplayName, string? ProgramName, DateTimeOffset StartAtUtc, string DisplayTimezone);
 public sealed record HomeSummaryResponse(BodyMapResponse BodyMap, HomeTodaySession? TodaySession,
     HomeWeeklySummary WeeklySummary, HomeConsistency Consistency,
-    IReadOnlyList<HomePendingInvitation> PendingInvitations);
+    IReadOnlyList<HomePendingInvitation> PendingInvitations, string DailyMotivation);
 public sealed record ExerciseMetric(string Label, string ExerciseId, IReadOnlyList<decimal?> WeeklyBestKg,
     IReadOnlyList<int?> WeeklyBestRepetitions, decimal? BestLoadKg, int? BestRepetitions);
 public sealed record HistorySet(string ExerciseId, int Repetitions, decimal? LoadKg,
@@ -645,7 +660,8 @@ public sealed record WorkoutHistory(Guid Id, DateTimeOffset PerformedAtUtc, Guid
     IReadOnlyList<HistorySet> Sets, string? ProgramName = null);
 public sealed record ProgressResponse(IReadOnlyList<ProgressWeek> Weeks, IReadOnlyList<MuscleCount> Muscles,
     IReadOnlyList<ExerciseMetric> Metrics, IReadOnlyList<WorkoutHistory> History, decimal? CurrentWeightKg,
-    IReadOnlyList<MuscleCount>? PreviousMuscles = null);
+    IReadOnlyList<MuscleCount>? PreviousMuscles = null, IReadOnlyList<WeightPoint>? WeightPoints = null);
+public sealed record WeightPoint(string Date, decimal WeightKg);
 public sealed record PhotoInput(DateTimeOffset TakenAtUtc, decimal? WeightKg, decimal? FatPercent,
     int? Score, string? ImageData);
 public sealed record PhotoResponse(string Pose, int Slot, DateTimeOffset TakenAtUtc, decimal? WeightKg,

@@ -10,7 +10,9 @@ import 'package:gymtracker/core/widgets/muscle_map.dart';
 import 'package:gymtracker/features/auth/auth_repository.dart';
 import 'package:gymtracker/features/dashboard/domain/home_metrics.dart';
 import 'package:gymtracker/features/dashboard/presentation/home_tab.dart';
+import 'package:gymtracker/features/dashboard/presentation/details/muscle_focus_detail_screen.dart';
 import 'package:gymtracker/features/dashboard/presentation/muscle_map_screen.dart';
+import 'package:gymtracker/features/dashboard/presentation/details/target_exercises_screen.dart';
 import 'package:gymtracker/features/dashboard/presentation/widgets/body_map_visual.dart';
 import 'package:gymtracker/features/dashboard/presentation/widgets/dashboard_components.dart';
 import 'package:gymtracker/features/dashboard/presentation/widgets/radar_chart.dart';
@@ -18,6 +20,7 @@ import 'package:gymtracker/features/history/progress_repository.dart';
 import 'package:gymtracker/features/home/home_page.dart';
 import 'package:gymtracker/features/profile/profile_repository.dart';
 import 'package:gymtracker/features/workouts/workout_repository.dart';
+import 'package:gymtracker/features/workouts/exercise_targets.dart';
 
 import 'support/test_harness.dart';
 
@@ -351,14 +354,19 @@ void main() {
       expect(find.text('Barbell Bench Press'), findsOneWidget);
 
       await tester.scrollUntilVisible(
-        find.byKey(const Key('muscle-focus-nudge')),
+        find.byKey(const Key('muscle-focus-card')),
         200,
         scrollable: find.byType(Scrollable),
       );
+      expect(find.byKey(const Key('muscle-focus-item-chest')), findsNothing);
       expect(
-        find.text('Back and Core are still at 0 sets this week.'),
+        find.byKey(const Key('muscle-focus-item-shoulders')),
         findsOneWidget,
       );
+      expect(find.byKey(const Key('muscle-focus-item-arms')), findsOneWidget);
+      expect(find.byKey(const Key('muscle-focus-item-legs')), findsOneWidget);
+      expect(find.byKey(const Key('muscle-focus-item-back')), findsNothing);
+      expect(find.byKey(const Key('muscle-focus-item-core')), findsNothing);
 
       await tester.scrollUntilVisible(
         find.byKey(const Key('home-volume-card')),
@@ -387,9 +395,51 @@ void main() {
       );
       expect(find.text('3 day streak'), findsOneWidget);
       expect(find.text('BEST: 9'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('home-daily-motivation-card')),
+        200,
+        scrollable: find.byType(Scrollable),
+      );
+      expect(find.text('DAILY MOTIVATION'), findsOneWidget);
+      expect(
+        find.text(
+          'Small progress, repeated daily, becomes extraordinary strength.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.format_quote), findsNothing);
+      expect(
+        tester
+            .getTopLeft(find.byKey(const Key('home-daily-motivation-card')))
+            .dy,
+        greaterThan(
+          tester.getTopLeft(find.byKey(const Key('home-consistency-card'))).dy,
+        ),
+      );
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('Muscle Focus card explains weeks with no trained groups', (
+    tester,
+  ) async {
+    for (final (map, message) in [
+      (_sampleStartingMap, 'Log your first workout to see muscle focus here.'),
+      (_sampleRestingMap, 'No muscle groups trained this week yet.'),
+    ]) {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _pumpHome(tester, bodyMap: map, summary: _sampleHomeSummary);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('muscle-focus-card')),
+        200,
+        scrollable: find.byType(Scrollable),
+      );
+      expect(find.byKey(const Key('muscle-focus-empty')), findsOneWidget);
+      expect(find.text(message), findsOneWidget);
+      expect(find.byKey(const Key('muscle-focus-item-back')), findsNothing);
+      expect(find.byKey(const Key('muscle-focus-item-chest')), findsNothing);
+    }
+  });
 
   testWidgets(
     'home shows neutral MuscleMap with unavailable message on API failure',
@@ -564,6 +614,30 @@ void main() {
       expect(find.byKey(const Key('muscle-map-control-female')), findsNothing);
     },
   );
+
+  testWidgets('body-map muscle taps still open a target after list removal', (
+    tester,
+  ) async {
+    await _pumpExpandedMap(
+      tester,
+      data: const BodyMapData(
+        hasWorkoutHistory: true,
+        groups: [BodyMapGroup('Chest', 3, 'low', targetId: 'chest')],
+      ),
+    );
+    expect(find.byKey(const Key('map-target-chest')), findsNothing);
+
+    final map = tester.widget<MuscleMap>(find.byType(MuscleMap));
+    expect(map.onMuscleTap, isNotNull);
+    map.onMuscleTap!('chest');
+    await tester.pumpAndSettle();
+    final targetScreen = find.byType(TargetExercisesScreen);
+    expect(targetScreen, findsOneWidget);
+    expect(
+      tester.widget<TargetExercisesScreen>(targetScreen).target.targetId,
+      'chest',
+    );
+  });
 
   testWidgets('expanded map places profile measurements around the figure', (
     tester,
@@ -1165,7 +1239,7 @@ void main() {
           200,
           scrollable: find.byType(Scrollable),
         );
-        expect(find.byKey(const Key('muscle-focus-item-back')), findsOneWidget);
+        expect(find.byKey(const Key('muscle-focus-item-back')), findsNothing);
         expect(find.byKey(const Key('muscle-focus-item-legs')), findsOneWidget);
 
         for (final entry in const [
@@ -1396,9 +1470,16 @@ void main() {
       expect(radarWidget.size, greaterThanOrEqualTo(220));
 
       // 2. All 6 percentage legend items render below the radar chart inside the radar card.
-      const ordered = ['back', 'chest', 'shoulders', 'arms', 'core', 'legs'];
+      const radarOrder = [
+        'chest',
+        'back',
+        'shoulders & neck',
+        'arms',
+        'core',
+        'lower body',
+      ];
       final radarRect = tester.getRect(radarFinder);
-      for (final slug in ordered) {
+      for (final slug in radarOrder) {
         final legendFinder = find.byKey(Key('muscle-focus-radar-legend-$slug'));
         expect(legendFinder, findsOneWidget);
         expect(
@@ -1407,10 +1488,15 @@ void main() {
         );
       }
 
-      // 3. The 6 colorful single rows card appears BELOW the radar card in exact order.
       final rowsCardFinder = find.byKey(
         const Key('muscle-focus-detail-rows-card'),
       );
+      expect(rowsCardFinder, findsNothing);
+      expect(find.text('Weekly Sets Breakdown'), findsNothing);
+      await tester.tap(find.text('Detailed'));
+      await tester.pumpAndSettle();
+
+      // Individual target rows appear only in Detailed mode.
       expect(rowsCardFinder, findsOneWidget);
       expect(
         tester.getRect(rowsCardFinder).top,
@@ -1418,7 +1504,8 @@ void main() {
       );
 
       final rowRects = <Rect>[];
-      for (final slug in ordered) {
+      const rowOrder = ['back', 'chest', 'shoulders', 'arms', 'core', 'legs'];
+      for (final slug in rowOrder) {
         final rowFinder = find.byKey(Key('muscle-focus-detail-row-$slug'));
         expect(rowFinder, findsOneWidget);
         rowRects.add(tester.getRect(rowFinder));
@@ -1426,6 +1513,11 @@ void main() {
       for (var i = 1; i < rowRects.length; i++) {
         expect(rowRects[i].top, greaterThanOrEqualTo(rowRects[i - 1].bottom));
       }
+
+      await tester.ensureVisible(find.text('Simple'));
+      await tester.tap(find.text('Simple'));
+      await tester.pumpAndSettle();
+      expect(rowsCardFinder, findsNothing);
 
       final backButton = find.byKey(const Key('muscle-focus-detail-back'));
       expect(tester.getSize(backButton).width, greaterThanOrEqualTo(48));
@@ -1476,6 +1568,17 @@ void main() {
       await tester.ensureVisible(card);
       await tester.pumpAndSettle();
       await tester.tap(card);
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<RadarChart>(
+              find.byKey(const Key('muscle-focus-detail-radar')),
+            )
+            .data,
+        hasLength(6),
+      );
+      await tester.tap(find.text('Detailed').first);
       await tester.pumpAndSettle();
 
       final chestLegend = find.byKey(
@@ -1568,6 +1671,70 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('Home radar switches between six regions and all 15 targets', (
+    tester,
+  ) async {
+    final groups = [
+      for (final entry in exerciseTargetLabels.entries)
+        BodyMapGroup(
+          entry.value,
+          entry.key == 'trapezius'
+              ? 2
+              : entry.key == 'back-wing'
+              ? 3
+              : 0,
+          'low',
+          targetId: entry.key,
+        ),
+    ];
+    final previous = [
+      for (final entry in exerciseTargetLabels.entries)
+        BodyMapGroup(
+          entry.value,
+          entry.key == 'back-wing' ? 4 : 0,
+          'low',
+          targetId: entry.key,
+        ),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildGymTheme(Brightness.dark),
+        home: MuscleFocusDetailScreen(
+          data: BodyMapData(
+            hasWorkoutHistory: true,
+            groups: groups,
+            previousWeekGroups: previous,
+          ),
+          unavailable: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    RadarChart radar() => tester.widget<RadarChart>(
+      find.byKey(const Key('muscle-focus-detail-radar')),
+    );
+    expect(radar().data, hasLength(6));
+    expect(radar().data.singleWhere((item) => item.label == 'BACK').sets, 5);
+    expect(radar().ghostValues, hasLength(6));
+    expect(
+      find.byKey(const Key('muscle-focus-radar-legend-cardio')),
+      findsNothing,
+    );
+
+    await tester.tap(find.text('Detailed'));
+    await tester.pumpAndSettle();
+    expect(radar().data, hasLength(15));
+    expect(
+      find.byKey(const Key('muscle-focus-radar-legend-cardio')),
+      findsOneWidget,
+    );
+    expect(
+      radar().data.singleWhere((item) => item.label == 'BACK / WING').value,
+      25,
+    );
+  });
 
   test(
     'formatWeekRange formats same-month and cross-month Monday-Sunday ranges',

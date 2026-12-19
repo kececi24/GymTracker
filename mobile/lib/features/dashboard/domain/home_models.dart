@@ -7,12 +7,14 @@ class MuscleFocusValue {
     required this.value,
     required this.colorRole,
     this.sets = 0,
+    this.targetId,
   });
 
   final String label;
   final double value;
   final MuscleColorRole colorRole;
   final int sets;
+  final String? targetId;
 }
 
 enum MuscleColorRole { accent, peach, electric, purple, green, amber }

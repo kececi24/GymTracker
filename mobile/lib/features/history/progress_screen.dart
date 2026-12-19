@@ -8,11 +8,16 @@ import '../../core/storage/local_workout_repository.dart';
 import '../../core/sync/workout_sync_service.dart';
 import '../../core/theme/gym_theme.dart';
 import '../../core/theme/gym_typography.dart';
-import '../../core/widgets/ai_request_sheet.dart';
 import '../dashboard/domain/home_models.dart';
 import '../dashboard/presentation/muscle_map_screen.dart';
+import '../dashboard/presentation/details/detail_scaffold.dart';
 import '../dashboard/presentation/widgets/dashboard_components.dart';
+import '../dashboard/presentation/widgets/home_widget_detail_sheet.dart';
 import '../dashboard/presentation/widgets/radar_chart.dart';
+import '../dashboard/presentation/widgets/body_map_visual.dart';
+import '../dashboard/presentation/widgets/muscle_radar_mode_switch.dart';
+import '../dashboard/presentation/widgets/muscle_radar_regions.dart';
+import '../workouts/workout_move_card.dart';
 import '../workouts/workout_repository.dart';
 import 'progress_charts.dart';
 import 'progress_formatters.dart';
@@ -32,6 +37,7 @@ class ProgressScreen extends ConsumerStatefulWidget {
 class ProgressScreenState extends ConsumerState<ProgressScreen> {
   bool transformation = false;
   bool _showMuscleMap = false;
+  bool _detailedRadar = false;
   _Metric? _selectedMetric;
   WorkoutHistory? _selectedWorkout;
   ProgressData? _data;
@@ -108,6 +114,19 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
       for (final (index, week) in data.weeks.indexed) _weekLabel(week, index),
     ];
     final periodWeeks = _loadedWeeks ?? _selectedWeeks;
+    final today = DateTime.now();
+    final thisMonday = DateTime(
+      today.year,
+      today.month,
+      today.day - (today.weekday - 1),
+    );
+    final firstWeek = data.weeks.isNotEmpty
+        ? (data.weeks.first.startDate ??
+              thisMonday.subtract(Duration(days: 7 * (periodWeeks - 1))))
+        : thisMonday.subtract(Duration(days: 7 * (periodWeeks - 1)));
+    final lastWeek = data.weeks.isNotEmpty
+        ? (data.weeks.last.startDate ?? thisMonday)
+        : thisMonday;
     return [
       for (final item in data.metrics) ...[
         _Metric(
@@ -139,15 +158,20 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
       ],
       _Metric(
         'Body Weight',
-        [
-          for (var index = 0; index < periodWeeks; index++)
-            if (index == periodWeeks - 1) data.currentWeightKg else null,
-        ],
+        [for (final point in data.weightPoints) point.weightKg],
         'kg',
         null,
         'Body composition',
         (c) => c.green,
         kind: 'bodyweight',
+        currentRecord: data.currentWeightKg,
+        weekLabels: [
+          for (final point in data.weightPoints)
+            '${point.date.month}/${point.date.day}',
+        ],
+        pointDates: [for (final point in data.weightPoints) point.date],
+        rangeStart: firstWeek,
+        rangeEnd: lastWeek.add(const Duration(days: 7)),
         periodWeeks: periodWeeks,
       ),
     ];
@@ -160,9 +184,6 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
   }
 
   List<MuscleFocusValue> get _radarValues {
-    final labels = (_data?.muscles ?? const <MuscleCount>[]).map(
-      (muscle) => muscle.label,
-    );
     const roles = [
       MuscleColorRole.accent,
       MuscleColorRole.peach,
@@ -171,42 +192,49 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
       MuscleColorRole.green,
       MuscleColorRole.amber,
     ];
-    final counts = {
-      for (final item in _data?.muscles ?? const <MuscleCount>[])
-        item.label.toLowerCase(): item.sets,
-    };
-    final maxSets = counts.values.fold<int>(0, math.max);
+    final muscles = _data?.muscles ?? const <MuscleCount>[];
+    final maxSets = muscles.fold<int>(
+      0,
+      (best, item) => math.max(best, item.sets),
+    );
     return [
-      for (final (index, label) in labels.indexed)
+      for (final (index, item) in muscles.indexed)
         MuscleFocusValue(
-          label: label,
-          sets: counts[label.toLowerCase()] ?? 0,
-          value: maxSets == 0
-              ? 0
-              : (counts[label.toLowerCase()] ?? 0) / maxSets * 100,
+          label: item.label,
+          targetId: item.targetId,
+          sets: item.sets,
+          value: maxSets == 0 ? 0 : item.sets / maxSets * 100,
           colorRole: roles[index % roles.length],
         ),
     ];
   }
 
-  Future<void> _openAiInsight() async {
-    await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: context.gym.background,
-      builder: (_) => AiRequestSheet(
-        key: const Key('ai-progress-insight-sheet'),
-        title: 'AI PROGRESS INSIGHT',
-        request: (cancelToken) => ref
-            .read(progressRepositoryProvider)
-            .insight(cancelToken: cancelToken),
-        editable: false,
-        acceptLabel: 'CLOSE',
-        helperText: 'Generated from your recent computed metrics only. It is not stored as a workout or metric.',
-        manualFallbackMessage:
-            'Your charts remain available while AI is unavailable.',
-      ),
+  List<MuscleFocusValue> get _simpleRadarValues {
+    final regions = MuscleRadarRegions.aggregate([
+      for (final item in _data?.muscles ?? const <MuscleCount>[])
+        BodyMapGroup(item.label, item.sets, 'rest', targetId: item.targetId),
+    ]);
+    const roles = [
+      MuscleColorRole.accent,
+      MuscleColorRole.peach,
+      MuscleColorRole.electric,
+      MuscleColorRole.purple,
+      MuscleColorRole.green,
+      MuscleColorRole.amber,
+    ];
+    final maxSets = regions.fold<int>(
+      0,
+      (best, item) => math.max(best, item.sets),
     );
+    return [
+      for (final (index, item) in regions.indexed)
+        MuscleFocusValue(
+          label: item.label,
+          sets: item.sets,
+          value: maxSets == 0 ? 0 : item.sets / maxSets * 100,
+          colorRole: roles[index],
+        ),
+    ];
   }
 
   void closeDetail() {
@@ -314,47 +342,42 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
     final selected = _selectedWeeks == weeks;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final activeFill = isDark ? const Color(0xFFC93000) : colors.accent;
-    return Expanded(
-      child: Semantics(
-        selected: selected,
-        button: true,
-        label: '$weeks weeks',
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            key: Key('progress-period-$weeks'),
-            onTap: () => refresh(weeks: weeks),
-            borderRadius: BorderRadius.circular(11),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 10,
-                ),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: selected ? activeFill : Colors.transparent,
-                  borderRadius: BorderRadius.circular(11),
-                  boxShadow: selected
-                      ? [
-                          BoxShadow(
-                            color: activeFill.withValues(alpha: .24),
-                            blurRadius: 14,
-                            offset: const Offset(0, 4),
-                          ),
-                        ]
-                      : null,
-                ),
-                child: Text(
-                  '$weeks WEEKS',
-                  textAlign: TextAlign.center,
-                  style: GymTypography.display(
-                    fontSize: 12,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                    letterSpacing: .8,
-                    color: selected ? Colors.white : colors.muted,
-                  ),
+    return Semantics(
+      selected: selected,
+      button: true,
+      label: '$weeks weeks',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: Key('progress-period-$weeks'),
+          onTap: () => refresh(weeks: weeks),
+          borderRadius: BorderRadius.circular(11),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: selected ? activeFill : Colors.transparent,
+                borderRadius: BorderRadius.circular(11),
+                boxShadow: selected
+                    ? [
+                        BoxShadow(
+                          color: activeFill.withValues(alpha: .24),
+                          blurRadius: 14,
+                          offset: const Offset(0, 4),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Text(
+                '${weeks}W',
+                textAlign: TextAlign.center,
+                style: GymTypography.display(
+                  fontSize: 11,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                  letterSpacing: .8,
+                  color: selected ? Colors.white : colors.muted,
                 ),
               ),
             ),
@@ -410,47 +433,177 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
     );
   }
 
+  void _openTrendDetails({
+    required String id,
+    required String title,
+    required double? Function(ProgressWeek) valueOf,
+    required String unitLabel,
+    required Color color,
+    required String emptyMessage,
+    bool bars = false,
+    bool integerAxis = false,
+    bool showPeriodTotal = false,
+    double preferredHeight = 620,
+  }) {
+    final periodData = _loadedWeeks == _selectedWeeks ? _data : null;
+    final weeks = periodData?.weeks ?? const <ProgressWeek>[];
+    showHomeWidgetDetailSheet(
+      context,
+      // The bottom safe-area inset is added so gesture-nav devices keep the
+      // same tight gap under the chart.
+      preferredHeight: preferredHeight + MediaQuery.paddingOf(context).bottom,
+      backdropKey: const Key('progress-detail-backdrop'),
+      builder: (_) => HomeWidgetDetailSheetScaffold(
+        screenKey: Key('progress-$id-detail-sheet'),
+        backKey: Key('progress-$id-detail-close'),
+        scrollKey: Key('progress-$id-detail-scroll'),
+        headerLabel: title,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'LAST $_selectedWeeks WEEKS',
+              style: _detailLabel(context.gym),
+            ),
+            const SizedBox(height: 10),
+            _WeeklyChartCard(
+              key: Key('progress-$id-detail-chart'),
+              title: title,
+              weeks: weeks,
+              valueOf: valueOf,
+              unitLabel: unitLabel,
+              color: color,
+              isLoading: _loading,
+              errorMessage: _error,
+              hasWorkoutHistory: periodData?.history.isNotEmpty ?? false,
+              emptyMessage: emptyMessage,
+              bars: bars,
+              integerAxis: integerAxis,
+              chartHeight: 220,
+            ),
+            if (showPeriodTotal && periodData != null) ...[
+              const SizedBox(height: 14),
+              Text(
+                '${weeks.fold<int>(0, (sum, week) => sum + (week.bodyweightRepetitions ?? 0))} reps in this period',
+                style: GymTypography.body(color: context.gym.muted),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   List<Widget> _progressContent() {
     final colors = context.gym;
     final data = _data;
     final periodData = _loadedWeeks == _selectedWeeks ? data : null;
-    final radar = _radarValues;
-    final hasBodyweightReps =
-        periodData != null &&
-        periodData.history.isNotEmpty &&
-        periodData.weeks.any((week) => week.bodyweightRepetitions != null);
+    final trendWeeks = periodData?.weeks ?? const <ProgressWeek>[];
+    final trendSubtitle = _error != null
+        ? 'Unavailable'
+        : _loading
+        ? 'Loading…'
+        : '$_selectedWeeks-week trend';
+    final radar = _detailedRadar ? _radarValues : _simpleRadarValues;
+    final radarColors = _detailedRadar
+        ? null
+        : [
+            for (final item in radar)
+              BodyMapVisual.muscleColor(
+                item.label,
+                Theme.of(context).brightness,
+              ),
+          ];
     final radarSummary = radar
         .map((item) => '${item.label} ${item.value.round()}%')
         .join(', ');
-    return [
-      Row(
-        children: [
-          Expanded(
-            child: Text(
-              'PROGRESS',
-              style: GymTypography.display(
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
-                color: colors.text,
-                height: 1,
-              ),
-            ),
-          ),
-        ],
+    final volumeCard = _ProgressTrendSummaryCard(
+      key: const Key('progress-volume-chart'),
+      title: 'Resistance volume',
+      subtitle: trendSubtitle,
+      icon: Icons.fitness_center_rounded,
+      color: colors.accent,
+      unit: 'kg·reps',
+      values: [for (final week in trendWeeks) week.volumeKg],
+      emptyMessage: periodData != null && periodData.history.isEmpty
+          ? 'Log a workout to see weekly resistance volume.'
+          : null,
+      onTap: () => _openTrendDetails(
+        id: 'volume',
+        title: 'RESISTANCE VOLUME',
+        valueOf: (week) => week.volumeKg,
+        unitLabel: 'kg·reps',
+        color: colors.accent,
+        emptyMessage: 'Log a workout to see weekly resistance volume.',
+        preferredHeight: 470,
       ),
-      const SizedBox(height: 12),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    );
+    final sessionsCard = _ProgressTrendSummaryCard(
+      key: const Key('progress-sessions-chart'),
+      title: 'Sessions per week',
+      subtitle: trendSubtitle,
+      icon: Icons.bolt_rounded,
+      color: colors.electric,
+      unit: 'sessions',
+      values: [for (final week in trendWeeks) week.sessions?.toDouble()],
+      emptyMessage: periodData != null && periodData.history.isEmpty
+          ? 'Log a workout to see weekly session frequency.'
+          : null,
+      onTap: () => _openTrendDetails(
+        id: 'sessions',
+        title: 'SESSIONS PER WEEK',
+        valueOf: (week) => week.sessions?.toDouble(),
+        unitLabel: 'sessions',
+        color: colors.electric,
+        bars: true,
+        integerAxis: true,
+        emptyMessage: 'Log a workout to see weekly session frequency.',
+        preferredHeight: 470,
+      ),
+    );
+    final bodyweightCard = _ProgressTrendSummaryCard(
+      key: const Key('progress-bodyweight-card'),
+      title: 'Bodyweight repetitions',
+      subtitle: trendSubtitle,
+      icon: Icons.accessibility_new_rounded,
+      color: colors.peach,
+      unit: 'reps',
+      values: [
+        for (final week in trendWeeks) week.bodyweightRepetitions?.toDouble(),
+      ],
+      emptyMessage: periodData != null && periodData.history.isEmpty
+          ? 'Log a bodyweight exercise to see repetitions.'
+          : null,
+      onTap: () => _openTrendDetails(
+        id: 'bodyweight',
+        title: 'BODYWEIGHT REPETITIONS',
+        valueOf: (week) => week.bodyweightRepetitions?.toDouble(),
+        unitLabel: 'reps',
+        color: colors.peach,
+        integerAxis: true,
+        showPeriodTotal: true,
+        emptyMessage: 'Log a bodyweight exercise to see repetitions.',
+      ),
+    );
+    final stackedTrendCards =
+        MediaQuery.textScalerOf(context).scale(1) >= 1.5 ||
+        MediaQuery.sizeOf(context).width < 350;
+    return [
+      Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 8,
         children: [
           Text(
-            'PERIOD',
+            'PROGRESS',
             style: GymTypography.display(
-              fontSize: 11,
-              color: colors.muted,
-              letterSpacing: 1.6,
+              fontSize: 24,
+              fontWeight: FontWeight.w700,
+              color: colors.text,
+              height: 1,
             ),
           ),
-          const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
@@ -468,6 +621,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
                   : null,
             ),
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 for (final (index, weeks) in const [4, 8, 12].indexed) ...[
                   if (index > 0) const SizedBox(width: 4),
@@ -479,31 +633,69 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
         ],
       ),
       const SizedBox(height: 12),
-      OutlinedButton.icon(
-        key: const Key('progress-ai-insight-button'),
-        onPressed: _openAiInsight,
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(48, 48),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          backgroundColor: colors.card,
-          foregroundColor: colors.text,
-          side: BorderSide(color: colors.hairline),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+      if (periodData != null) ...[
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: colors.card,
+            border: Border.all(color: colors.hairline),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                button: true,
+                label: 'Open expanded muscle map',
+                child: InkWell(
+                  key: const Key('progress-muscle-map-preview'),
+                  onTap: () => setState(() => _showMuscleMap = true),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('SETS BY MUSCLE GROUP', style: _detailLabel(colors)),
+                      Center(
+                        child: RadarChart(
+                          data: radar,
+                          pointColors: radarColors,
+                          size: 220,
+                          minVisualFraction: 0.18,
+                          semanticLabel:
+                              'Sets by muscle group radar chart: $radarSummary',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              MuscleRadarModeSwitch(
+                detailed: _detailedRadar,
+                onChanged: (detailed) =>
+                    setState(() => _detailedRadar = detailed),
+              ),
+              if (!_detailedRadar) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Compared with your most trained region',
+                  style: GymTypography.body(fontSize: 11, color: colors.muted),
+                ),
+              ],
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 12,
+                runSpacing: 6,
+                children: [
+                  for (final (index, item) in radar.indexed)
+                    _MuscleLegendItem(item: item, color: radarColors?[index]),
+                ],
+              ),
+            ],
           ),
         ),
-        icon: Icon(Icons.auto_awesome, size: 17, color: colors.accent),
-        label: Text(
-          'EXPLAIN MY PROGRESS',
-          style: GymTypography.display(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            letterSpacing: .8,
-            color: colors.text,
-          ),
-        ),
-      ),
-      const SizedBox(height: 12),
+        const SizedBox(height: 12),
+      ],
       if (_loading) const LinearProgressIndicator(),
       if (_error != null) ...[
         Container(
@@ -523,40 +715,32 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
         ),
         const SizedBox(height: 10),
       ],
-      _WeeklyChartCard(
-        key: const Key('progress-volume-chart'),
-        title: 'RESISTANCE VOLUME',
-        weeks: periodData?.weeks ?? const [],
-        valueOf: (week) => week.volumeKg,
-        unitLabel: 'kg·reps',
-        color: colors.accent,
-        isLoading: _loading,
-        errorMessage: _error,
-        hasWorkoutHistory: periodData?.history.isNotEmpty ?? false,
-        emptyMessage: 'Log a workout to see weekly resistance volume.',
-      ),
-      const SizedBox(height: 10),
-      _WeeklyChartCard(
-        key: const Key('progress-sessions-chart'),
-        title: 'SESSIONS PER WEEK',
-        weeks: periodData?.weeks ?? const [],
-        valueOf: (week) => week.sessions?.toDouble(),
-        unitLabel: 'sessions',
-        color: colors.electric,
-        bars: true,
-        integerAxis: true,
-        isLoading: _loading,
-        errorMessage: _error,
-        hasWorkoutHistory: periodData?.history.isNotEmpty ?? false,
-        emptyMessage: 'Log a workout to see weekly session frequency.',
-      ),
-      if (hasBodyweightReps) ...[
+      if (stackedTrendCards) ...[
+        volumeCard,
         const SizedBox(height: 10),
-        _BodyweightSummaryCard(
-          key: const Key('progress-bodyweight-card'),
-          weeks: periodData.weeks,
+        sessionsCard,
+      ] else
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: volumeCard),
+              const SizedBox(width: 10),
+              Expanded(child: sessionsCard),
+            ],
+          ),
         ),
-      ],
+      const SizedBox(height: 10),
+      bodyweightCard,
+      // Body Weight metric card is temporarily hidden from Progress.
+      // if (data != null &&
+      //     (data.currentWeightKg != null || data.weightPoints.isNotEmpty)) ...[
+      //   const SizedBox(height: 10),
+      //   _MetricCard(
+      //     metric: _metrics.last,
+      //     onTap: () => _openMetric(_metrics.last),
+      //   ),
+      // ],
       const SizedBox(height: 16),
       Text(
         'EXERCISE RECORDS',
@@ -595,110 +779,88 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
                 ),
               ),
             ),
-      if (data != null && data.currentWeightKg != null)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: _MetricCard(
-            metric: _metrics.last,
-            onTap: () => _openMetric(_metrics.last),
-          ),
-        ),
-      if (periodData != null)
-        Semantics(
-          button: true,
-          label: 'Open expanded muscle map',
-          child: InkWell(
-            key: const Key('progress-muscle-map-preview'),
-            onTap: () => setState(() => _showMuscleMap = true),
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: colors.card,
-                border: Border.all(color: colors.hairline),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('SETS BY MUSCLE GROUP', style: _detailLabel(colors)),
-                  Center(
-                    child: RadarChart(
-                      data: radar,
-                      size: 220,
-                      minVisualFraction: 0.18,
-                      semanticLabel:
-                          'Sets by muscle group radar chart: $radarSummary',
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 6,
-                    children: [
-                      for (final item in radar) _MuscleLegendItem(item: item),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
       const SizedBox(height: 8),
-      Text(
-        'WORKOUT HISTORY',
-        style: GymTypography.display(fontSize: 20, color: colors.text),
-      ),
-      for (final pending in _pendingWorkouts)
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.cloud_upload_outlined),
-            title: Text(
-              pending.method == 'POST'
-                  ? 'Workout saved locally'
-                  : 'Workout edit pending',
+      DashboardCard(
+        key: const Key('progress-workout-history-card'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'WORKOUT HISTORY',
+              style: GymTypography.display(fontSize: 20, color: colors.text),
             ),
-            subtitle: Text(_pendingSubtitle(pending)),
-            trailing: pending.method == 'POST'
-                ? Text(
-                    'Sync to share',
-                    key: Key('pending-sync-to-share-${pending.operationId}'),
-                    style: GymTypography.body(
-                      fontSize: 12,
-                      color: colors.muted,
+            const SizedBox(height: 12),
+            for (final pending in _pendingWorkouts)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Card(
+                  margin: EdgeInsets.zero,
+                  child: ListTile(
+                    leading: const Icon(Icons.cloud_upload_outlined),
+                    title: Text(
+                      pending.method == 'POST'
+                          ? 'Workout saved locally'
+                          : 'Workout edit pending',
                     ),
-                  )
-                : null,
-            onTap: _retryPending,
-          ),
+                    subtitle: Text(_pendingSubtitle(pending)),
+                    trailing: pending.method == 'POST'
+                        ? Text(
+                            'Sync to share',
+                            key: Key(
+                              'pending-sync-to-share-${pending.operationId}',
+                            ),
+                            style: GymTypography.body(
+                              fontSize: 12,
+                              color: colors.muted,
+                            ),
+                          )
+                        : null,
+                    onTap: _retryPending,
+                  ),
+                ),
+              ),
+            if (_historyNotice != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _historyNotice!,
+                    key: const Key('progress-history-notice'),
+                    style: GymTypography.body(color: colors.accent),
+                  ),
+                ),
+              ),
+            if (_data?.history.isEmpty ?? true) ...[
+              Text(
+                _error != null
+                    ? 'Workout history is unavailable.'
+                    : _loading
+                    ? 'Loading workout history…'
+                    : 'No completed workouts yet. Log a workout to start tracking progress.',
+                style: GymTypography.body(color: colors.muted),
+              ),
+              if (!_loading && _error == null && data != null) ...[
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  key: const Key('progress-start-workout'),
+                  onPressed: widget.onOpenWorkouts,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
+                  icon: const Icon(Icons.fitness_center),
+                  label: const Text('Start Workout'),
+                ),
+              ],
+            ],
+            for (final workout in _data?.history ?? const <WorkoutHistory>[])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _buildWorkoutHistoryTile(workout),
+              ),
+          ],
         ),
-      if (_historyNotice != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Semantics(
-            liveRegion: true,
-            child: Text(
-              _historyNotice!,
-              key: const Key('progress-history-notice'),
-              style: GymTypography.body(color: colors.accent),
-            ),
-          ),
-        ),
-      const SizedBox(height: 10),
-      if (_data?.history.isEmpty ?? true)
-        Text(
-          _error != null
-              ? 'Workout history is unavailable.'
-              : _loading
-              ? 'Loading workout history…'
-              : 'No completed workouts yet. Log a workout to start tracking progress.',
-          style: GymTypography.body(color: colors.muted),
-        ),
-      for (final workout in _data?.history ?? const <WorkoutHistory>[])
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: _buildWorkoutHistoryTile(workout),
-        ),
+      ),
     ];
   }
 
@@ -1390,7 +1552,12 @@ class _ProgressDetailView extends StatelessWidget {
                             ),
                           ],
                         ),
-                        Text('Weekly best', style: _detailLabel(colors)),
+                        Text(
+                          metric.kind == 'bodyweight'
+                              ? 'Weight history'
+                              : 'Weekly best',
+                          style: _detailLabel(colors),
+                        ),
                       ],
                     ),
                   ),
@@ -1406,6 +1573,9 @@ class _ProgressDetailView extends StatelessWidget {
                         painter: DetailChartPainter(
                           values: metric.values,
                           weekLabels: metric.weekLabels,
+                          pointDates: metric.pointDates,
+                          rangeStart: metric.rangeStart,
+                          rangeEnd: metric.rangeEnd,
                           color: accent,
                           card: colors.card,
                           hairline: colors.hairline,
@@ -1442,7 +1612,9 @@ class _ProgressDetailView extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: Text(
-                        'The period record is available, but no weekly trend values were returned.',
+                        metric.kind == 'bodyweight'
+                            ? 'No weight entries in this period. Your latest profile weight is shown above.'
+                            : 'The period record is available, but no weekly trend values were returned.',
                         textAlign: TextAlign.center,
                         style: GymTypography.body(color: colors.muted),
                       ),
@@ -1590,38 +1762,132 @@ class _WorkoutDetail extends StatelessWidget {
   final VoidCallback onDelete;
   final VoidCallback onEdit;
 
+  bool get _shareLocked =>
+      workout.performedAtUtc.toUtc().isAfter(DateTime.now().toUtc());
+
+  /// Groups the flat set list by exercise (first-appearance order) so the
+  /// details mirror the live-logging exercise cards.
+  List<_DetailExerciseGroup> _groups() {
+    final groups = <String, _DetailExerciseGroup>{};
+    for (final set in workout.sets) {
+      final name = set.exerciseName?.trim().isNotEmpty == true
+          ? set.exerciseName!.trim()
+          : formatExerciseDisplayName(set.exerciseId, exerciseLabels);
+      final group = groups.putIfAbsent(
+        '${set.exerciseId}|$name',
+        () => _DetailExerciseGroup(name),
+      );
+      group.sets.add(set);
+      if (group.muscle == null &&
+          set.primaryMuscleGroup?.trim().isNotEmpty == true) {
+        group.muscle = set.primaryMuscleGroup!.trim();
+      }
+    }
+    return groups.values.toList();
+  }
+
+  Widget _headerAction({
+    required Key key,
+    required String tooltip,
+    required IconData icon,
+    required VoidCallback? onPressed,
+    required GymColors colors,
+  }) {
+    return IconButton(
+      key: key,
+      tooltip: tooltip,
+      onPressed: onPressed,
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+      icon: Icon(icon),
+      color: colors.text,
+      disabledColor: colors.muted.withValues(alpha: .5),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
+    final workoutId = workout.id;
+    final groups = _groups();
     return ColoredBox(
-      color: colors.background,
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: onBack,
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  icon: const Icon(Icons.chevron_left),
-                  label: const Text('Progress'),
-                ),
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+              child: Row(
+                children: [
+                  IconButton(
+                    key: const Key('workout-detail-back'),
+                    onPressed: onBack,
+                    tooltip: 'Back to progress',
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    icon: const Icon(Icons.chevron_left),
+                    color: colors.text,
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      'WORKOUT DETAILS',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GymTypography.display(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: colors.muted,
+                        letterSpacing: 1.6,
+                      ),
+                    ),
+                  ),
+                  if (workoutId != null) ...[
+                    _headerAction(
+                      key: const Key('workout-edit-button'),
+                      tooltip: 'Edit workout',
+                      icon: Icons.edit_outlined,
+                      onPressed: onEdit,
+                      colors: colors,
+                    ),
+                    _headerAction(
+                      key: const Key('workout-delete-button'),
+                      tooltip: 'Delete workout',
+                      icon: Icons.delete_outline,
+                      onPressed: onDelete,
+                      colors: colors,
+                    ),
+                    _headerAction(
+                      key: const Key('workout-share-button'),
+                      tooltip: 'Share workout',
+                      icon: Icons.share_outlined,
+                      onPressed: _shareLocked
+                          ? null
+                          : () => showDialog<void>(
+                              context: context,
+                              builder: (_) =>
+                                  WorkoutSharingDialog(workoutId: workoutId),
+                            ),
+                      colors: colors,
+                    ),
+                  ] else
+                    _headerAction(
+                      key: const Key('workout-sync-to-share'),
+                      tooltip: 'Sync to share',
+                      icon: Icons.cloud_upload_outlined,
+                      onPressed: null,
+                      colors: colors,
+                    ),
+                ],
               ),
             ),
             Expanded(
               child: ListView(
+                key: const Key('workout-detail-scroll'),
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                 children: [
-                  Text(
-                    'WORKOUT DETAILS',
-                    style: GymTypography.display(
-                      fontSize: 24,
-                      color: colors.text,
-                    ),
-                  ),
                   Text(
                     workout.performedAtUtc
                         .toLocal()
@@ -1630,6 +1896,16 @@ class _WorkoutDetail extends StatelessWidget {
                         .first,
                     style: GymTypography.body(color: colors.muted),
                   ),
+                  if (workoutId == null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Saved locally and private until synced.',
+                      style: GymTypography.body(
+                        fontSize: 12,
+                        color: colors.muted,
+                      ),
+                    ),
+                  ],
                   if (notice != null) ...[
                     const SizedBox(height: 12),
                     Semantics(
@@ -1665,89 +1941,24 @@ class _WorkoutDetail extends StatelessWidget {
                     ),
                   ],
                   const SizedBox(height: 16),
-                  if (workout.id case final workoutId?)
-                    Wrap(
-                      spacing: 4,
-                      runSpacing: 4,
-                      children: [
-                        TextButton.icon(
-                          onPressed: onEdit,
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(48, 48),
+                  for (final (index, group) in groups.indexed)
+                    WorkoutMoveCard(
+                      key: Key('workout-detail-exercise-$index'),
+                      name: group.name,
+                      subtitle: [
+                        '${group.sets.length} ${group.sets.length == 1 ? 'set' : 'sets'}',
+                        ?group.muscle,
+                      ].join(' · '),
+                      status: 'Done',
+                      sets: [
+                        for (final set in group.sets)
+                          WorkoutSetView(
+                            reps: set.repetitions,
+                            loadKg: set.loadKg,
+                            completed: true,
                           ),
-                          icon: const Icon(Icons.edit),
-                          label: const Text('Edit'),
-                        ),
-                        TextButton.icon(
-                          onPressed: onDelete,
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(48, 48),
-                          ),
-                          icon: const Icon(Icons.delete_outline),
-                          label: const Text('Delete'),
-                        ),
-                        TextButton.icon(
-                          key: const Key('workout-share-button'),
-                          onPressed:
-                              workout.performedAtUtc.toUtc().isAfter(
-                                DateTime.now().toUtc(),
-                              )
-                              ? null
-                              : () => showDialog<void>(
-                                  context: context,
-                                  builder: (_) => WorkoutSharingDialog(
-                                    workoutId: workoutId,
-                                  ),
-                                ),
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(48, 48),
-                          ),
-                          icon: const Icon(Icons.share_outlined),
-                          label: const Text('Share'),
-                        ),
                       ],
-                    )
-                  else
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        TextButton.icon(
-                          key: const Key('workout-sync-to-share'),
-                          onPressed: null,
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(48, 48),
-                          ),
-                          icon: const Icon(Icons.cloud_upload_outlined),
-                          label: const Text('Sync to share'),
-                        ),
-                        Text(
-                          'Saved locally and private until synced.',
-                          style: GymTypography.body(
-                            fontSize: 12,
-                            color: colors.muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  const SizedBox(height: 12),
-                  for (final (index, set) in workout.sets.indexed)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: WorkoutTile(
-                        title:
-                            '${index + 1}. ${set.exerciseName?.trim().isNotEmpty == true ? set.exerciseName!.trim() : formatExerciseDisplayName(set.exerciseId, exerciseLabels)}',
-                        subtitleParts: [
-                          '${set.repetitions} ${set.repetitions == 1 ? 'rep' : 'reps'} · ${formatSetLoad(set.loadKg)}',
-                          if (set.primaryMuscleGroup?.trim().isNotEmpty == true)
-                            set.primaryMuscleGroup!.trim(),
-                        ],
-                        badgeText: set.loadKg == null
-                            ? 'BW'
-                            : '${formatProgressDecimal(set.loadKg!)}kg',
-                        completed: true,
-                      ),
+                      setKeyPrefix: 'workout-detail-set-$index',
                     ),
                 ],
               ),
@@ -1757,6 +1968,14 @@ class _WorkoutDetail extends StatelessWidget {
       ),
     );
   }
+}
+
+class _DetailExerciseGroup {
+  _DetailExerciseGroup(this.name);
+
+  final String name;
+  final List<WorkoutHistorySet> sets = [];
+  String? muscle;
 }
 
 const _detailQuotes = [
@@ -1822,14 +2041,15 @@ class _DetailStat extends StatelessWidget {
 }
 
 class _MuscleLegendItem extends StatelessWidget {
-  const _MuscleLegendItem({required this.item});
+  const _MuscleLegendItem({required this.item, this.color});
 
   final MuscleFocusValue item;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
-    final color = item.colorRole.resolve(colors);
+    final color = this.color ?? item.colorRole.resolve(colors);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -1864,87 +2084,130 @@ class _MuscleLegendItem extends StatelessWidget {
   }
 }
 
-class _BodyweightSummaryCard extends StatelessWidget {
-  const _BodyweightSummaryCard({required this.weeks, super.key});
+class _ProgressTrendSummaryCard extends StatelessWidget {
+  const _ProgressTrendSummaryCard({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.color,
+    required this.unit,
+    required this.values,
+    this.emptyMessage,
+    required this.onTap,
+    super.key,
+  });
 
-  final List<ProgressWeek> weeks;
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Color color;
+  final String unit;
+  final List<double?> values;
+  final String? emptyMessage;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
-    final values = [
-      for (final week in weeks) week.bodyweightRepetitions?.toDouble(),
-    ];
-    final recorded = values.whereType<double>().toList();
-    final latest = weeks.isEmpty ? null : weeks.last.bodyweightRepetitions;
-    final total = weeks.fold<int>(
-      0,
-      (sum, week) => sum + (week.bodyweightRepetitions ?? 0),
-    );
-    final latestLabel = latest == null
-        ? 'No current week data'
-        : '$latest ${latest == 1 ? 'rep' : 'reps'} this week';
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-      decoration: _detailCardDecoration(colors, 16),
+    final latest = values.isEmpty ? null : values.last;
+    final valueText = latest == null
+        ? '—'
+        : unit == 'kg·reps'
+        ? formatCompactAxisValue(latest)
+        : latest.round().toString();
+    return DashboardCard(
+      onTap: onTap,
+      semanticLabel: 'Open $title details',
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                Text('BODYWEIGHT REPETITIONS', style: _detailLabel(colors)),
-                Text(
-                  latestLabel,
-                  style: GymTypography.display(
-                    fontSize: 11,
+          Row(
+            children: [
+              Icon(icon, size: 14, color: color),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GymTypography.body(
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: colors.text,
                   ),
                 ),
-              ],
-            ),
+              ),
+              Icon(Icons.chevron_right_rounded, size: 16, color: colors.muted),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GymTypography.body(fontSize: 10, color: colors.muted),
           ),
           const SizedBox(height: 8),
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 2,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
             children: [
-              Text(
-                '$total ${total == 1 ? 'rep' : 'reps'}',
-                style: GymTypography.display(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: colors.peach,
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    valueText,
+                    style: GymTypography.display(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                      color: colors.text,
+                      height: 1,
+                    ),
+                  ),
                 ),
               ),
-              Text(
-                'in ${weeks.length}-week period',
-                style: GymTypography.body(fontSize: 11, color: colors.muted),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  unit,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GymTypography.body(fontSize: 10, color: colors.muted),
+                ),
               ),
             ],
           ),
-          if (recorded.length > 1) ...[
-            const SizedBox(height: 8),
-            Semantics(
-              image: true,
-              label:
-                  'Bodyweight repetitions trend for the ${weeks.length}-week period, $total total reps',
-              child: SizedBox(
-                height: 48,
-                width: double.infinity,
-                child: CustomPaint(
-                  painter: MiniChartPainter(values, colors.peach),
-                ),
-              ),
-            ),
-          ],
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 54,
+            width: double.infinity,
+            child: emptyMessage != null
+                ? Center(
+                    child: Text(
+                      emptyMessage!,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: GymTypography.body(
+                        fontSize: 10,
+                        color: colors.muted,
+                      ),
+                    ),
+                  )
+                : values.any((value) => value != null)
+                ? CustomPaint(painter: MiniChartPainter(values, color))
+                : Center(
+                    child: Text(
+                      'No data yet',
+                      style: GymTypography.body(
+                        fontSize: 11,
+                        color: colors.muted,
+                      ),
+                    ),
+                  ),
+          ),
         ],
       ),
     );
@@ -1964,6 +2227,7 @@ class _WeeklyChartCard extends StatelessWidget {
     required this.emptyMessage,
     this.bars = false,
     this.integerAxis = false,
+    this.chartHeight = 154,
     super.key,
   });
 
@@ -1978,6 +2242,7 @@ class _WeeklyChartCard extends StatelessWidget {
   final String emptyMessage;
   final bool bars;
   final bool integerAxis;
+  final double chartHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -2046,7 +2311,7 @@ class _WeeklyChartCard extends StatelessWidget {
           const SizedBox(height: 10),
           if (message != null)
             ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 154),
+              constraints: BoxConstraints(minHeight: chartHeight),
               child: Center(
                 child: Text(
                   message,
@@ -2057,7 +2322,7 @@ class _WeeklyChartCard extends StatelessWidget {
             )
           else ...[
             SizedBox(
-              height: 154,
+              height: chartHeight,
               width: double.infinity,
               child: Semantics(
                 image: true,
@@ -2227,6 +2492,9 @@ class _Metric {
     this.kind = 'value',
     this.currentRecord,
     this.weekLabels = const [],
+    this.pointDates = const [],
+    this.rangeStart,
+    this.rangeEnd,
     this.periodWeeks = 8,
   });
   final String label;
@@ -2239,6 +2507,9 @@ class _Metric {
   final String kind;
   final double? currentRecord;
   final List<String> weekLabels;
+  final List<DateTime> pointDates;
+  final DateTime? rangeStart;
+  final DateTime? rangeEnd;
   final int periodWeeks;
 
   String get identity => '${exerciseId ?? label}:$kind';
@@ -2260,6 +2531,8 @@ class _Metric {
       recorded.length < 2 ? null : recorded.last - recorded.first;
 }
 
+// Kept for the temporarily hidden Body Weight card above.
+// ignore: unused_element
 class _MetricCard extends StatelessWidget {
   const _MetricCard({required this.metric, required this.onTap});
   final _Metric metric;
@@ -2316,7 +2589,7 @@ class _MetricCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 8),
-              if (metric.recorded.length > 1)
+              if (metric.recorded.isNotEmpty)
                 Semantics(
                   image: true,
                   label: '${metric.label} trend chart',
@@ -2324,11 +2597,17 @@ class _MetricCard extends StatelessWidget {
                     height: 58,
                     width: double.infinity,
                     child: CustomPaint(
-                      painter: MiniChartPainter(metric.values, color),
+                      painter: MiniChartPainter(
+                        metric.values,
+                        color,
+                        pointDates: metric.pointDates,
+                        rangeStart: metric.rangeStart,
+                        rangeEnd: metric.rangeEnd,
+                      ),
                     ),
                   ),
                 ),
-              if (metric.recorded.length <= 1)
+              if (metric.recorded.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   child: Text(

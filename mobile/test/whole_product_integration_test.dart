@@ -111,7 +111,29 @@ void main() {
 
       await tester.tap(find.text('Progress'));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const Key('progress-sessions-chart')),
+      );
+      await tester.drag(
+        find.byKey(const Key('progress-screen')),
+        const Offset(0, -160),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('progress-sessions-chart')));
+      await tester.pumpAndSettle();
       expect(find.text('1 session this week'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('progress-sessions-detail-close')));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('progress-period-4')),
+        -250,
+        scrollable: find
+            .descendant(
+              of: find.byKey(const Key('progress-screen')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       await tester.tap(find.byKey(const Key('progress-period-4')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('progress-period-12')));
@@ -230,7 +252,7 @@ void main() {
       // then deletes the workout, verifying history empties and session unlinks.
       await useAccount('alice');
       await openWorkoutDetail(loggedDate);
-      await tester.tap(find.text('Edit'));
+      await tester.tap(find.byKey(const Key('workout-edit-button')));
       await tester.pumpAndSettle();
       expect(find.text('EDIT WORKOUT'), findsOneWidget);
       await tester.tap(
@@ -255,7 +277,7 @@ void main() {
       expect(find.text('100 kg'), findsOneWidget);
 
       await openWorkoutDetail(loggedDate);
-      await tester.tap(find.text('Delete'));
+      await tester.tap(find.byKey(const Key('workout-delete-button')));
       await tester.pumpAndSettle();
       expect(find.text('Delete workout?'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'Delete'));

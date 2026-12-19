@@ -142,6 +142,8 @@ public static class IdentityAndProfileEndpoints
         }
 
         var account = await GetOrCreateOwnerAccountAsync(uid, principal, db, timeProvider, cancellationToken);
+        var previousWeightKg = account.WeightKg;
+        var now = timeProvider.GetUtcNow();
         account.DisplayName = request.DisplayName.Trim();
         account.Age = request.Age;
         if (request.Sex is not null)
@@ -150,6 +152,15 @@ public static class IdentityAndProfileEndpoints
         }
         account.HeightCm = request.HeightCm;
         account.WeightKg = request.WeightKg;
+        if (request.WeightKg.HasValue && request.WeightKg != previousWeightKg)
+        {
+            db.WeightMeasurements.Add(new WeightMeasurement
+            {
+                OwnerUid = uid,
+                MeasuredAtUtc = now,
+                WeightKg = request.WeightKg.Value
+            });
+        }
         if (request.ExperienceLevel is not null)
         {
             account.ExperienceLevel = NormalizeExperienceLevel(request.ExperienceLevel);
@@ -199,7 +210,7 @@ public static class IdentityAndProfileEndpoints
         {
             account.DisplayTimezone = normalizedTimezone;
         }
-        account.UpdatedAtUtc = timeProvider.GetUtcNow();
+        account.UpdatedAtUtc = now;
 
         await db.SaveChangesAsync(cancellationToken);
         return TypedResults.Ok(ToResponse(account));
@@ -280,6 +291,7 @@ public static class IdentityAndProfileEndpoints
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var account = await GetOrCreateOwnerAccountAsync(uid, principal, db, timeProvider, cancellationToken);
+        var previousWeightKg = account.WeightKg;
         account.DisplayName = request.DisplayName.Trim();
         account.Age = request.Age;
         if (request.Sex is not null)
@@ -288,6 +300,15 @@ public static class IdentityAndProfileEndpoints
         }
         account.HeightCm = request.HeightCm;
         account.WeightKg = request.WeightKg;
+        if (request.WeightKg.HasValue && request.WeightKg != previousWeightKg)
+        {
+            db.WeightMeasurements.Add(new WeightMeasurement
+            {
+                OwnerUid = uid,
+                MeasuredAtUtc = now,
+                WeightKg = request.WeightKg.Value
+            });
+        }
         account.ExperienceLevel = string.IsNullOrWhiteSpace(request.ExperienceLevel)
             ? (account.ExperienceLevel ?? "Beginner")
             : NormalizeExperienceLevel(request.ExperienceLevel);

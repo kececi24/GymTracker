@@ -509,9 +509,6 @@ class PlanPageState extends ConsumerState<PlanPage> {
                     style: planBody(context, 9),
                   ),
                 ),
-              ] else if (focus != null && !_loading && _error == null) ...[
-                const SizedBox(height: 4),
-                _quoteCard(),
               ],
               const SizedBox(height: 14),
               _scheduleButton(),
@@ -1179,69 +1176,6 @@ class PlanPageState extends ConsumerState<PlanPage> {
           Text(
             'No sessions planned. Take a walk, stretch, and come back stronger.',
             style: planBody(context, 9).copyWith(height: 1.3),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _quoteCard() {
-    final colors = context.gym;
-    return Container(
-      constraints: const BoxConstraints(minHeight: 82),
-      padding: const EdgeInsets.all(14),
-      decoration: planCard(
-        context,
-        radius: 16,
-        color: Color.alphaBlend(
-          colors.accent.withValues(alpha: .07),
-          colors.card,
-        ),
-        border: colors.accent.withValues(alpha: .2),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 43,
-            height: 43,
-            decoration: BoxDecoration(
-              color: colors.accent,
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: const Icon(
-              Icons.format_quote,
-              size: 20,
-              color: Colors.white,
-            ),
-          ),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'DAILY MOTIVATION',
-                  style: planDisplay(
-                    context,
-                    8,
-                    color: colors.accent,
-                    weight: FontWeight.w600,
-                    spacing: 1,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  'Small progress, repeated daily, becomes extraordinary strength.',
-                  style: planBody(
-                    context,
-                    11,
-                    color: colors.text,
-                    weight: FontWeight.w500,
-                  ).copyWith(fontStyle: FontStyle.italic, height: 1.45),
-                ),
-              ],
-            ),
           ),
         ],
       ),

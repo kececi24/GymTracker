@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gymtracker/core/theme/gym_theme.dart';
 import 'package:gymtracker/features/dashboard/presentation/details/target_exercises_screen.dart';
 import 'package:gymtracker/features/dashboard/presentation/widgets/body_map_visual.dart';
 import 'package:gymtracker/features/history/progress_repository.dart';
@@ -44,6 +45,7 @@ void main() {
     var calls = 0;
     await tester.pumpWidget(
       MaterialApp(
+        theme: buildGymTheme(Brightness.light),
         home: TargetExercisesScreen(
           target: const BodyMapGroup('Biceps', 5, 'low', targetId: 'biceps'),
           loadExercises: () {

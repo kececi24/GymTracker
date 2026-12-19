@@ -8,10 +8,12 @@ import '../../../history/progress_repository.dart';
 import '../../domain/home_models.dart';
 import 'body_map_visual.dart';
 import 'dashboard_components.dart';
+import 'muscle_radar_mode_switch.dart';
+import 'muscle_radar_regions.dart';
 import 'radar_chart.dart';
 
-/// Shared interactive Radar Chart + 2×3 percentage legend + glowing tap
-/// callout + 6 colorful ordered single rows.
+/// Shared interactive radar with a six-region overview, detailed targets,
+/// selection callout, and target rows.
 ///
 /// Used by both `MuscleFocusDetailScreen` (from Home) and the expanded radar
 /// view in `MuscleMapScreen` (from Progress).
@@ -54,10 +56,18 @@ class InteractiveMuscleRadarBody extends StatefulWidget {
 class _InteractiveMuscleRadarBodyState
     extends State<InteractiveMuscleRadarBody> {
   int? _selectedIndex;
+  bool _detailedRadar = false;
 
   void _toggleSelection(int index) {
     setState(() {
       _selectedIndex = _selectedIndex == index ? null : index;
+    });
+  }
+
+  void _showDetailedTarget(int index) {
+    setState(() {
+      _detailedRadar = true;
+      _selectedIndex = index;
     });
   }
 
@@ -66,7 +76,7 @@ class _InteractiveMuscleRadarBodyState
     required int maxSets,
     required int? previousGroupSets,
   }) {
-    final target = widget.weeklyTargetSets;
+    final target = _detailedRadar ? widget.weeklyTargetSets : null;
     if (target != null) {
       if (group.sets >= target) {
         return 'Weekly Strong target reached — great work!';
@@ -94,17 +104,58 @@ class _InteractiveMuscleRadarBodyState
   Widget build(BuildContext context) {
     final colors = context.gym;
     final brightness = Theme.of(context).brightness;
-    final groups = widget.groups;
+    final targetGroups = widget.groups;
+    final groups = _detailedRadar
+        ? targetGroups
+        : MuscleRadarRegions.aggregate(targetGroups);
     final totalSets = groups.fold<int>(0, (sum, g) => sum + g.sets);
     final maxSets = groups.fold<int>(0, (best, g) => math.max(best, g.sets));
-    final prev = widget.previousSets;
-    final hasGhost =
-        prev != null && prev.length == groups.length && prev.any((s) => s > 0);
+    final targetPrev = widget.previousSets;
+    final alignedPrevious =
+        targetPrev != null && targetPrev.length == targetGroups.length;
+    final prev = !alignedPrevious
+        ? null
+        : _detailedRadar
+        ? targetPrev
+        : [
+            for (final region in MuscleRadarRegions.aggregate([
+              for (var i = 0; i < targetGroups.length; i++)
+                BodyMapGroup(
+                  targetGroups[i].label,
+                  targetPrev[i],
+                  targetGroups[i].status,
+                  targetId: targetGroups[i].targetId,
+                ),
+            ]))
+              region.sets,
+          ];
+    final hasGhost = prev != null && prev.any((s) => s > 0);
     final maxPrev = hasGhost ? prev.fold<int>(0, math.max) : 0;
 
-    final targetScale = widget.weeklyTargetSets != null
-        ? math.max(widget.weeklyTargetSets!, math.max(maxSets, maxPrev))
+    final weeklyTarget = _detailedRadar ? widget.weeklyTargetSets : null;
+    final targetScale = weeklyTarget != null
+        ? math.max(weeklyTarget, math.max(maxSets, maxPrev))
         : math.max(maxSets, maxPrev);
+
+    final detailMaxSets = targetGroups.fold<int>(
+      0,
+      (best, g) => math.max(best, g.sets),
+    );
+    final detailMaxPrev = alignedPrevious
+        ? targetPrev.fold<int>(0, math.max)
+        : 0;
+    final detailScale = widget.weeklyTargetSets != null
+        ? math.max(
+            widget.weeklyTargetSets!,
+            math.max(detailMaxSets, detailMaxPrev),
+          )
+        : math.max(detailMaxSets, detailMaxPrev);
+    final detailPercents = [
+      for (final g in targetGroups)
+        detailScale == 0
+            ? 0
+            : ((g.sets / detailScale) * 100).round().clamp(0, 100),
+    ];
 
     final pointColors = [
       for (final g in groups) BodyMapVisual.muscleColor(g.label, brightness),
@@ -248,6 +299,21 @@ class _InteractiveMuscleRadarBodyState
                 },
               ),
               const SizedBox(height: 12),
+              MuscleRadarModeSwitch(
+                detailed: _detailedRadar,
+                onChanged: (detailed) => setState(() {
+                  _detailedRadar = detailed;
+                  _selectedIndex = null;
+                }),
+              ),
+              if (!_detailedRadar) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Compared with your most trained region',
+                  style: GymTypography.body(fontSize: 11, color: colors.muted),
+                ),
+              ],
+              const SizedBox(height: 12),
               LayoutBuilder(
                 builder: (context, constraints) {
                   final largeText =
@@ -360,7 +426,7 @@ class _InteractiveMuscleRadarBodyState
                           group: groups[selectedIdx],
                           color: pointColors[selectedIdx],
                           percent: percents[selectedIdx],
-                          weeklyTargetSets: widget.weeklyTargetSets,
+                          weeklyTargetSets: weeklyTarget,
                           previousSets: hasGhost ? prev[selectedIdx] : null,
                           ghostLabel: widget.ghostLabel,
                           tip: _tipFor(
@@ -376,40 +442,48 @@ class _InteractiveMuscleRadarBodyState
             ],
           ),
         ),
-        const SizedBox(height: 14),
-        DashboardCard(
-          key: const Key('muscle-focus-detail-rows-card'),
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              DashboardSectionLabel(label: widget.rowsTitle),
-              if (widget.subtitle != null) ...[
-                const SizedBox(height: 6),
-                Text(
-                  widget.subtitle!,
-                  style: GymTypography.body(fontSize: 12, color: colors.muted),
-                ),
-              ],
-              const SizedBox(height: 14),
-              for (var i = 0; i < groups.length; i++) ...[
-                if (i > 0) const SizedBox(height: 10),
-                _MuscleFocusDetailRow(
-                  key: Key(
-                    'muscle-focus-detail-row-${groups[i].label.toLowerCase()}',
+        if (_detailedRadar) ...[
+          const SizedBox(height: 14),
+          DashboardCard(
+            key: const Key('muscle-focus-detail-rows-card'),
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                DashboardSectionLabel(label: widget.rowsTitle),
+                if (widget.subtitle != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    widget.subtitle!,
+                    style: GymTypography.body(
+                      fontSize: 12,
+                      color: colors.muted,
+                    ),
                   ),
-                  group: groups[i],
-                  color: pointColors[i],
-                  targetScale: targetScale,
-                  percent: percents[i],
-                  selected: selectedIdx == i,
-                  onTap: () => _toggleSelection(i),
-                ),
+                ],
+                const SizedBox(height: 14),
+                for (var i = 0; i < targetGroups.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 10),
+                  _MuscleFocusDetailRow(
+                    key: Key(
+                      'muscle-focus-detail-row-${targetGroups[i].label.toLowerCase()}',
+                    ),
+                    group: targetGroups[i],
+                    color: BodyMapVisual.muscleColor(
+                      targetGroups[i].label,
+                      brightness,
+                    ),
+                    targetScale: detailScale,
+                    percent: detailPercents[i],
+                    selected: _detailedRadar && selectedIdx == i,
+                    onTap: () => _showDetailedTarget(i),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
+        ],
       ],
     );
   }

@@ -74,6 +74,7 @@ abstract final class BodyMapVisual {
         dark ? const Color(0xFF00E5FF) : const Color(0xFF0891B2),
       'chest' => dark ? const Color(0xFF3B82F6) : const Color(0xFF2563EB),
       'shoulders' ||
+      'shoulders & neck' ||
       'shoulder' ||
       'neck' => dark ? const Color(0xFFF59E0B) : const Color(0xFFD97706),
       'arms' ||
@@ -84,6 +85,7 @@ abstract final class BodyMapVisual {
       'abs / core' ||
       'full body' => dark ? const Color(0xFF22C55E) : const Color(0xFF16A34A),
       'legs' ||
+      'lower body' ||
       'leg' ||
       'calf' ||
       'hips' ||

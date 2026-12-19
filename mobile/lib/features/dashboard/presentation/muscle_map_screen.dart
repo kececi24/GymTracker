@@ -122,6 +122,7 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
         MaterialPageRoute(
           builder: (_) => TargetExercisesScreen(
             target: target,
+            gender: widget.initialGender,
             loadExercises: () =>
                 ref.read(workoutRepositoryProvider).exercisesForTarget(id),
           ),
@@ -484,19 +485,6 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
                       child: Text(_statusMessage!, textAlign: TextAlign.center),
                     ),
                   ],
-                  if (_data != null)
-                    for (final target in _data!.groups.where(
-                      (group) => group.targetId != null,
-                    ))
-                      ListTile(
-                        key: ValueKey('map-target-${target.targetId}'),
-                        title: Text(target.label),
-                        subtitle: Text(
-                          '${formatSetCount(target.sets)} this week ? ${BodyMapVisual.statusLabel(target.status)}',
-                        ),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => _openTarget(target),
-                      ),
                 ],
               ),
             ),
@@ -521,18 +509,16 @@ class _MuscleMapScreenState extends ConsumerState<MuscleMapScreen> {
               : item.sets <= 11
               ? 'building'
               : 'strong',
+          targetId: item.targetId,
         ),
     ];
     final prevCounts = {
       for (final m in widget.previousMuscles ?? const <MuscleCount>[])
-        m.label.trim().toLowerCase(): m.sets,
+        m.targetId: m.sets,
     };
     final previousSets = prevCounts.isEmpty
         ? null
-        : [
-            for (final g in orderedGroups)
-              prevCounts[g.label.toLowerCase()] ?? 0,
-          ];
+        : [for (final g in orderedGroups) prevCounts[g.targetId] ?? 0];
 
     return Scaffold(
       backgroundColor: colors.background,
