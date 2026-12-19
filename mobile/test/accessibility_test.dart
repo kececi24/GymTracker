@@ -657,9 +657,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'goals and preferences');
         expect(find.text('EXPERIENCE LEVEL'), findsOneWidget);
-        await tester.tap(
-          find.byKey(const Key('goals-preferences-mode-goals')),
-        );
+        await tester.tap(find.byKey(const Key('goals-preferences-mode-goals')));
         await tester.pumpAndSettle();
         expect(find.text('Bench press 100 kg for five reps'), findsOneWidget);
       },

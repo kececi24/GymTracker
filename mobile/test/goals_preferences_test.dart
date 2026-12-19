@@ -713,10 +713,7 @@ void main() {
       }
 
       ChoiceChip experienceChip(String label) => tester.widget<ChoiceChip>(
-        find.ancestor(
-          of: find.text(label),
-          matching: find.byType(ChoiceChip),
-        ),
+        find.ancestor(of: find.text(label), matching: find.byType(ChoiceChip)),
       );
       final selected = experienceChip('Intermediate');
       final unselected = experienceChip('Beginner');
