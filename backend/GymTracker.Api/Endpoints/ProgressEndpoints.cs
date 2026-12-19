@@ -478,14 +478,15 @@ public static class ProgressEndpoints
             var start = firstWeek.AddDays(index * 7);
             var entries = entriesByWeek[index];
             var sets = entries.SelectMany(x => x.Sets).ToList();
-            var volume = sets.Where(x => x.LoadKg.HasValue &&
-                    exercises.TryGetValue(x.ExerciseId, out var exercise) && exercise.Category == "Resistance")
-                .Sum(x => x.Repetitions * x.LoadKg!.Value);
+            var loadedSets = sets.Where(x => x.LoadKg.HasValue &&
+                exercises.TryGetValue(x.ExerciseId, out var exercise) && exercise.Category == "Resistance").ToList();
+            var volume = loadedSets.Sum(x => x.Repetitions * x.LoadKg!.Value);
+            var weightedReps = loadedSets.Where(x => x.LoadKg > 0).Sum(x => x.Repetitions);
             var bodyweightReps = sets.Where(x =>
                     exercises.TryGetValue(x.ExerciseId, out var exercise) && exercise.Category == "Bodyweight")
                 .Sum(x => x.Repetitions);
             return new ProgressWeek(start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                entries.Count, volume, bodyweightReps);
+                entries.Count, volume, bodyweightReps, weightedReps);
         }).ToList();
 
         var muscle = ExerciseTargets.All.Select(target => new MuscleCount(target.Label,
@@ -629,7 +630,8 @@ public static class ProgressEndpoints
         photo.ImageBytes is null ? null : Convert.ToBase64String(photo.ImageBytes));
 }
 
-public sealed record ProgressWeek(string StartDate, int Sessions, decimal VolumeKg, int BodyweightRepetitions);
+public sealed record ProgressWeek(string StartDate, int Sessions, decimal VolumeKg, int BodyweightRepetitions,
+    int WeightedRepetitions);
 public sealed record MuscleCount(string Label, int Sets, string TargetId);
 public sealed record BodyMapMuscle(string Label, int Sets, string Status, string TargetId);
 public sealed record BodyMapResponse(bool HasWorkoutHistory, IReadOnlyList<BodyMapMuscle> Groups,

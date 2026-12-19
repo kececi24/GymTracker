@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
-import '../../../history/progress_repository.dart';
+import '../../../progress/domain/progress_models.dart';
 
 abstract final class BodyMapVisual {
   static const pathsByTarget = <String, List<String>>{

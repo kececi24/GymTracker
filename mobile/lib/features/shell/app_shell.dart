@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../history/progress_screen.dart';
+import '../progress/presentation/progress_screen.dart';
 import '../home/home_page.dart';
 import '../profile/presentation/screens/profile_screen.dart';
 import '../plan/plan_page.dart';

@@ -6,10 +6,9 @@ import 'package:flutter/painting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/notifications/device_push_service.dart';
+import '../../core/storage/collage_export.dart';
 import '../../core/storage/local_workout_repository.dart';
 import '../../core/sync/workout_sync_service.dart';
-import '../history/collage_export_io.dart'
-    if (dart.library.html) '../history/collage_export_web.dart';
 import '../onboarding/data/onboarding_draft_store.dart';
 import '../coach/data/coach_repository.dart';
 import '../profile/data/profile_repository.dart';

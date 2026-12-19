@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gymtracker/features/history/progress_formatters.dart';
+import 'package:gymtracker/core/widgets/set_count_label.dart';
+import 'package:gymtracker/features/progress/domain/workout_set_validation.dart';
+import 'package:gymtracker/features/progress/presentation/progress_formatters.dart';
 
 void main() {
   group('formatProgressDecimal', () {

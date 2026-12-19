@@ -16,7 +16,9 @@ import 'package:gymtracker/features/dashboard/presentation/home_tab.dart';
 import 'package:gymtracker/features/dashboard/presentation/muscle_map_screen.dart';
 import 'package:gymtracker/features/profile/domain/goals_preferences_models.dart';
 import 'package:gymtracker/features/profile/data/goals_preferences_repository.dart';
-import 'package:gymtracker/features/history/progress_repository.dart';
+import 'package:gymtracker/features/progress/data/progress_repository.dart';
+import 'package:gymtracker/features/progress/domain/home_summary_models.dart';
+import 'package:gymtracker/features/progress/domain/progress_models.dart';
 import 'package:gymtracker/features/onboarding/data/onboarding_draft_store.dart';
 import 'package:gymtracker/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:gymtracker/features/onboarding/presentation/widgets/gym_story_editor.dart';
@@ -592,9 +594,14 @@ void main() {
         await tester.tap(find.text('BEST LOAD').first);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'progress detail');
-        expect(find.byKey(const Key('progress-detail-screen')), findsOneWidget);
+        expect(
+          find.byKey(const Key('progress-exercise-record-sheet')),
+          findsOneWidget,
+        );
 
-        await tester.tap(find.byKey(const Key('progress-detail-back')));
+        await tester.tap(
+          find.byKey(const Key('progress-exercise-record-close')),
+        );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'progress back');
 
@@ -1443,8 +1450,8 @@ void main() {
 
         _expectMinTouchTarget(
           tester,
-          find.byKey(const Key('progress-detail-back')),
-          'progress-detail-back',
+          find.byKey(const Key('progress-exercise-record-close')),
+          'progress-exercise-record-close',
         );
       },
     );

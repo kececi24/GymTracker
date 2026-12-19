@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
 import '../../../../core/widgets/muscle_map.dart';
-import '../../../history/progress_formatters.dart';
-import '../../../history/progress_repository.dart';
+
+import 'package:gymtracker/core/widgets/set_count_label.dart';
+
+import '../../../progress/domain/progress_models.dart';
 import 'body_map_visual.dart';
 import 'dashboard_components.dart';
 

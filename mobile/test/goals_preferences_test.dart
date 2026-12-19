@@ -22,7 +22,8 @@ import 'package:gymtracker/features/onboarding/presentation/onboarding_screen.da
 import 'package:gymtracker/features/profile/presentation/screens/profile_screen.dart';
 import 'package:gymtracker/features/profile/data/profile_repository.dart';
 import 'package:gymtracker/features/profile/domain/weight_formatters.dart';
-import 'package:gymtracker/features/history/progress_repository.dart';
+import 'package:gymtracker/features/progress/data/progress_repository.dart';
+import 'package:gymtracker/features/progress/domain/progress_models.dart';
 import 'package:gymtracker/features/workouts/workout_repository.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
