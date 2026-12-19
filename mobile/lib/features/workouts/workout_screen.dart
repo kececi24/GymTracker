@@ -64,6 +64,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
   bool _finished = false;
   _WorkoutView _view = _WorkoutView.hub;
   _WorkoutView _libraryReturnView = _WorkoutView.hub;
+  int _libraryRevision = 0;
   bool _keepHubOnDraftRestore = false;
   final TextEditingController _nameController = TextEditingController(
     text: 'Workout',
@@ -165,9 +166,8 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
       for (final summary in programs) {
         final detail = await _repo.program(summary['id'] as String);
         owned.add(
-          TrainingProgram.fromApi(
-            Map<String, dynamic>.from(detail['currentVersion'] as Map),
-            versionId: detail['currentVersionId'] as String,
+          TrainingProgram.fromOwnedApi(
+            detail,
             accent: accents[(templates.length + owned.length) % accents.length],
           ),
         );
@@ -304,7 +304,9 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
   Future<bool> _editProgram(
     TrainingProgram? existing, {
     bool asNew = false,
+    bool openLibraryOnSave = true,
   }) async {
+    Map<String, dynamic>? savedDetails;
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
         builder: (_) => ProgramEditorScreen(
@@ -315,12 +317,30 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
               : null,
           asNew: asNew,
           catalogue: _catalogue,
-          onSave: (body) =>
-              _repo.saveProgram(body, id: asNew ? null : existing?.id),
+          onSave: (body) async {
+            savedDetails = await _repo.saveProgram(
+              body,
+              id: asNew ? null : existing?.id,
+            );
+          },
         ),
       ),
     );
     if (saved == true && mounted) {
+      if (savedDetails case final detail?
+          when detail['currentVersion'] is Map &&
+              detail['currentVersionId'] is String) {
+        final program = TrainingProgram.fromOwnedApi(detail);
+        setState(() {
+          _programs = [
+            program,
+            ..._programs.where((previous) => previous.id != program.id),
+          ];
+        });
+      }
+      if (existing == null && openLibraryOnSave) {
+        _openLibrary(resetToMyPrograms: true);
+      }
       if (asNew) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Program saved to your library.')),
@@ -477,8 +497,11 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
           ],
         ),
       );
-      if (replace != true) return;
+      if (replace != true || !mounted) return;
+      await _saveChain;
+      if (!mounted) return;
       await _repo.deleteDraft(_draftId);
+      if (!mounted) return;
     }
     _setRunning(false);
     _stopwatch.reset();
@@ -489,6 +512,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
       _plannedMinutes = program.minutes;
       _versionId = program.versionId;
       _scheduledSessionId = scheduledSessionId;
+      _editId = null;
       _draftId = DateTime.now().microsecondsSinceEpoch.toString();
       _exercises = [
         for (var i = 0; i < program.moves.length; i++)
@@ -519,11 +543,12 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     }
   }
 
-  void _openLibrary() {
-    if (_view == _WorkoutView.library) return;
+  void _openLibrary({bool resetToMyPrograms = false}) {
+    if (_view == _WorkoutView.library && !resetToMyPrograms) return;
     setState(() {
-      _libraryReturnView = _view;
+      if (_view != _WorkoutView.library) _libraryReturnView = _view;
       _view = _WorkoutView.library;
+      if (resetToMyPrograms) _libraryRevision++;
     });
   }
 
@@ -550,7 +575,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
           ? _WorkoutView.logger
           : _WorkoutView.hub;
     });
-    return _editProgram(null);
+    return _editProgram(null, openLibraryOnSave: false);
   }
 
   void _reviewProgramProposal(Map<String, dynamic> proposal) {
@@ -686,10 +711,12 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
           ? const Center(child: CircularProgressIndicator())
           : _view == _WorkoutView.library
           ? WorkoutLibraryScreen(
+              key: ValueKey(_libraryRevision),
               imperial: ref.watch(useImperialUnitsProvider),
               onBack: () => setState(() => _view = _libraryReturnView),
               onStart: _loadProgram,
               programs: _programs,
+              catalogue: _catalogue,
               history: _history,
               onCreate: () => _editProgram(null),
               onEdit: (program) => _editProgram(program),

@@ -65,11 +65,13 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('workout-hub-library')));
     await tester.pumpAndSettle();
+    expect(find.text('No programs yet'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('workout-library-templates')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('explore-Total Strength')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('USE THIS WORKOUT'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('USE THIS WORKOUT'));
+    expect(find.text('EXERCISES'), findsOneWidget);
+    await tester.tap(find.text('Start Workout'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('workout-screen')), findsOneWidget);
 

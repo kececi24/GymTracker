@@ -270,17 +270,7 @@ void main() {
       // 3. The program editor closes cleanly while focused.
       await tester.tap(find.byKey(const Key('workout-library-launcher')));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('CREATE PROGRAM'),
-        250,
-        scrollable: find
-            .descendant(
-              of: find.byKey(const Key('workout-library-screen')),
-              matching: find.byType(Scrollable),
-            )
-            .first,
-      );
-      await tester.tap(find.text('CREATE PROGRAM'));
+      await tester.tap(find.byKey(const Key('workout-library-create')));
       await tester.pumpAndSettle();
 
       final programFields = find.byType(TextField);
@@ -397,17 +387,7 @@ void main() {
       // Program editor: keyboard visible when navigating back.
       await tester.tap(find.byKey(const Key('workout-library-launcher')));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('CREATE PROGRAM'),
-        250,
-        scrollable: find
-            .descendant(
-              of: find.byKey(const Key('workout-library-screen')),
-              matching: find.byType(Scrollable),
-            )
-            .first,
-      );
-      await tester.tap(find.text('CREATE PROGRAM'));
+      await tester.tap(find.byKey(const Key('workout-library-create')));
       await tester.pumpAndSettle();
 
       final programFields = find.byType(TextField);
