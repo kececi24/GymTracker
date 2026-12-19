@@ -165,11 +165,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
                     const SliverToBoxAdapter(child: TransformationView())
                   else ...[
                     ProgressOverview(
-                      data: data,
-                      loadedWeeks: loadedWeeks,
-                      selectedWeeks: selectedWeeks,
-                      isLoading: loading,
-                      error: error,
+                      controller: _controller,
                       imperial: resolveImperialUnits(
                         ref.watch(unitPreferenceProvider),
                       ),
@@ -179,8 +175,9 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
                       onOpenMuscleMap: () =>
                           setState(() => _showMuscleMap = true),
                       showWeightedReps: _showWeightedReps,
-                      onRepetitionModeChanged: (value) =>
-                          setState(() => _showWeightedReps = value),
+                      onRepetitionModeChanged: (value) {
+                        if (mounted) setState(() => _showWeightedReps = value);
+                      },
                       exerciseRepsSelected: _exerciseRepsSelected,
                       onExerciseModeChanged: (id, reps) => setState(() {
                         if (reps) {

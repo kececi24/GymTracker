@@ -412,6 +412,112 @@ void main() {
     expect(find.text('Stale record'), findsNothing);
   });
 
+  Future<Completer<ProgressData>> openTrendWhileLoading(
+    WidgetTester tester,
+    String cardKey,
+  ) async {
+    final response = Completer<ProgressData>();
+    final initial = LoadedProgressRepository();
+    final repository = CustomProgressRepository(
+      (weeks) => weeks == 4 ? response.future : initial.load(weeks: weeks),
+    );
+    await pump(tester, repository);
+
+    await tester.tap(find.byKey(const Key('progress-period-4')));
+    await tester.pump();
+    final card = find.byKey(Key(cardKey));
+    await tester.ensureVisible(card);
+    await tester.pump();
+    await tester.tap(card);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    expect(find.text('LAST 4 WEEKS'), findsOneWidget);
+    expect(find.text('Loading chart data…'), findsOneWidget);
+    expect(repository.loadCalls, 2);
+    return response;
+  }
+
+  ProgressData loadedFourWeekTrend() => ProgressData(
+    weeks: const [
+      ProgressWeek(0, 0),
+      ProgressWeek(0, 0),
+      ProgressWeek(1, 40, bodyweightRepetitions: 70, weightedRepetitions: 6),
+      ProgressWeek(3, 80, bodyweightRepetitions: 90, weightedRepetitions: 12),
+    ],
+    muscles: const [],
+    metrics: const [],
+    history: [WorkoutHistory(DateTime.utc(2026, 12, 7), const [])],
+  );
+
+  testWidgets('open Sessions chart updates after the selected period loads', (
+    tester,
+  ) async {
+    final response = await openTrendWhileLoading(
+      tester,
+      'progress-sessions-chart',
+    );
+    final sheet = find.byKey(const Key('progress-sessions-detail-sheet'));
+    final openedSheet = tester.element(sheet);
+    expect(find.text('0 sessions this week'), findsNothing);
+
+    response.complete(loadedFourWeekTrend());
+    await tester.pumpAndSettle();
+
+    expect(tester.element(sheet), same(openedSheet));
+    expect(find.text('Loading chart data…'), findsNothing);
+    expect(find.text('3 sessions this week'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: sheet,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is CustomPaint && widget.painter is WeeklyTrendPainter,
+        ),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('open trend shows a failed period request', (tester) async {
+    final response = await openTrendWhileLoading(
+      tester,
+      'progress-volume-chart',
+    );
+    final sheet = find.byKey(const Key('progress-volume-detail-sheet'));
+    final openedSheet = tester.element(sheet);
+
+    response.completeError(StateError('offline'));
+    await tester.pumpAndSettle();
+
+    expect(tester.element(sheet), same(openedSheet));
+    expect(find.text('Loading chart data…'), findsNothing);
+    expect(
+      find.text('Chart data is unavailable. Retry to load progress.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('open repetitions chart keeps Weighted mode when data arrives', (
+    tester,
+  ) async {
+    final response = await openTrendWhileLoading(
+      tester,
+      'progress-bodyweight-card',
+    );
+    await tester.tap(find.byKey(const Key('progress-reps-mode-weighted')));
+    await tester.pump();
+    expect(find.text('WEIGHTED REPETITIONS'), findsOneWidget);
+
+    response.complete(loadedFourWeekTrend());
+    await tester.pumpAndSettle();
+
+    expect(find.text('WEIGHTED REPETITIONS'), findsOneWidget);
+    expect(find.text('12 reps this week'), findsOneWidget);
+    expect(find.text('18 reps in this period'), findsOneWidget);
+    expect(find.text('160 reps in this period'), findsNothing);
+  });
+
   test('parsers preserve missing data and explicit zero load records', () {
     final week = parseProgressWeek({
       'startDate': '2026-12-07',

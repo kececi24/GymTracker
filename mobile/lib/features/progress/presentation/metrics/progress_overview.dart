@@ -8,6 +8,7 @@ import '../../../dashboard/presentation/widgets/two_option_mode_switch.dart';
 import '../../../profile/unit_preference.dart';
 import '../../domain/exercise_records.dart';
 import '../../domain/progress_models.dart';
+import '../progress_controller.dart';
 import 'progress_chart_style.dart';
 import 'progress_muscle_radar.dart';
 import 'progress_record_widgets.dart';
@@ -15,11 +16,7 @@ import 'progress_trend_widgets.dart';
 
 class ProgressOverview extends StatelessWidget {
   const ProgressOverview({
-    required this.data,
-    required this.loadedWeeks,
-    required this.selectedWeeks,
-    required this.isLoading,
-    required this.error,
+    required this.controller,
     required this.imperial,
     required this.detailedRadar,
     required this.onRadarModeChanged,
@@ -33,11 +30,7 @@ class ProgressOverview extends StatelessWidget {
     super.key,
   });
 
-  final ProgressData? data;
-  final int? loadedWeeks;
-  final int selectedWeeks;
-  final bool isLoading;
-  final String? error;
+  final ProgressController controller;
   final bool imperial;
   final bool detailedRadar;
   final ValueChanged<bool> onRadarModeChanged;
@@ -48,6 +41,12 @@ class ProgressOverview extends StatelessWidget {
   final void Function(String, bool) onExerciseModeChanged;
   final ValueChanged<int> onSelectPeriod;
   final VoidCallback onRetry;
+
+  int get selectedWeeks => controller.selectedWeeks;
+  bool get isLoading => controller.isLoading;
+  String? get error => controller.error;
+  ProgressData? get _selectedPeriodData =>
+      controller.loadedWeeks == selectedWeeks ? controller.data : null;
 
   ProgressChartMetric _bodyWeightMetric(ProgressData data) {
     return ProgressChartMetric(
@@ -68,7 +67,7 @@ class ProgressOverview extends StatelessWidget {
       pointDates: [for (final point in data.weightPoints) point.date],
       rangeStart: data.weightPoints.firstOrNull?.date,
       rangeEnd: data.weightPoints.lastOrNull?.date,
-      periodWeeks: loadedWeeks ?? selectedWeeks,
+      periodWeeks: controller.loadedWeeks ?? selectedWeeks,
     );
   }
 
@@ -98,7 +97,7 @@ class ProgressOverview extends StatelessWidget {
         reps ? (c) => c.electric : (c) => c.accent,
         currentRecord: best,
         weekLabels: hasOnlyPeriodBest ? const ['Period best'] : labels,
-        periodWeeks: loadedWeeks ?? selectedWeeks,
+        periodWeeks: controller.loadedWeeks ?? selectedWeeks,
       );
     }
 
@@ -173,130 +172,135 @@ class ProgressOverview extends StatelessWidget {
     bool bars = false,
     bool integerAxis = false,
   }) {
-    final periodData = loadedWeeks == selectedWeeks ? data : null;
-    final weeks = periodData?.weeks ?? const <ProgressWeek>[];
     showHomeWidgetDetailSheet(
       context,
       // The bottom safe-area inset is added so gesture-nav devices keep the
       // same tight gap under the chart.
       preferredHeight: preferredHeight + MediaQuery.paddingOf(context).bottom,
       backdropKey: const Key('progress-detail-backdrop'),
-      builder: (_) => HomeWidgetDetailSheetScaffold(
-        screenKey: Key('progress-$id-detail-sheet'),
-        backKey: Key('progress-$id-detail-close'),
-        scrollKey: Key('progress-$id-detail-scroll'),
-        headerLabel: title,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'LAST $selectedWeeks WEEKS',
-              style: progressChartLabel(context.gym),
+      builder: (_) => ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) {
+          final periodData = _selectedPeriodData;
+          return HomeWidgetDetailSheetScaffold(
+            screenKey: Key('progress-$id-detail-sheet'),
+            backKey: Key('progress-$id-detail-close'),
+            scrollKey: Key('progress-$id-detail-scroll'),
+            headerLabel: title,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'LAST $selectedWeeks WEEKS',
+                  style: progressChartLabel(context.gym),
+                ),
+                const SizedBox(height: 10),
+                WeeklyChartCard(
+                  key: Key('progress-$id-detail-chart'),
+                  title: title,
+                  weeks: periodData?.weeks ?? const [],
+                  valueOf: valueOf,
+                  unitLabel: unitLabel,
+                  color: color,
+                  isLoading: isLoading,
+                  errorMessage: error,
+                  hasWorkoutHistory: periodData?.history.isNotEmpty ?? false,
+                  emptyMessage: emptyMessage,
+                  bars: bars,
+                  integerAxis: integerAxis,
+                  chartHeight: 220,
+                ),
+              ],
             ),
-            const SizedBox(height: 10),
-            WeeklyChartCard(
-              key: Key('progress-$id-detail-chart'),
-              title: title,
-              weeks: weeks,
-              valueOf: valueOf,
-              unitLabel: unitLabel,
-              color: color,
-              isLoading: isLoading,
-              errorMessage: error,
-              hasWorkoutHistory: periodData?.history.isNotEmpty ?? false,
-              emptyMessage: emptyMessage,
-              bars: bars,
-              integerAxis: integerAxis,
-              chartHeight: 220,
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
 
   void _openRepetitionsDetails(BuildContext context) {
-    final selectedWeeks = this.selectedWeeks;
-    final period = loadedWeeks == selectedWeeks ? data : null;
-    final weeks = period?.weeks ?? const <ProgressWeek>[];
-    final loading = isLoading;
-    final error = this.error;
     var weighted = showWeightedReps;
     showHomeWidgetDetailSheet(
       context,
       preferredHeight: 485 + MediaQuery.paddingOf(context).bottom,
       backdropKey: const Key('progress-detail-backdrop'),
       builder: (_) => StatefulBuilder(
-        builder: (context, setSheetState) {
-          final colors = context.gym;
-          final title = weighted
-              ? 'WEIGHTED REPETITIONS'
-              : 'BODYWEIGHT REPETITIONS';
-          int? repetitionsOf(ProgressWeek week) =>
-              weighted ? week.weightedRepetitions : week.bodyweightRepetitions;
-          final totals = weeks.map(repetitionsOf).whereType<int>();
-          return HomeWidgetDetailSheetScaffold(
-            screenKey: const Key('progress-bodyweight-detail-sheet'),
-            backKey: const Key('progress-bodyweight-detail-close'),
-            scrollKey: const Key('progress-bodyweight-detail-scroll'),
-            headerLabel: 'Repetitions',
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 12,
-                  runSpacing: 8,
-                  children: [
+        builder: (context, setSheetState) => ListenableBuilder(
+          listenable: controller,
+          builder: (context, _) {
+            final period = _selectedPeriodData;
+            final weeks = period?.weeks ?? const <ProgressWeek>[];
+            final colors = context.gym;
+            final title = weighted
+                ? 'WEIGHTED REPETITIONS'
+                : 'BODYWEIGHT REPETITIONS';
+            int? repetitionsOf(ProgressWeek week) => weighted
+                ? week.weightedRepetitions
+                : week.bodyweightRepetitions;
+            final totals = weeks.map(repetitionsOf).whereType<int>();
+            return HomeWidgetDetailSheetScaffold(
+              screenKey: const Key('progress-bodyweight-detail-sheet'),
+              backKey: const Key('progress-bodyweight-detail-close'),
+              scrollKey: const Key('progress-bodyweight-detail-scroll'),
+              headerLabel: 'Repetitions',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: [
+                      Text(
+                        'LAST $selectedWeeks WEEKS',
+                        style: progressChartLabel(colors),
+                      ),
+                      TwoOptionModeSwitch(
+                        secondSelected: weighted,
+                        firstLabel: 'Bodyweight',
+                        secondLabel: 'Weighted',
+                        firstSemanticLabel: 'Bodyweight repetitions',
+                        secondSemanticLabel: 'Weighted repetitions',
+                        firstKey: const Key('progress-reps-mode-bodyweight'),
+                        secondKey: const Key('progress-reps-mode-weighted'),
+                        onChanged: (value) {
+                          if (weighted == value) return;
+                          setSheetState(() => weighted = value);
+                          onRepetitionModeChanged(value);
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  WeeklyChartCard(
+                    key: const Key('progress-bodyweight-detail-chart'),
+                    title: title,
+                    weeks: weeks,
+                    valueOf: (week) => repetitionsOf(week)?.toDouble(),
+                    unitLabel: 'reps',
+                    color: weighted ? colors.accent : colors.peach,
+                    isLoading: isLoading,
+                    errorMessage: error,
+                    hasWorkoutHistory: period?.history.isNotEmpty ?? false,
+                    emptyMessage: weighted
+                        ? 'Log a weighted exercise to see repetitions.'
+                        : 'Log a bodyweight exercise to see repetitions.',
+                    integerAxis: true,
+                    chartHeight: 220,
+                  ),
+                  if (totals.isNotEmpty) ...[
+                    const SizedBox(height: 8),
                     Text(
-                      'LAST $selectedWeeks WEEKS',
-                      style: progressChartLabel(colors),
-                    ),
-                    TwoOptionModeSwitch(
-                      secondSelected: weighted,
-                      firstLabel: 'Bodyweight',
-                      secondLabel: 'Weighted',
-                      firstSemanticLabel: 'Bodyweight repetitions',
-                      secondSemanticLabel: 'Weighted repetitions',
-                      firstKey: const Key('progress-reps-mode-bodyweight'),
-                      secondKey: const Key('progress-reps-mode-weighted'),
-                      onChanged: (value) {
-                        if (weighted == value) return;
-                        setSheetState(() => weighted = value);
-                        onRepetitionModeChanged(value);
-                      },
+                      '${totals.fold<int>(0, (sum, value) => sum + value)} reps in this period',
+                      style: GymTypography.body(color: colors.muted),
                     ),
                   ],
-                ),
-                const SizedBox(height: 10),
-                WeeklyChartCard(
-                  key: const Key('progress-bodyweight-detail-chart'),
-                  title: title,
-                  weeks: weeks,
-                  valueOf: (week) => repetitionsOf(week)?.toDouble(),
-                  unitLabel: 'reps',
-                  color: weighted ? colors.accent : colors.peach,
-                  isLoading: loading,
-                  errorMessage: error,
-                  hasWorkoutHistory: period?.history.isNotEmpty ?? false,
-                  emptyMessage: weighted
-                      ? 'Log a weighted exercise to see repetitions.'
-                      : 'Log a bodyweight exercise to see repetitions.',
-                  integerAxis: true,
-                  chartHeight: 220,
-                ),
-                if (totals.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    '${totals.fold<int>(0, (sum, value) => sum + value)} reps in this period',
-                    style: GymTypography.body(color: colors.muted),
-                  ),
                 ],
-              ],
-            ),
-          );
-        },
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -381,8 +385,8 @@ class ProgressOverview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
-    final progress = data;
-    final periodData = loadedWeeks == selectedWeeks ? progress : null;
+    final progress = controller.data;
+    final periodData = _selectedPeriodData;
     final trendWeeks = periodData?.weeks ?? const <ProgressWeek>[];
     final trendSubtitle = error != null
         ? 'Unavailable'
