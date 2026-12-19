@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gymtracker/core/theme/gym_theme.dart';
 import 'package:gymtracker/features/workouts/exercise_picker.dart';
 
 void main() {
@@ -34,6 +35,7 @@ void main() {
     Map<String, dynamic>? picked;
     await tester.pumpWidget(
       MaterialApp(
+        theme: buildGymTheme(Brightness.dark),
         home: Scaffold(
           body: Builder(
             builder: (context) => TextButton(
@@ -49,6 +51,8 @@ void main() {
 
     await tester.tap(find.text('Add exercise'));
     await tester.pumpAndSettle();
+    expect(find.byTooltip('Filter by equipment'), findsOneWidget);
+    expect(find.byTooltip('Filter by difficulty'), findsOneWidget);
     await tester.tap(find.byTooltip('Filter by muscle'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(PopupMenuItem<String>, 'Trapezius'));

@@ -128,11 +128,6 @@ class ProfileAccountDetails extends StatelessWidget {
                   : '—',
             ),
             _profileValue(context, 'Reminders', remindersSummary),
-            _profileValue(
-              context,
-              'Timezone',
-              profile?['displayTimezone'] as String? ?? 'UTC',
-            ),
             const SizedBox(height: 10),
             GymActionCard(
               title: 'EDIT PROFILE',
@@ -202,11 +197,13 @@ class ProfileGoalsSummary extends StatelessWidget {
     required this.goal,
     required this.loaded,
     required this.onManage,
+    required this.onEditGoal,
   });
 
   final String? goal;
   final bool loaded;
   final VoidCallback? onManage;
+  final VoidCallback? onEditGoal;
 
   @override
   Widget build(BuildContext context) {
@@ -217,7 +214,7 @@ class ProfileGoalsSummary extends StatelessWidget {
           children: [
             const SectionHeading(title: 'Goals & Preferences'),
             const SizedBox(height: 12),
-            _GoalRow(goal: goal, loaded: loaded, onEdit: onManage),
+            _GoalRow(goal: goal, loaded: loaded, onEdit: onEditGoal),
             const SizedBox(height: 10),
             GymActionCard(
               actionKey: const ValueKey('profile-manage-goals-prefs'),
@@ -403,25 +400,39 @@ class _GoalRow extends StatelessWidget {
     return Row(
       children: [
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                !loaded
-                    ? 'Goal unavailable'
-                    : hasGoal
-                    ? savedGoal
-                    : 'No training goal set',
-                style: GymTypography.display(fontSize: 14, color: colors.text),
+          child: InkWell(
+            onTap: loaded && hasGoal ? onEdit : null,
+            borderRadius: BorderRadius.circular(8),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    !loaded
+                        ? 'Goal unavailable'
+                        : hasGoal
+                        ? savedGoal
+                        : 'No training goal set',
+                    style: GymTypography.display(
+                      fontSize: 14,
+                      color: colors.text,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    hasGoal
+                        ? 'Saved to your profile'
+                        : 'Add a goal in your profile',
+                    style: GymTypography.body(
+                      fontSize: 10,
+                      color: colors.muted,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 6),
-              Text(
-                hasGoal
-                    ? 'Saved to your profile'
-                    : 'Add a goal in your profile',
-                style: GymTypography.body(fontSize: 10, color: colors.muted),
-              ),
-            ],
+            ),
           ),
         ),
         if (onEdit != null)

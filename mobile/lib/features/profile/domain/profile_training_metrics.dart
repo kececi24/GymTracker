@@ -43,9 +43,10 @@ int workoutStreak(
 Iterable<ProfileRecord> personalRecords(Iterable<ProfileTrainingSet> sets) {
   final records = <(String, String), ProfileRecord>{};
   for (final set in sets) {
+    final load = set.loadKg;
     for (final (value, unit) in [
       (set.repetitions.toDouble(), 'reps'),
-      if (set.loadKg != null) (set.loadKg!, 'kg'),
+      if (load != null && load > 0) (load, 'kg'),
     ]) {
       final key = (set.exerciseId, unit);
       final current = records[key];

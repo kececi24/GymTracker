@@ -49,6 +49,7 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
   Map<String, dynamic>? _profile;
   ProgressData? _progress;
   Map<String, String> _exerciseNames = {};
+  Set<String> _unweightedExerciseIds = {};
   String? _notice;
   bool _showOneTimeGymStory = false;
   bool _gymStoryAcknowledgedThisSession = false;
@@ -118,9 +119,10 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
         );
       }
     }
+    if (!mounted) return;
+    ProgressData? progress;
     try {
-      final progress = await ref.read(progressRepositoryProvider).load();
-      if (mounted) setState(() => _progress = progress);
+      progress = await ref.read(progressRepositoryProvider).load();
     } catch (_) {
       if (mounted && _profile != null) {
         setState(
@@ -128,19 +130,28 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
         );
       }
     }
+    if (!mounted) return;
     try {
       final exercises = await ref.read(workoutRepositoryProvider).exercises();
       if (mounted) {
-        setState(
-          () => _exerciseNames = {
+        setState(() {
+          _exerciseNames = {
             for (final exercise in exercises)
               exercise['id'] as String: exercise['name'] as String,
-          },
-        );
+          };
+          _unweightedExerciseIds = {
+            for (final exercise in exercises)
+              if (exercise['category'] case final String category)
+                if (category.isNotEmpty &&
+                    category.toLowerCase() != 'resistance')
+                  exercise['id'] as String,
+          };
+        });
       }
     } catch (_) {
       /* Record IDs remain readable without the catalogue. */
     }
+    if (mounted && progress != null) setState(() => _progress = progress);
   }
 
   Future<void> refresh() => _load();
@@ -252,9 +263,12 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
     }
   }
 
-  Future<void> _openGoalsAndPreferences() async {
+  Future<void> _openGoalsAndPreferences({bool showPreferences = true}) async {
     final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(builder: (_) => const GoalsPreferencesScreen()),
+      MaterialPageRoute<bool>(
+        builder: (_) =>
+            GoalsPreferencesScreen(initiallyShowPreferences: showPreferences),
+      ),
     );
     if (!mounted) return;
     if (saved == true) {
@@ -383,6 +397,7 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
             ProfilePersonalRecords(
               progress: _progress,
               exerciseNames: _exerciseNames,
+              unweightedExerciseIds: _unweightedExerciseIds,
               imperial: imperial,
             ),
             ProfileAppearance(
@@ -393,6 +408,9 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
               goal: _profile?['primaryGoal'] as String?,
               loaded: _profile != null,
               onManage: _profile == null ? null : _openGoalsAndPreferences,
+              onEditGoal: _profile == null
+                  ? null
+                  : () => _openGoalsAndPreferences(showPreferences: false),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),

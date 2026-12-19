@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/gym_theme.dart';
+import '../../core/theme/gym_typography.dart';
+import '../../core/widgets/gym_mode_switch.dart';
 import 'exercise_details_screen.dart';
 import 'exercise_targets.dart';
 
@@ -10,6 +13,10 @@ Future<Map<String, dynamic>?> pickCatalogueExercise(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
+  backgroundColor: context.gym.background,
+  shape: const RoundedRectangleBorder(
+    borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+  ),
   builder: (context) => Padding(
     padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
     child: FractionallySizedBox(
@@ -84,6 +91,11 @@ class _ExercisePickerState extends State<_ExercisePicker> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.gym;
+    final searchBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: colors.hairline),
+    );
     final terms = _search.text.toLowerCase().trim().split(RegExp(r'\s+'));
     final results = widget.catalogue.where((exercise) {
       final muscles = _muscles(exercise).toList();
@@ -105,93 +117,130 @@ class _ExercisePickerState extends State<_ExercisePicker> {
       return terms.every(searchable.contains);
     }).toList();
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Choose exercise',
-                  style: Theme.of(context).textTheme.titleLarge,
+    return CustomScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(18, 10, 10, 0),
+          sliver: SliverToBoxAdapter(
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Choose exercise',
+                    style: GymTypography.display(
+                      fontSize: 22,
+                      color: colors.text,
+                    ),
+                  ),
                 ),
-              ),
-              IconButton(
-                tooltip: 'Close',
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close),
-              ),
-            ],
+                IconButton(
+                  tooltip: 'Close',
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: TextField(
-            controller: _search,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              labelText: 'Search exercises',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: _search.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'Clear search',
-                      onPressed: () => setState(_search.clear),
-                      icon: const Icon(Icons.clear),
-                    ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(18, 4, 18, 4),
+          sliver: SliverToBoxAdapter(
+            child: TextField(
+              controller: _search,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: 'Search exercises',
+                prefixIcon: const Icon(Icons.search),
+                filled: true,
+                fillColor: colors.card,
+                border: searchBorder,
+                enabledBorder: searchBorder,
+                suffixIcon: _search.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Clear search',
+                        onPressed: () => setState(_search.clear),
+                        icon: const Icon(Icons.clear),
+                      ),
+              ),
             ),
           ),
         ),
         if (widget.catalogue.isNotEmpty)
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                _ExerciseFilter(
-                  label: 'Muscle',
-                  value: _muscle,
-                  options: _muscleOptions,
-                  onSelected: (value) => setState(() => _muscle = value),
-                ),
-                _ExerciseFilter(
-                  label: 'Equipment',
-                  value: _equipment,
-                  options: _equipmentOptions,
-                  onSelected: (value) => setState(() => _equipment = value),
-                ),
-                if (_difficultyOptions.isNotEmpty)
+          SliverToBoxAdapter(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
                   _ExerciseFilter(
-                    label: 'Difficulty',
-                    value: _difficulty,
-                    options: _difficultyOptions,
-                    onSelected: (value) => setState(() => _difficulty = value),
+                    label: 'Muscle',
+                    value: _muscle,
+                    options: _muscleOptions,
+                    onSelected: (value) => setState(() => _muscle = value),
                   ),
-              ],
+                  if (_equipmentOptions.isNotEmpty)
+                    _ExerciseFilter(
+                      label: 'Equipment',
+                      value: _equipment,
+                      options: _equipmentOptions,
+                      onSelected: (value) => setState(() => _equipment = value),
+                    ),
+                  if (_difficultyOptions.isNotEmpty)
+                    _ExerciseFilter(
+                      label: 'Difficulty',
+                      value: _difficulty,
+                      options: _difficultyOptions,
+                      onSelected: (value) =>
+                          setState(() => _difficulty = value),
+                    ),
+                ],
+              ),
             ),
           ),
-        Expanded(
-          child: results.isEmpty
-              ? Center(
-                  child: Text(
-                    widget.catalogue.isEmpty
-                        ? 'Exercise catalogue unavailable.'
-                        : 'No exercises match these filters.',
-                  ),
-                )
-              : ListView.builder(
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  itemCount: results.length,
-                  itemBuilder: (context, index) {
-                    final exercise = results[index];
-                    final primary = (exercise['primaryMuscles'] as List?)
-                        ?.whereType<String>()
-                        .join(', ');
-                    final target = exercise['primaryTarget'] as Map?;
-                    return ListTile(
+        if (results.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(
+              child: Text(
+                widget.catalogue.isEmpty
+                    ? 'Exercise catalogue unavailable.'
+                    : 'No exercises match these filters.',
+              ),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
+            sliver: SliverList.builder(
+              itemCount: results.length,
+              itemBuilder: (context, index) {
+                final exercise = results[index];
+                final primary = (exercise['primaryMuscles'] as List?)
+                    ?.whereType<String>()
+                    .join(', ');
+                final target = exercise['primaryTarget'] as Map?;
+                final shape = RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(color: colors.hairline),
+                );
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Material(
+                    color: colors.card,
+                    shape: shape,
+                    clipBehavior: Clip.antiAlias,
+                    child: ListTile(
                       title: Text(exercise['name'] as String),
+                      titleTextStyle: GymTypography.display(
+                        fontSize: 14,
+                        color: colors.text,
+                      ),
+                      subtitleTextStyle: GymTypography.body(
+                        fontSize: 12,
+                        color: colors.muted,
+                      ),
                       subtitle: Text(
                         [
                           if (target != null)
@@ -215,10 +264,12 @@ class _ExercisePickerState extends State<_ExercisePicker> {
                         icon: const Icon(Icons.info_outline),
                       ),
                       onTap: () => Navigator.pop(context, exercise),
-                    );
-                  },
-                ),
-        ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
       ],
     );
   }
@@ -252,6 +303,19 @@ class _ExerciseFilter extends StatelessWidget {
       child: Chip(
         label: Text(value.isEmpty ? label : value),
         avatar: const Icon(Icons.arrow_drop_down, size: 18),
+        backgroundColor: value.isEmpty
+            ? context.gym.card
+            : GymModeSwitch.selectedFill(context),
+        labelStyle: GymTypography.display(
+          fontSize: 11,
+          color: value.isEmpty ? context.gym.text : Colors.white,
+        ),
+        iconTheme: IconThemeData(
+          color: value.isEmpty ? context.gym.muted : Colors.white,
+        ),
+        side: BorderSide(
+          color: value.isEmpty ? context.gym.hairline : Colors.transparent,
+        ),
       ),
     ),
   );

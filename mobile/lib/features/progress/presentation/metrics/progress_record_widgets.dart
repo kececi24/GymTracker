@@ -169,6 +169,7 @@ void showExerciseRecordSheet(
   required String title,
   required ({ProgressChartMetric load, ProgressChartMetric reps}) metrics,
   required bool showRepetitions,
+  bool allowLoad = true,
   ValueChanged<bool>? onModeChanged,
   ({double? load, double? reps})? allTimeBest,
 }) {
@@ -182,7 +183,7 @@ void showExerciseRecordSheet(
       scrollKey: const Key('progress-exercise-record-scroll'),
       headerLabel: title,
       child: ExerciseRecordSheetContent(
-        loadMetric: metrics.load,
+        loadMetric: allowLoad ? metrics.load : null,
         repetitionsMetric: metrics.reps,
         initiallyShowRepetitions: showRepetitions,
         onModeChanged: onModeChanged,
@@ -202,7 +203,7 @@ class ExerciseRecordSheetContent extends StatefulWidget {
     super.key,
   });
 
-  final ProgressChartMetric loadMetric;
+  final ProgressChartMetric? loadMetric;
   final ProgressChartMetric repetitionsMetric;
   final bool initiallyShowRepetitions;
   final ValueChanged<bool>? onModeChanged;
@@ -226,16 +227,18 @@ class _ExerciseRecordSheetContentState
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
+    final loadMetric = widget.loadMetric;
+    final showRepetitions = loadMetric == null || _showRepetitions;
     final metric = _showRepetitions
         ? widget.repetitionsMetric
-        : widget.loadMetric;
+        : loadMetric ?? widget.repetitionsMetric;
     final accent = metric.color(colors);
     final latest = metric.latest;
     final allTimeBest = widget.allTimeBest;
     final best = allTimeBest == null
         ? metric.best
-        : (_showRepetitions ? allTimeBest.reps : allTimeBest.load);
-    final bestLabel = _showRepetitions ? 'BEST REPS' : 'BEST LOAD';
+        : (showRepetitions ? allTimeBest.reps : allTimeBest.load);
+    final bestLabel = showRepetitions ? 'BEST REPS' : 'BEST LOAD';
     String display(double? value) => metric.formatValue(value);
 
     return Column(
@@ -251,29 +254,30 @@ class _ExerciseRecordSheetContentState
               'LAST ${metric.periodWeeks} WEEKS',
               style: progressChartLabel(colors),
             ),
-            TwoOptionModeSwitch(
-              secondSelected: _showRepetitions,
-              firstLabel: widget.loadMetric.unit.toUpperCase(),
-              secondLabel: 'Reps',
-              firstSemanticLabel: widget.loadMetric.unit == 'lb'
-                  ? 'Load in pounds'
-                  : 'Load in kilograms',
-              secondSemanticLabel: 'Repetitions',
-              firstKey: const Key('progress-record-mode-load'),
-              secondKey: const Key('progress-record-mode-reps'),
-              onChanged: (showRepetitions) {
-                if (_showRepetitions == showRepetitions) return;
-                setState(() => _showRepetitions = showRepetitions);
-                widget.onModeChanged?.call(showRepetitions);
-              },
-            ),
+            if (loadMetric != null)
+              TwoOptionModeSwitch(
+                secondSelected: _showRepetitions,
+                firstLabel: loadMetric.unit.toUpperCase(),
+                secondLabel: 'Reps',
+                firstSemanticLabel: loadMetric.unit == 'lb'
+                    ? 'Load in pounds'
+                    : 'Load in kilograms',
+                secondSemanticLabel: 'Repetitions',
+                firstKey: const Key('progress-record-mode-load'),
+                secondKey: const Key('progress-record-mode-reps'),
+                onChanged: (showRepetitions) {
+                  if (_showRepetitions == showRepetitions) return;
+                  setState(() => _showRepetitions = showRepetitions);
+                  widget.onModeChanged?.call(showRepetitions);
+                },
+              ),
           ],
         ),
         const SizedBox(height: 10),
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 180),
           child: Container(
-            key: ValueKey(_showRepetitions),
+            key: ValueKey(showRepetitions),
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
             decoration: progressChartDecoration(colors, 16),
             child: Column(
@@ -305,7 +309,7 @@ class _ExerciseRecordSheetContentState
                     height: 220,
                     child: Center(
                       child: Text(
-                        _showRepetitions
+                        showRepetitions
                             ? 'No repetition record for this exercise in this period.'
                             : 'No weighted record for this exercise in this period.',
                         textAlign: TextAlign.center,
@@ -330,7 +334,7 @@ class _ExerciseRecordSheetContentState
                           card: colors.card,
                           hairline: colors.hairline,
                           muted: colors.muted,
-                          integerAxis: _showRepetitions,
+                          integerAxis: showRepetitions,
                           showSingleValueBaseline: true,
                           connectAcrossGaps: true,
                           textScaler: MediaQuery.textScalerOf(context),

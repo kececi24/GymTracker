@@ -70,11 +70,13 @@ class ProfilePersonalRecords extends StatelessWidget {
     super.key,
     required this.progress,
     required this.exerciseNames,
+    required this.unweightedExerciseIds,
     required this.imperial,
   });
 
   final ProgressData? progress;
   final Map<String, String> exerciseNames;
+  final Set<String> unweightedExerciseIds;
   final bool imperial;
 
   @override
@@ -88,7 +90,9 @@ class ProfilePersonalRecords extends StatelessWidget {
           (set) => (
             exerciseId: set.exerciseId,
             repetitions: set.repetitions,
-            loadKg: set.loadKg,
+            loadKg: unweightedExerciseIds.contains(set.exerciseId)
+                ? null
+                : set.loadKg,
             performedAt: workout.performedAtUtc,
           ),
         ),
@@ -186,6 +190,7 @@ class ProfilePersonalRecords extends StatelessWidget {
           imperial: imperial,
         ),
         showRepetitions: load == null,
+        allowLoad: load != null,
         allTimeBest: (
           load: load == null
               ? null
