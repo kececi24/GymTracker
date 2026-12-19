@@ -79,14 +79,17 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
     final uid = ref.read(authControllerProvider).uid;
     try {
       final profile = await ref.read(profileRepositoryProvider).load();
+      // A session restored while loading (null -> uid) still owns this
+      // profile; only a switch away from the requesting account is stale.
+      final currentUid = mounted ? ref.read(authControllerProvider).uid : null;
       if (mounted &&
           revision == _profileRevision &&
-          ref.read(authControllerProvider).uid == uid) {
+          (uid == null || currentUid == uid)) {
         if (profile[measurementUnitPreferenceKey] case final preference?) {
           unawaited(
             ref
                 .read(unitPreferenceProvider.notifier)
-                .rememberAccountPreference(uid, preference),
+                .rememberAccountPreference(currentUid, preference),
           );
         }
         final rawStory = (profile['gymStory'] as String? ?? '').trim();

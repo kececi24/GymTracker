@@ -170,13 +170,16 @@ class TodayWorkoutCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        exercise.targetLoadKg != null
-                            ? '${exercise.targetSets}×${exercise.targetReps} · ${formatWeightLoad(exercise.targetLoadKg!, imperial: imperial)}'
-                            : '${exercise.targetSets}×${exercise.targetReps}',
-                        style: GymTypography.body(
-                          fontSize: 11,
-                          color: colors.muted,
+                      Flexible(
+                        child: Text(
+                          exercise.targetLoadKg != null
+                              ? '${exercise.targetSets}×${exercise.targetReps} · ${formatWeightLoad(exercise.targetLoadKg!, imperial: imperial)}'
+                              : '${exercise.targetSets}×${exercise.targetReps}',
+                          overflow: TextOverflow.ellipsis,
+                          style: GymTypography.body(
+                            fontSize: 11,
+                            color: colors.muted,
+                          ),
                         ),
                       ),
                     ],

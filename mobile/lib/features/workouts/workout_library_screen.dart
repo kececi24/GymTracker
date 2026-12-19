@@ -278,8 +278,7 @@ class _WorkoutLibraryScreenState extends State<WorkoutLibraryScreen> {
     }
     final regions = <Object?, String>{
       for (final exercise in widget.catalogue)
-        if (_exerciseRegion(exercise) case final region?)
-          exercise['id']: region,
+        exercise['id']: ?_exerciseRegion(exercise),
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -359,10 +358,8 @@ class _WorkoutLibraryScreenState extends State<WorkoutLibraryScreen> {
               child: _programRow(
                 context,
                 program,
-                regions: {
-                  for (final id in program.exerciseIds)
-                    if (regions[id] case final region?) region,
-                }.join(' · '),
+                regions: {for (final id in program.exerciseIds) ?regions[id]}
+                    .join(' · '),
                 lastUsed: identical(program, lastUsedProgram),
               ),
             ),
