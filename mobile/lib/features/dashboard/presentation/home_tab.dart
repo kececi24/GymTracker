@@ -33,6 +33,7 @@ class HomeTab extends StatelessWidget {
     required this.bodyMapUnavailable,
     required this.streak,
     this.summary,
+    this.imperial = false,
     this.summaryUnavailable = false,
     this.pendingSyncCount = 0,
     this.syncing = false,
@@ -62,6 +63,7 @@ class HomeTab extends StatelessWidget {
   final bool bodyMapUnavailable;
   final int? streak;
   final HomeSummaryData? summary;
+  final bool imperial;
   final bool summaryUnavailable;
   final int pendingSyncCount;
   final bool syncing;
@@ -143,6 +145,7 @@ class HomeTab extends StatelessWidget {
                   onRespondInvitation: onRespondInvitation ?? (_, _) {},
                 ),
               TodayWorkoutCard(
+                imperial: imperial,
                 session: summary?.todaySession,
                 hasWorkoutHistory: bodyMap?.hasWorkoutHistory ?? false,
                 unavailable: summaryUnavailable,
@@ -173,6 +176,7 @@ class HomeTab extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               WeeklyBentoRow(
+                imperial: imperial,
                 summary: summary?.weeklySummary,
                 unavailable: summaryUnavailable,
                 onOpenVolume: (rect) {
@@ -184,6 +188,7 @@ class HomeTab extends StatelessWidget {
                     context,
                     preferredHeight: 620,
                     builder: (_) => VolumeDetailScreen(
+                      imperial: imperial,
                       summary: summary?.weeklySummary,
                       unavailable: summaryUnavailable,
                       now: effectiveNow,

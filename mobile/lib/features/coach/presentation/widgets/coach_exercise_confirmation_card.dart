@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
+import '../../../profile/domain/weight_formatters.dart';
 import '../../application/coach_models.dart';
 
 /// Confirmation card shown above the chat composer when the logging parser
@@ -17,6 +18,7 @@ class CoachExerciseConfirmationCard extends StatelessWidget {
     required this.onChooseCandidate,
     required this.onEditDraft,
     required this.onDismiss,
+    this.imperial = false,
     super.key,
   });
 
@@ -24,6 +26,7 @@ class CoachExerciseConfirmationCard extends StatelessWidget {
   final Color accent;
   final Color onAccent;
   final bool busy;
+  final bool imperial;
   final VoidCallback onConfirmYes;
   final ValueChanged<CoachExerciseCandidate> onChooseCandidate;
   final VoidCallback onEditDraft;
@@ -35,10 +38,7 @@ class CoachExerciseConfirmationCard extends StatelessWidget {
     final load = entry.loadKg;
     if (sets <= 0 || reps <= 0) return 'Sets to review in draft';
     if (load != null) {
-      final loadText = load == load.roundToDouble()
-          ? load.toStringAsFixed(0)
-          : load.toStringAsFixed(1);
-      return '$sets × $reps @ $loadText kg';
+      return '$sets × $reps @ ${formatWeightLoad(load, imperial: imperial)}';
     }
     return '$sets × $reps (bodyweight / unloaded)';
   }

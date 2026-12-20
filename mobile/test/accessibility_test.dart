@@ -618,6 +618,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'workout library');
 
+        await tester.tap(find.byKey(const Key('workout-library-templates')));
+        await tester.pumpAndSettle();
         await tester.ensureVisible(
           find.byKey(const Key('explore-Total Strength')),
         );
@@ -626,9 +628,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'workout details');
 
-        await tester.ensureVisible(find.text('USE THIS WORKOUT'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('USE THIS WORKOUT'));
+        await tester.tap(find.text('Start Workout'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'loaded workout');
         expect(find.byKey(const Key('workout-name')), findsOneWidget);
@@ -1366,8 +1366,8 @@ void main() {
 
         _expectMinTouchTarget(
           tester,
-          find.byKey(const Key('library-filter-All')),
-          'library-filter-All',
+          find.byKey(const Key('workout-library-my-programs')),
+          'workout-library-my-programs',
         );
         expect(find.bySemanticsLabel('Back to workouts'), findsOneWidget);
         _expectMinTouchTarget(
@@ -1375,6 +1375,8 @@ void main() {
           find.byKey(const Key('library-back')),
           'library-back',
         );
+        await tester.tap(find.byKey(const Key('workout-library-templates')));
+        await tester.pumpAndSettle();
         _expectMinTouchTarget(
           tester,
           find.byKey(const Key('explore-Total Strength')),
@@ -1382,11 +1384,7 @@ void main() {
         );
 
         // Load a workout to verify timer-toggle & finish-workout targets.
-        await tester.tap(find.byKey(const Key('explore-Total Strength')));
-        await tester.pumpAndSettle();
-        await tester.ensureVisible(find.text('USE THIS WORKOUT'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('USE THIS WORKOUT'));
+        await tester.tap(find.byKey(const Key('start-program-Total Strength')));
         await tester.pumpAndSettle();
 
         _expectMinTouchTarget(

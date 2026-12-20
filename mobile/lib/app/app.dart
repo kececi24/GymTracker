@@ -15,6 +15,7 @@ import '../features/onboarding/data/onboarding_options.dart';
 import '../features/onboarding/presentation/onboarding_screen.dart';
 import '../features/profile/data/goals_preferences_repository.dart';
 import '../features/profile/data/profile_repository.dart';
+import '../features/profile/presentation/unit_preference.dart';
 import '../features/shell/app_shell.dart';
 import 'startup_screen.dart';
 
@@ -56,12 +57,20 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
     required bool isNewAccount,
   }) async {
     if (!mounted) return;
+    ref.read(unitPreferenceProvider.notifier).resetToLocale();
     setState(() {
       _profileUid = uid;
       _loadingProfile = true;
     });
     try {
       final profile = await ref.read(profileRepositoryProvider).load();
+      if (!_isSignedInAs(uid)) return;
+      await ref
+          .read(unitPreferenceProvider.notifier)
+          .rememberAccountPreference(
+            uid,
+            profile[measurementUnitPreferenceKey],
+          );
       if (!_isSignedInAs(uid)) return;
       final timezone = await _syncDeviceTimezone(
         uid,
@@ -90,6 +99,13 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
       });
     } catch (_) {
       if (!_isSignedInAs(uid)) return;
+      final cachedUnit = await ref
+          .read(unitPreferenceProvider.notifier)
+          .readCachedAccountPreference(uid);
+      if (!_isSignedInAs(uid)) return;
+      ref
+          .read(unitPreferenceProvider.notifier)
+          .applySavedPreference(cachedUnit);
       final currentAuth = ref.read(authControllerProvider);
       setState(() {
         _loadedProfile = null;
@@ -168,6 +184,11 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
   }
 
   @override
+  void didChangeLocales(List<Locale>? locales) {
+    ref.invalidate(useImperialUnitsProvider);
+  }
+
+  @override
   Widget build(BuildContext context) {
     ref.listen<AuthState>(authControllerProvider, (previous, next) {
       if (next.status == AuthStatus.signedIn && next.emailVerified) {
@@ -179,6 +200,7 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
           _loadingProfile ||
           _requiresOnboarding ||
           _loadedProfile != null) {
+        ref.read(unitPreferenceProvider.notifier).resetToLocale();
         setState(() {
           _profileUid = null;
           _loadedProfile = null;

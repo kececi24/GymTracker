@@ -1,3 +1,5 @@
+import '../../profile/domain/weight_formatters.dart';
+
 /// Result of validating a workout set's repetitions and optional load inputs.
 class WorkoutSetValidationResult {
   const WorkoutSetValidationResult({
@@ -25,6 +27,8 @@ WorkoutSetValidationResult validateWorkoutSetInput(
   String repsText,
   String loadText, {
   bool isBodyweight = false,
+  bool imperial = false,
+  double? initialLoadKg,
 }) {
   final trimmedReps = repsText.trim();
   int? repetitions;
@@ -46,14 +50,21 @@ WorkoutSetValidationResult validateWorkoutSetInput(
     final trimmedLoad = loadText.trim();
     if (trimmedLoad.isNotEmpty) {
       final parsed = double.tryParse(trimmedLoad);
+      final limit = weightLimitLabel(1000, imperial: imperial);
+      final max = double.parse(formatWeightInput(1000, imperial: imperial));
       if (parsed == null || !parsed.isFinite) {
-        loadError = 'Enter a valid load from 0 to 1000 kg.';
-      } else if (parsed < 0 || parsed > 1000) {
-        loadError = 'Load must be between 0 and 1000 kg.';
+        loadError = 'Enter a valid load from 0 to $limit.';
+      } else if (parsed < 0 || parsed > max) {
+        loadError = 'Load must be between 0 and $limit.';
       } else if (!_loadDecimalRegex.hasMatch(trimmedLoad)) {
-        loadError = 'Use up to 2 decimal places (0–1000 kg).';
+        loadError = 'Use up to 2 decimal places (0–$limit).';
+      } else if (initialLoadKg != null &&
+          trimmedLoad == formatWeightInput(initialLoadKg, imperial: imperial)) {
+        loadKg = initialLoadKg;
       } else {
-        loadKg = parsed;
+        loadKg = roundWeightToStoragePrecision(
+          weightFromDisplay(parsed, imperial: imperial),
+        );
       }
     }
   }

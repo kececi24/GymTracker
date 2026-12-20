@@ -19,6 +19,8 @@ void main() {
   testWidgets(
     'scheduling, logging, progress recalculation, sharing, revocation, edit/delete, and isolation work across screens',
     (tester) async {
+      tester.platformDispatcher.localeTestValue = const Locale('tr', 'TR');
+      addTearDown(tester.platformDispatcher.clearLocaleTestValue);
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(390, 844);
       addTearDown(tester.view.resetPhysicalSize);
@@ -112,15 +114,13 @@ void main() {
 
       await tester.tap(find.text('Progress'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(
-        find.byKey(const Key('progress-sessions-chart')),
-      );
-      await tester.drag(
-        find.byKey(const Key('progress-screen')),
-        const Offset(0, -160),
+      final sessionsChart = find.byKey(const Key('progress-sessions-chart'));
+      await Scrollable.ensureVisible(
+        tester.element(sessionsChart),
+        alignment: .5,
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('progress-sessions-chart')));
+      await tester.tap(sessionsChart.hitTestable());
       await tester.pumpAndSettle();
       expect(find.text('1 session this week'), findsOneWidget);
       await tester.tap(find.byKey(const Key('progress-sessions-detail-close')));

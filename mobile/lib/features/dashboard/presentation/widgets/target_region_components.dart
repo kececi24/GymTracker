@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
+import '../../../../core/widgets/gym_mode_switch.dart';
 import '../../../../core/widgets/muscle_map.dart';
 
 import 'package:gymtracker/core/widgets/set_count_label.dart';
@@ -47,25 +48,35 @@ class TargetRegionSummaryCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          LayoutBuilder(
-            builder: (context, constraints) => Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _RegionBadge(
-                  maxWidth: constraints.maxWidth,
-                  icon: Icons.fitness_center_rounded,
-                  label: '${formatSetCount(target.sets)} this week',
-                  color: colors.accent,
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Chip(
+                avatar: const Icon(
+                  Icons.fitness_center_rounded,
+                  size: 15,
+                  color: Colors.white,
                 ),
-                _RegionBadge(
-                  maxWidth: constraints.maxWidth,
-                  icon: Icons.circle,
-                  label: BodyMapVisual.statusLabel(target.status),
-                  color: statusColor,
+                label: Text(
+                  '${formatSetCount(target.sets)} this week',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
-              ],
-            ),
+                backgroundColor: GymModeSwitch.selectedFill(context),
+                side: BorderSide.none,
+                labelStyle: GymTypography.display(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
+              _RegionStatusBadge(
+                label: BodyMapVisual.statusLabel(target.status),
+                color: statusColor,
+              ),
+            ],
           ),
         ],
       ),
@@ -126,117 +137,39 @@ class TargetRegionBodyPreview extends StatelessWidget {
   }
 }
 
-class _RegionBadge extends StatelessWidget {
-  const _RegionBadge({
-    required this.maxWidth,
-    required this.icon,
-    required this.label,
-    required this.color,
-  });
+class _RegionStatusBadge extends StatelessWidget {
+  const _RegionStatusBadge({required this.label, required this.color});
 
-  final double maxWidth;
-  final IconData icon;
   final String label;
   final Color color;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: maxWidth),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: color.withValues(alpha: 0.25)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: icon == Icons.circle ? 8 : 15, color: color),
-            const SizedBox(width: 7),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: GymTypography.body(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: colors.text,
-                ),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withValues(alpha: .25)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.circle, size: 8, color: color),
+          const SizedBox(width: 7),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: GymTypography.body(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: colors.text,
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class TargetExerciseCard extends StatelessWidget {
-  const TargetExerciseCard({
-    required this.exercise,
-    required this.onTap,
-    super.key,
-  });
-
-  final Map<String, dynamic> exercise;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.gym;
-    final name = exercise['name'] as String? ?? 'Exercise';
-    final equipment = exercise['defaultEquipment'] as String?;
-    return DashboardCard(
-      key: Key('target-exercise-${exercise['id'] ?? name}'),
-      onTap: onTap,
-      semanticLabel: 'Open $name details',
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: colors.accent.withValues(alpha: 0.13),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(Icons.fitness_center_rounded, color: colors.accent),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: GymTypography.display(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: colors.text,
-                  ),
-                ),
-                if (equipment != null && equipment.isNotEmpty) ...[
-                  const SizedBox(height: 3),
-                  Text(
-                    equipment,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GymTypography.body(
-                      fontSize: 11,
-                      color: colors.muted,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Icon(Icons.chevron_right_rounded, color: colors.muted),
         ],
       ),
     );

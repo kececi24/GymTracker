@@ -1546,6 +1546,14 @@ namespace GymTracker.Api.Data.Migrations
                         .HasColumnType("numeric(5,2)")
                         .HasColumnName("height_cm");
 
+                    b.Property<string>("MeasurementUnitPreference")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasDefaultValue("auto")
+                        .HasColumnName("measurement_unit_preference");
+
                     b.Property<bool>("OnboardingCompleted")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")

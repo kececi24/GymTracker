@@ -17,11 +17,13 @@ class GoalEditorSheet extends StatefulWidget {
     required this.onSave,
     this.initialTitle,
     this.aiSuggestion = false,
+    this.imperial = false,
   });
 
   final UserGoal? existing;
   final String? initialTitle;
   final bool aiSuggestion;
+  final bool imperial;
   final bool defaultPrimary;
   final Future<void> Function({
     required GoalType goalType,
@@ -268,7 +270,7 @@ class _GoalEditorSheetState extends State<GoalEditorSheet> {
                         label: 'Target (optional)',
                         icon: Icons.track_changes_outlined,
                         hint: goalTypeOptionFor(_selectedType.apiValue)
-                            .targetHint,
+                            .targetHintFor(imperial: widget.imperial),
                       ),
                     ),
                     const SizedBox(height: 6),

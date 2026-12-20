@@ -1357,8 +1357,9 @@ void main() {
       await tester.ensureVisible(saveBtn);
       await tester.tap(saveBtn);
       await tester.pumpAndSettle();
-      expect(fakeProfileRepo.lastSavedProfile?['heightCm'], 182.9);
-      expect(fakeProfileRepo.lastSavedProfile?['weightKg'], 81.6);
+      // The displayed 6 ft 0 in is a rounded rendering of the same height.
+      expect(fakeProfileRepo.lastSavedProfile?['heightCm'], 182.0);
+      expect(fakeProfileRepo.lastSavedProfile?['weightKg'], 81.65);
     },
   );
 
@@ -1396,10 +1397,22 @@ void main() {
       );
 
       final progress = ProgressData(
-        weeks: const [],
+        weeks: [ProgressWeek(1, 560, startDate: DateTime(2026, 5, 4))],
         muscles: const [],
-        metrics: const [],
+        metrics: const [
+          ExerciseMetric(
+            'Barbell Bench Press',
+            [70],
+            exerciseId: 'barbell-bench-press',
+            weeklyBestRepetitions: [8],
+            bestLoadKg: 70,
+            bestRepetitions: 8,
+          ),
+        ],
         history: [
+          WorkoutHistory(DateTime.utc(2026, 5, 5, 10), const [
+            WorkoutHistorySet('barbell-bench-press', 8, 70.0),
+          ]),
           WorkoutHistory(DateTime.utc(2026, 4, 1, 10), const [
             WorkoutHistorySet('barbell-bench-press', 10, 80.0),
           ]),
@@ -1449,7 +1462,7 @@ void main() {
       expect(find.text('Beginner'), findsOneWidget);
       expect(find.text('Beginner · '), findsNothing);
 
-      // Metric locale displays PR in kg and reps as reps.
+      // The exercise has a single summary row with its weight record.
       final benchPrKg = find.text('80 kg');
       await tester.scrollUntilVisible(
         benchPrKg,
@@ -1457,7 +1470,30 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(benchPrKg, findsOneWidget);
-      expect(find.text('10 reps'), findsOneWidget);
+      expect(find.text('10 reps'), findsNothing);
+
+      await tester.ensureVisible(benchPrKg);
+      await tester.tap(benchPrKg);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('progress-exercise-record-sheet')),
+        findsOneWidget,
+      );
+      expect(find.text('ALL-TIME BEST LOAD'), findsOneWidget);
+      final chart = find.byKey(const Key('progress-exercise-record-chart'));
+      expect(chart, findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('progress-record-mode-reps')));
+      await tester.pumpAndSettle();
+      expect(find.text('ALL-TIME BEST REPS'), findsOneWidget);
+      expect(find.text('10 reps'), findsWidgets);
+      expect(chart, findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('progress-record-mode-load')));
+      await tester.pumpAndSettle();
+      expect(find.text('ALL-TIME BEST LOAD'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('progress-exercise-record-close')));
+      await tester.pumpAndSettle();
 
       // Open Edit Profile, toggle to LB then cancel -> preference should not change.
       final editBtn = find.text('EDIT PROFILE');
@@ -1482,9 +1518,8 @@ void main() {
       await tester.ensureVisible(editBtn);
       await tester.tap(editBtn);
       await tester.pumpAndSettle();
-      final ftToggle = find.text('FT');
-      await tester.ensureVisible(ftToggle);
-      await tester.tap(ftToggle);
+      await tester.ensureVisible(lbToggle);
+      await tester.tap(lbToggle);
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('edit-profile-height')),
@@ -1497,7 +1532,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Converting ft -> cm with blank inches defaults inches to 0 (182.9 cm).
-      await tester.tap(find.text('CM'));
+      await tester.ensureVisible(find.text('KG'));
+      await tester.tap(find.text('KG'));
       await tester.pumpAndSettle();
       expect(
         tester
@@ -1510,7 +1546,8 @@ void main() {
       );
 
       // Switch back to FT and leave inches blank for save validation.
-      await tester.tap(find.text('FT'));
+      await tester.ensureVisible(lbToggle);
+      await tester.tap(lbToggle);
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('edit-profile-height')),
@@ -1534,6 +1571,10 @@ void main() {
       // Blank inches saved cleanly as 6'0" (182.9 cm) without sending goal/reminder fields.
       expect(fakeProfileRepo.lastSavedProfile?['heightCm'], 182.9);
       expect(
+        fakeProfileRepo.lastSavedProfile?['measurementUnitPreference'],
+        'lb',
+      );
+      expect(
         fakeProfileRepo.lastSavedProfile?.containsKey('primaryGoal'),
         false,
       );
@@ -1555,7 +1596,7 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.text('176.4 lb'), findsOneWidget);
-      expect(find.text('10 reps'), findsOneWidget);
+      expect(find.text('10 reps'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );

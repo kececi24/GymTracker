@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
+import '../../../profile/presentation/unit_preference.dart';
 import '../../application/coach_models.dart';
 import '../../application/coach_purpose.dart';
 import '../../data/coach_repository.dart';
@@ -618,6 +619,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
                     ),
                     child: SingleChildScrollView(
                       child: CoachExerciseConfirmationCard(
+                        imperial: ref.watch(useImperialUnitsProvider),
                         entry: confirmableUnmatched,
                         accent: accent,
                         onAccent: onAccent,
@@ -987,7 +989,9 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
 
   Widget _welcome(BuildContext context, Color accent, Color onAccent) {
     final colors = context.gym;
-    final prompts = _config?.prompts ?? _legacyPrompts;
+    final prompts =
+        _config?.promptsFor(imperial: ref.watch(useImperialUnitsProvider)) ??
+        _legacyPrompts;
     return ListView(
       key: const Key('chat-welcome'),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/gym_theme.dart';
@@ -14,12 +15,14 @@ class TrainingPreferencesForm extends StatefulWidget {
     required this.saving,
     required this.error,
     required this.onSave,
+    required this.onDraftChanged,
   });
 
   final UserPreferences preferences;
   final bool saving;
   final String? error;
   final ValueChanged<Map<String, Object?>> onSave;
+  final ValueChanged<Map<String, Object?>?> onDraftChanged;
 
   @override
   State<TrainingPreferencesForm> createState() =>
@@ -33,6 +36,7 @@ class _TrainingPreferencesFormState extends State<TrainingPreferencesForm>
   late final Set<String> _styleIds;
   late bool _remindersEnabled;
   late int _reminderLeadMinutes;
+  late final Map<String, Object?> _initialPatch;
 
   @override
   bool get wantKeepAlive => true;
@@ -49,10 +53,18 @@ class _TrainingPreferencesFormState extends State<TrainingPreferencesForm>
         const [15, 30, 60].contains(prefs.defaultReminderLeadMinutes)
         ? prefs.defaultReminderLeadMinutes
         : 30;
+    _initialPatch = _patch;
+  }
+
+  void _edit(VoidCallback change) {
+    if (widget.saving) return;
+    setState(change);
+    final patch = _patch;
+    widget.onDraftChanged(mapEquals(patch, _initialPatch) ? null : patch);
   }
 
   void _updateSelection(Set<String> ids, String id, bool selected) {
-    setState(() {
+    _edit(() {
       if (selected) {
         ids.add(id);
       } else {
@@ -61,16 +73,14 @@ class _TrainingPreferencesFormState extends State<TrainingPreferencesForm>
     });
   }
 
-  void _save() {
-    widget.onSave({
-      if (_experienceId.isNotEmpty)
-        'experienceLevel': experienceLevelForId(_experienceId),
-      'availableEquipment': equipmentBackendValue(_equipmentIds),
-      'preferredTrainingStyles': trainingStylesBackendValue(_styleIds),
-      'workoutRemindersEnabled': _remindersEnabled,
-      'defaultReminderLeadMinutes': _reminderLeadMinutes,
-    });
-  }
+  Map<String, Object?> get _patch => {
+    if (_experienceId.isNotEmpty)
+      'experienceLevel': experienceLevelForId(_experienceId),
+    'availableEquipment': equipmentBackendValue(_equipmentIds),
+    'preferredTrainingStyles': trainingStylesBackendValue(_styleIds),
+    'workoutRemindersEnabled': _remindersEnabled,
+    'defaultReminderLeadMinutes': _reminderLeadMinutes,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -95,7 +105,7 @@ class _TrainingPreferencesFormState extends State<TrainingPreferencesForm>
         const SizedBox(height: 12),
         ExperienceLevelCard(
           selectedId: _experienceId,
-          onSelected: (id) => setState(() => _experienceId = id),
+          onSelected: (id) => _edit(() => _experienceId = id),
         ),
         const SizedBox(height: 12),
         TrainingOptionsCard(
@@ -119,9 +129,9 @@ class _TrainingPreferencesFormState extends State<TrainingPreferencesForm>
           enabled: _remindersEnabled,
           leadMinutes: _reminderLeadMinutes,
           onEnabledChanged: (enabled) =>
-              setState(() => _remindersEnabled = enabled),
+              _edit(() => _remindersEnabled = enabled),
           onLeadChanged: (minutes) =>
-              setState(() => _reminderLeadMinutes = minutes),
+              _edit(() => _reminderLeadMinutes = minutes),
         ),
         if (error != null) ...[
           const SizedBox(height: 12),
@@ -140,7 +150,7 @@ class _TrainingPreferencesFormState extends State<TrainingPreferencesForm>
             minimumSize: const Size(0, 52),
             shape: const StadiumBorder(),
           ),
-          onPressed: widget.saving ? null : _save,
+          onPressed: widget.saving ? null : () => widget.onSave(_patch),
           child: Text(
             widget.saving ? 'SAVING…' : 'SAVE PREFERENCES',
             style: GymTypography.display(

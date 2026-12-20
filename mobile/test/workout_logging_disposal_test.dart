@@ -135,20 +135,17 @@ void main() {
 
       final fields = find.byType(TextField);
 
-      for (final (load, reps) in const [
-        ('NaN', '10'),
-        ('62.125', '10'),
-        ('60', '0x10'),
+      for (final (load, reps, error) in const [
+        ('NaN', '10', 'Enter a valid load from 0 to 1000 kg.'),
+        ('62.125', '10', 'Use up to 2 decimal places (0–1000 kg).'),
+        ('60', '0x10', 'Enter a whole number from 1 to 500.'),
       ]) {
         await tester.enterText(fields.at(0), load);
         await tester.enterText(fields.at(1), reps);
         await tester.tap(find.text('DONE'));
         await tester.pump();
 
-        expect(
-          find.text('Use 1–500 reps and 0–1000 kg with up to two decimals.'),
-          findsOneWidget,
-        );
+        expect(find.text(error), findsOneWidget);
       }
 
       await tester.tap(find.byTooltip('Close set editor'));
@@ -159,6 +156,8 @@ void main() {
   testWidgets(
     'WorkoutScreen set editor, rename dialog, and program editor dispose controllers cleanly across exit animations',
     (tester) async {
+      tester.platformDispatcher.localeTestValue = const Locale('tr', 'TR');
+      addTearDown(tester.platformDispatcher.clearLocaleTestValue);
       tester.view.physicalSize = const Size(430, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -267,20 +266,10 @@ void main() {
       await pumpThroughExitAnimation(tester);
       expect(find.text('Push Day'), findsOneWidget);
 
-      // 3. Create program modal sheet closes cleanly while focused.
+      // 3. The program editor closes cleanly while focused.
       await tester.tap(find.byKey(const Key('workout-library-launcher')));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('CREATE PROGRAM'),
-        250,
-        scrollable: find
-            .descendant(
-              of: find.byKey(const Key('workout-library-screen')),
-              matching: find.byType(Scrollable),
-            )
-            .first,
-      );
-      await tester.tap(find.text('CREATE PROGRAM'));
+      await tester.tap(find.byKey(const Key('workout-library-create')));
       await tester.pumpAndSettle();
 
       final programFields = find.byType(TextField);
@@ -394,20 +383,10 @@ void main() {
       tester.view.resetViewInsets();
       await tester.pump();
 
-      // Program editor: keyboard visible when the sheet is dismissed.
+      // Program editor: keyboard visible when navigating back.
       await tester.tap(find.byKey(const Key('workout-library-launcher')));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('CREATE PROGRAM'),
-        250,
-        scrollable: find
-            .descendant(
-              of: find.byKey(const Key('workout-library-screen')),
-              matching: find.byType(Scrollable),
-            )
-            .first,
-      );
-      await tester.tap(find.text('CREATE PROGRAM'));
+      await tester.tap(find.byKey(const Key('workout-library-create')));
       await tester.pumpAndSettle();
 
       final programFields = find.byType(TextField);
@@ -418,9 +397,9 @@ void main() {
       tester.view.viewInsets = const FakeViewPadding(bottom: 320);
       await tester.pump();
 
-      // Dismiss through the modal barrier instead of the save action.
-      await tester.tapAt(const Offset(5, 5));
+      await tester.tap(find.byKey(const Key('program-editor-back')));
       await pumpThroughExitAnimation(tester);
+      expect(find.byKey(const Key('program-editor-screen')), findsNothing);
     },
   );
 }

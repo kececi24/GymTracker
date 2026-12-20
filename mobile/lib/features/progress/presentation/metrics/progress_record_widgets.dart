@@ -5,7 +5,11 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
 import '../../../dashboard/presentation/details/detail_scaffold.dart';
+import '../../../dashboard/presentation/widgets/home_widget_detail_sheet.dart';
 import '../../../dashboard/presentation/widgets/two_option_mode_switch.dart';
+import '../../../profile/domain/weight_formatters.dart';
+import '../../domain/exercise_records.dart';
+import '../../domain/progress_models.dart';
 import 'progress_charts.dart';
 import '../progress_formatters.dart';
 import 'progress_chart_style.dart';
@@ -22,8 +26,7 @@ class BodyWeightSheetContent extends StatelessWidget {
     final latest = metric.latest;
     final first = metric.first;
     final delta = metric.delta;
-    String display(double? value) =>
-        value == null ? '—' : '${formatProgressDecimal(value)}${metric.unit}';
+    String display(double? value) => metric.formatValue(value);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -119,19 +122,92 @@ class BodyWeightSheetContent extends StatelessWidget {
   }
 }
 
+({ProgressChartMetric load, ProgressChartMetric reps}) exerciseRecordMetrics(
+  ProgressData data,
+  ExerciseMetric record, {
+  required int periodWeeks,
+  required bool imperial,
+}) {
+  final labels = [
+    for (final (index, week) in data.weeks.indexed)
+      if (week.startDate case final date?)
+        '${date.month}/${date.day}'
+      else
+        'W${index + 1}',
+  ];
+
+  ProgressChartMetric metric({required bool reps}) {
+    final reported = reps ? record.weeklyBestRepetitions : record.weeklyBestKg;
+    double? displayValue(double? value) => value == null || reps
+        ? value
+        : weightForDisplay(value, imperial: imperial);
+    final best = displayValue(
+      reps ? record.bestRepetitions?.toDouble() : record.bestLoadKg,
+    );
+    final rawValues = reported.isEmpty
+        ? weeklyBestFromHistory(data, record, reps: reps)
+        : [for (final value in reported) value?.toDouble()];
+    final values = rawValues.map(displayValue).toList();
+    final hasOnlyPeriodBest =
+        best != null && values.every((value) => value == null);
+    return ProgressChartMetric(
+      reps ? '${record.label} repetitions' : '${record.label} load',
+      hasOnlyPeriodBest ? [best] : values,
+      reps ? ' reps' : weightUnit(imperial: imperial),
+      reps ? (c) => c.electric : (c) => c.accent,
+      currentRecord: best,
+      weekLabels: hasOnlyPeriodBest ? const ['Period best'] : labels,
+      periodWeeks: periodWeeks,
+    );
+  }
+
+  return (load: metric(reps: false), reps: metric(reps: true));
+}
+
+void showExerciseRecordSheet(
+  BuildContext context, {
+  required String title,
+  required ({ProgressChartMetric load, ProgressChartMetric reps}) metrics,
+  required bool showRepetitions,
+  bool allowLoad = true,
+  ValueChanged<bool>? onModeChanged,
+  ({double? load, double? reps})? allTimeBest,
+}) {
+  showHomeWidgetDetailSheet(
+    context,
+    preferredHeight: 540 + MediaQuery.paddingOf(context).bottom,
+    backdropKey: const Key('progress-detail-backdrop'),
+    builder: (_) => HomeWidgetDetailSheetScaffold(
+      screenKey: const Key('progress-exercise-record-sheet'),
+      backKey: const Key('progress-exercise-record-close'),
+      scrollKey: const Key('progress-exercise-record-scroll'),
+      headerLabel: title,
+      child: ExerciseRecordSheetContent(
+        loadMetric: allowLoad ? metrics.load : null,
+        repetitionsMetric: metrics.reps,
+        initiallyShowRepetitions: showRepetitions,
+        onModeChanged: onModeChanged,
+        allTimeBest: allTimeBest,
+      ),
+    ),
+  );
+}
+
 class ExerciseRecordSheetContent extends StatefulWidget {
   const ExerciseRecordSheetContent({
     required this.loadMetric,
     required this.repetitionsMetric,
     required this.initiallyShowRepetitions,
-    required this.onModeChanged,
+    this.onModeChanged,
+    this.allTimeBest,
     super.key,
   });
 
-  final ProgressChartMetric loadMetric;
+  final ProgressChartMetric? loadMetric;
   final ProgressChartMetric repetitionsMetric;
   final bool initiallyShowRepetitions;
-  final ValueChanged<bool> onModeChanged;
+  final ValueChanged<bool>? onModeChanged;
+  final ({double? load, double? reps})? allTimeBest;
 
   @override
   State<ExerciseRecordSheetContent> createState() =>
@@ -151,13 +227,19 @@ class _ExerciseRecordSheetContentState
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
+    final loadMetric = widget.loadMetric;
+    final showRepetitions = loadMetric == null || _showRepetitions;
     final metric = _showRepetitions
         ? widget.repetitionsMetric
-        : widget.loadMetric;
+        : loadMetric ?? widget.repetitionsMetric;
     final accent = metric.color(colors);
     final latest = metric.latest;
-    String display(double? value) =>
-        value == null ? '—' : '${formatProgressDecimal(value)}${metric.unit}';
+    final allTimeBest = widget.allTimeBest;
+    final best = allTimeBest == null
+        ? metric.best
+        : (showRepetitions ? allTimeBest.reps : allTimeBest.load);
+    final bestLabel = showRepetitions ? 'BEST REPS' : 'BEST LOAD';
+    String display(double? value) => metric.formatValue(value);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -172,27 +254,30 @@ class _ExerciseRecordSheetContentState
               'LAST ${metric.periodWeeks} WEEKS',
               style: progressChartLabel(colors),
             ),
-            TwoOptionModeSwitch(
-              secondSelected: _showRepetitions,
-              firstLabel: 'KG',
-              secondLabel: 'Reps',
-              firstSemanticLabel: 'Load in kilograms',
-              secondSemanticLabel: 'Repetitions',
-              firstKey: const Key('progress-record-mode-load'),
-              secondKey: const Key('progress-record-mode-reps'),
-              onChanged: (showRepetitions) {
-                if (_showRepetitions == showRepetitions) return;
-                setState(() => _showRepetitions = showRepetitions);
-                widget.onModeChanged(showRepetitions);
-              },
-            ),
+            if (loadMetric != null)
+              TwoOptionModeSwitch(
+                secondSelected: _showRepetitions,
+                firstLabel: loadMetric.unit.toUpperCase(),
+                secondLabel: 'Reps',
+                firstSemanticLabel: loadMetric.unit == 'lb'
+                    ? 'Load in pounds'
+                    : 'Load in kilograms',
+                secondSemanticLabel: 'Repetitions',
+                firstKey: const Key('progress-record-mode-load'),
+                secondKey: const Key('progress-record-mode-reps'),
+                onChanged: (showRepetitions) {
+                  if (_showRepetitions == showRepetitions) return;
+                  setState(() => _showRepetitions = showRepetitions);
+                  widget.onModeChanged?.call(showRepetitions);
+                },
+              ),
           ],
         ),
         const SizedBox(height: 10),
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 180),
           child: Container(
-            key: ValueKey(_showRepetitions),
+            key: ValueKey(showRepetitions),
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
             decoration: progressChartDecoration(colors, 16),
             child: Column(
@@ -205,11 +290,11 @@ class _ExerciseRecordSheetContentState
                   runSpacing: 4,
                   children: [
                     Text(
-                      _showRepetitions ? 'BEST REPS' : 'BEST LOAD',
+                      allTimeBest == null ? bestLabel : 'ALL-TIME $bestLabel',
                       style: progressChartLabel(colors),
                     ),
                     Text(
-                      display(metric.best),
+                      display(best),
                       style: GymTypography.display(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -224,7 +309,7 @@ class _ExerciseRecordSheetContentState
                     height: 220,
                     child: Center(
                       child: Text(
-                        _showRepetitions
+                        showRepetitions
                             ? 'No repetition record for this exercise in this period.'
                             : 'No weighted record for this exercise in this period.',
                         textAlign: TextAlign.center,
@@ -249,7 +334,7 @@ class _ExerciseRecordSheetContentState
                           card: colors.card,
                           hairline: colors.hairline,
                           muted: colors.muted,
-                          integerAxis: _showRepetitions,
+                          integerAxis: showRepetitions,
                           showSingleValueBaseline: true,
                           connectAcrossGaps: true,
                           textScaler: MediaQuery.textScalerOf(context),
@@ -274,7 +359,7 @@ class _ExerciseRecordSheetContentState
                   ? '—'
                   : formatSignedProgressDelta(metric.delta!, metric.unit),
             ),
-            DetailStatCell(label: 'BEST', value: display(metric.best)),
+            DetailStatCell(label: 'BEST', value: display(best)),
           ],
         ),
       ],
@@ -287,6 +372,7 @@ class ExerciseRecordCard extends StatelessWidget {
     required this.label,
     required this.exerciseKey,
     required this.loadBest,
+    required this.loadUnit,
     required this.repsBest,
     required this.preview,
     required this.onPreviewTap,
@@ -298,6 +384,7 @@ class ExerciseRecordCard extends StatelessWidget {
   final String label;
   final String exerciseKey;
   final double? loadBest;
+  final String loadUnit;
   final int? repsBest;
   final ProgressChartMetric preview;
   final VoidCallback onPreviewTap;
@@ -310,7 +397,9 @@ class ExerciseRecordCard extends StatelessWidget {
     final stackHeader =
         MediaQuery.textScalerOf(context).scale(14) >= 21 ||
         MediaQuery.sizeOf(context).width < 350;
-    final loadLabel = loadBest == null ? '—' : formatSetLoad(loadBest);
+    final loadLabel = loadBest == null
+        ? '—'
+        : '${formatWeightNumber(loadBest!, decimals: loadUnit == 'lb' ? 1 : 2)} $loadUnit';
     final repetitionsLabel = repsBest == null
         ? '—'
         : '$repsBest ${repsBest == 1 ? 'rep' : 'reps'}';
@@ -351,7 +440,7 @@ class ExerciseRecordCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  preview.unit == 'kg' ? 'Weekly load' : 'Weekly reps',
+                  preview.unit == loadUnit ? 'Weekly load' : 'Weekly reps',
                   style: progressChartLabel(colors),
                 ),
               ],
@@ -509,6 +598,14 @@ class ProgressChartMetric {
   final DateTime? rangeEnd;
   final int periodWeeks;
 
+  String formatValue(double? value) {
+    if (value == null) return '—';
+    final number = unit.trim() == 'lb'
+        ? formatWeightNumber(value, decimals: 1)
+        : formatProgressDecimal(value);
+    return '$number$unit';
+  }
+
   List<double> get recorded => values.whereType<double>().toList();
   double? get first => recorded.isEmpty ? currentRecord : recorded.first;
   double? get latest => recorded.isEmpty ? currentRecord : recorded.last;
@@ -570,9 +667,7 @@ class MetricCard extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    latest == null
-                        ? '—'
-                        : '${formatProgressDecimal(latest)}${metric.unit}',
+                    metric.formatValue(latest),
                     style: GymTypography.display(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,

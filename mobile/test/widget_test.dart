@@ -65,21 +65,24 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('workout-hub-library')));
     await tester.pumpAndSettle();
+    expect(find.text('No programs yet'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('workout-library-templates')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('explore-Total Strength')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('USE THIS WORKOUT'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('USE THIS WORKOUT'));
+    expect(find.text('EXERCISES'), findsOneWidget);
+    await tester.tap(find.text('Start Workout'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('workout-screen')), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('workout-back-to-hub')));
-    await tester.pump();
-    expect(find.text('Resume workout'), findsOneWidget);
 
     await tester.tap(find.text('Progress'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Workout'));
+    await tester.pump();
+    expect(find.byKey(const Key('workout-hub-screen')), findsOneWidget);
+    expect(find.text('Resume workout'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('workout-hub-log')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('workout-screen')), findsOneWidget);
   });
@@ -90,7 +93,9 @@ void main() {
     await tester.pump();
 
     await tester.tap(find.byKey(const Key('workout-hub-create')));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('program-editor-screen')), findsOneWidget);
     expect(find.text('SAVE PROGRAM'), findsOneWidget);
   });
 

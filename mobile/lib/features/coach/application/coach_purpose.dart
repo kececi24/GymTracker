@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/gym_theme.dart';
+import '../../profile/domain/weight_formatters.dart';
 
 /// Server-owned purposes for the four-purpose AI Coach hub.
 enum CoachPurpose {
@@ -65,6 +66,17 @@ class CoachPurposeConfig {
   final String permissionDescription;
   final String? disclaimerNotice;
 
+  List<String> promptsFor({required bool imperial}) {
+    if (purpose != CoachPurpose.logging) return prompts;
+    final bench = formatWeightLoad(70, imperial: imperial);
+    final squat = formatWeightLoad(84, imperial: imperial);
+    return [
+      'Bench press 3x8 at $bench, then 3x12 push-ups',
+      'Barbell back squat 4x6 at $squat and hanging leg raise 3x10',
+      ...prompts,
+    ];
+  }
+
   Color accentColor(GymColors colors) => switch (purpose) {
     CoachPurpose.logging => colors.yellow,
     CoachPurpose.insights => colors.peach,
@@ -94,11 +106,7 @@ const List<CoachPurposeConfig> coachPurposeConfigs = [
     eyebrow: 'GYMVIA COACH · LOG WORKOUTS',
     welcomeHeadline: 'Paste a workout note\nto turn it into a log',
     welcomeDescription: 'Pick a date, paste rough notes or chat through unclear sets, and review everything before saving.',
-    prompts: [
-      'Bench press 3x8 at 70 kg, then 3x12 push-ups',
-      'Barbell back squat 4x6 at 185 lb and hanging leg raise 3x10',
-      'Help me log a past session from my notebook',
-    ],
+    prompts: ['Help me log a past session from my notebook'],
     composerHint: 'Paste workout notes or answer a clarification...',
     permissionDescription: 'Allow Log Workouts to reference your saved primary goal and custom exercises for smoother logging.',
   ),

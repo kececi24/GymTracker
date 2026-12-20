@@ -7,13 +7,19 @@ import '../../../../core/widgets/ai_request_sheet.dart';
 import '../../../../core/widgets/gym_mode_switch.dart';
 import '../../domain/goals_preferences_models.dart';
 import '../../data/goals_preferences_repository.dart';
+import '../unit_preference.dart';
 import '../widgets/goal_editor_sheet.dart';
 import '../widgets/goals_preferences_fields.dart';
 import '../widgets/training_goals_section.dart';
 import '../widgets/training_preferences_form.dart';
 
 class GoalsPreferencesScreen extends ConsumerStatefulWidget {
-  const GoalsPreferencesScreen({super.key});
+  const GoalsPreferencesScreen({
+    super.key,
+    this.initiallyShowPreferences = true,
+  });
+
+  final bool initiallyShowPreferences;
 
   @override
   ConsumerState<GoalsPreferencesScreen> createState() =>
@@ -25,11 +31,12 @@ class _GoalsPreferencesScreenState
   List<UserGoal> _goals = const [];
   bool _loading = true;
   bool _savingPrefs = false;
-  bool _showPreferences = true;
+  late bool _showPreferences = widget.initiallyShowPreferences;
   String? _error;
   String? _goalsNotice;
   bool _goalsNoticeIsError = false;
   String? _prefsError;
+  Map<String, Object?>? _pendingPreferences;
 
   UserPreferences _preferences = const UserPreferences();
 
@@ -71,12 +78,14 @@ class _GoalsPreferencesScreenState
   }
 
   Future<void> _saveTrainingAndNotificationPreferences(
-    Map<String, Object?> patch,
-  ) async {
+    Map<String, Object?> patch, {
+    bool leaving = false,
+  }) async {
     if (_savingPrefs) return;
     setState(() {
       _savingPrefs = true;
       _prefsError = null;
+      _showPreferences = true;
     });
     try {
       await ref
@@ -84,17 +93,37 @@ class _GoalsPreferencesScreenState
           .updatePreferences(patch);
     } catch (error) {
       if (!mounted) return;
+      final message = goalsPreferencesError(
+        error,
+        'Could not save preferences. Please try again.',
+      );
       setState(() {
         _savingPrefs = false;
-        _prefsError = goalsPreferencesError(
-          error,
-          'Could not save preferences. Please try again.',
-        );
+        _prefsError = message;
       });
+      if (leaving) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
+      }
       return;
     }
     if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
     Navigator.pop(context, true);
+  }
+
+  Future<void> _reloadGoals() async {
+    try {
+      final goals = await ref
+          .read(goalsPreferencesRepositoryProvider)
+          .listGoals();
+      if (mounted) setState(() => _goals = goals);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _goalsNotice = goalsPreferencesError(error, 'Could not refresh goals.');
+        _goalsNoticeIsError = true;
+      });
+    }
   }
 
   Future<void> _suggestGoalWithAi() async {
@@ -127,6 +156,7 @@ class _GoalsPreferencesScreenState
       isScrollControlled: true,
       backgroundColor: context.gym.background,
       builder: (_) => GoalEditorSheet(
+        imperial: ref.read(useImperialUnitsProvider),
         existing: existing,
         initialTitle: initialTitle,
         aiSuggestion: aiSuggestion,
@@ -159,12 +189,12 @@ class _GoalsPreferencesScreenState
             },
       ),
     );
-    if (saved == true) {
+    if (saved == true && mounted) {
       setState(() {
         _goalsNotice = existing == null ? 'Goal added.' : 'Goal updated.';
         _goalsNoticeIsError = false;
       });
-      await _load();
+      await _reloadGoals();
     }
   }
 
@@ -217,7 +247,7 @@ class _GoalsPreferencesScreenState
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
     try {
       await ref.read(goalsPreferencesRepositoryProvider).deleteGoal(goal.id);
       if (mounted) {
@@ -226,7 +256,7 @@ class _GoalsPreferencesScreenState
           _goalsNoticeIsError = false;
         });
       }
-      await _load();
+      await _reloadGoals();
     } catch (error) {
       if (mounted) {
         setState(() {
@@ -243,7 +273,7 @@ class _GoalsPreferencesScreenState
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
-    return Scaffold(
+    final screen = Scaffold(
       key: const ValueKey('goals-preferences-screen'),
       backgroundColor: colors.background,
       appBar: AppBar(
@@ -369,6 +399,8 @@ class _GoalsPreferencesScreenState
                                 saving: _savingPrefs,
                                 error: _prefsError,
                                 onSave: _saveTrainingAndNotificationPreferences,
+                                onDraftChanged: (patch) =>
+                                    setState(() => _pendingPreferences = patch),
                               ),
                             ],
                           ),
@@ -379,6 +411,16 @@ class _GoalsPreferencesScreenState
                 ],
               ),
       ),
+    );
+    return PopScope<bool>(
+      canPop: !_savingPrefs && _pendingPreferences == null,
+      onPopInvokedWithResult: (didPop, _) {
+        final patch = _pendingPreferences;
+        if (!didPop && !_savingPrefs && patch != null) {
+          _saveTrainingAndNotificationPreferences(patch, leaving: true);
+        }
+      },
+      child: screen,
     );
   }
 }

@@ -124,12 +124,13 @@ void main() {
       expect(find.text('CREATE PROGRAM'), findsOneWidget);
       expect(find.text('SAVE PROGRAM'), findsOneWidget);
 
-      // Dismiss the bottom sheet editor without saving.
-      await tester.tapAt(const Offset(10, 10));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.byKey(const Key('program-editor-back')));
+      final editor = find.byKey(const Key('program-editor-screen'));
+      for (var frame = 0; frame < 20 && editor.evaluate().isNotEmpty; frame++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
 
-      expect(find.text('CREATE PROGRAM'), findsNothing);
+      expect(editor, findsNothing);
       expect(find.text('Schedule workout'), findsNothing);
       expect(backend.programs, isEmpty);
       expect(backend.sessions, isEmpty);

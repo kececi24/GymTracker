@@ -5,6 +5,7 @@ import '../../../../core/theme/gym_typography.dart';
 import '../../../../core/widgets/muscle_map.dart';
 import '../../../progress/domain/progress_models.dart';
 import '../../../workouts/exercise_details_screen.dart';
+import '../../../workouts/exercise_catalogue_tile.dart';
 import '../widgets/dashboard_components.dart';
 import '../widgets/target_region_components.dart';
 import 'detail_scaffold.dart';
@@ -117,8 +118,11 @@ class _TargetExercisesScreenState extends State<TargetExercisesScreen> {
                   else
                     for (final exercise in exercises)
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: TargetExerciseCard(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: ExerciseCatalogueTile(
+                          key: Key(
+                            'target-exercise-${exercise['id'] ?? exercise['name'] ?? 'Exercise'}',
+                          ),
                           exercise: exercise,
                           onTap: () => _openExercise(exercise),
                         ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/widgets/muscle_map.dart';
+import '../../profile/domain/weight_formatters.dart';
 
 enum OnboardingStep {
   goal,
@@ -38,6 +39,17 @@ class GoalTypeOption {
   final String defaultTemplate;
   final String description;
   final String targetHint;
+
+  String targetHintFor({required bool imperial}) {
+    if (!imperial) return targetHint;
+    return switch (apiType) {
+      'Strength' =>
+        'e.g. Bench ${formatWeightLoad(100, imperial: true)} or Squat ${formatWeightLoad(140, imperial: true)}',
+      'FatLoss' =>
+        'e.g. Lose ${formatWeightLoad(5, imperial: true)} steadily over 12 weeks',
+      _ => targetHint,
+    };
+  }
 }
 
 /// Canonical manual goal types (Project Plan WBS-2.1 / FR-04).
@@ -199,7 +211,7 @@ String displayHeight(num? heightCm, {required bool imperial}) {
 String displayWeight(num? weightKg, {required bool imperial}) {
   if (weightKg == null) return imperial ? '— lb' : '— kg';
   return imperial
-      ? '${(weightKg * 2.20462).round()} lb'
+      ? '${lbFromKg(weightKg.toDouble())} lb'
       : '${_wholeOrDecimal(weightKg)} kg';
 }
 
@@ -213,9 +225,10 @@ double cmFromFeetAndInches(int feet, int inches) {
   return (totalInches ~/ 12, totalInches % 12);
 }
 
-double kgFromLb(int lb) => ((lb / 2.20462) * 10).round() / 10;
+double kgFromLb(int lb) =>
+    (weightFromDisplay(lb, imperial: true) * 10).round() / 10;
 
-int lbFromKg(double kg) => (kg * 2.20462).round();
+int lbFromKg(double kg) => weightForDisplay(kg, imperial: true).round();
 
 GoalTypeOption goalTypeOptionFor(String apiType) => goalTypeOptions.firstWhere(
   (item) => item.apiType.toLowerCase() == apiType.trim().toLowerCase(),

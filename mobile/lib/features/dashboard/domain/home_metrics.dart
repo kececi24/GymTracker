@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import '../../profile/domain/weight_formatters.dart';
 import '../../progress/domain/progress_models.dart';
 import '../../progress/domain/home_summary_models.dart';
 import 'home_models.dart';
@@ -25,9 +26,10 @@ class ResolvedVolumeWeek {
   final int? sessions;
   final int? sets;
 
-  double valueFor(VolumeMetricMode mode) => mode == VolumeMetricMode.bodyweight
+  double valueFor(VolumeMetricMode mode, {required bool imperial}) =>
+      mode == VolumeMetricMode.bodyweight
       ? bodyweightReps.toDouble()
-      : volumeKg;
+      : weightForDisplay(volumeKg, imperial: imperial);
 }
 
 const _shortMonths = [
@@ -173,6 +175,7 @@ class VolumeTrendMetrics {
   static VolumeTrendMetrics fromSummary(
     HomeWeeklySummary? data, {
     VolumeMetricMode mode = VolumeMetricMode.resistance,
+    bool imperial = false,
   }) {
     final hasOnlyBodyweight =
         data != null &&
@@ -186,17 +189,24 @@ class VolumeTrendMetrics {
         ? const <double>[]
         : useBodyweight
         ? data.weeklyBodyweightTrend.map((v) => v.toDouble()).toList()
-        : data.weeklyVolumeTrend;
+        : [
+            for (final volume in data.weeklyVolumeTrend)
+              weightForDisplay(volume, imperial: imperial),
+          ];
+    final currentVolume = weightForDisplay(
+      data?.volumeKg ?? 0,
+      imperial: imperial,
+    );
     final valueText = data == null
         ? '—'
         : useBodyweight
         ? '${data.bodyweightReps}'
-        : formatCompactVolume(data.volumeKg);
+        : formatCompactVolume(currentVolume);
     final unit = data == null
         ? ''
         : useBodyweight
         ? 'bw reps'
-        : 'kg-reps';
+        : volumeUnit(imperial: imperial);
     final delta = data == null
         ? null
         : useBodyweight
@@ -214,12 +224,12 @@ class VolumeTrendMetrics {
       trendValues: trendValues,
       currentRaw: data == null
           ? 0
-          : (useBodyweight ? data.bodyweightReps.toDouble() : data.volumeKg),
+          : (useBodyweight ? data.bodyweightReps.toDouble() : currentVolume),
       previousRaw: data == null
           ? 0
           : (useBodyweight
                 ? data.previousBodyweightReps.toDouble()
-                : data.previousVolumeKg),
+                : weightForDisplay(data.previousVolumeKg, imperial: imperial)),
       hasOnlyBodyweightActivity: hasOnlyBodyweight,
       bodyweightRepsThisWeek: data?.bodyweightReps ?? 0,
     );

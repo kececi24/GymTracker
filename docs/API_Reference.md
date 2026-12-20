@@ -69,6 +69,7 @@ Both profile write routes accept this shape:
 | `availableEquipment` | Optional trimmed text up to 512 characters. |
 | `preferredTrainingStyles` | Optional trimmed text up to 256 characters. |
 | `themePreference` | Optional `dark`, `light`, or `system` (default `dark`). |
+| `measurementUnitPreference` | Optional `auto`, `kg`, or `lb` on Profile updates. Profile responses include the saved choice. `auto` is the default and follows the app's device-country rule. Stored weight, height, and training-volume values use the existing API units. |
 | `workoutRemindersEnabled` | Optional boolean (default `true`). When `false`, new scheduled sessions without an explicit lead time default to `0` and FCM reminder dispatch is suppressed. |
 | `defaultReminderLeadMinutes` | Optional integer from `0` to `1440` (default `30`). Used as the default lead time for newly scheduled sessions when `reminderLeadMinutes` is omitted. |
 | `allowFriendRequests` | Optional boolean (default `false`; existing accounts migrated to `false` while preserving existing friendships and pending requests). Updated via `PUT /api/users/{uid}/preferences` (or `PUT /api/users/{uid}/profile`); not accepted by onboarding. |

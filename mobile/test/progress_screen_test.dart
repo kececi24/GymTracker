@@ -184,7 +184,10 @@ void main() {
     Size size = const Size(390, 844),
     TextScaler textScaler = TextScaler.noScaling,
     Brightness brightness = Brightness.dark,
+    Locale locale = const Locale('tr', 'TR'),
   }) async {
+    tester.platformDispatcher.localeTestValue = locale;
+    addTearDown(tester.platformDispatcher.clearLocaleTestValue);
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -772,8 +775,6 @@ void main() {
   testWidgets('dated body weight entries open a chart in the preferred unit', (
     tester,
   ) async {
-    tester.platformDispatcher.localeTestValue = const Locale('en', 'US');
-    addTearDown(tester.platformDispatcher.clearLocaleTestValue);
     final firstDate = DateTime(2026, 12, 3);
     final secondDate = DateTime(2026, 12, 10);
     final repository = CustomProgressRepository(
@@ -794,7 +795,7 @@ void main() {
       ),
     );
 
-    await pump(tester, repository);
+    await pump(tester, repository, locale: const Locale('en', 'US'));
     final card = find.byKey(const Key('progress-body-weight-card'));
     await tester.scrollUntilVisible(card, 250);
     expect(card, findsOneWidget);
@@ -839,8 +840,8 @@ void main() {
     expect(painter.pointDates, [firstDate, secondDate]);
     expect(painter.rangeStart, firstDate);
     expect(painter.rangeEnd, secondDate);
-    expect(painter.values[0], closeTo(165.3, 0.01));
-    expect(painter.values[1], closeTo(163.1, 0.01));
+    expect(painter.values[0], closeTo(165.35, 0.01));
+    expect(painter.values[1], closeTo(163.14, 0.01));
     await tester.tap(
       find.byKey(const Key('progress-body-weight-detail-close')),
     );
@@ -1430,13 +1431,11 @@ void main() {
       expect(chipSize.width, greaterThanOrEqualTo(48));
     }
 
-    await tester.scrollUntilVisible(find.text('80 kg'), 250);
-    await tester.drag(
-      find.byKey(const Key('progress-screen')),
-      const Offset(0, -160),
-    );
+    final record = find.text('80 kg');
+    await tester.scrollUntilVisible(record, 250);
+    await Scrollable.ensureVisible(tester.element(record), alignment: .5);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('80 kg'));
+    await tester.tap(record.hitTestable());
     await tester.pumpAndSettle();
 
     final detailBackSize = tester.getSize(

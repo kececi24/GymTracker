@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import '../../profile/domain/weight_formatters.dart';
+
 final RegExp _trailingZerosRegex = RegExp(r'0+$');
 final RegExp _trailingDotRegex = RegExp(r'\.$');
 final RegExp _slugSeparatorRegex = RegExp(r'[-_\s]+');
@@ -146,9 +148,9 @@ int xAxisLabelStride(
   return math.max(countStride, widthStride);
 }
 
-/// Formats a workout set load (`'Bodyweight'` when `null`, otherwise exact kg).
-String formatSetLoad(double? loadKg) =>
-    loadKg == null ? 'Bodyweight' : '${formatProgressDecimal(loadKg)} kg';
+String formatSetLoad(double? loadKg, {bool imperial = false}) => loadKg == null
+    ? 'Bodyweight'
+    : formatWeightLoad(loadKg, imperial: imperial);
 
 /// Resolves a human-readable exercise name from [knownLabels] when available,
 /// falling back to title-casing hyphen/underscore-separated slugs.

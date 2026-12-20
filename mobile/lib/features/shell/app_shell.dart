@@ -97,7 +97,11 @@ class _AppShellState extends State<AppShell> {
           setState(() => _selectedIndex = 2);
         },
       ),
-      WorkoutsPage(workoutKey: _workoutKey, isActive: _selectedIndex == 2),
+      WorkoutsPage(
+        workoutKey: _workoutKey,
+        isActive: _selectedIndex == 2,
+        accountDisplayName: () => _profileKey.currentState?.accountDisplayName,
+      ),
       PlanPage(
         key: _planKey,
         onCreateProgram: _createProgramFromPlan,
@@ -130,7 +134,7 @@ class _AppShellState extends State<AppShell> {
             _progressKey.currentState?.refresh();
           }
           if (index == 4) _profileKey.currentState?.refresh();
-          if (index == 2) _workoutKey.currentState?.showPreferredLanding();
+          if (index == 2) _workoutKey.currentState?.showHub();
           setState(() => _selectedIndex = index);
         },
       ),

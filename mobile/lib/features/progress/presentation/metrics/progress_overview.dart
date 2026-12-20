@@ -6,7 +6,6 @@ import '../../../dashboard/presentation/details/detail_scaffold.dart';
 import '../../../dashboard/presentation/widgets/home_widget_detail_sheet.dart';
 import '../../../dashboard/presentation/widgets/two_option_mode_switch.dart';
 import '../../../profile/domain/weight_formatters.dart';
-import '../../domain/exercise_records.dart';
 import '../../domain/progress_models.dart';
 import '../progress_controller.dart';
 import 'progress_chart_style.dart';
@@ -55,7 +54,7 @@ class ProgressOverview extends StatelessWidget {
         for (final point in data.weightPoints)
           weightForDisplay(point.weightKg, imperial: imperial),
       ],
-      imperial ? ' lb' : ' kg',
+      ' ${weightUnit(imperial: imperial)}',
       (c) => c.green,
       currentRecord: data.currentWeightKg == null
           ? null
@@ -69,45 +68,6 @@ class ProgressOverview extends StatelessWidget {
       rangeEnd: data.weightPoints.lastOrNull?.date,
       periodWeeks: controller.loadedWeeks ?? selectedWeeks,
     );
-  }
-
-  ({ProgressChartMetric load, ProgressChartMetric reps}) _exerciseRecordMetrics(
-    ProgressData data,
-    ExerciseMetric record,
-  ) {
-    final labels = [
-      for (final (index, week) in data.weeks.indexed) _weekLabel(week, index),
-    ];
-    ProgressChartMetric metric({required bool reps}) {
-      final reported = reps
-          ? record.weeklyBestRepetitions
-          : record.weeklyBestKg;
-      final best = reps
-          ? record.bestRepetitions?.toDouble()
-          : record.bestLoadKg;
-      final values = reported.isEmpty
-          ? weeklyBestFromHistory(data, record, reps: reps)
-          : [for (final value in reported) value?.toDouble()];
-      final hasOnlyPeriodBest =
-          best != null && values.every((value) => value == null);
-      return ProgressChartMetric(
-        reps ? '${record.label} repetitions' : '${record.label} load',
-        hasOnlyPeriodBest ? [best] : values,
-        reps ? ' reps' : 'kg',
-        reps ? (c) => c.electric : (c) => c.accent,
-        currentRecord: best,
-        weekLabels: hasOnlyPeriodBest ? const ['Period best'] : labels,
-        periodWeeks: controller.loadedWeeks ?? selectedWeeks,
-      );
-    }
-
-    return (load: metric(reps: false), reps: metric(reps: true));
-  }
-
-  String _weekLabel(ProgressWeek week, int index) {
-    final date = week.startDate;
-    if (date == null) return 'W${index + 1}';
-    return '${date.month}/${date.day}';
   }
 
   Widget _periodChip(BuildContext context, int weeks) {
@@ -171,6 +131,7 @@ class ProgressOverview extends StatelessWidget {
     required double preferredHeight,
     bool bars = false,
     bool integerAxis = false,
+    bool compactValue = false,
   }) {
     showHomeWidgetDetailSheet(
       context,
@@ -208,6 +169,7 @@ class ProgressOverview extends StatelessWidget {
                   emptyMessage: emptyMessage,
                   bars: bars,
                   integerAxis: integerAxis,
+                  compactValue: compactValue,
                   chartHeight: 220,
                 ),
               ],
@@ -323,49 +285,30 @@ class ProgressOverview extends StatelessWidget {
     );
   }
 
-  void _openExerciseRecordDetails(
-    BuildContext context,
-    ExerciseMetric record,
-    ({ProgressChartMetric load, ProgressChartMetric reps}) metrics, {
-    required bool showRepetitions,
-  }) {
-    final id = record.exerciseId ?? record.label;
-    void selectMode(bool reps) => onExerciseModeChanged(id, reps);
-
-    selectMode(showRepetitions);
-    showHomeWidgetDetailSheet(
-      context,
-      preferredHeight: 540 + MediaQuery.paddingOf(context).bottom,
-      backdropKey: const Key('progress-detail-backdrop'),
-      builder: (_) => HomeWidgetDetailSheetScaffold(
-        screenKey: const Key('progress-exercise-record-sheet'),
-        backKey: const Key('progress-exercise-record-close'),
-        scrollKey: const Key('progress-exercise-record-scroll'),
-        headerLabel: record.label,
-        child: ExerciseRecordSheetContent(
-          loadMetric: metrics.load,
-          repetitionsMetric: metrics.reps,
-          initiallyShowRepetitions: showRepetitions,
-          onModeChanged: selectMode,
-        ),
-      ),
-    );
-  }
-
   Widget _exerciseRecordCard(
     BuildContext context,
     ProgressData data,
     ExerciseMetric record,
   ) {
-    final metrics = _exerciseRecordMetrics(data, record);
+    final metrics = exerciseRecordMetrics(
+      data,
+      record,
+      periodWeeks: controller.loadedWeeks ?? selectedWeeks,
+      imperial: imperial,
+    );
     final id = record.exerciseId ?? record.label;
     final showRepetitions = exerciseRepsSelected.contains(id);
-    void open(bool reps) => _openExerciseRecordDetails(
-      context,
-      record,
-      metrics,
-      showRepetitions: reps,
-    );
+    void selectMode(bool reps) => onExerciseModeChanged(id, reps);
+    void open(bool reps) {
+      selectMode(reps);
+      showExerciseRecordSheet(
+        context,
+        title: record.label,
+        metrics: metrics,
+        showRepetitions: reps,
+        onModeChanged: selectMode,
+      );
+    }
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -373,6 +316,7 @@ class ProgressOverview extends StatelessWidget {
         label: record.label,
         exerciseKey: id,
         loadBest: metrics.load.best,
+        loadUnit: metrics.load.unit,
         repsBest: metrics.reps.best?.toInt(),
         preview: showRepetitions ? metrics.reps : metrics.load,
         onPreviewTap: () => open(showRepetitions),
@@ -393,14 +337,21 @@ class ProgressOverview extends StatelessWidget {
         : isLoading
         ? 'Loading…'
         : '$selectedWeeks-week trend';
+    final resistanceUnit = volumeUnit(imperial: imperial);
+    double? resistanceVolume(ProgressWeek week) {
+      final kg = week.volumeKg;
+      return kg == null ? null : weightForDisplay(kg, imperial: imperial);
+    }
+
     final volumeCard = ProgressTrendSummaryCard(
       key: const Key('progress-volume-chart'),
       title: 'Resistance volume',
       subtitle: trendSubtitle,
       icon: Icons.fitness_center_rounded,
       color: colors.accent,
-      unit: 'kg·reps',
-      values: [for (final week in trendWeeks) week.volumeKg],
+      unit: resistanceUnit,
+      compactValue: true,
+      values: [for (final week in trendWeeks) resistanceVolume(week)],
       emptyMessage: periodData != null && periodData.history.isEmpty
           ? 'Log a workout to see weekly resistance volume.'
           : null,
@@ -408,11 +359,12 @@ class ProgressOverview extends StatelessWidget {
         context,
         id: 'volume',
         title: 'RESISTANCE VOLUME',
-        valueOf: (week) => week.volumeKg,
-        unitLabel: 'kg·reps',
+        valueOf: resistanceVolume,
+        unitLabel: resistanceUnit,
         color: colors.accent,
         emptyMessage: 'Log a workout to see weekly resistance volume.',
         preferredHeight: 470,
+        compactValue: true,
       ),
     );
     final sessionsCard = ProgressTrendSummaryCard(

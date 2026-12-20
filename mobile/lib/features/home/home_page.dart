@@ -14,6 +14,7 @@ import '../progress/domain/progress_models.dart';
 import '../progress/domain/home_summary_models.dart';
 import '../onboarding/data/onboarding_options.dart';
 import '../profile/data/profile_repository.dart';
+import '../profile/presentation/unit_preference.dart';
 import '../workouts/training_programs.dart';
 import '../workouts/workout_repository.dart';
 
@@ -417,6 +418,7 @@ class HomePageState extends ConsumerState<HomePage>
             ?.trim();
     return Scaffold(
       body: HomeTab(
+        imperial: ref.watch(useImperialUnitsProvider),
         key: ValueKey(auth.uid),
         onOpenMuscleMap: _openMuscleMap,
         displayName: name?.isNotEmpty == true ? name! : 'Athlete',

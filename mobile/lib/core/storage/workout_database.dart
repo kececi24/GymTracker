@@ -47,5 +47,45 @@ class WorkoutDatabase extends _$WorkoutDatabase {
       );
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (migrator) async {
+      await migrator.createAll();
+      await _createMeasurementUnitCache();
+    },
+    onUpgrade: (migrator, from, to) async {
+      if (from < 2) await _createMeasurementUnitCache();
+    },
+  );
+
+  Future<void> _createMeasurementUnitCache() => customStatement('''
+    CREATE TABLE IF NOT EXISTS measurement_unit_cache (
+      owner_uid TEXT NOT NULL PRIMARY KEY,
+      preference TEXT NOT NULL
+    )
+  ''');
+
+  Future<String?> loadMeasurementUnit(String uid) async {
+    final row = await customSelect(
+      'SELECT preference FROM measurement_unit_cache WHERE owner_uid = ?',
+      variables: [Variable(uid)],
+    ).getSingleOrNull();
+    return row?.read<String>('preference');
+  }
+
+  Future<void> cacheMeasurementUnit(
+    String uid,
+    String preference,
+  ) => customStatement(
+    'INSERT INTO measurement_unit_cache (owner_uid, preference) VALUES (?, ?) '
+    'ON CONFLICT(owner_uid) DO UPDATE SET preference = excluded.preference',
+    [uid, preference],
+  );
+
+  Future<void> clearMeasurementUnit(String uid) => customStatement(
+    'DELETE FROM measurement_unit_cache WHERE owner_uid = ?',
+    [uid],
+  );
 }

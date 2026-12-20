@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
+import '../../../profile/domain/weight_formatters.dart';
 import '../../domain/transformation_photo.dart';
 import 'transformation_photo_formatter.dart';
 
@@ -17,6 +18,7 @@ class TransformationPhotoEditor extends StatelessWidget {
     required this.onPickImage,
     required this.onEdit,
     required this.onError,
+    this.imperial = false,
     super.key,
   });
 
@@ -26,6 +28,7 @@ class TransformationPhotoEditor extends StatelessWidget {
   final VoidCallback onPickImage;
   final ValueChanged<TransformationPhotoEdit> onEdit;
   final ValueChanged<String> onError;
+  final bool imperial;
 
   @override
   Widget build(BuildContext context) {
@@ -113,7 +116,7 @@ class TransformationPhotoEditor extends StatelessWidget {
               Expanded(
                 child: _field(
                   context,
-                  'Weight (kg)',
+                  'Weight (${weightUnit(imperial: imperial)})',
                   _numberInput(context, 'weight', photo.weight, 500),
                 ),
               ),
@@ -179,11 +182,23 @@ class TransformationPhotoEditor extends StatelessWidget {
     double max,
   ) {
     final c = context.gym;
+    final isWeight = field == 'weight';
+    final displayText = value == 0
+        ? ''
+        : isWeight
+        ? formatWeightInput(value, imperial: imperial)
+        : formatPhotoNumber(value);
+    final displayMaxText = isWeight
+        ? formatWeightInput(max, imperial: imperial)
+        : '${max.toInt()}';
+    final displayMax = double.parse(displayMaxText);
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
       child: TextFormField(
-        key: ValueKey('${slot.pose}-${slot.index}-$field'),
-        initialValue: value == 0 ? '' : formatPhotoNumber(value),
+        key: isWeight && imperial
+            ? ValueKey('${slot.pose}-${slot.index}-$field-lb')
+            : ValueKey('${slot.pose}-${slot.index}-$field'),
+        initialValue: displayText,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         style: GymTypography.body(fontSize: 10, color: c.text),
         decoration: InputDecoration(
@@ -200,17 +215,24 @@ class TransformationPhotoEditor extends StatelessWidget {
           ),
         ),
         onFieldSubmitted: (input) {
-          final parsed = double.tryParse(input);
+          final text = input.trim();
+          if (text == displayText) return;
+          final parsed = text.isEmpty ? 0.0 : double.tryParse(text);
           if (parsed == null ||
               !parsed.isFinite ||
               parsed < 0 ||
-              parsed > max) {
-            onError('Enter a value between 0 and ${max.toInt()}.');
+              parsed > displayMax) {
+            final unit = isWeight ? ' ${weightUnit(imperial: imperial)}' : '';
+            onError('Enter a value between 0 and $displayMaxText$unit.');
             return;
           }
           onEdit(
             (current) => switch (field) {
-              'weight' => current.copyWith(weight: parsed),
+              'weight' => current.copyWith(
+                weight: roundWeightToStoragePrecision(
+                  weightFromDisplay(parsed, imperial: imperial),
+                ),
+              ),
               'fat' => current.copyWith(fat: parsed),
               _ => current.copyWith(score: parsed.round()),
             },

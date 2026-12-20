@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+double? defaultExerciseLoadKg(String? category) =>
+    category?.trim().toLowerCase() == 'resistance' ? 10.0 : null;
+
 class TrainingProgram {
   const TrainingProgram({
     required this.id,
@@ -13,6 +16,8 @@ class TrainingProgram {
     required this.targetLoads,
     required this.accent,
     this.versionId,
+    this.createdAtUtc,
+    this.versionIds = const {},
     this.restSeconds = const [],
   });
 
@@ -28,12 +33,30 @@ class TrainingProgram {
   final List<int?> restSeconds;
   final Color accent;
   final String? versionId;
+  final DateTime? createdAtUtc;
+  final Set<String> versionIds;
   int get minutes => 60;
   int get calories => 0;
+
+  factory TrainingProgram.fromOwnedApi(
+    Map<String, dynamic> detail, {
+    Color accent = const Color(0xFFFF3D00),
+  }) => TrainingProgram.fromApi(
+    Map<String, dynamic>.from(detail['currentVersion'] as Map),
+    versionId: detail['currentVersionId'] as String,
+    createdAtUtc: DateTime.tryParse(detail['createdAtUtc'] as String? ?? ''),
+    versionIds: {
+      for (final version in detail['versions'] as List? ?? const [])
+        if (version is Map && version['id'] is String) version['id'] as String,
+    },
+    accent: accent,
+  );
 
   factory TrainingProgram.fromApi(
     Map<String, dynamic> json, {
     String? versionId,
+    DateTime? createdAtUtc,
+    Set<String> versionIds = const {},
     Color accent = const Color(0xFFFF3D00),
   }) {
     final exercises = (json['exercises'] as List? ?? [])
@@ -55,6 +78,8 @@ class TrainingProgram {
       restSeconds: exercises.map((e) => e['restSeconds'] as int?).toList(),
       accent: accent,
       versionId: versionId,
+      createdAtUtc: createdAtUtc,
+      versionIds: versionIds,
     );
   }
 }

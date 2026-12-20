@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
+import '../../../profile/domain/weight_formatters.dart';
 import '../../../progress/domain/home_summary_models.dart';
 import '../../domain/home_metrics.dart';
 import 'dashboard_components.dart';
@@ -18,6 +19,7 @@ class TodayWorkoutCard extends StatelessWidget {
     required this.onOpenWorkouts,
     required this.onOpenPlan,
     required this.onOpenProgress,
+    this.imperial = false,
     super.key,
   });
 
@@ -29,6 +31,7 @@ class TodayWorkoutCard extends StatelessWidget {
   final VoidCallback onOpenWorkouts;
   final VoidCallback onOpenPlan;
   final VoidCallback onOpenProgress;
+  final bool imperial;
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +75,7 @@ class TodayWorkoutCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               current.completedVolumeKg > 0
-                  ? '${current.completedSets} sets logged · ${formatCompactVolume(current.completedVolumeKg)} kg volume'
+                  ? '${current.completedSets} sets logged · ${formatCompactVolume(weightForDisplay(current.completedVolumeKg, imperial: imperial))} ${volumeUnit(imperial: imperial)}'
                   : '${current.completedSets} sets logged today',
               style: GymTypography.body(fontSize: 12, color: colors.muted),
             ),
@@ -167,13 +170,16 @@ class TodayWorkoutCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        exercise.targetLoadKg != null
-                            ? '${exercise.targetSets}×${exercise.targetReps} · ${_formatWeight(exercise.targetLoadKg!)}'
-                            : '${exercise.targetSets}×${exercise.targetReps}',
-                        style: GymTypography.body(
-                          fontSize: 11,
-                          color: colors.muted,
+                      Flexible(
+                        child: Text(
+                          exercise.targetLoadKg != null
+                              ? '${exercise.targetSets}×${exercise.targetReps} · ${formatWeightLoad(exercise.targetLoadKg!, imperial: imperial)}'
+                              : '${exercise.targetSets}×${exercise.targetReps}',
+                          overflow: TextOverflow.ellipsis,
+                          style: GymTypography.body(
+                            fontSize: 11,
+                            color: colors.muted,
+                          ),
                         ),
                       ),
                     ],
@@ -358,9 +364,6 @@ class TodayWorkoutCard extends StatelessWidget {
     );
   }
 }
-
-String _formatWeight(double kg) =>
-    kg == kg.roundToDouble() ? '${kg.round()}kg' : '${kg.toStringAsFixed(1)}kg';
 
 String _formatLocalTime(String isoLocal) {
   final parsed = DateTime.tryParse(isoLocal);

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
+import '../../../dashboard/domain/home_metrics.dart';
 import '../../../dashboard/presentation/widgets/dashboard_components.dart';
 import '../../domain/progress_models.dart';
 import 'progress_charts.dart';
@@ -17,6 +18,7 @@ class ProgressTrendSummaryCard extends StatelessWidget {
     required this.unit,
     required this.values,
     this.emptyMessage,
+    this.compactValue = false,
     required this.onTap,
     super.key,
   });
@@ -28,6 +30,7 @@ class ProgressTrendSummaryCard extends StatelessWidget {
   final String unit;
   final List<double?> values;
   final String? emptyMessage;
+  final bool compactValue;
   final VoidCallback onTap;
 
   @override
@@ -36,8 +39,8 @@ class ProgressTrendSummaryCard extends StatelessWidget {
     final latest = values.isEmpty ? null : values.last;
     final valueText = latest == null
         ? '—'
-        : unit == 'kg·reps'
-        ? formatCompactAxisValue(latest)
+        : compactValue
+        ? formatCompactVolume(latest)
         : latest.round().toString();
     return DashboardCard(
       onTap: onTap,
@@ -151,6 +154,7 @@ class WeeklyChartCard extends StatelessWidget {
     required this.emptyMessage,
     this.bars = false,
     this.integerAxis = false,
+    this.compactValue = false,
     this.chartHeight = 154,
     super.key,
   });
@@ -166,6 +170,7 @@ class WeeklyChartCard extends StatelessWidget {
   final String emptyMessage;
   final bool bars;
   final bool integerAxis;
+  final bool compactValue;
   final double chartHeight;
 
   @override
@@ -192,7 +197,10 @@ class WeeklyChartCard extends StatelessWidget {
           : unitLabel;
       latestLabel = '$count $unit this week';
     } else {
-      latestLabel = '${formatProgressDecimal(latest)} $unitLabel this week';
+      final value = compactValue
+          ? formatCompactVolume(latest)
+          : formatProgressDecimal(latest);
+      latestLabel = '$value $unitLabel this week';
     }
 
     String? message;

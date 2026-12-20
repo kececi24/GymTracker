@@ -69,7 +69,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Barbell Curl'));
     await tester.pumpAndSettle();
-    expect(find.text('2. Lower it under control.'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('Lower it under control.'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('Biceps'), findsOneWidget);

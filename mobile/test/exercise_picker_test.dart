@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gymtracker/core/theme/gym_theme.dart';
 import 'package:gymtracker/features/workouts/exercise_picker.dart';
 
 void main() {
@@ -23,6 +24,7 @@ void main() {
         'secondaryMuscles': ['Trapezius'],
         'defaultEquipment': 'Dumbbell',
         'difficulty': 'Intermediate',
+        'instructions': ['Pull the dumbbell toward your hip.'],
       },
       {
         'id': 'pull-up',
@@ -34,6 +36,7 @@ void main() {
     Map<String, dynamic>? picked;
     await tester.pumpWidget(
       MaterialApp(
+        theme: buildGymTheme(Brightness.dark),
         home: Scaffold(
           body: Builder(
             builder: (context) => TextButton(
@@ -49,6 +52,8 @@ void main() {
 
     await tester.tap(find.text('Add exercise'));
     await tester.pumpAndSettle();
+    expect(find.byTooltip('Filter by equipment'), findsOneWidget);
+    expect(find.byTooltip('Filter by difficulty'), findsOneWidget);
     await tester.tap(find.byTooltip('Filter by muscle'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(PopupMenuItem<String>, 'Trapezius'));
@@ -77,7 +82,20 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Dumbbell Shrug'), findsNothing);
-    await tester.tap(find.text('Dumbbell Row'));
+    await tester.tap(find.byTooltip('Exercise details'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pull the dumbbell toward your hip.'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      'ROW dumbbell',
+    );
+    expect(find.text('Dumbbell Shrug'), findsNothing);
+
+    await tester.tap(find.byTooltip('Exercise details'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Add Exercise'));
     await tester.pumpAndSettle();
     expect(picked?['id'], 'row');
   });

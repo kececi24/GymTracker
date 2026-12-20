@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -11,17 +10,21 @@ import '../../core/theme/gym_theme.dart';
 import '../../core/theme/gym_typography.dart';
 import '../../core/widgets/gym_hero_backdrop.dart';
 import '../../core/widgets/gym_action_card.dart';
+import '../../core/widgets/gym_mode_switch.dart';
 import 'exercise_picker.dart';
+import 'program_editor_screen.dart';
 import 'training_programs.dart';
 import 'workout_library_screen.dart';
 import 'workout_hub_screen.dart';
 import 'workout_move_card.dart';
 import 'workout_repository.dart';
 import '../coach/presentation/screens/coach_hub_screen.dart';
+import '../profile/domain/weight_formatters.dart';
+import '../profile/presentation/unit_preference.dart';
 
 class _LiveSet {
   _LiveSet(this.weight, this.reps, {this.completed = false});
-  double weight;
+  double? weight;
   int reps;
   bool completed;
   _LiveSet copy() => _LiveSet(weight, reps, completed: completed);
@@ -38,9 +41,14 @@ class _LiveExercise {
 List<_LiveExercise> _initialExercises() => [];
 
 class WorkoutScreen extends ConsumerStatefulWidget {
-  const WorkoutScreen({this.isActiveTab = true, super.key});
+  const WorkoutScreen({
+    this.isActiveTab = true,
+    this.accountDisplayName,
+    super.key,
+  });
 
   final bool isActiveTab;
+  final String? Function()? accountDisplayName;
 
   @override
   ConsumerState<WorkoutScreen> createState() => WorkoutScreenState();
@@ -55,6 +63,9 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
   bool _running = false;
   bool _finished = false;
   _WorkoutView _view = _WorkoutView.hub;
+  _WorkoutView _libraryReturnView = _WorkoutView.hub;
+  int _libraryRevision = 0;
+  bool _keepHubOnDraftRestore = false;
   final TextEditingController _nameController = TextEditingController(
     text: 'Workout',
   );
@@ -155,9 +166,8 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
       for (final summary in programs) {
         final detail = await _repo.program(summary['id'] as String);
         owned.add(
-          TrainingProgram.fromApi(
-            Map<String, dynamic>.from(detail['currentVersion'] as Map),
-            versionId: detail['currentVersionId'] as String,
+          TrainingProgram.fromOwnedApi(
+            detail,
             accent: accents[(templates.length + owned.length) % accents.length],
           ),
         );
@@ -189,7 +199,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
 
   void _restore(Map<String, dynamic> data, String id, String? workoutId) {
     setState(() {
-      _view = _WorkoutView.logger;
+      if (!_keepHubOnDraftRestore) _view = _WorkoutView.logger;
       _draftId = id;
       _editId = workoutId;
       _nameController.text = data['name'] as String? ?? 'Workout';
@@ -215,7 +225,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
           (e['sets'] as List)
               .map(
                 (s) => _LiveSet(
-                  ((s as Map)['weight'] as num).toDouble(),
+                  ((s as Map)['weight'] as num?)?.toDouble(),
                   s['reps'] as int,
                   completed: s['completed'] as bool,
                 ),
@@ -226,14 +236,19 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     });
   }
 
-  Future<void> _persist() {
-    _saveChain = _saveChain.then((_) => _writeDraft());
+  Future<void> _persist({bool removeEmptyDraft = false}) {
+    _saveChain = _saveChain.then(
+      (_) => _writeDraft(removeEmptyDraft: removeEmptyDraft),
+    );
     return _saveChain;
   }
 
-  Future<void> _writeDraft() async {
-    if (_exercises.isEmpty) return;
+  Future<void> _writeDraft({bool removeEmptyDraft = false}) async {
     try {
+      if (_exercises.isEmpty) {
+        if (removeEmptyDraft) await _repo.deleteDraft(_draftId);
+        return;
+      }
       await _repo.saveDraft(_draftId, {
         'name': _nameController.text,
         'versionId': _versionId,
@@ -279,7 +294,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
           picked['name'] as String,
           (picked['primaryTarget'] as Map?)?['label'] as String? ??
               picked['primaryMuscleGroup'] as String,
-          [_LiveSet(0, 10)],
+          [_LiveSet(defaultExerciseLoadKg(picked['category'] as String?), 10)],
         ),
       ),
     );
@@ -289,21 +304,43 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
   Future<bool> _editProgram(
     TrainingProgram? existing, {
     bool asNew = false,
+    bool openLibraryOnSave = true,
   }) async {
-    final saved = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      enableDrag: !asNew,
-      isDismissible: !asNew,
-      builder: (_) => _ProgramEditorSheet(
-        existing: existing,
-        asNew: asNew,
-        catalogue: _catalogue,
-        onSave: (body) =>
-            _repo.saveProgram(body, id: asNew ? null : existing?.id),
+    Map<String, dynamic>? savedDetails;
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => ProgramEditorScreen(
+          imperial: ref.read(useImperialUnitsProvider),
+          existing: existing,
+          ownerName: existing == null
+              ? widget.accountDisplayName?.call()
+              : null,
+          asNew: asNew,
+          catalogue: _catalogue,
+          onSave: (body) async {
+            savedDetails = await _repo.saveProgram(
+              body,
+              id: asNew ? null : existing?.id,
+            );
+          },
+        ),
       ),
     );
     if (saved == true && mounted) {
+      if (savedDetails case final detail?
+          when detail['currentVersion'] is Map &&
+              detail['currentVersionId'] is String) {
+        final program = TrainingProgram.fromOwnedApi(detail);
+        setState(() {
+          _programs = [
+            program,
+            ..._programs.where((previous) => previous.id != program.id),
+          ];
+        });
+      }
+      if (existing == null && openLibraryOnSave) {
+        _openLibrary(resetToMyPrograms: true);
+      }
       if (asNew) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Program saved to your library.')),
@@ -345,17 +382,25 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
   }
 
   Future<void> _finish() async {
+    if (_saving || _finished) return;
     final sets = <Map<String, Object?>>[];
     for (final exercise in _exercises) {
       for (final set in exercise.sets.where((set) => set.completed)) {
+        final load = set.weight;
         if (set.reps < 1 ||
             set.reps > 500 ||
-            set.weight < 0 ||
-            set.weight > 1000 ||
-            (set.weight * 100).roundToDouble() != set.weight * 100) {
+            (load != null &&
+                (!load.isFinite ||
+                    load < 0 ||
+                    load > 1000 ||
+                    roundWeightToStoragePrecision(load) != load))) {
+          final limit = weightLimitLabel(
+            1000,
+            imperial: ref.read(useImperialUnitsProvider),
+          );
           setState(
             () => _notice =
-                'Use 1â€“500 reps and 0â€“1000 kg with at most two decimals.',
+                'Use 1–500 reps and 0–$limit with at most two decimals.',
           );
           return;
         }
@@ -371,9 +416,10 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
       return;
     }
     _setRunning(false);
-    await _persist();
     setState(() => _saving = true);
     try {
+      await _persist();
+      if (!mounted) return;
       await _repo.finish(
         draftId: _draftId,
         workoutId: _editId,
@@ -451,8 +497,11 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
           ],
         ),
       );
-      if (replace != true) return;
+      if (replace != true || !mounted) return;
+      await _saveChain;
+      if (!mounted) return;
       await _repo.deleteDraft(_draftId);
+      if (!mounted) return;
     }
     _setRunning(false);
     _stopwatch.reset();
@@ -463,6 +512,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
       _plannedMinutes = program.minutes;
       _versionId = program.versionId;
       _scheduledSessionId = scheduledSessionId;
+      _editId = null;
       _draftId = DateTime.now().microsecondsSinceEpoch.toString();
       _exercises = [
         for (var i = 0; i < program.moves.length; i++)
@@ -472,8 +522,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
             'Program exercise',
             List.generate(
               program.targetSets[i],
-              (_) =>
-                  _LiveSet(program.targetLoads[i] ?? 0, program.targetReps[i]),
+              (_) => _LiveSet(program.targetLoads[i], program.targetReps[i]),
             ),
           ),
       ];
@@ -487,7 +536,23 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
   void loadScheduledProgram(TrainingProgram program, String sessionId) =>
       _loadProgram(program, scheduledSessionId: sessionId);
 
-  /// Called when the Workout tab is selected again from the app shell.
+  void showHub() {
+    _keepHubOnDraftRestore = true;
+    if (_view != _WorkoutView.hub) {
+      setState(() => _view = _WorkoutView.hub);
+    }
+  }
+
+  void _openLibrary({bool resetToMyPrograms = false}) {
+    if (_view == _WorkoutView.library && !resetToMyPrograms) return;
+    setState(() {
+      if (_view != _WorkoutView.library) _libraryReturnView = _view;
+      _view = _WorkoutView.library;
+      if (resetToMyPrograms) _libraryRevision++;
+    });
+  }
+
+  /// Opens an active draft from a workout shortcut when one is available.
   void showPreferredLanding() {
     if (_loading) return;
     setState(() {
@@ -510,7 +575,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
           ? _WorkoutView.logger
           : _WorkoutView.hub;
     });
-    return _editProgram(null);
+    return _editProgram(null, openLibraryOnSave: false);
   }
 
   void _reviewProgramProposal(Map<String, dynamic> proposal) {
@@ -554,18 +619,19 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     final previous = exercise.sets.isEmpty ? null : exercise.sets.last;
     final result = await showWorkoutSetEditor(
       context,
+      imperial: ref.read(useImperialUnitsProvider),
       exerciseName: exercise.name,
       setNumber: exercise.sets.length + 1,
       initial: WorkoutSetView(
         reps: previous?.reps ?? 10,
-        loadKg: previous?.weight ?? 0,
+        loadKg: previous == null ? 0 : previous.weight,
         completed: false,
       ),
     );
     if (result == null || !mounted) return;
     setState(() {
       exercise.sets.add(
-        _LiveSet(result.loadKg ?? 0, result.reps, completed: result.completed),
+        _LiveSet(result.loadKg, result.reps, completed: result.completed),
       );
     });
     if (result.completed && !_running) _setRunning(true);
@@ -577,6 +643,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     final set = exercise.sets[setIndex];
     final result = await showWorkoutSetEditor(
       context,
+      imperial: ref.read(useImperialUnitsProvider),
       exerciseName: exercise.name,
       setNumber: setIndex + 1,
       initial: WorkoutSetView(
@@ -587,7 +654,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     );
     if (result == null || !mounted) return;
     setState(() {
-      set.weight = result.loadKg ?? 0;
+      set.weight = result.loadKg;
       set.reps = result.reps;
       set.completed = result.completed;
     });
@@ -644,9 +711,12 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
           ? const Center(child: CircularProgressIndicator())
           : _view == _WorkoutView.library
           ? WorkoutLibraryScreen(
-              onBack: () => setState(() => _view = _WorkoutView.hub),
+              key: ValueKey(_libraryRevision),
+              imperial: ref.watch(useImperialUnitsProvider),
+              onBack: () => setState(() => _view = _libraryReturnView),
               onStart: _loadProgram,
               programs: _programs,
+              catalogue: _catalogue,
               history: _history,
               onCreate: () => _editProgram(null),
               onEdit: (program) => _editProgram(program),
@@ -657,8 +727,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
               isVisible: widget.isActiveTab,
               onLogWorkout: () => setState(() => _view = _WorkoutView.logger),
               onCreateProgram: () => _editProgram(null),
-              onBrowseWorkouts: () =>
-                  setState(() => _view = _WorkoutView.library),
+              onBrowseWorkouts: _openLibrary,
               onOpenCoach: _openCoach,
             )
           : Stack(
@@ -694,11 +763,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 4,
+              Row(
                 children: [
                   IconButton(
                     key: const Key('workout-back-to-hub'),
@@ -706,26 +771,41 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                     onPressed: () => setState(() => _view = _WorkoutView.hub),
                     icon: Icon(Icons.arrow_back_rounded, color: colors.text),
                   ),
-                  Text(
-                    'WORKOUT',
-                    style: GymTypography.display(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
-                      color: colors.text,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'LIVE WORKOUT',
+                      style: GymTypography.display(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w700,
+                        color: colors.text,
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   OutlinedButton.icon(
                     key: const Key('workout-library-launcher'),
-                    onPressed: () =>
-                        setState(() => _view = _WorkoutView.library),
-                    icon: const Icon(Icons.fitness_center, size: 17),
+                    onPressed: _openLibrary,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      backgroundColor: colors.card,
+                      foregroundColor: colors.text,
+                      side: BorderSide(color: colors.hairline),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    icon: Icon(
+                      Icons.fitness_center,
+                      size: 17,
+                      color: colors.accent,
+                    ),
                     label: Text(
-                      'SEE WORKOUTS',
+                      'Library',
                       style: GymTypography.display(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        letterSpacing: .5,
-                        color: colors.accent,
                       ),
                     ),
                   ),
@@ -826,7 +906,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                               ),
                               const SizedBox(height: 3),
                               Text(
-                                '$completed/$total sets Â· $_plannedMinutes min plan',
+                                '$completed/$total sets | $_plannedMinutes min plan',
                                 style: GymTypography.body(
                                   fontSize: 12,
                                   color: colors.muted,
@@ -971,9 +1051,14 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
 
   Widget _exerciseCard(BuildContext context, int index, (int, int)? active) {
     final exercise = _exercises[index];
+    final canRemove = !_saving && !_finished;
+    final lastUnlogged = exercise.sets
+        .where((set) => !set.completed)
+        .lastOrNull;
     final done =
         exercise.sets.isNotEmpty && exercise.sets.every((set) => set.completed);
     return WorkoutMoveCard(
+      imperial: ref.watch(useImperialUnitsProvider),
       name: exercise.name,
       subtitle: exercise.muscles,
       status: done
@@ -993,6 +1078,20 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
       setKeyPrefix: 'set-$index',
       onSetTap: (setIndex) => _editSet(index, setIndex),
       onAddSet: () => _addSet(index),
+      onRemoveSet: canRemove && exercise.sets.length > 1 && lastUnlogged != null
+          ? () {
+              if (_saving || _finished || exercise.sets.length <= 1) return;
+              setState(() => exercise.sets.remove(lastUnlogged));
+              unawaited(_persist());
+            }
+          : null,
+      onRemove: canRemove
+          ? () {
+              if (_saving || _finished) return;
+              setState(() => _exercises.remove(exercise));
+              unawaited(_persist(removeEmptyDraft: true));
+            }
+          : null,
     );
   }
 
@@ -1239,303 +1338,67 @@ class _RenameWorkoutDialogState extends State<_RenameWorkoutDialog> {
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
-    return AlertDialog(
-      scrollable: true,
-      title: Text(
-        'Rename workout',
-        style: GymTypography.display(fontSize: 20, color: colors.text),
-      ),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        maxLength: 24,
-        textCapitalization: TextCapitalization.words,
-        style: GymTypography.display(fontSize: 15, color: colors.text),
-        decoration: InputDecoration(
-          labelText: 'Workout name',
-          labelStyle: GymTypography.display(fontSize: 13, color: colors.muted),
-        ),
-        onSubmitted: (value) => Navigator.pop(context, value),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text('Cancel', style: GymTypography.display(fontSize: 13)),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, _controller.text),
-          child: Text('Save', style: GymTypography.display(fontSize: 13)),
-        ),
-      ],
+    final fieldBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: colors.hairline),
     );
-  }
-}
-
-class _ProgramEditorSheet extends StatefulWidget {
-  const _ProgramEditorSheet({
-    required this.existing,
-    required this.asNew,
-    required this.catalogue,
-    required this.onSave,
-  });
-
-  final TrainingProgram? existing;
-  final bool asNew;
-  final List<Map<String, dynamic>> catalogue;
-  final Future<void> Function(Map<String, Object?> body) onSave;
-
-  @override
-  State<_ProgramEditorSheet> createState() => _ProgramEditorSheetState();
-}
-
-class _ProgramEditorSheetState extends State<_ProgramEditorSheet> {
-  late final TextEditingController _name;
-  late final TextEditingController _description;
-  late final List<Map<String, Object?>> _exercises;
-  bool _saving = false;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    final existing = widget.existing;
-    _name = TextEditingController(text: existing?.name ?? '');
-    _description = TextEditingController(text: existing?.description ?? '');
-    _exercises = <Map<String, Object?>>[
-      if (existing != null)
-        for (var i = 0; i < existing.moves.length; i++)
-          {
-            'exerciseId': existing.exerciseIds[i],
-            'exerciseName': existing.moves[i],
-            'targetSets': existing.targetSets[i],
-            'targetReps': existing.targetReps[i],
-            'targetLoadKg': existing.targetLoads[i],
-            'restSeconds': existing.restSeconds.elementAtOrNull(i),
-          },
-    ];
-  }
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _description.dispose();
-    super.dispose();
-  }
-
-  String _exerciseName(Map<String, Object?> item) {
-    final exerciseId = item['exerciseId'];
-    return item['exerciseName'] as String? ??
-        widget.catalogue
-            .where((exercise) => exercise['id'] == exerciseId)
-            .map((exercise) => exercise['name'] as String)
-            .firstOrNull ??
-        exerciseId.toString();
-  }
-
-  Future<void> _save() async {
-    if (_saving) return;
-    if (_name.text.trim().isEmpty || _exercises.isEmpty) {
-      setState(() => _error = 'A program needs a name and exercise.');
-      return;
-    }
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-    try {
-      await widget.onSave({
-        'name': _name.text.trim(),
-        'description': _description.text.trim(),
-        'exercises': [
-          for (final item in _exercises)
-            Map<String, Object?>.of(item)..remove('exerciseName'),
-        ],
-      });
-      if (!mounted) return;
-      Navigator.pop(context, true);
-    } catch (error) {
-      if (mounted) {
-        final data = error is DioException ? error.response?.data : null;
-        final detail = data is Map ? data['error'] : null;
-        setState(() {
-          _saving = false;
-          _error = detail is String && detail.isNotEmpty
-              ? detail
-              : 'Could not save program. Check your connection and try again.';
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.gym;
-    return PopScope(
-      canPop: !_saving,
-      child: SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            18,
-            18,
-            18,
-            MediaQuery.viewInsetsOf(context).bottom + 18,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Dialog(
+      alignment: Alignment.center,
+      constraints: const BoxConstraints(maxWidth: 420),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      backgroundColor: colors.background,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(18, 10, 18, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
               children: [
-                Text(
-                  widget.existing == null || widget.asNew
-                      ? 'CREATE PROGRAM'
-                      : 'EDIT PROGRAM',
-                  style: GymTypography.display(
-                    fontSize: 22,
-                    color: colors.text,
-                  ),
-                ),
-                TextField(
-                  controller: _name,
-                  enabled: !_saving,
-                  style: GymTypography.display(
-                    fontSize: 15,
-                    color: colors.text,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: 'Name',
-                    labelStyle: GymTypography.display(
-                      fontSize: 13,
-                      color: colors.muted,
-                    ),
-                  ),
-                ),
-                TextField(
-                  controller: _description,
-                  enabled: !_saving,
-                  style: GymTypography.display(
-                    fontSize: 15,
-                    color: colors.text,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: 'Description',
-                    labelStyle: GymTypography.display(
-                      fontSize: 13,
-                      color: colors.muted,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                for (final item in _exercises)
-                  WorkoutMoveCard(
-                    name: _exerciseName(item),
-                    subtitle: item['restSeconds'] == null
-                        ? 'PROGRAM EXERCISE'
-                        : 'REST ${item['restSeconds']} SEC',
-                    status: 'Plan',
-                    sets: [
-                      for (
-                        var setIndex = 0;
-                        setIndex < (item['targetSets'] as int);
-                        setIndex++
-                      )
-                        WorkoutSetView(
-                          reps: item['targetReps'] as int,
-                          loadKg: (item['targetLoadKg'] as num?)?.toDouble(),
-                        ),
-                    ],
-                    setKeyPrefix: 'program-${item['exerciseId']}',
-                    onSetTap: (setIndex) async {
-                      if (_saving) return;
-                      final result = await showWorkoutSetEditor(
-                        context,
-                        exerciseName: _exerciseName(item),
-                        setNumber: setIndex + 1,
-                        initial: WorkoutSetView(
-                          reps: item['targetReps'] as int,
-                          loadKg: (item['targetLoadKg'] as num?)?.toDouble(),
-                        ),
-                        allowCompletion: false,
-                      );
-                      if (result != null && mounted) {
-                        setState(() {
-                          item['targetReps'] = result.reps;
-                          item['targetLoadKg'] = result.loadKg;
-                        });
-                      }
-                    },
-                    onAddSet: () {
-                      if (!_saving && (item['targetSets'] as int) < 50) {
-                        setState(
-                          () => item['targetSets'] =
-                              (item['targetSets'] as int) + 1,
-                        );
-                      }
-                    },
-                    onRemoveSet: () {
-                      if (!_saving && (item['targetSets'] as int) > 1) {
-                        setState(
-                          () => item['targetSets'] =
-                              (item['targetSets'] as int) - 1,
-                        );
-                      }
-                    },
-                    onRemove: () {
-                      if (!_saving) {
-                        setState(() => _exercises.remove(item));
-                      }
-                    },
-                  ),
-                GymActionCard(
-                  title: 'ADD EXERCISE',
-                  subtitle: 'Choose from the exercise library',
-                  icon: Icons.add,
-                  onTap: () async {
-                    if (_saving) return;
-                    final picked = await pickCatalogueExercise(
-                      context,
-                      widget.catalogue,
-                    );
-                    if (picked != null && mounted) {
-                      setState(
-                        () => _exercises.add({
-                          'exerciseId': picked['id'],
-                          'targetSets': 3,
-                          'targetReps': 10,
-                          'targetLoadKg': null,
-                          'restSeconds': null,
-                        }),
-                      );
-                    }
-                  },
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    _error!,
-                    style: GymTypography.body(color: colors.accent),
-                  ),
-                ],
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: _saving ? null : _save,
+                Expanded(
                   child: Text(
-                    'SAVE PROGRAM',
+                    'Rename workout',
                     style: GymTypography.display(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 22,
+                      color: colors.text,
                     ),
                   ),
                 ),
-                if (widget.asNew)
-                  TextButton(
-                    onPressed: _saving
-                        ? null
-                        : () => Navigator.pop(context, false),
-                    child: const Text('Discard'),
-                  ),
+                IconButton(
+                  tooltip: 'Close',
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close),
+                ),
               ],
             ),
-          ),
+            const SizedBox(height: 4),
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              maxLength: 24,
+              textCapitalization: TextCapitalization.words,
+              style: GymTypography.display(fontSize: 15, color: colors.text),
+              decoration: InputDecoration(
+                labelText: 'Workout name',
+                filled: true,
+                fillColor: colors.card,
+                border: fieldBorder,
+                enabledBorder: fieldBorder,
+              ),
+              onSubmitted: (value) => Navigator.pop(context, value),
+            ),
+            const SizedBox(height: 8),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, _controller.text),
+              style: FilledButton.styleFrom(
+                backgroundColor: GymModeSwitch.selectedFill(context),
+                foregroundColor: Colors.white,
+                minimumSize: const Size(0, 52),
+              ),
+              child: Text('Save', style: GymTypography.display(fontSize: 13)),
+            ),
+          ],
         ),
       ),
     );

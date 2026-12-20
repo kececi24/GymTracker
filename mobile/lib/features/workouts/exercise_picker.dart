@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/gym_theme.dart';
+import '../../core/theme/gym_typography.dart';
+import '../../core/widgets/gym_mode_switch.dart';
+import 'exercise_catalogue_tile.dart';
 import 'exercise_details_screen.dart';
 import 'exercise_targets.dart';
 
@@ -10,6 +14,10 @@ Future<Map<String, dynamic>?> pickCatalogueExercise(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
+  backgroundColor: context.gym.background,
+  shape: const RoundedRectangleBorder(
+    borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+  ),
   builder: (context) => Padding(
     padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
     child: FractionallySizedBox(
@@ -82,8 +90,26 @@ class _ExercisePickerState extends State<_ExercisePicker> {
     super.dispose();
   }
 
+  Future<void> _openDetails(Map<String, dynamic> exercise) async {
+    final addExercise = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => ExerciseDetailsScreen(exercise: exercise, canAdd: true),
+      ),
+    );
+    if (mounted &&
+        addExercise == true &&
+        ModalRoute.of(context)?.isCurrent == true) {
+      Navigator.pop(context, exercise);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final colors = context.gym;
+    final searchBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: colors.hairline),
+    );
     final terms = _search.text.toLowerCase().trim().split(RegExp(r'\s+'));
     final results = widget.catalogue.where((exercise) {
       final muscles = _muscles(exercise).toList();
@@ -105,120 +131,117 @@ class _ExercisePickerState extends State<_ExercisePicker> {
       return terms.every(searchable.contains);
     }).toList();
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Choose exercise',
-                  style: Theme.of(context).textTheme.titleLarge,
+    return CustomScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(18, 10, 10, 0),
+          sliver: SliverToBoxAdapter(
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Choose exercise',
+                    style: GymTypography.display(
+                      fontSize: 22,
+                      color: colors.text,
+                    ),
+                  ),
                 ),
-              ),
-              IconButton(
-                tooltip: 'Close',
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close),
-              ),
-            ],
+                IconButton(
+                  tooltip: 'Close',
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: TextField(
-            controller: _search,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              labelText: 'Search exercises',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: _search.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'Clear search',
-                      onPressed: () => setState(_search.clear),
-                      icon: const Icon(Icons.clear),
-                    ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(18, 4, 18, 4),
+          sliver: SliverToBoxAdapter(
+            child: TextField(
+              controller: _search,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: 'Search exercises',
+                prefixIcon: const Icon(Icons.search),
+                filled: true,
+                fillColor: colors.card,
+                border: searchBorder,
+                enabledBorder: searchBorder,
+                suffixIcon: _search.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Clear search',
+                        onPressed: () => setState(_search.clear),
+                        icon: const Icon(Icons.clear),
+                      ),
+              ),
             ),
           ),
         ),
         if (widget.catalogue.isNotEmpty)
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                _ExerciseFilter(
-                  label: 'Muscle',
-                  value: _muscle,
-                  options: _muscleOptions,
-                  onSelected: (value) => setState(() => _muscle = value),
-                ),
-                _ExerciseFilter(
-                  label: 'Equipment',
-                  value: _equipment,
-                  options: _equipmentOptions,
-                  onSelected: (value) => setState(() => _equipment = value),
-                ),
-                if (_difficultyOptions.isNotEmpty)
+          SliverToBoxAdapter(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
                   _ExerciseFilter(
-                    label: 'Difficulty',
-                    value: _difficulty,
-                    options: _difficultyOptions,
-                    onSelected: (value) => setState(() => _difficulty = value),
+                    label: 'Muscle',
+                    value: _muscle,
+                    options: _muscleOptions,
+                    onSelected: (value) => setState(() => _muscle = value),
                   ),
-              ],
+                  if (_equipmentOptions.isNotEmpty)
+                    _ExerciseFilter(
+                      label: 'Equipment',
+                      value: _equipment,
+                      options: _equipmentOptions,
+                      onSelected: (value) => setState(() => _equipment = value),
+                    ),
+                  if (_difficultyOptions.isNotEmpty)
+                    _ExerciseFilter(
+                      label: 'Difficulty',
+                      value: _difficulty,
+                      options: _difficultyOptions,
+                      onSelected: (value) =>
+                          setState(() => _difficulty = value),
+                    ),
+                ],
+              ),
             ),
           ),
-        Expanded(
-          child: results.isEmpty
-              ? Center(
-                  child: Text(
-                    widget.catalogue.isEmpty
-                        ? 'Exercise catalogue unavailable.'
-                        : 'No exercises match these filters.',
+        if (results.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(
+              child: Text(
+                widget.catalogue.isEmpty
+                    ? 'Exercise catalogue unavailable.'
+                    : 'No exercises match these filters.',
+              ),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
+            sliver: SliverList.builder(
+              itemCount: results.length,
+              itemBuilder: (context, index) {
+                final exercise = results[index];
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: ExerciseCatalogueTile(
+                    exercise: exercise,
+                    onTap: () => Navigator.pop(context, exercise),
+                    onDetails: () => _openDetails(exercise),
                   ),
-                )
-              : ListView.builder(
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  itemCount: results.length,
-                  itemBuilder: (context, index) {
-                    final exercise = results[index];
-                    final primary = (exercise['primaryMuscles'] as List?)
-                        ?.whereType<String>()
-                        .join(', ');
-                    final target = exercise['primaryTarget'] as Map?;
-                    return ListTile(
-                      title: Text(exercise['name'] as String),
-                      subtitle: Text(
-                        [
-                          if (target != null)
-                            target['label']
-                          else if (primary != null && primary.isNotEmpty)
-                            primary
-                          else
-                            exercise['primaryMuscleGroup'],
-                          exercise['defaultEquipment'],
-                          exercise['difficulty'],
-                        ].whereType<String>().join(' · '),
-                      ),
-                      trailing: IconButton(
-                        tooltip: 'Exercise details',
-                        onPressed: () => Navigator.of(context).push<void>(
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                ExerciseDetailsScreen(exercise: exercise),
-                          ),
-                        ),
-                        icon: const Icon(Icons.info_outline),
-                      ),
-                      onTap: () => Navigator.pop(context, exercise),
-                    );
-                  },
-                ),
-        ),
+                );
+              },
+            ),
+          ),
       ],
     );
   }
@@ -238,21 +261,80 @@ class _ExerciseFilter extends StatelessWidget {
   final ValueChanged<String> onSelected;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(right: 8),
-    child: PopupMenuButton<String>(
-      tooltip: 'Filter by ${label.toLowerCase()}',
-      initialValue: value,
-      onSelected: onSelected,
-      itemBuilder: (_) => [
-        PopupMenuItem(value: '', child: Text('Any ${label.toLowerCase()}')),
-        for (final option in options)
-          PopupMenuItem(value: option, child: Text(option)),
-      ],
-      child: Chip(
-        label: Text(value.isEmpty ? label : value),
-        avatar: const Icon(Icons.arrow_drop_down, size: 18),
+  Widget build(BuildContext context) {
+    final colors = context.gym;
+    final activeFill = GymModeSwitch.selectedFill(context);
+
+    PopupMenuItem<String> menuItem(String option, String title) {
+      final selected = value == option;
+      return PopupMenuItem(
+        value: option,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Semantics(
+          selected: selected,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: selected ? activeFill : Colors.transparent,
+              borderRadius: BorderRadius.circular(GymModeSwitch.optionRadius),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: GymTypography.display(
+                      fontSize: 13,
+                      color: selected ? Colors.white : colors.text,
+                    ),
+                  ),
+                ),
+                if (selected) ...[
+                  const SizedBox(width: 8),
+                  const Icon(Icons.check, size: 16, color: Colors.white),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: PopupMenuButton<String>(
+        tooltip: 'Filter by ${label.toLowerCase()}',
+        position: PopupMenuPosition.under,
+        offset: const Offset(0, 4),
+        color: colors.card,
+        surfaceTintColor: Colors.transparent,
+        menuPadding: const EdgeInsets.symmetric(vertical: 6),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: colors.hairline),
+        ),
+        onSelected: onSelected,
+        itemBuilder: (_) => [
+          menuItem('', 'Any ${label.toLowerCase()}'),
+          for (final option in options) menuItem(option, option),
+        ],
+        child: Chip(
+          label: Text(value.isEmpty ? label : value),
+          avatar: const Icon(Icons.arrow_drop_down, size: 18),
+          backgroundColor: value.isEmpty ? colors.card : activeFill,
+          labelStyle: GymTypography.display(
+            fontSize: 11,
+            color: value.isEmpty ? colors.text : Colors.white,
+          ),
+          iconTheme: IconThemeData(
+            color: value.isEmpty ? colors.muted : Colors.white,
+          ),
+          side: BorderSide(
+            color: value.isEmpty ? colors.hairline : Colors.transparent,
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
