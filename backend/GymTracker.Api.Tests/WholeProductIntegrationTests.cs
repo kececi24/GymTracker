@@ -25,7 +25,7 @@ public sealed class WholeProductIntegrationTests(PostgresApiFactory factory)
         var performedAtUtc = DateTimeOffset.UtcNow.AddMinutes(-5);
 
         // 1. Schedule a session from the owner's program.
-        var sessionId = await ScheduleAsync(owner, performedAtUtc.AddMinutes(-30), program.CurrentVersionId);
+        var sessionId = await ScheduleAsync(owner, DateTimeOffset.UtcNow.AddHours(1), program.CurrentVersionId);
         Assert.Contains(await SessionsAsync(owner, performedAtUtc),
             item => item.GetProperty("id").GetGuid() == sessionId);
 

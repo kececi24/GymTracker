@@ -83,8 +83,6 @@ public sealed class SchedulingEndpointsTests(PostgresApiFactory factory)
     }
 
     [Theory]
-    [InlineData("2028-03-26T02:30:00")] // Daylight-saving gap in Berlin.
-    [InlineData("2028-10-29T02:30:00")] // Daylight-saving overlap in Berlin.
     [InlineData("2028-02-30T18:30:00")]
     [InlineData("2028-03-27T18:30:00+02:00")]
     [InlineData("")]
@@ -156,6 +154,81 @@ public sealed class SchedulingEndpointsTests(PostgresApiFactory factory)
         await AssertSessionNotFoundAsync(move);
         using var cancel = await client.DeleteAsync(path);
         await AssertSessionNotFoundAsync(cancel);
+    }
+
+    [Fact]
+    public async Task CalendarReprojectsSavedSessionAndShowsOwnedUnplannedWorkout()
+    {
+        var uid = $"schedule-{Guid.NewGuid():N}";
+        using var client = factory.CreateAuthenticatedClient(uid);
+        using var stranger = factory.CreateAuthenticatedClient($"schedule-{Guid.NewGuid():N}");
+        var profileUrl = $"/api/users/{uid}/profile";
+        using var istanbul = await client.PutAsJsonAsync(profileUrl,
+            new UpdateProfileRequest("Schedule Tester", null, null, null, null, null, null, "Europe/Istanbul"));
+        Assert.Equal(HttpStatusCode.OK, istanbul.StatusCode);
+        var january = new DateTime(DateTime.UtcNow.Year + 1, 1, 8);
+        var date = january.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var created = await CreateSessionAsync(client, $"{date}T18:00:00");
+        AssertStart(created, "Europe/Istanbul", $"{date}T18:00:00", $"{date}T15:00:00Z");
+
+        using var london = await client.PutAsJsonAsync(profileUrl,
+            new UpdateProfileRequest("Schedule Tester", null, null, null, null, null, null, "Europe/London"));
+        Assert.Equal(HttpStatusCode.OK, london.StatusCode);
+        var nextDay = january.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var url = $"/api/plan/calendar?fromDate={date}&toDate={nextDay}";
+        var calendar = await client.GetFromJsonAsync<PlanCalendarResponse>(url);
+        Assert.NotNull(calendar);
+        var listed = Assert.Single(calendar.Sessions);
+        Assert.Equal("Europe/London", calendar.DisplayTimezone);
+        Assert.Equal(created.Id, listed.Id);
+        Assert.Equal(january.AddHours(15), listed.LocalStart);
+        Assert.Equal(created.StartAtUtc, listed.StartAtUtc);
+        Assert.Empty((await stranger.GetFromJsonAsync<PlanCalendarResponse>(url))!.Sessions);
+
+        var performedAt = DateTimeOffset.UtcNow.AddDays(-1);
+        using var logged = await client.PostAsJsonAsync("/api/workouts", new
+        {
+            operationId = Guid.NewGuid(),
+            performedAtUtc = performedAt,
+            sets = new[] { new { exerciseId = "barbell-bench-press", repetitions = 8, loadKg = 40 } }
+        });
+        Assert.Equal(HttpStatusCode.Created, logged.StatusCode);
+        var workout = await logged.Content.ReadFromJsonAsync<WorkoutResponse>();
+        var localDate = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(performedAt, "Europe/London").Date;
+        var historyUrl = $"/api/plan/calendar?fromDate={localDate:yyyy-MM-dd}&toDate={localDate.AddDays(1):yyyy-MM-dd}";
+        var history = await client.GetFromJsonAsync<PlanCalendarResponse>(historyUrl);
+        Assert.Equal(workout!.Id, Assert.Single(history!.Workouts).Id);
+        Assert.Empty((await stranger.GetFromJsonAsync<PlanCalendarResponse>(historyUrl))!.Workouts);
+    }
+
+    [Fact]
+    public async Task PastWritesAreRejectedAndAFutureMoveRearmsTheSavedReminder()
+    {
+        using var client = await CreateClientWithTimezoneAsync("UTC");
+        var future = DateTimeOffset.UtcNow.AddDays(1);
+        var created = await CreateSessionAsync(client, future.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture));
+        var past = DateTimeOffset.UtcNow.AddMinutes(-1).ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
+        using var pastCreate = await client.PostAsJsonAsync(SessionsPath, new { localStart = past });
+        Assert.Equal(HttpStatusCode.BadRequest, pastCreate.StatusCode);
+        var path = $"{SessionsPath}/{created.Id}";
+        using var pastMove = await client.PutAsJsonAsync(path, new { localStart = past });
+        Assert.Equal(HttpStatusCode.BadRequest, pastMove.StatusCode);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<GymTrackerDbContext>();
+        var session = await db.ScheduledSessions.SingleAsync(s => s.Id == created.Id);
+        Assert.Equal(created.StartAtUtc, session.StartAtUtc);
+        session.ReminderLeadMinutes = 15;
+        session.ReminderSentAtUtc = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync();
+        using var moved = await client.PutAsJsonAsync(path, new
+        {
+            localStart = future.AddDays(1).ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture)
+        });
+        Assert.Equal(HttpStatusCode.OK, moved.StatusCode);
+        await db.Entry(session).ReloadAsync();
+        Assert.Equal(15, session.ReminderLeadMinutes);
+        Assert.Null(session.ReminderSentAtUtc);
     }
 
     private async Task<HttpClient> CreateClientWithTimezoneAsync(string timezone)

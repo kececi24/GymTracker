@@ -4,10 +4,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/features/auth/auth_repository.dart';
 import 'package:gymtracker/features/profile/domain/goals_preferences_models.dart';
 import 'package:gymtracker/features/progress/domain/progress_models.dart';
-import 'package:gymtracker/features/plan/plan_repository.dart';
+import 'package:gymtracker/features/plan/data/plan_json.dart';
+import 'package:gymtracker/features/plan/domain/plan_models.dart';
 import 'package:gymtracker/features/profile/data/friend_sharing_repository.dart';
 import 'package:gymtracker/features/profile/domain/friend_sharing_models.dart';
 import 'package:gymtracker/features/profile/data/profile_repository.dart';
+import 'package:gymtracker/features/workouts/data/training_program_mapper.dart';
+import 'package:gymtracker/features/workouts/domain/training_programs.dart';
 
 import 'support/test_harness.dart';
 
@@ -513,28 +516,22 @@ class _AccountProfileRepository extends ProfileRepository {
   };
 }
 
-class _AccountPlanRepository extends PlanRepository {
-  _AccountPlanRepository(this.backend, this.uid) : super(Dio());
+class _AccountPlanRepository extends FakePlanRepository {
+  _AccountPlanRepository(this.backend, this.uid);
   final _WholeProductBackend backend;
   final String uid;
 
   @override
-  Future<List<Map<String, dynamic>>> sessions(
-    DateTime from,
-    DateTime to,
-  ) async => List<Map<String, dynamic>>.from(backend.sessionsFor(uid));
+  Future<List<ScheduledSession>> sessions(DateTime from, DateTime to) async =>
+      backend.sessionsFor(uid).map(scheduledSessionFromJson).toList();
 
   @override
-  Future<List<Map<String, dynamic>>> programs() async => [
-    {
-      'id': 'program-1',
-      'name': 'Full Body Foundation',
-      'currentVersionId': 'version-1',
-    },
+  Future<List<PlanProgramChoice>> programs() async => const [
+    PlanProgramChoice(versionId: 'version-1', name: 'Full Body Foundation'),
   ];
 
   @override
-  Future<Map<String, dynamic>> version(String id) async => {
+  Future<TrainingProgram> version(String id) async => trainingProgramFromApi({
     'id': id,
     'name': 'Full Body Foundation',
     'exercises': [
@@ -546,15 +543,16 @@ class _AccountPlanRepository extends PlanRepository {
         'targetLoadKg': 80,
       },
     ],
-  };
+  }, versionId: id);
 
   @override
-  Future<void> create(
+  Future<DateTime> create(
     DateTime localStart,
     String versionId,
     int reminderMinutes,
   ) async {
     backend.createSession(uid, localStart, versionId, reminderMinutes);
+    return localStart;
   }
 
   @override

@@ -154,7 +154,9 @@ public sealed class FcmReminderService(
             // Reload immediately before dispatch so a cancellation, completion, or disabled reminder preference suppresses the send.
             var session = await db.ScheduledSessions.AsNoTracking()
                 .SingleOrDefaultAsync(x => x.Id == candidate.Id, token);
-            if (session is null || session.CancelledAtUtc is not null || session.CompletedWorkoutId is not null || session.ReminderSentAtUtc is not null)
+            if (session is null || session.CancelledAtUtc is not null || session.CompletedWorkoutId is not null
+                || session.ReminderSentAtUtc is not null || session.StartAtUtc != candidate.StartAtUtc
+                || session.ReminderLeadMinutes != candidate.ReminderLeadMinutes)
             {
                 continue;
             }
@@ -176,8 +178,7 @@ public sealed class FcmReminderService(
             var sent = false;
             foreach (var device in devices)
             {
-                if (!await db.ScheduledSessions.AsNoTracking().AnyAsync(x => x.Id == session.Id
-                    && x.CancelledAtUtc == null && x.CompletedWorkoutId == null && x.ReminderSentAtUtc == null, token))
+                if (!await PendingSchedule(db, session).AnyAsync(token))
                 {
                     break;
                 }
@@ -196,8 +197,7 @@ public sealed class FcmReminderService(
 
             if (sent)
             {
-                await db.ScheduledSessions
-                    .Where(x => x.Id == session.Id && x.CancelledAtUtc == null && x.CompletedWorkoutId == null && x.ReminderSentAtUtc == null)
+                await PendingSchedule(db, session)
                     .ExecuteUpdateAsync(x => x.SetProperty(s => s.ReminderSentAtUtc, clock.GetUtcNow()), token);
             }
         }
@@ -215,12 +215,10 @@ public sealed class FcmReminderService(
 
         // Fetching an OAuth token can take time. Re-check after that network call,
         // immediately before sending, so a cancellation or disabled preference during token refresh wins.
-        var isStillEligible = await db.ScheduledSessions.AsNoTracking().AnyAsync(
-            x => x.Id == session.Id
-                && x.CancelledAtUtc == null
-                && x.CompletedWorkoutId == null
-                && x.ReminderSentAtUtc == null,
-            token);
+        var now = clock.GetUtcNow();
+        var isStillEligible = session.StartAtUtc >= now
+            && session.StartAtUtc.AddMinutes(-session.ReminderLeadMinutes) <= now
+            && await PendingSchedule(db, session).AnyAsync(token);
         var ownerAllowsReminders = await db.UserAccounts.AsNoTracking()
             .Where(x => x.FirebaseUid == session.OwnerUid)
             .Select(x => (bool?)x.WorkoutRemindersEnabled)
@@ -274,6 +272,11 @@ public sealed class FcmReminderService(
             response.StatusCode);
         return FcmSendOutcome.TransientFailure;
     }
+
+    private static IQueryable<ScheduledSession> PendingSchedule(GymTrackerDbContext db, ScheduledSession session) =>
+        db.ScheduledSessions.Where(x => x.Id == session.Id
+            && x.StartAtUtc == session.StartAtUtc && x.ReminderLeadMinutes == session.ReminderLeadMinutes
+            && x.CancelledAtUtc == null && x.CompletedWorkoutId == null && x.ReminderSentAtUtc == null);
 
     private async Task<string> GetAccessTokenAsync(JsonElement credential, CancellationToken token)
     {

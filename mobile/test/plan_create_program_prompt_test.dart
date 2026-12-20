@@ -3,9 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/core/theme/gym_theme.dart';
 import 'package:gymtracker/features/auth/auth_repository.dart';
-import 'package:gymtracker/features/plan/plan_repository.dart';
-import 'package:gymtracker/features/plan/plan_widgets.dart';
+import 'package:gymtracker/features/plan/data/plan_json.dart';
+import 'package:gymtracker/features/plan/domain/plan_models.dart';
+import 'package:gymtracker/features/plan/presentation/dialogs/create_program_prompt_dialog.dart';
 import 'package:gymtracker/features/profile/data/profile_repository.dart';
+import 'package:gymtracker/features/workouts/data/training_program_mapper.dart';
+import 'package:gymtracker/features/workouts/domain/training_programs.dart';
 
 import 'support/test_harness.dart';
 
@@ -25,6 +28,7 @@ void main() {
         repository: _SignedInUser(),
         profileRepository: _PlanningProfileRepository(),
         planRepository: _PlanningPlanRepository(backend),
+        planLocalNow: (_) => DateTime.utc(2026, 12, 16, 9),
         workoutRepositoryFactory: (local) =>
             _PlanningWorkoutRepository(backend, local),
       ),
@@ -153,11 +157,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Pick a distinct date in the visible weekly strip so we verify date preservation.
-      final today = DateUtils.dateOnly(DateTime.now());
-      final monday = today.subtract(Duration(days: today.weekday - 1));
-      final targetDate = DateUtils.isSameDay(monday, today)
-          ? monday.add(const Duration(days: 1))
-          : monday;
+      final targetDate = DateTime.utc(2026, 12, 18);
       final dayTile = find.byKey(
         Key(
           'plan-day-${targetDate.year}-${targetDate.month}-${targetDate.day}',
@@ -433,37 +433,31 @@ class _PlanningBackend {
   }
 }
 
-class _PlanningPlanRepository extends PlanRepository {
-  _PlanningPlanRepository(this.backend) : super(Dio());
+class _PlanningPlanRepository extends FakePlanRepository {
+  _PlanningPlanRepository(this.backend);
 
   final _PlanningBackend backend;
 
   @override
-  Future<List<Map<String, dynamic>>> sessions(
-    DateTime from,
-    DateTime to,
-  ) async => List<Map<String, dynamic>>.from(backend.sessions);
+  Future<List<ScheduledSession>> sessions(DateTime from, DateTime to) async =>
+      backend.sessions.map(scheduledSessionFromJson).toList();
 
   @override
-  Future<List<Map<String, dynamic>>> programs() async => [
-    for (final p in backend.programs)
-      {
-        'id': p['id'],
-        'name': p['name'],
-        'currentVersionId': p['currentVersionId'],
-      },
-  ];
+  Future<List<PlanProgramChoice>> programs() async =>
+      backend.programs.map(planProgramChoiceFromJson).toList();
 
   @override
-  Future<Map<String, dynamic>> version(String id) async => backend.version(id);
+  Future<TrainingProgram> version(String id) async =>
+      trainingProgramFromApi(backend.version(id), versionId: id);
 
   @override
-  Future<void> create(
+  Future<DateTime> create(
     DateTime localStart,
     String versionId,
     int reminderMinutes,
   ) async {
     backend.createSession(localStart, versionId, reminderMinutes);
+    return localStart;
   }
 
   @override
