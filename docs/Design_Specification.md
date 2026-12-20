@@ -215,8 +215,12 @@ An account owns its manual goals and stores its preferences. The handlers valida
 ```mermaid
 classDiagram
 WorkoutRepository ..> ProgramEndpoints
-ProgramEndpoints ..> ProgramTemplate
+ProgramEndpoints ..> ProgramTemplateReader
 ProgramEndpoints ..> TrainingProgram
+ProgramTemplateReader ..> IMemoryCache
+ProgramTemplateReader ..> ProgramTemplateCacheOptions
+ProgramTemplateReader ..> GymTrackerDbContext
+GymTrackerDbContext ..> ProgramTemplate
 TrainingProgram "1" *-- "1..*" ProgramVersion
 ProgramVersion "1" *-- "1..*" ProgramVersionExercise
 Exercise "1" -- "0..*" ProgramVersionExercise
@@ -229,8 +233,22 @@ class WorkoutRepository {
 }
 class ProgramEndpoints {
   -ListExercisesAsync(filter) Task
+  -ListTemplatesAsync(reader) Task
+  -GetTemplateByIdAsync(templateId, reader) Task
   -UpdateProgramAsync(programId, request) Task
 }
+class ProgramTemplateReader {
+  -TimeSpan ttl
+  -SemaphoreSlim refreshLock
+  +ReadAsync(cancellationToken) Task
+}
+class IMemoryCache {
+  <<interface>>
+}
+class ProgramTemplateCacheOptions {
+  +int TtlSeconds
+}
+class GymTrackerDbContext
 class TrainingProgram {
   +Guid CurrentVersionId
   +string OwnerUid
@@ -252,6 +270,8 @@ class ProgramTemplateExercise
 ```
 
 An exercise can appear in many template and version entries. Saving an edit appends a snapshot and updates the program's current version pointer.
+
+The list and detail endpoints for predefined program templates share one in-memory snapshot per API instance. `ProgramTemplateReader` loads the template data and its shared catalogue exercises from PostgreSQL. The snapshot expires 600 seconds after loading by default. A positive value for `ProgramTemplateCache__TtlSeconds` overrides that interval. The reader serializes refreshes and checks the cache again after acquiring the lock so concurrent requests can reuse a snapshot loaded by an earlier request.
 
 #### 3.1.5 CMP-05 Scheduling and reminders
 
@@ -652,19 +672,37 @@ sequenceDiagram
 actor U as Registered user
 participant R as WorkoutRepository
 participant A as ProgramEndpoints
+participant T as ProgramTemplateReader
+participant C as IMemoryCache
 participant D as GymTrackerDbContext
 U->>R: Open catalogue or templates
 alt Catalogue
     R->>A: GET /api/exercises with optional filter
     A->>D: ListExercisesAsync queries matching exercises
+    D-->>A: Matching exercises
 else Templates
-    R->>A: GET /api/program-templates or template detail
-    A->>D: ListTemplatesAsync or GetTemplateByIdAsync
+    R->>A: GET /api/program-templates or /api/program-templates/{id}
+    A->>T: ReadAsync()
+    T->>C: Look up the template snapshot
+    alt Cache hit
+        C-->>T: Cached snapshot
+    else Cache miss or expiry
+        T->>T: Acquire refresh lock and check cache again
+        opt Snapshot is still missing
+            T->>D: Load predefined templates with shared exercises
+            D-->>T: Template data
+            T->>C: Store the snapshot with absolute expiry
+        end
+        T->>T: Release refresh lock
+    end
+    T-->>A: Template snapshot
+    A->>A: Return the list or select the requested template
 end
-A-->>U: Exercise or template results
+A-->>R: Response
+R-->>U: Display results or an error
 ```
 
-The catalogue is shared reference data. A filter changes the result set. A missing template returns a recoverable error.
+Catalogue filters apply to the exercise query. Template detail requests look up the requested ID in the same snapshot that supplies the list. An unknown or invalid template ID returns HTTP 404.
 
 #### 3.2.9 UC-08 Create or edit a reusable training program
 
