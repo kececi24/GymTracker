@@ -7,7 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/core/storage/local_workout_repository.dart';
 import 'package:gymtracker/core/theme/gym_theme.dart';
-import 'package:gymtracker/features/dashboard/presentation/widgets/radar_chart.dart';
+import 'package:gymtracker/shared/training/widgets/radar_chart.dart';
 import 'package:gymtracker/features/progress/presentation/metrics/progress_charts.dart';
 import 'package:gymtracker/features/progress/data/progress_repository.dart';
 import 'package:gymtracker/features/progress/domain/progress_models.dart';
