@@ -687,6 +687,8 @@ void main() {
   testWidgets(
     'ProgressScreen allows offline workout edit and refreshes latest server copy after reconnect',
     (tester) async {
+      tester.platformDispatcher.localeTestValue = const Locale('tr', 'TR');
+      addTearDown(tester.platformDispatcher.clearLocaleTestValue);
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);

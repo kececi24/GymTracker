@@ -1431,13 +1431,11 @@ void main() {
       expect(chipSize.width, greaterThanOrEqualTo(48));
     }
 
-    await tester.scrollUntilVisible(find.text('80 kg'), 250);
-    await tester.drag(
-      find.byKey(const Key('progress-screen')),
-      const Offset(0, -160),
-    );
+    final record = find.text('80 kg');
+    await tester.scrollUntilVisible(record, 250);
+    await Scrollable.ensureVisible(tester.element(record), alignment: .5);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('80 kg'));
+    await tester.tap(record.hitTestable());
     await tester.pumpAndSettle();
 
     final detailBackSize = tester.getSize(

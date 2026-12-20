@@ -135,20 +135,17 @@ void main() {
 
       final fields = find.byType(TextField);
 
-      for (final (load, reps) in const [
-        ('NaN', '10'),
-        ('62.125', '10'),
-        ('60', '0x10'),
+      for (final (load, reps, error) in const [
+        ('NaN', '10', 'Enter a valid load from 0 to 1000 kg.'),
+        ('62.125', '10', 'Use up to 2 decimal places (0–1000 kg).'),
+        ('60', '0x10', 'Enter a whole number from 1 to 500.'),
       ]) {
         await tester.enterText(fields.at(0), load);
         await tester.enterText(fields.at(1), reps);
         await tester.tap(find.text('DONE'));
         await tester.pump();
 
-        expect(
-          find.text('Use 1–500 reps and 0–1000 kg with up to two decimals.'),
-          findsOneWidget,
-        );
+        expect(find.text(error), findsOneWidget);
       }
 
       await tester.tap(find.byTooltip('Close set editor'));
@@ -159,6 +156,8 @@ void main() {
   testWidgets(
     'WorkoutScreen set editor, rename dialog, and program editor dispose controllers cleanly across exit animations',
     (tester) async {
+      tester.platformDispatcher.localeTestValue = const Locale('tr', 'TR');
+      addTearDown(tester.platformDispatcher.clearLocaleTestValue);
       tester.view.physicalSize = const Size(430, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);

@@ -27,6 +27,8 @@ void main() {
     tester,
   ) async {
     final repository = _RetryingPhotoRepository();
+    tester.platformDispatcher.localeTestValue = const Locale('tr', 'TR');
+    addTearDown(tester.platformDispatcher.clearLocaleTestValue);
     tester.view.physicalSize = const Size(800, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);

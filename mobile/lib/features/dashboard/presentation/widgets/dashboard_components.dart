@@ -120,6 +120,22 @@ class WorkoutTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.gym;
     final subtitleStyle = GymTypography.body(fontSize: 10, color: colors.muted);
+    final stackBadge = MediaQuery.textScalerOf(context).scale(13) >= 19.5;
+    final badge = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: colors.fill,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        badgeText,
+        style: GymTypography.display(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: colors.text,
+        ),
+      ),
+    );
     return DashboardCard(
       onTap: onTap,
       semanticLabel:
@@ -129,74 +145,67 @@ class WorkoutTile extends StatelessWidget {
       borderColor: completed
           ? colors.accent.withValues(alpha: 0.3)
           : colors.hairline,
-      child: Row(
+      child: Column(
         children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: completed ? colors.accent : colors.fill,
-              borderRadius: BorderRadius.circular(10),
-              boxShadow: completed
-                  ? [
-                      BoxShadow(
-                        color: colors.accent.withValues(alpha: 0.35),
-                        blurRadius: 12,
-                      ),
-                    ]
-                  : null,
-            ),
-            child: Icon(
-              completed ? Icons.check_rounded : Icons.circle,
-              size: completed ? 18 : 5,
-              color: completed ? Colors.white : colors.muted,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: GymTypography.display(
-                    fontSize: 14,
-                    color: completed ? colors.accent : colors.text,
-                    letterSpacing: 0.3,
-                  ),
+          Row(
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: completed ? colors.accent : colors.fill,
+                  borderRadius: BorderRadius.circular(10),
+                  boxShadow: completed
+                      ? [
+                          BoxShadow(
+                            color: colors.accent.withValues(alpha: 0.35),
+                            blurRadius: 12,
+                          ),
+                        ]
+                      : null,
                 ),
-                if (subtitleParts.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      for (var i = 0; i < subtitleParts.length; i++) ...[
-                        if (i > 0) Text(' · ', style: subtitleStyle),
-                        Text(subtitleParts[i], style: subtitleStyle),
-                      ],
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: colors.fill,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              badgeText,
-              style: GymTypography.display(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: colors.text,
+                child: Icon(
+                  completed ? Icons.check_rounded : Icons.circle,
+                  size: completed ? 18 : 5,
+                  color: completed ? Colors.white : colors.muted,
+                ),
               ),
-            ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: GymTypography.display(
+                        fontSize: 14,
+                        color: completed ? colors.accent : colors.text,
+                        letterSpacing: 0.3,
+                      ),
+                    ),
+                    if (subtitleParts.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          for (var i = 0; i < subtitleParts.length; i++) ...[
+                            if (i > 0) Text(' · ', style: subtitleStyle),
+                            Text(subtitleParts[i], style: subtitleStyle),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (!stackBadge) ...[const SizedBox(width: 8), badge],
+            ],
           ),
+          if (stackBadge) ...[
+            const SizedBox(height: 8),
+            Align(alignment: AlignmentDirectional.centerEnd, child: badge),
+          ],
         ],
       ),
     );

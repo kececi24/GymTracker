@@ -1357,8 +1357,9 @@ void main() {
       await tester.ensureVisible(saveBtn);
       await tester.tap(saveBtn);
       await tester.pumpAndSettle();
-      expect(fakeProfileRepo.lastSavedProfile?['heightCm'], 182.9);
-      expect(fakeProfileRepo.lastSavedProfile?['weightKg'], 81.6);
+      // The displayed 6 ft 0 in is a rounded rendering of the same height.
+      expect(fakeProfileRepo.lastSavedProfile?['heightCm'], 182.0);
+      expect(fakeProfileRepo.lastSavedProfile?['weightKg'], 81.65);
     },
   );
 

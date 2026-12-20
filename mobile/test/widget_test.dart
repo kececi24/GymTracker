@@ -93,7 +93,9 @@ void main() {
     await tester.pump();
 
     await tester.tap(find.byKey(const Key('workout-hub-create')));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('program-editor-screen')), findsOneWidget);
     expect(find.text('SAVE PROGRAM'), findsOneWidget);
   });
 
