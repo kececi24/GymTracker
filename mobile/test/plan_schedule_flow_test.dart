@@ -205,6 +205,87 @@ void main() {
     },
   );
 
+  Future<void> openCancelConfirmation(WidgetTester tester) async {
+    final menu = find.byTooltip('Manage session');
+    await tester.ensureVisible(menu);
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel session'));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('plan-cancel-session-dialog')),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Original program on 20/12/2026'),
+      findsOneWidget,
+    );
+  }
+
+  testWidgets('dismissing the cancel confirmation sends no request', (
+    tester,
+  ) async {
+    final repository = _CancellablePlanRepository();
+    await pumpPlan(tester, repository, (_, _) => fail('Unexpected start'));
+
+    await openCancelConfirmation(tester);
+    await tester.tap(find.byKey(const ValueKey('plan-cancel-session-keep')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('plan-cancel-session-dialog')),
+      findsNothing,
+    );
+
+    await openCancelConfirmation(tester);
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('plan-cancel-session-dialog')),
+      findsNothing,
+    );
+
+    expect(repository.cancelRequests, isEmpty);
+    expect(find.byTooltip('Manage session'), findsOneWidget);
+  });
+
+  testWidgets('confirming cancels the session and refreshes the plan', (
+    tester,
+  ) async {
+    final repository = _CancellablePlanRepository();
+    await pumpPlan(tester, repository, (_, _) => fail('Unexpected start'));
+
+    await openCancelConfirmation(tester);
+    await tester.tap(find.byKey(const ValueKey('plan-cancel-session-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(repository.cancelRequests, ['session']);
+    expect(repository.scheduledSessions.single.isCancelled, isTrue);
+    expect(find.byTooltip('Manage session'), findsNothing);
+    expect(find.text('Could not cancel session.'), findsNothing);
+  });
+
+  testWidgets('a failed cancel keeps the session and can be retried', (
+    tester,
+  ) async {
+    final repository = _CancellablePlanRepository(failures: 1);
+    await pumpPlan(tester, repository, (_, _) => fail('Unexpected start'));
+
+    await openCancelConfirmation(tester);
+    await tester.tap(find.byKey(const ValueKey('plan-cancel-session-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(repository.cancelRequests, ['session']);
+    expect(find.text('Could not cancel session.'), findsOneWidget);
+    expect(find.byTooltip('Manage session'), findsOneWidget);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(repository.cancelRequests, ['session', 'session']);
+    expect(repository.scheduledSessions.single.isCancelled, isTrue);
+    expect(find.byTooltip('Manage session'), findsNothing);
+  });
+
   testWidgets('an earlier time today never invokes Save', (tester) async {
     final now = DateTime.utc(2028, 1, 8, 15);
     await tester.pumpWidget(
@@ -308,5 +389,33 @@ class _TimezoneCalendarRepository extends FakePlanRepository {
         PlanWorkout(id: 'unplanned', localPerformedAt: performed),
       ],
     );
+  }
+}
+
+class _CancellablePlanRepository extends _HistoricalPlanRepository {
+  _CancellablePlanRepository({this.failures = 0});
+
+  int failures;
+  final cancelRequests = <String>[];
+
+  @override
+  Future<void> cancel(String id) async {
+    cancelRequests.add(id);
+    if (failures > 0) {
+      failures--;
+      throw StateError('Cancellation failed');
+    }
+    scheduledSessions = [
+      for (final session in scheduledSessions)
+        session.id == id
+            ? ScheduledSession(
+                id: session.id,
+                localStart: session.localStart,
+                programVersionId: session.programVersionId,
+                reminderLeadMinutes: session.reminderLeadMinutes,
+                cancelledAtUtc: DateTime.utc(2026, 12, 20, 9),
+              )
+            : session,
+    ];
   }
 }

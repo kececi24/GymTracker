@@ -7,6 +7,7 @@ import '../../../workouts/domain/training_programs.dart';
 import '../../domain/plan_models.dart';
 import '../../plan_providers.dart';
 import '../controllers/plan_controller.dart';
+import '../dialogs/cancel_session_dialog.dart';
 import '../dialogs/create_program_prompt_dialog.dart';
 import '../dialogs/schedule_workout_dialog.dart';
 import 'plan_calendar_screen.dart';
@@ -27,6 +28,7 @@ class PlanPageState extends ConsumerState<PlanPage> {
   bool _showCalendar = false;
   bool _promptingProgramCreation = false;
   bool _editing = false;
+  bool _confirmingCancel = false;
 
   @override
   void initState() {
@@ -181,10 +183,35 @@ class PlanPageState extends ConsumerState<PlanPage> {
   }
 
   Future<void> _cancel(ScheduledSession session) async {
-    final cancelled = await _controller.cancel(session);
-    if (mounted && cancelled == false) {
-      _showMessage('Could not cancel session.');
+    if (_confirmingCancel) return;
+    _confirmingCancel = true;
+    try {
+      final confirmed = await showCancelSessionConfirmation(
+        context,
+        localStart: session.localStart,
+        programName:
+            _controller.previewFor(session)?.name ??
+            _currentProgramNameFor(session),
+      );
+      if (confirmed != true || !mounted) return;
+    } finally {
+      _confirmingCancel = false;
     }
+    await _performCancel(session);
+  }
+
+  Future<void> _performCancel(ScheduledSession session) async {
+    final cancelled = await _controller.cancel(session);
+    if (!mounted || cancelled != false) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('Could not cancel session.'),
+        action: SnackBarAction(
+          label: 'Retry',
+          onPressed: () => unawaited(_performCancel(session)),
+        ),
+      ),
+    );
   }
 
   Future<void> _start(ScheduledSession session) async {
