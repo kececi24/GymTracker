@@ -18,6 +18,7 @@ class ProgramEditorScreen extends StatefulWidget {
     required this.onSave,
     required this.imperial,
     this.ownerName,
+    this.templateId,
     super.key,
   });
 
@@ -25,6 +26,9 @@ class ProgramEditorScreen extends StatefulWidget {
   final bool asNew;
   final bool imperial;
   final String? ownerName;
+
+  /// Set when [existing] is a library template being saved as a new program.
+  final String? templateId;
   final List<Map<String, dynamic>> catalogue;
   final Future<void> Function(ProgramSaveRequest request) onSave;
 
@@ -115,6 +119,7 @@ class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
           name: _name.text.trim(),
           description: _description.text.trim(),
           exercises: _exercises,
+          templateId: widget.templateId,
         ),
       );
       if (!mounted) return;
