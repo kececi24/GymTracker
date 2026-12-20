@@ -53,9 +53,11 @@ To run `dotnet test GymTracker.slnx` manually, set `ConnectionStrings__GymTracke
 
 ### Enable AI Coach locally
 
-Add `GEMINI_API_KEY=your-key` to the gitignored `.env` file in the repository root. Keep the key there. Docker Compose automatically loads `compose.override.yaml`, which passes the key to the API, selects `gemini-3.5-flash-lite`, and configures Firebase authentication for `gymtracker-dd0d6`.
+Set `AI_PROVIDER=Gemini` and `GEMINI_API_KEY` in the gitignored root `.env` file to use Gemini, or set `AI_PROVIDER=OpenAI` and `OPENAI_API_KEY` to use OpenAI. Both keys may be configured on one API instance. Normal coach calls use the active provider. Compose defaults to `gemini-3.5-flash-lite` and `gpt-5.4-mini`, with `GEMINI_MODEL_ID` and `OPENAI_MODEL_ID` available as overrides.
 
-From the repository root, run `docker compose up -d` after adding or rotating the key. This applies the updated environment to the API container. Use `docker compose up --build -d` when you also need to rebuild the API after a code change. If the key is empty, the API still starts and AI Coach remains unavailable.
+Run `docker compose up -d` after changing the environment. Use `docker compose up --build -d` to rebuild after code changes. If the active key is missing, the API still starts and the coach reports unavailable. Existing standalone deployments can keep `Ai__ApiKey`, `Ai__ModelId`, and `Ai__Endpoint` as Gemini fallbacks. New deployments can use `Ai__Gemini__ApiKey` or `Ai__OpenAI__ApiKey`. Keep both keys on the server.
+
+For provider comparisons, opt in with `AI_DEVELOPER_TEST_ENABLED=true` and supply a separate high-entropy `AI_DEVELOPER_TEST_CREDENTIAL`. The route requires a signed-in Firebase user and the developer credential. See the [provider-test examples](docs/API_Reference.md#developer-coach-provider-test) and [provider limits and data handling](docs/AI_Provider_Feasibility.md).
 
 ## Flutter SDK
 

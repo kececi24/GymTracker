@@ -48,8 +48,8 @@ public sealed class AiProviderAdapterTests
         Assert.True(result.RequiresUserConfirmation);
         Assert.True(result.ManualFallbackAvailable);
         Assert.Equal(AiFailureReason.None, result.FailureReason);
-        Assert.Equal("GoogleGemini", result.Provider);
-        Assert.Equal("gemini-2.5-flash", result.ModelId);
+        Assert.Equal("Stub", result.Provider);
+        Assert.Equal("deterministic", result.ModelId);
         Assert.NotNull(result.Proposal);
         var set = Assert.Single(result.Proposal.Sets);
         Assert.Equal("barbell-back-squat", set.ExerciseId);

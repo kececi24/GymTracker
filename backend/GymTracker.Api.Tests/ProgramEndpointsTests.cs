@@ -1050,8 +1050,8 @@ public sealed class ProgramEndpointsTests(PostgresApiFactory factory)
 
         var metadata = await client.GetFromJsonAsync<GymTracker.Api.Ai.AiProviderMetadata>("/api/ai/provider");
         Assert.NotNull(metadata);
-        Assert.Equal("GoogleGemini", metadata.Provider);
-        Assert.Equal("gemini-2.5-flash", metadata.ModelId);
+        Assert.Equal("Stub", metadata.Provider);
+        Assert.Equal("deterministic", metadata.ModelId);
 
         var response = await client.PostAsJsonAsync(
             "/api/ai/workout-draft-preview",

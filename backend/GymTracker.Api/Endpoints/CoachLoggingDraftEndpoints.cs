@@ -97,7 +97,7 @@ public static class CoachLoggingDraftEndpoints
                 .ToList();
         }
 
-        if (!aiOptions.Value.UseStub && string.IsNullOrWhiteSpace(aiOptions.Value.ApiKey))
+        if (!ai.IsConfigured)
         {
             return TypedResults.Json(new CoachLoggingDraftErrorResponse(
                 Error: "AI coach is not configured yet.",
