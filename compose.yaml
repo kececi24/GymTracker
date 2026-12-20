@@ -22,6 +22,7 @@ services:
       ASPNETCORE_HTTP_PORTS: 8080
       ConnectionStrings__GymTracker: "Host=db;Database=gymtracker;Username=gymtracker;Password=${POSTGRES_PASSWORD}"
       Database__MigrateOnStartup: "true"
+      ProgramTemplateCache__TtlSeconds: "${ProgramTemplateCache__TtlSeconds:-600}"
       Fcm__ServiceAccountJson: "${FCM_SERVICE_ACCOUNT_JSON:-}"
       AuthEmail__ResendApiKey: "${RESEND_API_KEY:-}"
       AuthEmail__PasswordResetHmacKey: "${PASSWORD_RESET_HMAC_KEY:-}"

@@ -110,6 +110,8 @@ Defensive input bounds and error contracts:
 - `muscleGroup` filters containing a NUL byte (`\0`) or exceeding `64` characters after trimming return `200` with `[]` without executing a database query; partial matches and SQL wildcard characters (`%`, `_`) are matched literally and do not match.
 - Detail ID lookups (`exerciseId`, `templateId`) trim surrounding whitespace, require exact-case matches, and reject blank values, values containing a NUL byte (`\0`), or trimmed values exceeding `64` characters with `404` (`ApiErrorResponse`: `"Exercise not found."` or `"Program template not found."`).
 
+Both template GET routes share one in-memory snapshot per API instance. The first read after startup or expiration loads the predefined templates and their catalogue exercises from PostgreSQL. The default absolute expiry is 600 seconds (10 minutes) from load. Set `ProgramTemplateCache__TtlSeconds` to a positive integer in the API environment or in the Compose `.env` file to change it. After changing template seeds or their catalogue values, apply the database changes, then restart each API instance to clear its snapshot immediately. Otherwise, each instance picks up the changes on its first read after expiration.
+
 ## Programs and immutable versions
 
 | Method and path | Purpose | Success response |
