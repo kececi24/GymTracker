@@ -4,6 +4,37 @@ import '../../../../core/theme/gym_theme.dart';
 import '../../domain/plan_models.dart';
 import 'plan_styles.dart';
 
+class PlanWorkoutHistoryCard extends StatelessWidget {
+  const PlanWorkoutHistoryCard({
+    required this.workout,
+    required this.name,
+    super.key,
+  });
+
+  final PlanWorkout workout;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final time = TimeOfDay.fromDateTime(workout.localPerformedAt)
+        .format(context);
+    return Container(
+      key: ValueKey('plan-history-${workout.id}'),
+      margin: const EdgeInsets.only(bottom: 9),
+      padding: const EdgeInsets.all(12),
+      decoration: planCard(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(name, style: planDisplay(context, 13)),
+          const SizedBox(height: 5),
+          Text('$time · Completed', style: planBody(context, 9)),
+        ],
+      ),
+    );
+  }
+}
+
 class PlanSessionCard extends StatelessWidget {
   const PlanSessionCard({
     required this.session,

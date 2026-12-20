@@ -6,6 +6,7 @@ import 'plan_styles.dart';
 class PlanMonthCalendar extends StatelessWidget {
   const PlanMonthCalendar({
     required this.selectedDate,
+    required this.today,
     required this.plannedCountOn,
     required this.onSelect,
     required this.onMonthChanged,
@@ -14,6 +15,7 @@ class PlanMonthCalendar extends StatelessWidget {
   });
 
   final DateTime selectedDate;
+  final DateTime today;
   final int Function(DateTime) plannedCountOn;
   final ValueChanged<DateTime> onSelect;
   final ValueChanged<int> onMonthChanged;
@@ -26,7 +28,8 @@ class PlanMonthCalendar extends StatelessWidget {
       selectedDate.year,
       selectedDate.month,
     );
-    final offset = DateTime(selectedDate.year, selectedDate.month).weekday - 1;
+    final offset =
+        DateTime.utc(selectedDate.year, selectedDate.month).weekday - 1;
     const months = [
       'JANUARY',
       'FEBRUARY',
@@ -96,14 +99,14 @@ class PlanMonthCalendar extends StatelessWidget {
               if (number < 1 || number > days) {
                 return const SizedBox.shrink();
               }
-              final date = DateTime(
+              final date = DateTime.utc(
                 selectedDate.year,
                 selectedDate.month,
                 number,
               );
               final planned = plannedCountOn(date) > 0;
               final active = DateUtils.isSameDay(date, selectedDate);
-              final today = DateUtils.isSameDay(date, DateTime.now());
+              final isToday = DateUtils.isSameDay(date, today);
               final foreground = planned ? colors.accent : colors.muted;
               return InkWell(
                 key: Key('calendar-day-$number'),
@@ -126,7 +129,7 @@ class PlanMonthCalendar extends StatelessWidget {
                         '$number',
                         style: planDisplay(context, 11, color: foreground),
                       ),
-                      if (today)
+                      if (isToday)
                         Positioned(
                           bottom: 4,
                           child: Container(

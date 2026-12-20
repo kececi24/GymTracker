@@ -15,8 +15,11 @@ import '../widgets/plan_week_strip.dart';
 class PlanOverviewScreen extends StatelessWidget {
   const PlanOverviewScreen({
     required this.selectedDate,
+    required this.today,
     required this.timezone,
     required this.sessions,
+    required this.workouts,
+    required this.workoutName,
     required this.loading,
     required this.loadFailed,
     required this.plannedCountOn,
@@ -33,8 +36,11 @@ class PlanOverviewScreen extends StatelessWidget {
   });
 
   final DateTime selectedDate;
+  final DateTime today;
   final String timezone;
   final List<ScheduledSession> sessions;
+  final List<PlanWorkout> workouts;
+  final String Function(PlanWorkout) workoutName;
   final bool loading;
   final bool loadFailed;
   final int Function(DateTime) plannedCountOn;
@@ -79,7 +85,7 @@ class PlanOverviewScreen extends StatelessWidget {
             height: 221,
             child: Center(child: CircularProgressIndicator()),
           )
-        else if (!loadFailed)
+        else if (!loadFailed && (focus != null || workouts.isEmpty))
           PlanFocusCard(
             session: focus,
             preview: preview,
@@ -92,7 +98,7 @@ class PlanOverviewScreen extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                DateUtils.isSameDay(selectedDate, DateTime.now())
+                DateUtils.isSameDay(selectedDate, today)
                     ? "TODAY'S PLAN"
                     : "${weekdays[selectedDate.weekday - 1]}'S PLAN",
                 style: planDisplay(context, 18),
@@ -130,7 +136,7 @@ class PlanOverviewScreen extends StatelessWidget {
           const Center(child: CircularProgressIndicator())
         else if (loadFailed)
           const PlanLoadError()
-        else if (sessions.isEmpty)
+        else if (sessions.isEmpty && workouts.isEmpty)
           const PlanRecoveryRow()
         else ...[
           if (preview != null)
@@ -145,6 +151,11 @@ class PlanOverviewScreen extends StatelessWidget {
                   complete: focus!.isCompleted,
                 ),
               ),
+          for (final workout in workouts)
+            PlanWorkoutHistoryCard(
+              workout: workout,
+              name: workoutName(workout),
+            ),
           for (final session in sessions)
             if (session != focus)
               PlanSessionCard(

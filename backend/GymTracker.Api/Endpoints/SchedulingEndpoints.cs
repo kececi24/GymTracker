@@ -35,6 +35,11 @@ public static class SchedulingEndpoints
             .Produces<ApiErrorResponse>(StatusCodes.Status401Unauthorized)
             .Produces<ApiErrorResponse>(StatusCodes.Status403Forbidden);
 
+        app.MapGet("/api/plan/calendar", CalendarAsync)
+            .RequireAuthorization()
+            .Produces<PlanCalendarResponse>()
+            .Produces<ApiErrorResponse>(StatusCodes.Status400BadRequest)
+            .WithName("GetPlanCalendar");
         return app;
     }
 
@@ -44,10 +49,43 @@ public static class SchedulingEndpoints
         if (to <= from || to - from > TimeSpan.FromDays(366))
             return Results.BadRequest(new ApiErrorResponse("Choose a date range of at most 366 days."));
         var uid = principal.GetFirebaseUid()!;
+        var zone = ProgressEndpoints.ResolveTimezone(
+            await FindProfileTimezoneAsync(db, uid, cancellationToken));
         var sessions = await db.ScheduledSessions.AsNoTracking()
             .Where(s => s.OwnerUid == uid && s.StartAtUtc >= from && s.StartAtUtc < to)
             .OrderBy(s => s.StartAtUtc).ToListAsync(cancellationToken);
-        return Results.Ok(sessions.Select(ToResponse).ToList());
+        return Results.Ok(sessions.Select(session => ToResponse(session, zone)).ToList());
+    }
+
+    private static async Task<IResult> CalendarAsync(string? fromDate, string? toDate,
+        ClaimsPrincipal principal, GymTrackerDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+    {
+        if (!DateOnly.TryParseExact(fromDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var first)
+            || !DateOnly.TryParseExact(toDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var last)
+            || last <= first || last.DayNumber - first.DayNumber > 366)
+            return Results.BadRequest(new ApiErrorResponse("Choose a local date range of at most 366 days."));
+
+        var uid = principal.GetFirebaseUid()!;
+        var zone = ProgressEndpoints.ResolveTimezone(
+            await FindProfileTimezoneAsync(db, uid, cancellationToken));
+        var from = ProgressEndpoints.ToUtcStart(first.ToDateTime(TimeOnly.MinValue), zone);
+        var to = ProgressEndpoints.ToUtcStart(last.ToDateTime(TimeOnly.MinValue), zone);
+        var now = clock.GetUtcNow();
+        var sessions = await db.ScheduledSessions.AsNoTracking()
+            .Where(s => s.OwnerUid == uid && s.StartAtUtc >= from && s.StartAtUtc < to)
+            .OrderBy(s => s.StartAtUtc).ThenBy(s => s.Id).ToListAsync(cancellationToken);
+        var records = await db.WorkoutRecords.AsNoTracking()
+            .Where(w => w.OwnerUid == uid && w.PerformedAtUtc >= from && w.PerformedAtUtc < to && w.PerformedAtUtc <= now)
+            .OrderBy(w => w.PerformedAtUtc).ThenBy(w => w.Id)
+            .Select(w => new { w.Id, w.PerformedAtUtc, w.ProgramVersionId })
+            .ToListAsync(cancellationToken);
+
+        return Results.Ok(new PlanCalendarResponse(
+            zone.Id,
+            TimeZoneInfo.ConvertTime(now, zone).DateTime,
+            sessions.Select(session => ToResponse(session, zone)).ToList(),
+            records.Select(record => new PlanWorkoutResponse(record.Id, record.PerformedAtUtc,
+                TimeZoneInfo.ConvertTime(record.PerformedAtUtc, zone).DateTime, record.ProgramVersionId)).ToList()));
     }
 
     private static async Task<Results<Created<ScheduledSessionResponse>, BadRequest<ApiErrorResponse>,
@@ -66,12 +104,11 @@ public static class SchedulingEndpoints
         }
 
         var displayTimezone = profileSettings?.DisplayTimezone ?? "UTC";
-        var (startAtUtc, error) = ResolveStart(request.LocalStart, displayTimezone);
+        var (startAtUtc, error) = ResolveStart(request.LocalStart, displayTimezone, timeProvider.GetUtcNow());
         if (error is not null)
         {
             return TypedResults.BadRequest(error);
         }
-
         if (request.ReminderLeadMinutes is < 0 or > 1440)
             return TypedResults.BadRequest(new ApiErrorResponse("Reminder lead must be between 0 and 1440 minutes."));
         if (request.ProgramVersionId is Guid versionId)
@@ -102,13 +139,13 @@ public static class SchedulingEndpoints
         db.ScheduledSessions.Add(session);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return TypedResults.Created($"{SessionsPath}/{session.Id}", ToResponse(session));
+        return TypedResults.Created($"{SessionsPath}/{session.Id}", ToResponse(session, ProgressEndpoints.ResolveTimezone(displayTimezone)));
     }
 
     private static async Task<Results<Ok<ScheduledSessionResponse>, BadRequest<ApiErrorResponse>,
         NotFound<ApiErrorResponse>, Conflict<ApiErrorResponse>, ForbidHttpResult>> MoveAsync(
         Guid sessionId, ScheduleSessionRequest request, ClaimsPrincipal principal,
-        GymTrackerDbContext db, CancellationToken cancellationToken)
+        GymTrackerDbContext db, TimeProvider timeProvider, CancellationToken cancellationToken)
     {
         var session = await FindSessionAsync(db, sessionId, cancellationToken);
         if (session is null)
@@ -131,7 +168,7 @@ public static class SchedulingEndpoints
         {
             return SessionNotFound();
         }
-        var (startAtUtc, error) = ResolveStart(request.LocalStart, displayTimezone);
+        var (startAtUtc, error) = ResolveStart(request.LocalStart, displayTimezone, timeProvider.GetUtcNow());
         if (error is not null)
         {
             return TypedResults.BadRequest(error);
@@ -151,10 +188,11 @@ public static class SchedulingEndpoints
 
         var moved = await ActiveSession(db, session.Id, session.OwnerUid)
             .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.ReminderSentAtUtc, x => x.StartAtUtc == startAtUtc ? x.ReminderSentAtUtc : null)
                 .SetProperty(x => x.StartAtUtc, startAtUtc)
                 .SetProperty(x => x.DisplayTimezone, displayTimezone)
-                .SetProperty(x => x.ProgramVersionId, request.ProgramVersionId ?? session.ProgramVersionId)
-                .SetProperty(x => x.ReminderLeadMinutes, request.ReminderLeadMinutes ?? session.ReminderLeadMinutes), cancellationToken);
+                .SetProperty(x => x.ProgramVersionId, x => request.ProgramVersionId ?? x.ProgramVersionId)
+                .SetProperty(x => x.ReminderLeadMinutes, x => request.ReminderLeadMinutes ?? x.ReminderLeadMinutes), cancellationToken);
         if (moved == 0)
         {
             // The conditional update prevents a move from overwriting a concurrent cancellation.
@@ -163,11 +201,10 @@ public static class SchedulingEndpoints
                 : CancelledSessionConflict();
         }
 
-        session.StartAtUtc = startAtUtc;
-        session.DisplayTimezone = displayTimezone;
-        session.ProgramVersionId = request.ProgramVersionId ?? session.ProgramVersionId;
-        session.ReminderLeadMinutes = request.ReminderLeadMinutes ?? session.ReminderLeadMinutes;
-        return TypedResults.Ok(ToResponse(session));
+        var saved = await FindSessionAsync(db, session.Id, cancellationToken);
+        return saved is null
+            ? SessionNotFound()
+            : TypedResults.Ok(ToResponse(saved, ProgressEndpoints.ResolveTimezone(displayTimezone)));
     }
 
     private static async Task<Results<Ok<ScheduledSessionResponse>, NotFound<ApiErrorResponse>, ForbidHttpResult>> CancelAsync(
@@ -189,7 +226,9 @@ public static class SchedulingEndpoints
         {
             return TypedResults.Forbid();
         }
-        return TypedResults.Ok(ToResponse(session));
+        var zone = ProgressEndpoints.ResolveTimezone(
+            await FindProfileTimezoneAsync(db, uid, cancellationToken));
+        return TypedResults.Ok(ToResponse(session, zone));
     }
 
     private static Task<string?> FindProfileTimezoneAsync(GymTrackerDbContext db, string uid, CancellationToken cancellationToken) =>
@@ -219,7 +258,8 @@ public static class SchedulingEndpoints
     private static IQueryable<ScheduledSession> ActiveSession(GymTrackerDbContext db, Guid id, string ownerUid) =>
         db.ScheduledSessions.Where(s => s.Id == id && s.OwnerUid == ownerUid && s.CancelledAtUtc == null && s.CompletedWorkoutId == null);
 
-    private static (DateTimeOffset StartAtUtc, ApiErrorResponse? Error) ResolveStart(string? input, string timezone)
+    internal static (DateTimeOffset StartAtUtc, ApiErrorResponse? Error) ResolveStart(
+        string? input, string timezone, DateTimeOffset now)
     {
         if (!DateTime.TryParseExact(input, LocalStartFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var localStart))
         {
@@ -231,26 +271,33 @@ public static class SchedulingEndpoints
         }
         if (zone.IsInvalidTime(localStart))
         {
-            return (default, new ApiErrorResponse("Local start does not exist in the display timezone due to a clock change."));
+            localStart = new DateTime(localStart.Year, localStart.Month, localStart.Day,
+                localStart.Hour, localStart.Minute, 0);
+            for (var minute = 0; minute < 24 * 60 && zone.IsInvalidTime(localStart); minute++)
+                localStart = localStart.AddMinutes(1);
         }
-        if (zone.IsAmbiguousTime(localStart))
+        if (zone.IsInvalidTime(localStart))
         {
-            return (default, new ApiErrorResponse("Local start occurs twice in the display timezone due to a clock change."));
+            return (default, new ApiErrorResponse("Local start is outside the supported timezone range."));
         }
 
-        var utc = TimeZoneInfo.ConvertTimeToUtc(localStart, zone);
+        var utc = zone.IsAmbiguousTime(localStart)
+            ? new DateTimeOffset(localStart, zone.GetAmbiguousTimeOffsets(localStart).Max()).UtcDateTime
+            : TimeZoneInfo.ConvertTimeToUtc(localStart, zone);
         if (utc == DateTime.MinValue || utc == DateTime.MaxValue)
         {
             return (default, new ApiErrorResponse("Local start is outside the supported UTC range."));
         }
-        return (new DateTimeOffset(utc), null);
+        var start = new DateTimeOffset(utc);
+        return start <= now
+            ? (default, new ApiErrorResponse("Choose a start time in the future."))
+            : (start, null);
     }
 
-    private static ScheduledSessionResponse ToResponse(ScheduledSession session)
+    internal static ScheduledSessionResponse ToResponse(ScheduledSession session, TimeZoneInfo timezone)
     {
-        var timezone = TimeZoneInfo.FindSystemTimeZoneById(session.DisplayTimezone);
         var local = TimeZoneInfo.ConvertTime(session.StartAtUtc, timezone).DateTime;
-        return new ScheduledSessionResponse(session.Id, local, session.StartAtUtc, session.DisplayTimezone,
+        return new ScheduledSessionResponse(session.Id, local, session.StartAtUtc, timezone.Id,
             session.CancelledAtUtc, session.ProgramVersionId, session.ReminderLeadMinutes, session.CompletedWorkoutId);
     }
 
@@ -265,3 +312,8 @@ public sealed record ScheduleSessionRequest(string? LocalStart, Guid? ProgramVer
 public sealed record ScheduledSessionResponse(
     Guid Id, DateTime LocalStart, DateTimeOffset StartAtUtc, string DisplayTimezone, DateTimeOffset? CancelledAtUtc,
     Guid? ProgramVersionId, int ReminderLeadMinutes, Guid? CompletedWorkoutId);
+public sealed record PlanCalendarResponse(
+    string DisplayTimezone, DateTime LocalNow, IReadOnlyList<ScheduledSessionResponse> Sessions,
+    IReadOnlyList<PlanWorkoutResponse> Workouts);
+public sealed record PlanWorkoutResponse(
+    Guid Id, DateTimeOffset PerformedAtUtc, DateTime LocalPerformedAt, Guid? ProgramVersionId);

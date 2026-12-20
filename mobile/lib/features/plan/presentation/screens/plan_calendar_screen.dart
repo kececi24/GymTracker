@@ -14,8 +14,11 @@ import '../widgets/plan_weekly_activity_card.dart';
 class PlanCalendarScreen extends StatelessWidget {
   const PlanCalendarScreen({
     required this.selectedDate,
+    required this.today,
     required this.timezone,
     required this.sessions,
+    required this.workouts,
+    required this.workoutName,
     required this.loading,
     required this.loadFailed,
     required this.plannedCountOn,
@@ -34,8 +37,11 @@ class PlanCalendarScreen extends StatelessWidget {
   });
 
   final DateTime selectedDate;
+  final DateTime today;
   final String timezone;
   final List<ScheduledSession> sessions;
+  final List<PlanWorkout> workouts;
+  final String Function(PlanWorkout) workoutName;
   final bool loading;
   final bool loadFailed;
   final int Function(DateTime) plannedCountOn;
@@ -79,6 +85,7 @@ class PlanCalendarScreen extends StatelessWidget {
       children: [
         PlanMonthCalendar(
           selectedDate: selectedDate,
+          today: today,
           plannedCountOn: plannedCountOn,
           onSelect: onSelectDay,
           onMonthChanged: onMonthChanged,
@@ -89,7 +96,7 @@ class PlanCalendarScreen extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                DateUtils.isSameDay(selectedDate, DateTime.now())
+                DateUtils.isSameDay(selectedDate, today)
                     ? "TODAY'S SESSIONS"
                     : '$weekday $month ${selectedDate.day}',
                 style: planDisplay(
@@ -101,7 +108,7 @@ class PlanCalendarScreen extends StatelessWidget {
               ),
             ),
             Text(
-              '${plannedCountOn(selectedDate)} planned',
+              '${sessions.where((session) => !session.isCancelled && !session.isCompleted).length} planned',
               style: planBody(context, 9, color: colors.accent),
             ),
           ],
@@ -112,7 +119,7 @@ class PlanCalendarScreen extends StatelessWidget {
         else if (loadFailed)
           const PlanLoadError()
         else ...[
-          if (sessions.isEmpty)
+          if (sessions.isEmpty && workouts.isEmpty)
             const PlanMonthlyRecoveryCard()
           else
             for (final session in sessions)
@@ -127,6 +134,11 @@ class PlanCalendarScreen extends StatelessWidget {
                 onMove: onMove,
                 onCancel: onCancel,
               ),
+          for (final workout in workouts)
+            PlanWorkoutHistoryCard(
+              workout: workout,
+              name: workoutName(workout),
+            ),
           const SizedBox(height: 6),
           PlanWeeklyActivityCard(
             selectedDate: selectedDate,

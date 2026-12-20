@@ -41,7 +41,7 @@ void main() {
       expect(repository.versionRequests, ['missing']);
       expect(controller.sessionsOn(day), repository.scheduledSessions);
       expect(controller.previewFor(repository.scheduledSessions.first), isNull);
-      expect(controller.plannedCountOn(day), 2);
+      expect(controller.trainingCountOn(day), 2);
       expect(controller.preferences.timezone, 'Europe/Istanbul');
       expect(controller.preferences.defaultReminderLeadMinutes, 0);
     },
@@ -59,11 +59,13 @@ void main() {
       addTearDown(controller.dispose);
 
       final olderLoad = controller.refresh();
-      final january = DateTime(2027, 1, 1);
+      await Future<void>.delayed(Duration.zero);
+      final january = DateTime.utc(2027, 1, 1);
       final newerLoad = controller.refresh(date: january);
+      await Future<void>.delayed(Duration.zero);
       expect(repository.windows, [
-        (DateTime(2026, 11, 24), DateTime(2027, 2)),
-        (DateTime(2026, 12, 25), DateTime(2027, 3)),
+        (DateTime.utc(2026, 11, 24), DateTime.utc(2027, 2)),
+        (DateTime.utc(2026, 12, 25), DateTime.utc(2027, 3)),
       ]);
 
       final current = ScheduledSession(id: 'current', localStart: january);
@@ -98,9 +100,9 @@ void main() {
         ),
       );
 
-      expect(result, PlanSaveResult.reminderRegistrationFailed);
+      expect(result?.result, PlanSaveResult.reminderRegistrationFailed);
       expect(repository.writes, ['create', 'register']);
-      expect(controller.selectedDate, DateTime(2027, 1, 5));
+      expect(controller.selectedDate, DateTime.utc(2027, 1, 5));
       expect(controller.sessionsOn(start).single.reminderLeadMinutes, 15);
       expect(controller.loadFailed, isFalse);
     },
@@ -118,7 +120,7 @@ class _RecordingPlanRepository extends FakePlanRepository {
   }
 
   @override
-  Future<void> create(
+  Future<DateTime> create(
     DateTime localStart,
     String versionId,
     int reminderMinutes,
@@ -132,6 +134,7 @@ class _RecordingPlanRepository extends FakePlanRepository {
         reminderLeadMinutes: reminderMinutes,
       ),
     ];
+    return localStart;
   }
 
   @override

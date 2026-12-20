@@ -222,16 +222,31 @@ public sealed class ProgressEndpointsTests(PostgresApiFactory factory)
         var program = await programCreate.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
         var versionId = program.GetProperty("currentVersionId").GetGuid();
 
-        var localToday = DateTime.UtcNow.Date.AddHours(18).ToString("yyyy-MM-ddTHH:mm:ss");
-        using var scheduleCreate = await owner.PostAsJsonAsync("/api/scheduled-sessions", new
+        var localToday = new DateTimeOffset(DateTime.UtcNow.Date.AddHours(18));
+        var sessionId = Guid.NewGuid();
+        var pastSessionId = Guid.NewGuid();
+        await using (var scope = factory.Services.CreateAsyncScope())
         {
-            localStart = localToday,
-            programVersionId = versionId,
-            reminderLeadMinutes = 0
-        });
-        Assert.Equal(HttpStatusCode.Created, scheduleCreate.StatusCode);
-        var scheduled = await scheduleCreate.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
-        var sessionId = scheduled.GetProperty("id").GetGuid();
+            var db = scope.ServiceProvider.GetRequiredService<GymTrackerDbContext>();
+            db.ScheduledSessions.AddRange(
+                new ScheduledSession
+                {
+                    Id = sessionId,
+                    OwnerUid = ownerUid,
+                    ProgramVersionId = versionId,
+                    StartAtUtc = localToday,
+                    DisplayTimezone = "UTC"
+                },
+                new ScheduledSession
+                {
+                    Id = pastSessionId,
+                    OwnerUid = ownerUid,
+                    ProgramVersionId = versionId,
+                    StartAtUtc = localToday.AddDays(-3),
+                    DisplayTimezone = "UTC"
+                });
+            await db.SaveChangesAsync();
+        }
 
         using var inviteCreate = await owner.PostAsJsonAsync($"/api/scheduled-sessions/{sessionId}/invitations", new
         {
@@ -239,16 +254,7 @@ public sealed class ProgressEndpointsTests(PostgresApiFactory factory)
         });
         Assert.Equal(HttpStatusCode.Created, inviteCreate.StatusCode);
 
-        // Also schedule an expired past session (3 days ago) and invite invitee; Home must exclude it.
-        var localPast = DateTime.UtcNow.Date.AddDays(-3).AddHours(18).ToString("yyyy-MM-ddTHH:mm:ss");
-        using var pastSchedule = await owner.PostAsJsonAsync("/api/scheduled-sessions", new
-        {
-            localStart = localPast,
-            programVersionId = versionId,
-            reminderLeadMinutes = 0
-        });
-        Assert.Equal(HttpStatusCode.Created, pastSchedule.StatusCode);
-        var pastSessionId = (await pastSchedule.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("id").GetGuid();
+        // The expired invitation comes from a session that was planned earlier.
         using var pastInvite = await owner.PostAsJsonAsync($"/api/scheduled-sessions/{pastSessionId}/invitations", new
         {
             inviteeUid

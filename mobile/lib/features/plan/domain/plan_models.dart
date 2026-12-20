@@ -26,6 +26,36 @@ class PlanProgramChoice {
   final String name;
 }
 
+class PlanWorkout {
+  const PlanWorkout({
+    required this.id,
+    required this.localPerformedAt,
+    this.programVersionId,
+  });
+
+  final String id;
+  final DateTime localPerformedAt;
+  final String? programVersionId;
+}
+
+class PlanCalendar {
+  const PlanCalendar({
+    this.timezone,
+    this.sessions = const [],
+    this.workouts = const [],
+  });
+
+  final String? timezone;
+  final List<ScheduledSession> sessions;
+  final List<PlanWorkout> workouts;
+}
+
+class ScheduleRejected implements Exception {
+  const ScheduleRejected(this.message);
+
+  final String message;
+}
+
 const planReminderOptions = [0, 15, 30, 60];
 
 class PlanPreferences {
@@ -42,7 +72,7 @@ class PlanPreferences {
   int get defaultReminderLeadMinutes {
     if (!remindersEnabled) return 0;
     final lead = reminderLeadMinutes;
-    return lead != null && planReminderOptions.contains(lead) ? lead : 30;
+    return lead != null && lead >= 0 && lead <= 1440 ? lead : 30;
   }
 }
 

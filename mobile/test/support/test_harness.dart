@@ -271,9 +271,16 @@ class FakePlanRepository implements PlanRepository {
   });
 
   List<ScheduledSession> scheduledSessions;
+  List<PlanWorkout> workouts = const [];
   final Map<String, TrainingProgram> versions;
 
   @override
+  Future<PlanCalendar> calendar(DateTime fromDate, DateTime toDate) async =>
+      PlanCalendar(
+        sessions: await sessions(fromDate, toDate),
+        workouts: workouts,
+      );
+
   Future<List<ScheduledSession>> sessions(DateTime from, DateTime to) async =>
       scheduledSessions;
 
@@ -285,14 +292,14 @@ class FakePlanRepository implements PlanRepository {
       versions[id] ?? (throw StateError('Missing fake program version $id'));
 
   @override
-  Future<void> create(
+  Future<DateTime> create(
     DateTime localStart,
     String versionId,
     int reminderMinutes,
   ) async => throw UnimplementedError();
 
   @override
-  Future<void> move(
+  Future<DateTime> move(
     String id,
     DateTime localStart,
     String versionId,
@@ -559,6 +566,7 @@ Widget buildTestApp({
   ProgressRepository? progressRepository,
   ProfileRepository? profileRepository,
   PlanRepository? planRepository,
+  DateTime Function(String)? planLocalNow,
   FriendSharingRepository? friendSharingRepository,
   GoalsPreferencesRepository? goalsPreferencesRepository,
   ConnectivityMonitor? connectivityMonitor,
@@ -588,6 +596,8 @@ Widget buildTestApp({
       planRepositoryProvider.overrideWithValue(
         planRepository ?? FakePlanRepository(),
       ),
+      if (planLocalNow != null)
+        planLocalNowProvider.overrideWithValue(planLocalNow),
       if (friendSharingRepository != null)
         friendSharingRepositoryProvider.overrideWithValue(
           friendSharingRepository,

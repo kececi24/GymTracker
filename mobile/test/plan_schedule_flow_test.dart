@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/core/theme/gym_theme.dart';
+import 'package:gymtracker/features/plan/data/plan_timezone.dart';
 import 'package:gymtracker/features/plan/domain/plan_models.dart';
 import 'package:gymtracker/features/plan/plan_providers.dart';
+import 'package:gymtracker/features/plan/presentation/dialogs/schedule_workout_dialog.dart';
 import 'package:gymtracker/features/plan/presentation/screens/plan_page.dart';
 import 'package:gymtracker/features/workouts/domain/training_programs.dart';
 
@@ -28,14 +30,20 @@ void main() {
   Future<void> pumpPlan(
     WidgetTester tester,
     _HistoricalPlanRepository repository,
-    void Function(TrainingProgram, String) onStart,
-  ) async {
+    void Function(TrainingProgram, String) onStart, {
+    PlanPreferences preferences = const PlanPreferences(
+      remindersEnabled: false,
+    ),
+  }) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           planRepositoryProvider.overrideWithValue(repository),
+          planLocalNowProvider.overrideWithValue(
+            (_) => DateTime.utc(2026, 12, 20, 9),
+          ),
           planPreferencesLoaderProvider.overrideWithValue(
-            () async => const PlanPreferences(remindersEnabled: false),
+            () async => preferences,
           ),
         ],
         child: MaterialApp(
@@ -106,16 +114,132 @@ void main() {
     ]);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'new sessions use the profile reminder and keep the dialog open on rejection',
+    (tester) async {
+      final repository = _HistoricalPlanRepository();
+      await pumpPlan(
+        tester,
+        repository,
+        (_, _) => fail('Unexpected start'),
+        preferences: const PlanPreferences(reminderLeadMinutes: 15),
+      );
+      final schedule = find.text('SCHEDULE WORKOUT');
+      await tester.scrollUntilVisible(
+        schedule,
+        170,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(schedule);
+      await tester.pumpAndSettle();
+      expect(find.text('15 minutes'), findsOneWidget);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Choose a start time in the future.'), findsOneWidget);
+      expect(find.text('15 minutes'), findsOneWidget);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.textContaining('Start adjusted'), findsOneWidget);
+      expect(repository.createdReminder, 15);
+    },
+  );
+
+  testWidgets(
+    'past records and a profile timezone change are reflected in both views',
+    (tester) async {
+      final repository = _TimezoneCalendarRepository();
+      final key = GlobalKey<PlanPageState>();
+      final selectedInstant = DateTime.utc(2028, 1, 7, 22, 35);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            planRepositoryProvider.overrideWithValue(repository),
+            planLocalNowProvider.overrideWithValue(
+              (zone) => planLocalNow(zone, instant: selectedInstant),
+            ),
+            planPreferencesLoaderProvider.overrideWithValue(
+              () async => PlanPreferences(timezone: repository.zone),
+            ),
+          ],
+          child: MaterialApp(
+            theme: buildGymTheme(Brightness.light),
+            home: PlanPage(
+              key: key,
+              onStart: (_, _) => fail('Unexpected start'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Times in Europe/Istanbul'), findsOneWidget);
+      expect(find.byKey(const Key('plan-day-2028-1-8')), findsOneWidget);
+      expect(find.byKey(const ValueKey('plan-history-linked')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('plan-history-unplanned')),
+        findsOneWidget,
+      );
+
+      repository.zone = 'Europe/London';
+      repository.workoutInstant = DateTime.utc(2028, 1, 7, 22, 5);
+      key.currentState!.refresh();
+      await tester.pumpAndSettle();
+      expect(find.text('Times in Europe/London'), findsOneWidget);
+      expect(find.text("TODAY'S PLAN"), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('plan-history-unplanned')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('plan-open-calendar')));
+      await tester.pumpAndSettle();
+      final history = find.byKey(const ValueKey('plan-history-unplanned'));
+      await tester.scrollUntilVisible(
+        history,
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text("TODAY'S SESSIONS"), findsOneWidget);
+      expect(history, findsOneWidget);
+      expect(find.byKey(const ValueKey('plan-history-linked')), findsNothing);
+    },
+  );
+
+  testWidgets('an earlier time today never invokes Save', (tester) async {
+    final now = DateTime.utc(2028, 1, 8, 15);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ScheduleWorkoutDialog(
+            programs: const [
+              PlanProgramChoice(versionId: 'version', name: 'Program'),
+            ],
+            initial: ScheduleInput(
+              localStart: now.subtract(const Duration(minutes: 1)),
+              versionId: 'version',
+              reminderMinutes: 30,
+            ),
+            moving: true,
+            localNow: () => now,
+            onSave: (_) async => fail('A past time reached the repository'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose a start time in the future.'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsOneWidget);
+  });
 }
 
 class _HistoricalPlanRepository extends FakePlanRepository {
   _HistoricalPlanRepository()
     : super(versions: const {'historical-version': _historicalProgram}) {
-    final today = DateTime.now();
     scheduledSessions = [
       ScheduledSession(
         id: 'session',
-        localStart: DateTime(today.year, today.month, today.day, 18),
+        localStart: DateTime.utc(2026, 12, 20, 18),
         programVersionId: _historicalProgram.versionId,
         reminderLeadMinutes: 45,
       ),
@@ -124,6 +248,7 @@ class _HistoricalPlanRepository extends FakePlanRepository {
 
   final versionRequests = <String>[];
   final moves = <(String, DateTime, String, int)>[];
+  int? createdReminder;
 
   @override
   Future<List<PlanProgramChoice>> programs() async => const [
@@ -137,10 +262,51 @@ class _HistoricalPlanRepository extends FakePlanRepository {
   }
 
   @override
-  Future<void> move(
+  Future<DateTime> create(
+    DateTime localStart,
+    String versionId,
+    int reminderMinutes,
+  ) async {
+    if (createdReminder == null) {
+      createdReminder = reminderMinutes;
+      throw const ScheduleRejected('Choose a start time in the future.');
+    }
+    return localStart.add(const Duration(minutes: 30));
+  }
+
+  @override
+  Future<DateTime> move(
     String id,
     DateTime localStart,
     String versionId,
     int reminderMinutes,
-  ) async => moves.add((id, localStart, versionId, reminderMinutes));
+  ) async {
+    moves.add((id, localStart, versionId, reminderMinutes));
+    return localStart;
+  }
+}
+
+class _TimezoneCalendarRepository extends FakePlanRepository {
+  String zone = 'Europe/Istanbul';
+  DateTime workoutInstant = DateTime.utc(2028, 1, 7, 22, 15);
+
+  @override
+  Future<PlanCalendar> calendar(DateTime fromDate, DateTime toDate) async {
+    final planned = planLocalNow(zone, instant: DateTime.utc(2028, 1, 7, 22));
+    final performed = planLocalNow(zone, instant: workoutInstant);
+    return PlanCalendar(
+      timezone: zone,
+      sessions: [
+        ScheduledSession(
+          id: 'session',
+          localStart: planned,
+          completedWorkoutId: 'linked',
+        ),
+      ],
+      workouts: [
+        PlanWorkout(id: 'linked', localPerformedAt: performed),
+        PlanWorkout(id: 'unplanned', localPerformedAt: performed),
+      ],
+    );
+  }
 }

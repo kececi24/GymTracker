@@ -24,18 +24,16 @@ class ApiPlanRepository implements PlanRepository {
   }
 
   @override
-  Future<List<ScheduledSession>> sessions(DateTime from, DateTime to) async {
-    final response = await _client.get<List<dynamic>>(
-      '/api/scheduled-sessions',
+  Future<PlanCalendar> calendar(DateTime fromDate, DateTime toDate) async {
+    final response = await _client.get<Map<String, dynamic>>(
+      '/api/plan/calendar',
       queryParameters: {
-        'from': from.toUtc().toIso8601String(),
-        'to': to.toUtc().toIso8601String(),
+        'fromDate': _localDate(fromDate),
+        'toDate': _localDate(toDate),
       },
       options: await _auth(),
     );
-    return response.data!
-        .map((item) => scheduledSessionFromJson(item as Map<String, dynamic>))
-        .toList();
+    return planCalendarFromJson(response.data!);
   }
 
   @override
@@ -59,30 +57,55 @@ class ApiPlanRepository implements PlanRepository {
   }
 
   @override
-  Future<void> create(
+  Future<DateTime> create(
     DateTime localStart,
     String versionId,
     int reminderMinutes,
-  ) async {
-    await _client.post<void>(
-      '/api/scheduled-sessions',
-      data: _scheduleBody(localStart, versionId, reminderMinutes),
-      options: await _auth(),
-    );
-  }
+  ) => _writeSchedule(
+    'POST',
+    '/api/scheduled-sessions',
+    localStart,
+    versionId,
+    reminderMinutes,
+  );
 
   @override
-  Future<void> move(
+  Future<DateTime> move(
     String id,
     DateTime localStart,
     String versionId,
     int reminderMinutes,
+  ) => _writeSchedule(
+    'PUT',
+    '/api/scheduled-sessions/$id',
+    localStart,
+    versionId,
+    reminderMinutes,
+  );
+
+  Future<DateTime> _writeSchedule(
+    String method,
+    String path,
+    DateTime localStart,
+    String versionId,
+    int reminderMinutes,
   ) async {
-    await _client.put<void>(
-      '/api/scheduled-sessions/$id',
-      data: _scheduleBody(localStart, versionId, reminderMinutes),
-      options: await _auth(),
-    );
+    try {
+      final response = await _client.request<Map<String, dynamic>>(
+        path,
+        data: _scheduleBody(localStart, versionId, reminderMinutes),
+        options: (await _auth()).copyWith(method: method),
+      );
+      return parsePlanLocalTime(response.data!['localStart'] as String);
+    } on DioException catch (error) {
+      final data = error.response?.data;
+      if (error.response?.statusCode == 400 &&
+          data is Map &&
+          data['error'] is String) {
+        throw ScheduleRejected(data['error'] as String);
+      }
+      rethrow;
+    }
   }
 
   @override
@@ -114,12 +137,15 @@ class ApiPlanRepository implements PlanRepository {
     int reminderMinutes,
   ) => {
     'localStart':
-        '${localStart.year.toString().padLeft(4, '0')}-'
-        '${localStart.month.toString().padLeft(2, '0')}-'
-        '${localStart.day.toString().padLeft(2, '0')}T'
+        '${_localDate(localStart)}T'
         '${localStart.hour.toString().padLeft(2, '0')}:'
         '${localStart.minute.toString().padLeft(2, '0')}',
     'programVersionId': versionId,
     'reminderLeadMinutes': reminderMinutes,
   };
+
+  String _localDate(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
 }

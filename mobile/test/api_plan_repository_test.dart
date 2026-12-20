@@ -22,7 +22,8 @@ void main() {
       final to = DateTime(2027, 1, 1);
       final start = DateTime(2026, 12, 20, 9, 5, 42);
 
-      final sessions = await repository.sessions(from, to);
+      final calendar = await repository.calendar(from, to);
+      final sessions = calendar.sessions;
       final programs = await repository.programs();
       final program = await repository.version('specific-version');
       await repository.create(start, 'specific-version', 15);
@@ -32,7 +33,7 @@ void main() {
       expect(
         adapter.requests.map((request) => (request.method, request.path)),
         [
-          ('GET', '/api/scheduled-sessions'),
+          ('GET', '/api/plan/calendar'),
           ('GET', '/api/programs'),
           ('GET', '/api/program-versions/specific-version'),
           ('POST', '/api/scheduled-sessions'),
@@ -45,8 +46,8 @@ void main() {
         everyElement('Bearer test-token'),
       );
       expect(adapter.requests.first.queryParameters, {
-        'from': from.toUtc().toIso8601String(),
-        'to': to.toUtc().toIso8601String(),
+        'fromDate': '2026-12-01',
+        'toDate': '2027-01-01',
       });
       expect(adapter.requests[3].data, {
         'localStart': '2026-12-20T09:05',
@@ -60,7 +61,9 @@ void main() {
       });
       expect(adapter.requests.last.data, isNull);
 
-      expect(sessions.single.localStart, DateTime(2026, 12, 20, 9, 5));
+      expect(sessions.single.localStart, DateTime.utc(2026, 12, 20, 9, 5));
+      expect(calendar.timezone, 'Europe/Istanbul');
+      expect(calendar.workouts.single.id, 'workout');
       expect(sessions.single.programVersionId, 'specific-version');
       expect(sessions.single.reminderLeadMinutes, 15);
       expect(programs.single.versionId, 'current-version');
@@ -89,14 +92,20 @@ class _PlanApi implements HttpClientAdapter {
   ) async {
     requests.add(options);
     final response = switch ((options.method, options.path)) {
-      ('GET', '/api/scheduled-sessions') => [
-        {
-          'id': 'session',
-          'localStart': '2026-12-20T09:05:00',
-          'programVersionId': 'specific-version',
-          'reminderLeadMinutes': 15,
-        },
-      ],
+      ('GET', '/api/plan/calendar') => {
+        'displayTimezone': 'Europe/Istanbul',
+        'sessions': [
+          {
+            'id': 'session',
+            'localStart': '2026-12-20T09:05:00',
+            'programVersionId': 'specific-version',
+            'reminderLeadMinutes': 15,
+          },
+        ],
+        'workouts': [
+          {'id': 'workout', 'localPerformedAt': '2026-12-19T09:05:00'},
+        ],
+      },
       ('GET', '/api/programs') => [
         {'name': 'Revised program', 'currentVersionId': 'current-version'},
       ],
@@ -117,6 +126,7 @@ class _PlanApi implements HttpClientAdapter {
           },
         ],
       },
+      ('POST' || 'PUT', _) => {'localStart': '2026-12-20T09:05:00'},
       _ => null,
     };
     return ResponseBody.fromString(

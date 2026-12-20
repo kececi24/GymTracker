@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Net;
+using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
 using GymTracker.Api.Data;
@@ -85,6 +87,41 @@ public sealed class FcmReminderDispatchTests(PostgresApiFactory factory)
         var session = await resultDb.ScheduledSessions.AsNoTracking().SingleAsync(x => x.Id == sessionId);
         Assert.NotNull(session.CancelledAtUtc);
         Assert.Null(session.ReminderSentAtUtc);
+    }
+
+    [Fact]
+    public async Task Dispatch_SuppressesTheOldTimeAndSendsAtTheMovedTime()
+    {
+        var now = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        var start = now.AddMinutes(10);
+        var movedStart = now.AddHours(2);
+        var clock = new TestClock(now);
+        var (ownerUid, sessionId) = await SeedDueSessionAsync(start, 15);
+        using var owner = factory.CreateAuthenticatedClient(ownerUid);
+        var moved = false;
+        var handler = new FcmTestHandler(async (request, token) =>
+        {
+            if (!moved && request.RequestUri?.AbsoluteUri == TokenUri)
+            {
+                moved = true;
+                using var move = await owner.PutAsJsonAsync($"/api/scheduled-sessions/{sessionId}", new
+                {
+                    localStart = movedStart.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture)
+                }, token);
+                Assert.Equal(HttpStatusCode.OK, move.StatusCode);
+            }
+            return FcmTestHandler.SuccessResponse(request.RequestUri?.AbsoluteUri == TokenUri);
+        });
+        var service = CreateService(handler, clock);
+
+        await service.DispatchAsync(CancellationToken.None);
+        Assert.Equal(0, handler.MessageCount);
+        clock.Now = movedStart.AddMinutes(-15).AddSeconds(-1);
+        await service.DispatchAsync(CancellationToken.None);
+        Assert.Equal(0, handler.MessageCount);
+        clock.Now = movedStart.AddMinutes(-15);
+        await service.DispatchAsync(CancellationToken.None);
+        Assert.Equal(1, handler.MessageCount);
     }
 
     private async Task<(string OwnerUid, Guid SessionId)> SeedDueSessionAsync(

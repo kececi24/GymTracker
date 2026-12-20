@@ -49,7 +49,7 @@ class PlanWeeklyActivityCard extends StatelessWidget {
                 ),
               ),
               Text(
-                '$total sessions planned',
+                '$total workouts',
                 style: planBody(
                   context,
                   9,

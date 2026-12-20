@@ -2,15 +2,15 @@ import '../../workouts/domain/training_programs.dart';
 import 'plan_models.dart';
 
 abstract interface class PlanRepository {
-  Future<List<ScheduledSession>> sessions(DateTime from, DateTime to);
+  Future<PlanCalendar> calendar(DateTime fromDate, DateTime toDate);
   Future<List<PlanProgramChoice>> programs();
   Future<TrainingProgram> version(String id);
-  Future<void> create(
+  Future<DateTime> create(
     DateTime localStart,
     String versionId,
     int reminderMinutes,
   );
-  Future<void> move(
+  Future<DateTime> move(
     String id,
     DateTime localStart,
     String versionId,

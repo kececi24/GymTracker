@@ -546,12 +546,13 @@ class _AccountPlanRepository extends FakePlanRepository {
   }, versionId: id);
 
   @override
-  Future<void> create(
+  Future<DateTime> create(
     DateTime localStart,
     String versionId,
     int reminderMinutes,
   ) async {
     backend.createSession(uid, localStart, versionId, reminderMinutes);
+    return localStart;
   }
 
   @override
