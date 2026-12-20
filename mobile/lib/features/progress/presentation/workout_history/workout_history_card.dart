@@ -5,7 +5,7 @@ import '../../../../core/sync/workout_sync_service.dart';
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
 import '../../../../core/widgets/set_count_label.dart';
-import '../../../dashboard/presentation/widgets/dashboard_components.dart';
+import '../../../../core/widgets/dashboard_components.dart';
 import '../../../profile/domain/weight_formatters.dart';
 import '../../domain/progress_models.dart';
 import '../progress_formatters.dart';

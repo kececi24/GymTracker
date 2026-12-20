@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/sync/workout_sync_service.dart';
 import '../../../core/theme/gym_theme.dart';
 import '../../../core/theme/gym_typography.dart';
-import '../../dashboard/presentation/muscle_map_screen.dart';
+import '../../../shared/training/muscle_map_screen.dart';
 import '../../profile/presentation/unit_preference.dart';
 import '../../workouts/data/workout_repository.dart';
 import '../data/progress_repository.dart';

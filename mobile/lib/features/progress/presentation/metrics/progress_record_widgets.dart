@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
-import '../../../dashboard/presentation/details/detail_scaffold.dart';
-import '../../../dashboard/presentation/widgets/home_widget_detail_sheet.dart';
-import '../../../dashboard/presentation/widgets/two_option_mode_switch.dart';
+import '../../../../core/widgets/detail_scaffold.dart';
+import '../../../../core/widgets/detail_sheet.dart';
+import '../../../../core/widgets/two_option_mode_switch.dart';
 import '../../../profile/domain/weight_formatters.dart';
 import '../../domain/exercise_records.dart';
 import '../../domain/progress_models.dart';

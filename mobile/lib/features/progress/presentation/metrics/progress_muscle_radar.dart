@@ -4,12 +4,12 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
-import '../../../dashboard/domain/home_models.dart';
-import '../../../dashboard/presentation/widgets/body_map_visual.dart';
-import '../../../dashboard/presentation/widgets/dashboard_components.dart';
-import '../../../dashboard/presentation/widgets/muscle_radar_mode_switch.dart';
-import '../../../dashboard/presentation/widgets/muscle_radar_regions.dart';
-import '../../../dashboard/presentation/widgets/radar_chart.dart';
+import '../../../../shared/training/muscle_focus_value.dart';
+import '../../../../shared/training/widgets/body_map_visual.dart';
+import '../../../../shared/training/muscle_color_role_theme.dart';
+import '../../../../core/widgets/muscle_radar_mode_switch.dart';
+import '../../../../shared/training/widgets/muscle_radar_regions.dart';
+import '../../../../shared/training/widgets/radar_chart.dart';
 import '../../domain/progress_models.dart';
 import 'progress_chart_style.dart';
 

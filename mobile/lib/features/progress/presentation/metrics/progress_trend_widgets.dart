@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
-import '../../../dashboard/domain/home_metrics.dart';
-import '../../../dashboard/presentation/widgets/dashboard_components.dart';
+import '../../../../core/formatters/compact_volume.dart';
+import '../../../../core/widgets/dashboard_components.dart';
 import '../../domain/progress_models.dart';
 import 'progress_charts.dart';
 import '../progress_formatters.dart';

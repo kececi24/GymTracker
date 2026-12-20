@@ -10,7 +10,7 @@ import '../../../../core/media/avatar_webp_encoder.dart';
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/widgets/gym_action_card.dart';
 import '../../../auth/auth_controller.dart';
-import '../../../dashboard/domain/home_metrics.dart';
+import '../../../../core/formatters/compact_volume.dart';
 import '../../../onboarding/data/onboarding_options.dart';
 import '../../../progress/data/progress_repository.dart';
 import '../../../progress/domain/progress_models.dart';
