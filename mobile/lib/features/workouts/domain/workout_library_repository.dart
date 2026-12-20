@@ -17,11 +17,15 @@ class ProgramSaveRequest {
     required this.name,
     required this.description,
     required this.exercises,
+    this.templateId,
   });
 
   final String name;
   final String description;
   final List<Map<String, Object?>> exercises;
+
+  /// The library template this new program is copied from, if any.
+  final String? templateId;
 }
 
 class ProgramSaveFailure implements Exception {

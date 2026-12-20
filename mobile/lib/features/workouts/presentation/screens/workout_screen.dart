@@ -140,6 +140,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     TrainingProgram? existing, {
     bool asNew = false,
     bool openLibraryOnSave = true,
+    String? templateId,
   }) async {
     TrainingProgram? savedProgram;
     final saved = await Navigator.of(context).push<bool>(
@@ -151,6 +152,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
               ? widget.accountDisplayName?.call()
               : null,
           asNew: asNew,
+          templateId: templateId,
           catalogue: _library.catalogue,
           onSave: (body) async {
             savedProgram = await _library.saveProgram(
@@ -177,6 +179,12 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
       return true;
     }
     return false;
+  }
+
+  /// Opens the editor prefilled from a library template and saves the result
+  /// as a new owned program; the template itself is never modified.
+  void _saveTemplateAsProgram(TrainingProgram template) {
+    unawaited(_editProgram(template, asNew: true, templateId: template.id));
   }
 
   Future<void> _loadProgram(
@@ -326,6 +334,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
               history: _library.history,
               onCreate: () => _editProgram(null),
               onEdit: (program) => _editProgram(program),
+              onSaveAsProgram: _saveTemplateAsProgram,
             )
           : _view == _WorkoutView.hub
           ? WorkoutHubScreen(
