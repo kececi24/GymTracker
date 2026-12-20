@@ -192,7 +192,8 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     final messenger = ScaffoldMessenger.of(context);
     messenger.showSnackBar(const SnackBar(content: Text('Workout logged.')));
     unawaited(_refreshAfterSync());
-    
+  }
+
   /// Opens the editor prefilled from a library template and saves the result
   /// as a new owned program; the template itself is never modified.
   void _saveTemplateAsProgram(TrainingProgram template) {
