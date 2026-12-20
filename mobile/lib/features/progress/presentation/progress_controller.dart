@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/storage/local_workout_repository.dart';
-import '../../workouts/workout_repository.dart';
+import '../../workouts/data/workout_repository.dart';
 import '../domain/progress_models.dart';
 import '../domain/progress_repository.dart';
 

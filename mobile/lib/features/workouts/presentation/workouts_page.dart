@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'workout_screen.dart';
+import 'screens/workout_screen.dart';
 
 class WorkoutsPage extends StatelessWidget {
   const WorkoutsPage({

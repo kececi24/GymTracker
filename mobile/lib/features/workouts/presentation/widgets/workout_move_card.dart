@@ -2,10 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../core/theme/gym_theme.dart';
-import '../../core/theme/gym_typography.dart';
-import '../profile/domain/weight_formatters.dart';
-import '../progress/domain/workout_set_validation.dart';
+import '../../../../core/theme/gym_theme.dart';
+import '../../../../core/theme/gym_typography.dart';
+import '../../../profile/domain/weight_formatters.dart';
+import '../../domain/workout_set_validation.dart';
 
 class WorkoutSetView {
   const WorkoutSetView({

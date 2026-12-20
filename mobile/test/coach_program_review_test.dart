@@ -7,8 +7,8 @@ import 'package:gymtracker/core/storage/local_workout_repository.dart';
 import 'package:gymtracker/core/theme/gym_theme.dart';
 import 'package:gymtracker/features/coach/data/coach_conversation_link_store.dart';
 import 'package:gymtracker/features/coach/data/coach_repository.dart';
-import 'package:gymtracker/features/workouts/workout_repository.dart';
-import 'package:gymtracker/features/workouts/workout_screen.dart';
+import 'package:gymtracker/features/workouts/data/workout_repository.dart';
+import 'package:gymtracker/features/workouts/presentation/screens/workout_screen.dart';
 
 import 'support/test_harness.dart';
 

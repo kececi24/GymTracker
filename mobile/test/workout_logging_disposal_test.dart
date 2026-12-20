@@ -3,9 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/core/storage/local_workout_repository.dart';
 import 'package:gymtracker/core/theme/gym_theme.dart';
-import 'package:gymtracker/features/workouts/workout_move_card.dart';
-import 'package:gymtracker/features/workouts/workout_repository.dart';
-import 'package:gymtracker/features/workouts/workout_screen.dart';
+import 'package:gymtracker/features/workouts/presentation/widgets/workout_move_card.dart';
+import 'package:gymtracker/features/workouts/data/workout_repository.dart';
+import 'package:gymtracker/features/workouts/presentation/screens/workout_screen.dart';
 
 import 'support/test_harness.dart';
 
@@ -15,6 +15,15 @@ class _RecordingWorkoutRepository extends FakeWorkoutRepository {
   final List<Map<String, dynamic>> savedPrograms = [];
   final List<Map<String, dynamic>> savedDrafts = [];
   final List<Map<String, dynamic>> finishedWorkouts = [];
+
+  LocalWorkoutDraft? initialDraft;
+  final List<String> deletedDrafts = [];
+
+  @override
+  Future<List<LocalWorkoutDraft>> drafts() async => [?initialDraft];
+
+  @override
+  Future<void> deleteDraft(String id) async => deletedDrafts.add(id);
 
   @override
   Future<void> saveDraft(
@@ -56,6 +65,82 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   }
+
+  testWidgets('restores a draft timer and lets the user keep or replace it', (
+    tester,
+  ) async {
+    late _RecordingWorkoutRepository repo;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          inMemoryWorkoutDatabaseOverride(),
+          workoutRepositoryProvider.overrideWith((ref) {
+            repo =
+                _RecordingWorkoutRepository(
+                    ref.watch(localWorkoutRepositoryProvider),
+                  )
+                  ..initialDraft = LocalWorkoutDraft(
+                    draftId: 'existing-draft',
+                    ownerUid: 'test-user',
+                    createdAt: DateTime.utc(2000),
+                    updatedAt: DateTime.utc(2000),
+                    payload: {
+                      'name': 'Existing workout',
+                      'elapsedSeconds': 19,
+                      'runStartedAt': '2000-01-01T00:00:00.000Z',
+                      'exercises': [
+                        {
+                          'id': 'barbell-bench-press',
+                          'name': 'Bench Press',
+                          'muscles': 'Chest',
+                          'sets': [
+                            {'weight': 40, 'reps': 10, 'completed': false},
+                          ],
+                        },
+                      ],
+                    },
+                  );
+            return repo;
+          }),
+        ],
+        child: MaterialApp(
+          theme: buildGymTheme(Brightness.dark),
+          home: const Scaffold(body: WorkoutScreen()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Existing workout'), findsOneWidget);
+    expect(find.text('24:00:19'), findsOneWidget);
+    expect(find.text('PAUSED'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('workout-library-launcher')));
+    await tester.pumpAndSettle();
+    expect(find.text('No programs yet'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('workout-library-templates')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('explore-Total Strength')));
+    await tester.pumpAndSettle();
+    expect(find.text('Strength session'), findsOneWidget);
+
+    await tester.tap(find.text('Start Workout'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keep draft'));
+    await tester.pumpAndSettle();
+    expect(repo.deletedDrafts, isEmpty);
+    expect(find.text('Start Workout'), findsOneWidget);
+
+    await tester.tap(find.text('Start Workout'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Replace'));
+    await tester.pumpAndSettle();
+
+    expect(repo.deletedDrafts, ['existing-draft']);
+    expect(find.text('Total Strength'), findsOneWidget);
+    expect(find.text('00:00:00'), findsOneWidget);
+    expect(repo.savedDrafts.last['name'], 'Total Strength');
+  });
 
   testWidgets(
     'showWorkoutSetEditor closes cleanly during exit animation without controller disposal or _dependents assertion',

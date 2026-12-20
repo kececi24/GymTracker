@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/gym_theme.dart';
-import '../../core/theme/gym_typography.dart';
+import '../../../../core/theme/gym_theme.dart';
+import '../../../../core/theme/gym_typography.dart';
 
 class ExerciseCatalogueTile extends StatelessWidget {
   const ExerciseCatalogueTile({

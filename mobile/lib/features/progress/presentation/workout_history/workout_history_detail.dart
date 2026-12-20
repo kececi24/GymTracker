@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
 import '../../../../core/widgets/set_count_label.dart';
-import '../../../workouts/workout_move_card.dart';
+import '../../../workouts/presentation/widgets/workout_move_card.dart';
 import '../../domain/progress_models.dart';
 import '../progress_formatters.dart';
 import 'workout_sharing_dialog.dart';

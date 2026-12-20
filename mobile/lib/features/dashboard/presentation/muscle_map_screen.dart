@@ -13,7 +13,7 @@ import '../../progress/data/progress_repository.dart';
 import '../../progress/domain/progress_models.dart';
 import '../../onboarding/data/onboarding_options.dart';
 import '../../profile/presentation/unit_preference.dart';
-import '../../workouts/workout_repository.dart';
+import '../../workouts/data/workout_repository.dart';
 import '../domain/home_models.dart';
 import 'details/body_measurement_detail_screens.dart';
 import 'details/target_exercises_screen.dart';

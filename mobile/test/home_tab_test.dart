@@ -22,8 +22,8 @@ import 'package:gymtracker/features/progress/domain/home_summary_models.dart';
 import 'package:gymtracker/features/progress/domain/progress_repository.dart';
 import 'package:gymtracker/features/home/home_page.dart';
 import 'package:gymtracker/features/profile/data/profile_repository.dart';
-import 'package:gymtracker/features/workouts/workout_repository.dart';
-import 'package:gymtracker/features/workouts/exercise_targets.dart';
+import 'package:gymtracker/features/workouts/data/workout_repository.dart';
+import 'package:gymtracker/features/workouts/domain/exercise_targets.dart';
 
 import 'support/test_harness.dart';
 

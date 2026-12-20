@@ -4,7 +4,7 @@ import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
 import '../../../profile/domain/weight_formatters.dart';
 import '../../domain/progress_models.dart';
-import '../../domain/workout_set_validation.dart';
+import '../../../workouts/domain/workout_set_validation.dart';
 import '../progress_formatters.dart';
 
 class WorkoutEditSheet extends StatefulWidget {

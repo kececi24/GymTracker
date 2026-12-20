@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/gym_theme.dart';
-import '../../core/theme/gym_typography.dart';
-import '../../core/widgets/gym_mode_switch.dart';
+import '../../../../core/theme/gym_theme.dart';
+import '../../../../core/theme/gym_typography.dart';
+import '../../../../core/widgets/gym_mode_switch.dart';
 import 'exercise_catalogue_tile.dart';
-import 'exercise_details_screen.dart';
-import 'exercise_targets.dart';
+import '../screens/exercise_details_screen.dart';
+import '../../domain/exercise_targets.dart';
 
 Future<Map<String, dynamic>?> pickCatalogueExercise(
   BuildContext context,

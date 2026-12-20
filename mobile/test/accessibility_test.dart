@@ -25,7 +25,7 @@ import 'package:gymtracker/features/onboarding/presentation/widgets/gym_story_ed
 import 'package:gymtracker/features/onboarding/presentation/widgets/onboarding_widgets.dart';
 import 'package:gymtracker/features/profile/presentation/screens/profile_screen.dart';
 import 'package:gymtracker/features/profile/data/profile_repository.dart';
-import 'package:gymtracker/features/workouts/workout_repository.dart';
+import 'package:gymtracker/features/workouts/data/workout_repository.dart';
 
 import 'support/test_harness.dart';
 

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/core/theme/gym_theme.dart';
-import 'package:gymtracker/features/workouts/exercise_picker.dart';
+import 'package:gymtracker/features/workouts/presentation/widgets/exercise_picker.dart';
 
 void main() {
   testWidgets('combines search and filters and returns the selected exercise', (

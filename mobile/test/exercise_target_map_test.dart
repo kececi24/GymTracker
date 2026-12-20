@@ -6,7 +6,7 @@ import 'package:gymtracker/core/theme/gym_theme.dart';
 import 'package:gymtracker/features/dashboard/presentation/details/target_exercises_screen.dart';
 import 'package:gymtracker/features/dashboard/presentation/widgets/body_map_visual.dart';
 import 'package:gymtracker/features/progress/domain/progress_models.dart';
-import 'package:gymtracker/features/workouts/exercise_targets.dart';
+import 'package:gymtracker/features/workouts/domain/exercise_targets.dart';
 
 void main() {
   test('map paths use independent targets and omit non-anatomical targets', () {

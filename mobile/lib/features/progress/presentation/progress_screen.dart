@@ -8,7 +8,7 @@ import '../../../core/theme/gym_theme.dart';
 import '../../../core/theme/gym_typography.dart';
 import '../../dashboard/presentation/muscle_map_screen.dart';
 import '../../profile/presentation/unit_preference.dart';
-import '../../workouts/workout_repository.dart';
+import '../../workouts/data/workout_repository.dart';
 import '../data/progress_repository.dart';
 import '../data/workout_history_editor.dart';
 import '../domain/progress_models.dart';

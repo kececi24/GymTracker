@@ -1,4 +1,4 @@
-import '../../workouts/workout_repository.dart';
+import '../../workouts/data/workout_repository.dart';
 import '../domain/progress_models.dart';
 import 'progress_json.dart';
 

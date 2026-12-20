@@ -1,13 +1,14 @@
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
-import '../../core/theme/gym_theme.dart';
-import '../../core/theme/gym_typography.dart';
-import '../../core/widgets/gym_action_card.dart';
-import '../../core/widgets/gym_hero_backdrop.dart';
-import 'exercise_picker.dart';
-import 'training_programs.dart';
-import 'workout_move_card.dart';
+import '../../../../core/theme/gym_theme.dart';
+import '../../../../core/theme/gym_typography.dart';
+import '../../../../core/widgets/gym_action_card.dart';
+import '../../../../core/widgets/gym_hero_backdrop.dart';
+import '../widgets/exercise_picker.dart';
+import '../../domain/training_programs.dart';
+import '../../domain/workout_library_repository.dart';
+import '../../domain/workout_library_rules.dart';
+import '../widgets/workout_move_card.dart';
 
 class ProgramEditorScreen extends StatefulWidget {
   const ProgramEditorScreen({
@@ -25,7 +26,7 @@ class ProgramEditorScreen extends StatefulWidget {
   final bool imperial;
   final String? ownerName;
   final List<Map<String, dynamic>> catalogue;
-  final Future<void> Function(Map<String, Object?> body) onSave;
+  final Future<void> Function(ProgramSaveRequest request) onSave;
 
   @override
   State<ProgramEditorScreen> createState() => _ProgramEditorScreenState();
@@ -92,17 +93,9 @@ class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
 
   String _exerciseSubtitle(Map<String, Object?> item) {
     final exercise = _catalogueById[item['exerciseId']];
-    final target = exercise?['primaryTarget'] as Map?;
-    final region = (target?['label'] as String?)?.trim();
-    final muscle = (exercise?['primaryMuscleGroup'] as String?)?.trim();
+    final region = exercise == null ? null : exerciseRegion(exercise);
     final rest = item['restSeconds'];
-    return [
-      if (region != null && region.isNotEmpty)
-        region
-      else if (muscle != null && muscle.isNotEmpty)
-        muscle,
-      if (rest != null) 'Rest $rest sec',
-    ].join(' · ');
+    return [?region, if (rest != null) 'Rest $rest sec'].join(' · ');
   }
 
   Future<void> _save() async {
@@ -117,24 +110,21 @@ class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
       _error = null;
     });
     try {
-      await widget.onSave({
-        'name': _name.text.trim(),
-        'description': _description.text.trim(),
-        'exercises': [
-          for (final item in _exercises)
-            Map<String, Object?>.of(item)..remove('exerciseName'),
-        ],
-      });
+      await widget.onSave(
+        ProgramSaveRequest(
+          name: _name.text.trim(),
+          description: _description.text.trim(),
+          exercises: _exercises,
+        ),
+      );
       if (!mounted) return;
       Navigator.pop(context, true);
     } catch (error) {
       if (mounted) {
-        final data = error is DioException ? error.response?.data : null;
-        final detail = data is Map ? data['error'] : null;
         setState(() {
           _saving = false;
-          _error = detail is String && detail.isNotEmpty
-              ? detail
+          _error = error is ProgramSaveFailure
+              ? error.message
               : 'Could not save program. Check your connection and try again.';
         });
       }

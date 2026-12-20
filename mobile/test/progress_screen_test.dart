@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:gymtracker/features/workouts/exercise_targets.dart';
+import 'package:gymtracker/features/workouts/domain/exercise_targets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/core/storage/local_workout_repository.dart';
@@ -15,7 +15,7 @@ import 'package:gymtracker/features/progress/domain/progress_repository.dart';
 import 'package:gymtracker/features/progress/data/progress_json.dart';
 import 'package:gymtracker/features/progress/presentation/progress_screen.dart';
 import 'package:gymtracker/features/profile/presentation/unit_preference.dart';
-import 'package:gymtracker/features/workouts/workout_repository.dart';
+import 'package:gymtracker/features/workouts/data/workout_repository.dart';
 
 import 'support/test_harness.dart';
 

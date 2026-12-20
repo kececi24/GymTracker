@@ -17,7 +17,7 @@ import 'package:gymtracker/features/progress/data/progress_repository.dart';
 import 'package:gymtracker/features/progress/domain/progress_models.dart';
 import 'package:gymtracker/features/progress/data/progress_json.dart';
 import 'package:gymtracker/features/progress/presentation/progress_screen.dart';
-import 'package:gymtracker/features/workouts/workout_repository.dart';
+import 'package:gymtracker/features/workouts/data/workout_repository.dart';
 
 import 'support/test_harness.dart';
 

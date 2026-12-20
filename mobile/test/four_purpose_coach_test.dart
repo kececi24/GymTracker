@@ -13,8 +13,8 @@ import 'package:gymtracker/features/coach/data/coach_repository.dart';
 import 'package:gymtracker/features/coach/presentation/screens/coach_chat_screen.dart';
 import 'package:gymtracker/features/coach/presentation/screens/coach_hub_screen.dart';
 import 'package:gymtracker/features/coach/presentation/screens/legacy_coach_chats_screen.dart';
-import 'package:gymtracker/features/workouts/workout_repository.dart';
-import 'package:gymtracker/features/workouts/workout_screen.dart';
+import 'package:gymtracker/features/workouts/data/workout_repository.dart';
+import 'package:gymtracker/features/workouts/presentation/screens/workout_screen.dart';
 
 import 'support/test_harness.dart';
 

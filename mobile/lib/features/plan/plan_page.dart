@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/gym_theme.dart';
-import '../workouts/training_programs.dart';
-import '../workouts/workout_repository.dart';
+import '../workouts/data/training_program_mapper.dart';
+import '../workouts/domain/training_programs.dart';
+import '../workouts/data/workout_repository.dart';
 import '../profile/data/profile_repository.dart';
 import 'plan_repository.dart';
 import 'plan_widgets.dart';
@@ -285,7 +286,7 @@ class PlanPageState extends ConsumerState<PlanPage> {
           );
       if (!mounted) return;
       widget.onStart(
-        TrainingProgram.fromApi(response.data!, versionId: version),
+        trainingProgramFromApi(response.data!, versionId: version),
         session['id'] as String,
       );
     } catch (_) {
