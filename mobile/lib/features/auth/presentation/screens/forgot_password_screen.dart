@@ -3,12 +3,15 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/theme/gym_theme.dart';
-import '../../core/theme/gym_typography.dart';
+import '../../../../core/theme/gym_theme.dart';
+import '../../../../core/theme/gym_typography.dart';
 import 'email_sent_screen.dart';
-import 'password_reset_controller.dart';
-import 'password_reset_cooldown_store.dart';
-import 'widgets/auth_widgets.dart';
+import '../controllers/password_reset_controller.dart';
+import '../../auth_providers.dart';
+import '../../../../shared/widgets/gym_form_field.dart';
+import '../../../../shared/widgets/gym_primary_button.dart';
+import '../../../../shared/widgets/gym_hero_backdrop.dart';
+import '../widgets/auth_widgets.dart';
 
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({this.initialEmail = '', super.key});
@@ -83,7 +86,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     return Scaffold(
       key: const ValueKey('forgot-password-screen'),
       backgroundColor: colors.background,
-      body: AuthBackdrop(
+      body: GymHeroBackdrop.auth(
         scale: s,
         child: SafeArea(
           child: LayoutBuilder(
@@ -170,7 +173,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                           ),
                         ),
                         SizedBox(height: 24 * s),
-                        AuthField(
+                        GymFormField(
                           fieldKey: const ValueKey('forgot-password-email'),
                           label: 'Email',
                           hint: 'you@example.com',
@@ -227,7 +230,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                           ),
                         ],
                         SizedBox(height: 22 * s),
-                        AuthPrimaryButton(
+                        GymPrimaryButton(
                           buttonKey: const ValueKey('forgot-password-submit'),
                           label: state.cooldownSeconds > 0
                               ? formatCooldownLabel(state.cooldownSeconds)

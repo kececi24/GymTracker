@@ -2,7 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/core/theme/gym_theme.dart';
-import 'package:gymtracker/features/auth/auth_repository.dart';
+import 'package:gymtracker/features/auth/domain/auth_models.dart';
 import 'package:gymtracker/features/plan/data/plan_json.dart';
 import 'package:gymtracker/features/plan/domain/plan_models.dart';
 import 'package:gymtracker/features/plan/presentation/dialogs/create_program_prompt_dialog.dart';

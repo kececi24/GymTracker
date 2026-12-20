@@ -10,10 +10,11 @@ import 'package:gymtracker/core/notifications/device_push_service.dart';
 import 'package:gymtracker/core/storage/local_workout_repository.dart';
 import 'package:gymtracker/core/storage/workout_database.dart';
 import 'package:gymtracker/core/sync/connectivity_monitor.dart';
-import 'package:gymtracker/features/auth/auth_controller.dart';
-import 'package:gymtracker/features/auth/auth_repository.dart';
-import 'package:gymtracker/features/auth/password_reset_controller.dart';
-import 'package:gymtracker/features/auth/password_reset_cooldown_store.dart';
+import 'package:gymtracker/features/auth/auth_providers.dart';
+import 'package:gymtracker/features/auth/domain/auth_models.dart';
+import 'package:gymtracker/features/auth/domain/auth_repository.dart';
+import 'package:gymtracker/features/auth/presentation/controllers/password_reset_controller.dart';
+import 'package:gymtracker/features/auth/data/password_reset_cooldown_store.dart';
 import 'package:gymtracker/features/coach/data/coach_conversation_link_store.dart';
 import 'package:gymtracker/features/coach/data/coach_repository.dart';
 import 'package:gymtracker/features/profile/domain/goals_preferences_models.dart';
@@ -28,7 +29,7 @@ import 'package:gymtracker/features/plan/domain/plan_repository.dart';
 import 'package:gymtracker/features/plan/plan_providers.dart';
 import 'package:gymtracker/features/profile/data/friend_sharing_repository.dart';
 import 'package:gymtracker/features/profile/data/profile_repository.dart';
-import 'package:gymtracker/features/profile/domain/account_deletion_receipt.dart';
+import 'package:gymtracker/features/auth/domain/account_deletion_receipt.dart';
 import 'package:gymtracker/features/workouts/data/workout_repository.dart';
 import 'package:gymtracker/features/workouts/domain/training_programs.dart';
 import 'package:gymtracker/core/time/device_timezone.dart';
@@ -562,6 +563,7 @@ class FakeHarnessGoalsPreferencesRepository extends GoalsPreferencesRepository {
 Widget buildTestApp({
   AuthRepository? repository,
   PasswordResetCooldownStore? passwordResetCooldownStore,
+  Future<void> Function()? savedCollageCleaner,
   DateTime Function()? passwordResetClock,
   ProgressRepository? progressRepository,
   ProfileRepository? profileRepository,
@@ -621,7 +623,9 @@ Widget buildTestApp({
           deleteRaw: (_) async {},
         ),
       ),
-      savedCollageCleanerProvider.overrideWithValue(() async {}),
+      savedCollageCleanerProvider.overrideWithValue(
+        savedCollageCleaner ?? () async {},
+      ),
       devicePushGatewayProvider.overrideWithValue(FakeDevicePushGateway()),
       connectivityMonitorProvider.overrideWith((ref) {
         if (connectivityMonitor != null) return connectivityMonitor;

@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
 import '../../../../core/widgets/gym_action_card.dart';
-import '../../../../core/widgets/gym_hero_backdrop.dart';
+import '../../../../shared/widgets/gym_hero_backdrop.dart';
 import '../../../profile/presentation/unit_preference.dart';
 import '../../domain/live_workout.dart';
 import '../../domain/training_programs.dart';

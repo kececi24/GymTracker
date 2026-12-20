@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
-import '../../../auth/auth_controller.dart';
-import '../../../auth/widgets/auth_widgets.dart';
+import '../../../auth/domain/account_session_actions.dart';
+import '../../../../shared/widgets/gym_form_field.dart';
 
 class SignOutSheet extends StatelessWidget {
   const SignOutSheet({super.key});
@@ -304,7 +304,7 @@ class _DeleteAccountSheetState extends State<DeleteAccountSheet> {
                 ),
                 const SizedBox(height: 16),
                 if (widget.requiresPassword) ...[
-                  AuthField(
+                  GymFormField(
                     fieldKey: const ValueKey('delete-account-password-field'),
                     label: 'ENTER YOUR PASSWORD TO CONFIRM',
                     hint: 'Password',

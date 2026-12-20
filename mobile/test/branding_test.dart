@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/core/theme/gym_theme.dart';
-import 'package:gymtracker/features/auth/widgets/animated_gym_tracker_brand.dart';
+import 'package:gymtracker/features/auth/presentation/widgets/animated_gym_tracker_brand.dart';
 import 'package:gymtracker/features/onboarding/presentation/screens/age_step_screen.dart';
 import 'package:gymtracker/features/profile/domain/friend_sharing_models.dart';
 import 'package:gymtracker/features/coach/presentation/screens/coach_chat_screen.dart';

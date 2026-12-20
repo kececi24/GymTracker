@@ -1,6 +1,3 @@
-import 'package:flutter/foundation.dart';
-
-@immutable
 class AccountDeletionReceipt {
   const AccountDeletionReceipt({
     required this.deletionId,

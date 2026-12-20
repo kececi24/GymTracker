@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gymtracker/features/auth/auth_repository.dart';
+import 'package:gymtracker/features/auth/domain/auth_models.dart';
 import 'package:gymtracker/features/profile/domain/goals_preferences_models.dart';
 import 'package:gymtracker/features/progress/domain/progress_models.dart';
 import 'package:gymtracker/features/plan/data/plan_json.dart';

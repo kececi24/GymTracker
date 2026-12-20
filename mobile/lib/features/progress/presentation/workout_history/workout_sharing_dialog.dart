@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../auth/auth_controller.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../profile/domain/goals_preferences_models.dart';
 import '../../../profile/data/goals_preferences_repository.dart';
 import '../../../profile/data/friend_sharing_repository.dart';

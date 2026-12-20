@@ -9,7 +9,8 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../core/media/avatar_webp_encoder.dart';
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/widgets/gym_action_card.dart';
-import '../../../auth/auth_controller.dart';
+import '../../../auth/presentation/controllers/account_session_controller.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../../core/formatters/compact_volume.dart';
 import '../../../onboarding/data/onboarding_options.dart';
 import '../../../progress/data/progress_repository.dart';
@@ -545,20 +546,19 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
       ),
       builder: (_) => const SignOutSheet(),
     );
-    if (shouldSignOut != true) return;
-    final didSignOut = await ref
-        .read(authControllerProvider.notifier)
+    if (shouldSignOut != true || !mounted) return;
+    final error = await ref
+        .read(accountSessionControllerProvider.notifier)
         .signOut();
-    if (!didSignOut && mounted) {
-      setState(
-        () => _notice =
-            ref.read(authControllerProvider).errorMessage ?? 'Sign-out failed.',
-      );
+    if (error != null && mounted) {
+      setState(() => _notice = error);
     }
   }
 
   Future<void> _confirmDeleteAccount() async {
     final auth = ref.read(authControllerProvider);
+    final uid = auth.uid;
+    if (uid == null) return;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -567,10 +567,10 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (_) => DeleteAccountSheet(
-        requiresPassword: auth.hasPasswordProvider || !auth.hasGoogleProvider,
+        requiresPassword: auth.requiresPasswordForDeletion,
         onConfirmDelete: ({String? password}) => ref
-            .read(authControllerProvider.notifier)
-            .deleteAccount(password: password),
+            .read(accountSessionControllerProvider.notifier)
+            .deleteAccount(uid: uid, password: password),
       ),
     );
   }

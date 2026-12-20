@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
-import '../../../auth/auth_controller.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/goals_preferences_models.dart';
 import 'friends_sections.dart';
 

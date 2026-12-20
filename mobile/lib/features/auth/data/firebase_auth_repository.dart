@@ -1,83 +1,11 @@
 import 'package:dio/dio.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
-import '../../core/api/api_client.dart';
-
-@immutable
-class AuthUser {
-  const AuthUser({
-    required this.uid,
-    this.email,
-    this.displayName,
-    this.isNewUser = false,
-    this.emailVerified = true,
-    this.hasPasswordProvider = true,
-    this.hasGoogleProvider = false,
-  });
-
-  final String uid;
-  final String? email;
-  final String? displayName;
-  final bool isNewUser;
-  final bool emailVerified;
-  final bool hasPasswordProvider;
-  final bool hasGoogleProvider;
-}
-
-/// A user-facing authentication error.
-class AuthFailure implements Exception {
-  const AuthFailure(this.message);
-
-  final String message;
-
-  @override
-  String toString() => message;
-}
-
-/// Thrown when the user dismisses an external sign-in prompt.
-class AuthCancelled implements Exception {
-  const AuthCancelled();
-}
-
-abstract interface class AuthRepository {
-  AuthUser? get currentUser;
-
-  Stream<AuthUser?> authStateChanges();
-
-  Future<AuthUser> signInWithEmail({
-    required String email,
-    required String password,
-  });
-
-  Future<AuthUser> registerWithEmail({
-    required String displayName,
-    required String email,
-    required String password,
-  });
-
-  Future<AuthUser> signInWithGoogle();
-
-  Future<void> sendEmailVerification();
-
-  Future<AuthUser?> reloadCurrentUser();
-
-  Future<DateTime> sendPasswordResetEmail({required String email});
-
-  Future<String> reauthenticateWithPassword({required String password});
-
-  Future<String> reauthenticateWithGoogle();
-
-  Future<void> signOut();
-}
-
-final authRepositoryProvider = Provider<AuthRepository>(
-  (ref) => FirebaseAuthRepository(apiClient: ref.watch(apiClientProvider)),
-);
+import '../domain/auth_models.dart';
+import '../domain/auth_repository.dart';
 
 class FirebaseAuthRepository implements AuthRepository {
   FirebaseAuthRepository({required this.apiClient});

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
-import '../../../auth/widgets/auth_widgets.dart';
+import '../../../../shared/widgets/gym_primary_button.dart';
 import '../../data/onboarding_options.dart';
 import '../../domain/onboarding_state.dart';
 import 'onboarding_widgets.dart';
@@ -71,7 +71,7 @@ class OnboardingFooter extends StatelessWidget {
               scale: s,
             )
           else
-            AuthPrimaryButton(
+            GymPrimaryButton(
               buttonKey: step == OnboardingStep.summary
                   ? const ValueKey('onboarding-finish')
                   : const ValueKey('onboarding-continue'),

@@ -3,10 +3,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/theme/gym_theme.dart';
-import '../../core/theme/gym_typography.dart';
-import 'password_reset_controller.dart';
-import 'widgets/auth_widgets.dart';
+import '../../../../core/theme/gym_theme.dart';
+import '../../../../core/theme/gym_typography.dart';
+import '../controllers/password_reset_controller.dart';
+import '../../../../shared/widgets/gym_hero_backdrop.dart';
+import '../widgets/auth_widgets.dart';
 
 class EmailSentScreen extends ConsumerWidget {
   const EmailSentScreen({required this.email, super.key});
@@ -40,7 +41,7 @@ class EmailSentScreen extends ConsumerWidget {
     return Scaffold(
       key: const ValueKey('email-sent-screen'),
       backgroundColor: colors.background,
-      body: AuthBackdrop(
+      body: GymHeroBackdrop.auth(
         scale: s,
         child: SafeArea(
           child: LayoutBuilder(

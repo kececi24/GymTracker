@@ -9,11 +9,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:gymtracker/core/storage/local_workout_repository.dart';
 import 'package:gymtracker/core/theme/gym_theme.dart';
-import 'package:gymtracker/features/auth/auth_repository.dart';
-import 'package:gymtracker/features/auth/email_verification_screen.dart';
-import 'package:gymtracker/features/auth/forgot_password_screen.dart';
-import 'package:gymtracker/features/auth/password_reset_cooldown_store.dart';
-import 'package:gymtracker/features/auth/widgets/auth_widgets.dart';
+import 'package:gymtracker/features/auth/auth_providers.dart';
+import 'package:gymtracker/features/auth/presentation/screens/email_verification_screen.dart';
+import 'package:gymtracker/features/auth/presentation/screens/forgot_password_screen.dart';
+import 'package:gymtracker/features/auth/data/password_reset_cooldown_store.dart';
+import 'package:gymtracker/shared/widgets/gym_primary_button.dart';
 import 'package:gymtracker/features/home/presentation/home_tab.dart';
 import 'package:gymtracker/shared/training/muscle_map_screen.dart';
 import 'package:gymtracker/features/profile/domain/goals_preferences_models.dart';
@@ -1081,7 +1081,7 @@ void main() {
         _expectMinTouchTarget(
           tester,
           find.byKey(const ValueKey('forgot-password-submit')),
-          'compact AuthPrimaryButton',
+          'compact GymPrimaryButton',
         );
 
         await tester.pumpWidget(
@@ -1100,7 +1100,7 @@ void main() {
                       onPressed: () {},
                     ),
                     const SizedBox(height: 12),
-                    AuthPrimaryButton(
+                    GymPrimaryButton(
                       buttonKey: const ValueKey('compact-primary-btn'),
                       label: 'CONTINUE',
                       scale: 0.75,
@@ -1123,7 +1123,7 @@ void main() {
         _expectMinTouchTarget(
           tester,
           find.byKey(const ValueKey('compact-primary-btn')),
-          'compact AuthPrimaryButton (s=0.75)',
+          'compact GymPrimaryButton (s=0.75)',
         );
       },
     );

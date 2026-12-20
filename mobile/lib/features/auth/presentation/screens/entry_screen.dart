@@ -2,11 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../../core/theme/gym_theme.dart';
-import '../../core/theme/gym_typography.dart';
+import '../../../../core/theme/gym_theme.dart';
+import '../../../../core/theme/gym_typography.dart';
 import 'auth_screen.dart';
-import 'widgets/animated_gym_tracker_brand.dart';
-import 'widgets/auth_widgets.dart';
+import '../widgets/animated_gym_tracker_brand.dart';
+import '../../../../shared/widgets/gym_primary_button.dart';
+import '../../../../shared/widgets/gym_hero_backdrop.dart';
 
 enum _AuthEntryStep { entry, signIn, register }
 
@@ -78,7 +79,7 @@ class EntryScreen extends StatelessWidget {
     return Scaffold(
       key: const ValueKey('entry-screen'),
       backgroundColor: colors.background,
-      body: AuthBackdrop(
+      body: GymHeroBackdrop.auth(
         scale: s,
         child: SafeArea(
           child: LayoutBuilder(
@@ -116,7 +117,7 @@ class EntryScreen extends StatelessWidget {
                         SizedBox(height: 27 * s),
                         ConstrainedBox(
                           constraints: BoxConstraints(maxWidth: 286 * s),
-                          child: AuthPrimaryButton(
+                          child: GymPrimaryButton(
                             buttonKey: const ValueKey('entry-create-account'),
                             label: 'CREATE ACCOUNT',
                             onPressed: onCreateAccount,
