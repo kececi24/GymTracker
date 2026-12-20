@@ -2,10 +2,10 @@ import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/api/api_client.dart';
-import '../../core/storage/local_workout_repository.dart';
-import '../../core/sync/connectivity_monitor.dart';
-import '../../core/sync/workout_sync_service.dart';
+import '../../../core/api/api_client.dart';
+import '../../../core/storage/local_workout_repository.dart';
+import '../../../core/sync/connectivity_monitor.dart';
+import '../../../core/sync/workout_sync_service.dart';
 
 final workoutRepositoryProvider = Provider<WorkoutRepository>(
   (ref) => WorkoutRepository(

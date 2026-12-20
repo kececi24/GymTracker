@@ -1,5 +1,5 @@
 import '../../../progress/domain/progress_models.dart';
-import '../../../workouts/exercise_targets.dart';
+import '../../../workouts/domain/exercise_targets.dart';
 
 /// Display-only regions for the simplified radar. Exercise targets stay intact.
 abstract final class MuscleRadarRegions {

@@ -4,614 +4,113 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-import '../../core/api/api_client.dart';
-import '../../core/sync/workout_sync_service.dart';
-import '../../core/theme/gym_theme.dart';
-import '../../core/theme/gym_typography.dart';
-import '../../core/widgets/gym_hero_backdrop.dart';
-import '../../core/widgets/gym_action_card.dart';
-import '../../core/widgets/gym_mode_switch.dart';
-import 'exercise_picker.dart';
-import 'program_editor_screen.dart';
-import 'training_programs.dart';
-import 'workout_library_screen.dart';
-import 'workout_hub_screen.dart';
-import 'workout_move_card.dart';
-import 'workout_repository.dart';
-import '../coach/presentation/screens/coach_hub_screen.dart';
-import '../profile/domain/weight_formatters.dart';
-import '../profile/presentation/unit_preference.dart';
+import '../../../../core/theme/gym_theme.dart';
+import '../../../../core/theme/gym_typography.dart';
+import '../../../../core/widgets/gym_action_card.dart';
+import '../../../../core/widgets/gym_hero_backdrop.dart';
+import '../../../../core/widgets/gym_mode_switch.dart';
+import '../../../profile/domain/weight_formatters.dart';
+import '../../../profile/presentation/unit_preference.dart';
+import '../../domain/live_workout.dart';
+import '../../domain/training_programs.dart';
+import '../../domain/workout_set_validation.dart';
+import '../controllers/workout_session_controller.dart';
+import '../widgets/exercise_picker.dart';
+import '../widgets/workout_move_card.dart';
 
-class _LiveSet {
-  _LiveSet(this.weight, this.reps, {this.completed = false});
-  double? weight;
-  int reps;
-  bool completed;
-  _LiveSet copy() => _LiveSet(weight, reps, completed: completed);
-}
-
-class _LiveExercise {
-  _LiveExercise(this.id, this.name, this.muscles, this.sets);
-  final String id;
-  String name;
-  final String muscles;
-  final List<_LiveSet> sets;
-}
-
-List<_LiveExercise> _initialExercises() => [];
-
-class WorkoutScreen extends ConsumerStatefulWidget {
-  const WorkoutScreen({
-    this.isActiveTab = true,
-    this.accountDisplayName,
+class LiveWorkoutScreen extends ConsumerStatefulWidget {
+  const LiveWorkoutScreen({
     super.key,
+    required this.session,
+    required this.catalogue,
+    required this.coachAvailable,
+    required this.onBack,
+    required this.onOpenLibrary,
+    required this.onOpenCoach,
+    required this.onFinish,
   });
 
-  final bool isActiveTab;
-  final String? Function()? accountDisplayName;
+  final WorkoutSessionController session;
+  final List<Map<String, dynamic>> catalogue;
+  final bool? coachAvailable;
+  final VoidCallback onBack;
+  final VoidCallback onOpenLibrary;
+  final VoidCallback onOpenCoach;
+  final Future<WorkoutFinishResult> Function() onFinish;
 
   @override
-  ConsumerState<WorkoutScreen> createState() => WorkoutScreenState();
+  ConsumerState<LiveWorkoutScreen> createState() => _LiveWorkoutScreenState();
 }
 
-enum _WorkoutView { hub, logger, library }
+class _LiveWorkoutScreenState extends ConsumerState<LiveWorkoutScreen> {
+  WorkoutSessionController get _session => widget.session;
+  List<LiveWorkoutExercise> get _exercises => _session.exercises;
+  bool get _running => _session.running;
+  bool get _finished => _session.finished;
+  bool get _saving => _session.saving;
+  String? get _notice => _session.notice;
+  int get _plannedMinutes => _session.plannedMinutes;
+  (int, int)? get _activeSet => _session.activeSet;
 
-class WorkoutScreenState extends ConsumerState<WorkoutScreen>
-    with WidgetsBindingObserver {
-  List<_LiveExercise> _exercises = _initialExercises();
-  int _plannedMinutes = 60;
-  bool _running = false;
-  bool _finished = false;
-  _WorkoutView _view = _WorkoutView.hub;
-  _WorkoutView _libraryReturnView = _WorkoutView.hub;
-  int _libraryRevision = 0;
-  bool _keepHubOnDraftRestore = false;
-  final TextEditingController _nameController = TextEditingController(
-    text: 'Workout',
-  );
-  final Stopwatch _stopwatch = Stopwatch();
-  int _elapsedBase = 0;
-  DateTime? _runStartedAt;
-  int _runStartElapsed = 0;
-  Timer? _ticker;
-  List<TrainingProgram> _programs = [];
-  List<Map<String, dynamic>> _history = [];
-  List<Map<String, dynamic>> _catalogue = [];
-  String? _versionId;
-  String? _scheduledSessionId;
-  String? _editId;
-  String _draftId = DateTime.now().microsecondsSinceEpoch.toString();
-  String? _notice;
-  bool _loading = true;
-  bool _saving = false;
-  bool? _coachAvailable;
-  Future<void> _saveChain = Future<void>.value();
-  Future<void>? _initialLoad;
-  WorkoutRepository get _repo => ref.read(workoutRepositoryProvider);
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _initialLoad = _load(restoreDraft: true);
-    unawaited(_refreshCoachStatus());
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      unawaited(_refreshCoachStatus());
-    }
-  }
-
-  Future<void> _refreshAfterSync() async {
-    try {
-      final pending = await _repo.pending();
-      final history = await _repo.workouts();
-      if (!mounted) return;
-      setState(() {
-        _history = history;
-        if (pending.isEmpty && _notice == 'Saved locally. Sync pending.') {
-          _notice = 'Workout synced.';
-        }
-      });
-    } catch (_) {
-      // Keep current screen state if history refresh is unavailable.
-    }
-  }
-
-  Future<void> _refreshCoachStatus() async {
-    try {
-      final response = await ref
-          .read(apiClientProvider)
-          .get<Map<String, dynamic>>(
-            '/api/coach/conversations/status',
-            options: await _repo.authOptions(),
-          );
-      if (mounted) {
-        setState(() => _coachAvailable = response.data?['available'] == true);
-      }
-    } catch (_) {
-      if (mounted) setState(() => _coachAvailable = false);
-    }
-  }
-
-  Future<void> _load({bool restoreDraft = false}) async {
-    if (restoreDraft) {
-      try {
-        final drafts = await _repo.drafts();
-        if (drafts.isNotEmpty && mounted) {
-          _restore(
-            drafts.first.payload,
-            drafts.first.draftId,
-            drafts.first.workoutId,
-          );
-        }
-      } catch (_) {
-        /* API data can still load without a local draft. */
-      }
-    }
-    try {
-      final templates = await _repo.templates();
-      final catalogue = await _repo.exercises();
-      final programs = await _repo.programs();
-      final history = await _repo.workouts();
-      final owned = <TrainingProgram>[];
-      const accents = <Color>[
-        Color(0xFFFF3D00),
-        Color(0xFF00B8D4),
-        Color(0xFFA855F7),
-        Color(0xFF22C55E),
-      ];
-      for (final summary in programs) {
-        final detail = await _repo.program(summary['id'] as String);
-        owned.add(
-          TrainingProgram.fromOwnedApi(
-            detail,
-            accent: accents[(templates.length + owned.length) % accents.length],
-          ),
-        );
-      }
-      if (!mounted) return;
-      setState(() {
-        _programs = [
-          for (final (index, template) in templates.indexed)
-            TrainingProgram.fromApi(
-              template,
-              accent: accents[index % accents.length],
-            ),
-          ...owned,
-        ];
-        _history = history;
-        _loading = false;
-        _catalogue = catalogue;
-      });
-      unawaited(_repo.sync());
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _loading = false;
-          _notice = 'Could not load programs. Retry when connected.';
-        });
-      }
-    }
-  }
-
-  void _restore(Map<String, dynamic> data, String id, String? workoutId) {
-    setState(() {
-      if (!_keepHubOnDraftRestore) _view = _WorkoutView.logger;
-      _draftId = id;
-      _editId = workoutId;
-      _nameController.text = data['name'] as String? ?? 'Workout';
-      _versionId = data['versionId'] as String?;
-      _scheduledSessionId = data['scheduledSessionId'] as String?;
-      _plannedMinutes = data['plannedMinutes'] as int? ?? 60;
-      _elapsedBase = data['elapsedSeconds'] as int? ?? 0;
-      final lastRun = DateTime.tryParse(data['runStartedAt'] as String? ?? '');
-      if (lastRun != null) {
-        _elapsedBase += DateTime.now()
-            .toUtc()
-            .difference(lastRun.toUtc())
-            .inSeconds
-            .clamp(0, 86400);
-      }
-      _runStartedAt = null;
-      _exercises = ((data['exercises'] as List?) ?? []).map((raw) {
-        final e = raw as Map;
-        return _LiveExercise(
-          e['id'] as String,
-          e['name'] as String,
-          e['muscles'] as String,
-          (e['sets'] as List)
-              .map(
-                (s) => _LiveSet(
-                  ((s as Map)['weight'] as num?)?.toDouble(),
-                  s['reps'] as int,
-                  completed: s['completed'] as bool,
-                ),
-              )
-              .toList(),
-        );
-      }).toList();
-    });
-  }
-
-  Future<void> _persist({bool removeEmptyDraft = false}) {
-    _saveChain = _saveChain.then(
-      (_) => _writeDraft(removeEmptyDraft: removeEmptyDraft),
-    );
-    return _saveChain;
-  }
-
-  Future<void> _writeDraft({bool removeEmptyDraft = false}) async {
-    try {
-      if (_exercises.isEmpty) {
-        if (removeEmptyDraft) await _repo.deleteDraft(_draftId);
-        return;
-      }
-      await _repo.saveDraft(_draftId, {
-        'name': _nameController.text,
-        'versionId': _versionId,
-        'scheduledSessionId': _scheduledSessionId,
-        'plannedMinutes': _plannedMinutes,
-        'elapsedSeconds': _running
-            ? _runStartElapsed
-            : _elapsedBase + _stopwatch.elapsed.inSeconds,
-        'runStartedAt': _running
-            ? _runStartedAt?.toUtc().toIso8601String()
-            : null,
-        'exercises': _exercises
-            .map(
-              (e) => {
-                'id': e.id,
-                'name': e.name,
-                'muscles': e.muscles,
-                'sets': e.sets
-                    .map(
-                      (s) => {
-                        'weight': s.weight,
-                        'reps': s.reps,
-                        'completed': s.completed,
-                      },
-                    )
-                    .toList(),
-              },
-            )
-            .toList(),
-      }, workoutId: _editId);
-    } catch (_) {
-      if (mounted) setState(() => _notice = 'Could not save local draft.');
-    }
+  String get _elapsed {
+    final seconds = _session.elapsedSeconds;
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(seconds ~/ 3600)}:${two(seconds ~/ 60 % 60)}:${two(seconds % 60)}';
   }
 
   Future<void> _addExercise() async {
-    final picked = await pickCatalogueExercise(context, _catalogue);
+    final picked = await pickCatalogueExercise(context, widget.catalogue);
     if (picked == null || !mounted) return;
-    setState(
-      () => _exercises.add(
-        _LiveExercise(
-          picked['id'] as String,
-          picked['name'] as String,
-          (picked['primaryTarget'] as Map?)?['label'] as String? ??
-              picked['primaryMuscleGroup'] as String,
-          [_LiveSet(defaultExerciseLoadKg(picked['category'] as String?), 10)],
-        ),
+    _session.addExercise(
+      LiveWorkoutExercise(
+        picked['id'] as String,
+        picked['name'] as String,
+        (picked['primaryTarget'] as Map?)?['label'] as String? ??
+            picked['primaryMuscleGroup'] as String,
+        [
+          LiveWorkoutSet(
+            defaultExerciseLoadKg(picked['category'] as String?),
+            10,
+          ),
+        ],
       ),
     );
-    unawaited(_persist());
-  }
-
-  Future<bool> _editProgram(
-    TrainingProgram? existing, {
-    bool asNew = false,
-    bool openLibraryOnSave = true,
-  }) async {
-    Map<String, dynamic>? savedDetails;
-    final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(
-        builder: (_) => ProgramEditorScreen(
-          imperial: ref.read(useImperialUnitsProvider),
-          existing: existing,
-          ownerName: existing == null
-              ? widget.accountDisplayName?.call()
-              : null,
-          asNew: asNew,
-          catalogue: _catalogue,
-          onSave: (body) async {
-            savedDetails = await _repo.saveProgram(
-              body,
-              id: asNew ? null : existing?.id,
-            );
-          },
-        ),
-      ),
-    );
-    if (saved == true && mounted) {
-      if (savedDetails case final detail?
-          when detail['currentVersion'] is Map &&
-              detail['currentVersionId'] is String) {
-        final program = TrainingProgram.fromOwnedApi(detail);
-        setState(() {
-          _programs = [
-            program,
-            ..._programs.where((previous) => previous.id != program.id),
-          ];
-        });
-      }
-      if (existing == null && openLibraryOnSave) {
-        _openLibrary(resetToMyPrograms: true);
-      }
-      if (asNew) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Program saved to your library.')),
-        );
-      }
-      await _load();
-      return true;
-    }
-    return false;
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _ticker?.cancel();
-    _stopwatch.stop();
-    _nameController.dispose();
-    super.dispose();
-  }
-
-  void _setRunning(bool value) {
-    setState(() {
-      _running = value;
-      _finished = false;
-      if (value) {
-        _runStartElapsed = _elapsedBase + _stopwatch.elapsed.inSeconds;
-        _runStartedAt = DateTime.now();
-        _stopwatch.start();
-        _ticker ??= Timer.periodic(const Duration(seconds: 1), (_) {
-          if (mounted) setState(() {});
-        });
-      } else {
-        _runStartedAt = null;
-        _stopwatch.stop();
-        _ticker?.cancel();
-        _ticker = null;
-      }
-    });
   }
 
   Future<void> _finish() async {
-    if (_saving || _finished) return;
-    final sets = <Map<String, Object?>>[];
-    for (final exercise in _exercises) {
-      for (final set in exercise.sets.where((set) => set.completed)) {
-        final load = set.weight;
-        if (set.reps < 1 ||
-            set.reps > 500 ||
-            (load != null &&
-                (!load.isFinite ||
-                    load < 0 ||
-                    load > 1000 ||
-                    roundWeightToStoragePrecision(load) != load))) {
-          final limit = weightLimitLabel(
-            1000,
-            imperial: ref.read(useImperialUnitsProvider),
-          );
-          setState(
-            () => _notice =
-                'Use 1–500 reps and 0–$limit with at most two decimals.',
-          );
-          return;
-        }
-        sets.add({
-          'exerciseId': exercise.id,
-          'repetitions': set.reps,
-          'loadKg': set.weight,
-        });
-      }
-    }
-    if (sets.isEmpty) {
-      setState(() => _notice = 'Complete at least one set.');
-      return;
-    }
-    _setRunning(false);
-    setState(() => _saving = true);
-    try {
-      await _persist();
-      if (!mounted) return;
-      await _repo.finish(
-        draftId: _draftId,
-        workoutId: _editId,
-        body: {
-          'performedAtUtc': DateTime.now().toUtc().toIso8601String(),
-          'programVersionId': _versionId,
-          'scheduledSessionId': _scheduledSessionId,
-          'sets': sets,
-        },
-      );
-      final pending = await _repo.pending();
-      if (!mounted) return;
-      setState(() {
-        _finished = true;
-        _notice = pending.isEmpty
-            ? 'Workout synced.'
-            : 'Saved locally. Sync pending.';
-      });
-      if (pending.isEmpty) _history = await _repo.workouts();
-    } catch (_) {
-      if (mounted) setState(() => _notice = 'Could not save locally. Retry.');
-    } finally {
-      if (mounted) setState(() => _saving = false);
+    final result = await widget.onFinish();
+    if (!mounted) return;
+    switch (result) {
+      case WorkoutFinishResult.invalidSet:
+        final limit = weightLimitLabel(
+          workoutMaxLoadKg,
+          imperial: ref.read(useImperialUnitsProvider),
+        );
+        setState(
+          () => _session.notice =
+              'Use 1–500 reps and 0–$limit with at most two decimals.',
+        );
+      case WorkoutFinishResult.noCompletedSets:
+        setState(() => _session.notice = 'Complete at least one set.');
+      case WorkoutFinishResult.saved:
+      case WorkoutFinishResult.ignored:
+        break;
     }
   }
 
-  Future<void> _reset() async {
-    await _repo.deleteDraft(_draftId);
-    _setRunning(false);
-    _stopwatch.reset();
-    _elapsedBase = 0;
-    _runStartedAt = null;
-    _nameController.text = 'Workout';
-    setState(() {
-      _exercises = _initialExercises();
-      _finished = false;
-      _versionId = null;
-      _scheduledSessionId = null;
-      _editId = null;
-      _draftId = DateTime.now().microsecondsSinceEpoch.toString();
-    });
-  }
-
-  Future<void> _loadProgram(
-    TrainingProgram program, {
-    String? scheduledSessionId,
-  }) async {
-    if (_exercises.isNotEmpty && !_finished) {
-      final replace = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(
-            'Replace current draft?',
-            style: GymTypography.display(fontSize: 20, color: ctx.gym.text),
-          ),
-          content: Text(
-            'Your current workout draft will be discarded.',
-            style: GymTypography.display(fontSize: 14, color: ctx.gym.muted),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(
-                'Keep draft',
-                style: GymTypography.display(fontSize: 13),
-              ),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(
-                'Replace',
-                style: GymTypography.display(fontSize: 13),
-              ),
-            ),
-          ],
-        ),
-      );
-      if (replace != true || !mounted) return;
-      await _saveChain;
-      if (!mounted) return;
-      await _repo.deleteDraft(_draftId);
-      if (!mounted) return;
-    }
-    _setRunning(false);
-    _stopwatch.reset();
-    _elapsedBase = 0;
-    _runStartedAt = null;
-    _nameController.text = program.name;
-    setState(() {
-      _plannedMinutes = program.minutes;
-      _versionId = program.versionId;
-      _scheduledSessionId = scheduledSessionId;
-      _editId = null;
-      _draftId = DateTime.now().microsecondsSinceEpoch.toString();
-      _exercises = [
-        for (var i = 0; i < program.moves.length; i++)
-          _LiveExercise(
-            program.exerciseIds[i],
-            program.moves[i],
-            'Program exercise',
-            List.generate(
-              program.targetSets[i],
-              (_) => _LiveSet(program.targetLoads[i], program.targetReps[i]),
-            ),
-          ),
-      ];
-      _finished = false;
-      _view = _WorkoutView.logger;
-    });
-    unawaited(_persist());
-  }
-
-  void loadProgram(TrainingProgram program) => _loadProgram(program);
-  void loadScheduledProgram(TrainingProgram program, String sessionId) =>
-      _loadProgram(program, scheduledSessionId: sessionId);
-
-  void showHub() {
-    _keepHubOnDraftRestore = true;
-    if (_view != _WorkoutView.hub) {
-      setState(() => _view = _WorkoutView.hub);
-    }
-  }
-
-  void _openLibrary({bool resetToMyPrograms = false}) {
-    if (_view == _WorkoutView.library && !resetToMyPrograms) return;
-    setState(() {
-      if (_view != _WorkoutView.library) _libraryReturnView = _view;
-      _view = _WorkoutView.library;
-      if (resetToMyPrograms) _libraryRevision++;
-    });
-  }
-
-  /// Opens an active draft from a workout shortcut when one is available.
-  void showPreferredLanding() {
-    if (_loading) return;
-    setState(() {
-      _view = _exercises.isNotEmpty && !_finished
-          ? _WorkoutView.logger
-          : _WorkoutView.hub;
-    });
-  }
-
-  /// Opens the existing new-program editor directly. Returns true when saved.
-  Future<bool> openCreateProgramEditor() async {
-    if (_loading && _initialLoad != null) {
-      await _initialLoad;
-    } else if (_catalogue.isEmpty) {
-      await _load();
-    }
-    if (!mounted) return false;
-    setState(() {
-      _view = _exercises.isNotEmpty && !_finished
-          ? _WorkoutView.logger
-          : _WorkoutView.hub;
-    });
-    return _editProgram(null, openLibraryOnSave: false);
-  }
-
-  void _reviewProgramProposal(Map<String, dynamic> proposal) {
-    final names = {for (final item in _catalogue) item['id']: item['name']};
-    final program = TrainingProgram.fromApi({
-      ...proposal,
-      'exercises': [
-        for (final item
-            in (proposal['exercises'] as List).cast<Map<String, dynamic>>())
-          {...item, 'exerciseName': names[item['exerciseId']]},
-      ],
-    });
-    _editProgram(program, asNew: true);
-  }
-
-  (int, int)? get _activeSet {
-    for (var i = 0; i < _exercises.length; i++) {
-      for (var j = 0; j < _exercises[i].sets.length; j++) {
-        if (!_exercises[i].sets[j].completed) return (i, j);
-      }
-    }
-    return null;
-  }
-
-  void _logSet() {
-    final active = _activeSet;
-    if (active == null) return;
-    setState(() => _exercises[active.$1].sets[active.$2].completed = true);
-    if (!_running) _setRunning(true);
-    unawaited(_persist());
-  }
-
-  String get _elapsed {
-    final seconds = _elapsedBase + _stopwatch.elapsed.inSeconds;
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${two(seconds ~/ 3600)}:${two(seconds ~/ 60 % 60)}:${two(seconds % 60)}';
+  @override
+  Widget build(BuildContext context) {
+    final imperial = ref.watch(useImperialUnitsProvider);
+    return ListenableBuilder(
+      listenable: _session,
+      builder: (context, _) => Stack(
+        children: [
+          const Positioned.fill(child: GymHeroBackdrop(showAccentGlow: true)),
+          _buildWorkout(context, imperial: imperial),
+          Positioned(right: 19, bottom: 10, child: _coachLauncher(context)),
+        ],
+      ),
+    );
   }
 
   Future<void> _addSet(int exerciseIndex) async {
@@ -629,13 +128,10 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
       ),
     );
     if (result == null || !mounted) return;
-    setState(() {
-      exercise.sets.add(
-        _LiveSet(result.loadKg, result.reps, completed: result.completed),
-      );
-    });
-    if (result.completed && !_running) _setRunning(true);
-    unawaited(_persist());
+    _session.addSet(
+      exercise,
+      LiveWorkoutSet(result.loadKg, result.reps, completed: result.completed),
+    );
   }
 
   Future<void> _editSet(int exerciseIndex, int setIndex) async {
@@ -653,100 +149,23 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
       ),
     );
     if (result == null || !mounted) return;
-    setState(() {
-      set.weight = result.loadKg;
-      set.reps = result.reps;
-      set.completed = result.completed;
-    });
-    if (result.completed && !_running) _setRunning(true);
-    unawaited(_persist());
+    _session.editSet(
+      exercise,
+      set,
+      LiveWorkoutSet(result.loadKg, result.reps, completed: result.completed),
+    );
   }
 
   Future<void> _renameWorkout() async {
     final name = await showDialog<String>(
       context: context,
-      builder: (_) => _RenameWorkoutDialog(initialName: _nameController.text),
+      builder: (_) => _RenameWorkoutDialog(initialName: _session.name),
     );
     if (!mounted || name == null || name.trim().isEmpty) return;
-    setState(() => _nameController.text = name.trim());
-    unawaited(_persist());
+    _session.rename(name.trim());
   }
 
-  Future<void> _openCoach() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => CoachHubScreen(
-          onReviewProgram: _reviewProgramProposal,
-          catalogue: _catalogue,
-          onWorkoutSaved: () {
-            unawaited(_refreshAfterSync());
-          },
-          onCustomExerciseCreated: (exercise) {
-            if (mounted) {
-              setState(() => _catalogue = [..._catalogue, exercise]);
-            }
-          },
-        ),
-      ),
-    );
-    if (mounted) {
-      unawaited(_refreshCoachStatus());
-      unawaited(_refreshAfterSync());
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    ref.listen<int>(
-      workoutSyncStateProvider.select((state) => state.syncedRevision),
-      (previous, next) {
-        if (previous != null && next > previous) {
-          unawaited(_refreshAfterSync());
-        }
-      },
-    );
-    return SafeArea(
-      bottom: _view != _WorkoutView.hub,
-      child: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _view == _WorkoutView.library
-          ? WorkoutLibraryScreen(
-              key: ValueKey(_libraryRevision),
-              imperial: ref.watch(useImperialUnitsProvider),
-              onBack: () => setState(() => _view = _libraryReturnView),
-              onStart: _loadProgram,
-              programs: _programs,
-              catalogue: _catalogue,
-              history: _history,
-              onCreate: () => _editProgram(null),
-              onEdit: (program) => _editProgram(program),
-            )
-          : _view == _WorkoutView.hub
-          ? WorkoutHubScreen(
-              hasDraft: _exercises.isNotEmpty && !_finished,
-              isVisible: widget.isActiveTab,
-              onLogWorkout: () => setState(() => _view = _WorkoutView.logger),
-              onCreateProgram: () => _editProgram(null),
-              onBrowseWorkouts: _openLibrary,
-              onOpenCoach: _openCoach,
-            )
-          : Stack(
-              children: [
-                const Positioned.fill(
-                  child: GymHeroBackdrop(showAccentGlow: true),
-                ),
-                _buildWorkout(context),
-                Positioned(
-                  right: 19,
-                  bottom: 10,
-                  child: _coachLauncher(context),
-                ),
-              ],
-            ),
-    );
-  }
-
-  Widget _buildWorkout(BuildContext context) {
+  Widget _buildWorkout(BuildContext context, {required bool imperial}) {
     final colors = context.gym;
     final total = _exercises.fold<int>(0, (n, e) => n + e.sets.length);
     final completed = _exercises.fold<int>(
@@ -768,7 +187,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                   IconButton(
                     key: const Key('workout-back-to-hub'),
                     tooltip: 'Back to workout choices',
-                    onPressed: () => setState(() => _view = _WorkoutView.hub),
+                    onPressed: () => widget.onBack(),
                     icon: Icon(Icons.arrow_back_rounded, color: colors.text),
                   ),
                   const SizedBox(width: 8),
@@ -785,7 +204,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                   const SizedBox(width: 8),
                   OutlinedButton.icon(
                     key: const Key('workout-library-launcher'),
-                    onPressed: _openLibrary,
+                    onPressed: widget.onOpenLibrary,
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(0, 48),
                       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -828,7 +247,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                             ),
                           ),
                           Text(
-                            _nameController.text,
+                            _session.name,
                             key: const Key('workout-name'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -882,9 +301,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                                     ? 'FINISHED'
                                     : _running
                                     ? 'LIVE TRAINING'
-                                    : _elapsedBase +
-                                              _stopwatch.elapsed.inSeconds >
-                                          0
+                                    : _session.elapsedSeconds > 0
                                     ? 'PAUSED'
                                     : 'READY TO TRAIN',
                                 style: GymTypography.display(
@@ -920,8 +337,9 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                           context,
                           _running ? Icons.pause : Icons.play_arrow,
                           () {
-                            _setRunning(!_running);
-                            unawaited(_persist());
+                            if (_session.setRunning(!_running)) {
+                              unawaited(_session.persist());
+                            }
                           },
                           key: const Key('timer-toggle'),
                           tooltip: _running
@@ -985,7 +403,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                         ),
                       ),
                       InkWell(
-                        onTap: _reset,
+                        onTap: _session.reset,
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(
                             minWidth: 48,
@@ -1009,7 +427,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
                 const SizedBox(height: 12),
               ],
               for (var i = 0; i < _exercises.length; i++)
-                _exerciseCard(context, i, active),
+                _exerciseCard(context, i, active, imperial: imperial),
               GymActionCard(
                 title: 'ADD EXERCISE',
                 subtitle: 'Choose from the exercise library',
@@ -1032,7 +450,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
         _actionButton(
           context,
           active == null ? 'ALL SETS COMPLETE' : 'LOG SET ${completed + 1}',
-          onTap: active == null || _saving ? null : _logSet,
+          onTap: active == null || _saving ? null : _session.logSet,
           filled: true,
           key: const Key('log-set'),
         ),
@@ -1049,16 +467,22 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     );
   }
 
-  Widget _exerciseCard(BuildContext context, int index, (int, int)? active) {
+  Widget _exerciseCard(
+    BuildContext context,
+    int index,
+    (int, int)? active, {
+    required bool imperial,
+  }) {
     final exercise = _exercises[index];
-    final canRemove = !_saving && !_finished;
-    final lastUnlogged = exercise.sets
-        .where((set) => !set.completed)
-        .lastOrNull;
+    final canRemove = !_saving && !_finished && !_session.changingDraft;
+    final canRemoveSet =
+        canRemove &&
+        exercise.sets.length > 1 &&
+        exercise.lastIncompleteSet != null;
     final done =
         exercise.sets.isNotEmpty && exercise.sets.every((set) => set.completed);
     return WorkoutMoveCard(
-      imperial: ref.watch(useImperialUnitsProvider),
+      imperial: imperial,
       name: exercise.name,
       subtitle: exercise.muscles,
       status: done
@@ -1078,20 +502,10 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
       setKeyPrefix: 'set-$index',
       onSetTap: (setIndex) => _editSet(index, setIndex),
       onAddSet: () => _addSet(index),
-      onRemoveSet: canRemove && exercise.sets.length > 1 && lastUnlogged != null
-          ? () {
-              if (_saving || _finished || exercise.sets.length <= 1) return;
-              setState(() => exercise.sets.remove(lastUnlogged));
-              unawaited(_persist());
-            }
+      onRemoveSet: canRemoveSet
+          ? () => _session.removeLastIncompleteSet(exercise)
           : null,
-      onRemove: canRemove
-          ? () {
-              if (_saving || _finished) return;
-              setState(() => _exercises.remove(exercise));
-              unawaited(_persist(removeEmptyDraft: true));
-            }
-          : null,
+      onRemove: canRemove ? () => _session.removeExercise(exercise) : null,
     );
   }
 
@@ -1101,8 +515,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     return InkWell(
       key: Key('duration-$minutes'),
       onTap: () {
-        setState(() => _plannedMinutes = minutes);
-        unawaited(_persist());
+        _session.changeDuration(minutes);
       },
       borderRadius: BorderRadius.circular(10),
       child: Container(
@@ -1143,7 +556,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
             label: 'Open workout coach chat',
             child: InkWell(
               key: const Key('workout-coach-launcher'),
-              onTap: _openCoach,
+              onTap: widget.onOpenCoach,
               borderRadius: BorderRadius.circular(18),
               child: Container(
                 width: 54,
@@ -1173,21 +586,21 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
               ),
             ),
           ),
-          if (_coachAvailable != null)
+          if (widget.coachAvailable != null)
             Positioned(
               top: -5,
               right: -4,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
                 decoration: BoxDecoration(
-                  color: _coachAvailable!
+                  color: widget.coachAvailable!
                       ? (dark ? colors.accent : colors.green)
                       : colors.muted,
                   border: Border.all(color: colors.background, width: 2),
                   borderRadius: BorderRadius.circular(99),
                 ),
                 child: Text(
-                  _coachAvailable! ? 'ONLINE' : 'OFFLINE',
+                  widget.coachAvailable! ? 'ONLINE' : 'OFFLINE',
                   style: GymTypography.display(
                     fontSize: 7,
                     fontWeight: FontWeight.w700,

@@ -27,7 +27,7 @@ import 'package:gymtracker/features/plan/plan_repository.dart';
 import 'package:gymtracker/features/profile/data/friend_sharing_repository.dart';
 import 'package:gymtracker/features/profile/data/profile_repository.dart';
 import 'package:gymtracker/features/profile/domain/account_deletion_receipt.dart';
-import 'package:gymtracker/features/workouts/workout_repository.dart';
+import 'package:gymtracker/features/workouts/data/workout_repository.dart';
 import 'package:gymtracker/core/time/device_timezone.dart';
 
 class FakeWorkoutRepository extends WorkoutRepository {

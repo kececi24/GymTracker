@@ -8,9 +8,9 @@ import '../../../../core/theme/gym_typography.dart';
 import '../../../../core/widgets/gym_hero_backdrop.dart';
 import '../../../profile/presentation/unit_preference.dart';
 import '../../../progress/presentation/progress_formatters.dart';
-import '../../../workouts/exercise_picker.dart';
-import '../../../workouts/workout_move_card.dart';
-import '../../../workouts/workout_repository.dart';
+import '../../../workouts/presentation/widgets/exercise_picker.dart';
+import '../../../workouts/presentation/widgets/workout_move_card.dart';
+import '../../../workouts/data/workout_repository.dart';
 import '../../application/coach_models.dart';
 
 class _EditableSet {

@@ -6,9 +6,9 @@ import '../progress/presentation/progress_screen.dart';
 import '../home/home_page.dart';
 import '../profile/presentation/screens/profile_screen.dart';
 import '../plan/plan_page.dart';
-import '../workouts/training_programs.dart';
-import '../workouts/workout_screen.dart';
-import '../workouts/workouts_page.dart';
+import '../workouts/domain/training_programs.dart';
+import '../workouts/presentation/screens/workout_screen.dart';
+import '../workouts/presentation/workouts_page.dart';
 import 'dashboard_bottom_navigation.dart';
 
 class AppShell extends StatefulWidget {

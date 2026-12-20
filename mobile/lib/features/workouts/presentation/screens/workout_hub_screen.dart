@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-import '../../core/theme/gym_theme.dart';
-import '../../core/theme/gym_typography.dart';
-import '../../core/widgets/gym_hero_backdrop.dart';
+import '../../../../core/theme/gym_theme.dart';
+import '../../../../core/theme/gym_typography.dart';
+import '../../../../core/widgets/gym_hero_backdrop.dart';
 
 /// The entry point for the four existing workout flows.
 class WorkoutHubScreen extends StatefulWidget {

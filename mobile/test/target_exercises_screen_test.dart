@@ -4,7 +4,7 @@ import 'package:gymtracker/core/theme/gym_theme.dart';
 import 'package:gymtracker/core/widgets/muscle_map.dart';
 import 'package:gymtracker/features/dashboard/presentation/details/target_exercises_screen.dart';
 import 'package:gymtracker/features/progress/domain/progress_models.dart';
-import 'package:gymtracker/features/workouts/exercise_details_screen.dart';
+import 'package:gymtracker/features/workouts/presentation/screens/exercise_details_screen.dart';
 
 void main() {
   testWidgets('region screen retries exercises and opens an exercise', (

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/gym_theme.dart';
-import '../../core/theme/gym_typography.dart';
-import '../../core/widgets/gym_mode_switch.dart';
+import '../../../../core/theme/gym_theme.dart';
+import '../../../../core/theme/gym_typography.dart';
+import '../../../../core/widgets/gym_mode_switch.dart';
 
 class ExerciseDetailsScreen extends StatelessWidget {
   const ExerciseDetailsScreen({

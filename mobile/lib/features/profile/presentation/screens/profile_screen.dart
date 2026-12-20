@@ -14,7 +14,7 @@ import '../../../dashboard/domain/home_metrics.dart';
 import '../../../onboarding/data/onboarding_options.dart';
 import '../../../progress/data/progress_repository.dart';
 import '../../../progress/domain/progress_models.dart';
-import '../../../workouts/workout_repository.dart';
+import '../../../workouts/data/workout_repository.dart';
 import '../../data/goals_preferences_repository.dart';
 import '../../data/profile_repository.dart';
 import '../../domain/profile_training_metrics.dart';

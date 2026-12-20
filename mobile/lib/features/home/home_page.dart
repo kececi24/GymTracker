@@ -15,8 +15,8 @@ import '../progress/domain/home_summary_models.dart';
 import '../onboarding/data/onboarding_options.dart';
 import '../profile/data/profile_repository.dart';
 import '../profile/presentation/unit_preference.dart';
-import '../workouts/training_programs.dart';
-import '../workouts/workout_repository.dart';
+import '../workouts/domain/training_programs.dart';
+import '../workouts/data/workout_repository.dart';
 
 extension _HomeTrainingProgram on HomeTodaySession {
   TrainingProgram toTrainingProgram({Color accent = const Color(0xFFFF3D00)}) =>

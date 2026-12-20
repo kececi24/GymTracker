@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../progress/domain/progress_models.dart';
-import '../../../workouts/exercise_targets.dart';
+import '../../../workouts/domain/exercise_targets.dart';
 import '../../domain/home_metrics.dart';
 import '../widgets/interactive_muscle_radar_body.dart';
 import 'detail_scaffold.dart';
