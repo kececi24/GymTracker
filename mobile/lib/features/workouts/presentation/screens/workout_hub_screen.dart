@@ -14,6 +14,7 @@ class WorkoutHubScreen extends StatefulWidget {
     required this.onOpenCoach,
     required this.hasDraft,
     required this.isVisible,
+    this.onLogCompletedWorkout,
     super.key,
   });
 
@@ -23,6 +24,9 @@ class WorkoutHubScreen extends StatefulWidget {
   final VoidCallback onOpenCoach;
   final bool hasDraft;
   final bool isVisible;
+
+  /// Records an already-completed workout at a past date and time.
+  final VoidCallback? onLogCompletedWorkout;
 
   @override
   State<WorkoutHubScreen> createState() => _WorkoutHubScreenState();
@@ -181,6 +185,12 @@ class _WorkoutHubScreenState extends State<WorkoutHubScreen>
                                     ),
                                 ],
                               ),
+                              if (widget.onLogCompletedWorkout != null) ...[
+                                const SizedBox(height: 12),
+                                _LogCompletedButton(
+                                  onTap: widget.onLogCompletedWorkout!,
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -193,6 +203,42 @@ class _WorkoutHubScreenState extends State<WorkoutHubScreen>
           },
         ),
       ],
+    );
+  }
+}
+
+class _LogCompletedButton extends StatelessWidget {
+  const _LogCompletedButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.gym;
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        key: const Key('workout-hub-log-completed'),
+        onPressed: onTap,
+        style: OutlinedButton.styleFrom(
+          backgroundColor: colors.card,
+          foregroundColor: colors.text,
+          side: BorderSide(color: colors.hairline),
+          minimumSize: const Size(0, 52),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+        ),
+        icon: Icon(Icons.history_rounded, color: colors.accent),
+        label: Text(
+          'Log a completed workout',
+          style: GymTypography.display(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: colors.text,
+          ),
+        ),
+      ),
     );
   }
 }

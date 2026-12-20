@@ -14,6 +14,7 @@ import '../controllers/workout_library_controller.dart';
 import '../controllers/workout_providers.dart';
 import '../controllers/workout_session_controller.dart';
 import 'live_workout_screen.dart';
+import 'manual_workout_screen.dart';
 import 'program_editor_screen.dart';
 import 'workout_hub_screen.dart';
 import 'workout_library_screen.dart';
@@ -181,6 +182,18 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     return false;
   }
 
+  Future<void> _logCompletedWorkout() async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => ManualWorkoutScreen(catalogue: _library.catalogue),
+      ),
+    );
+    if (saved != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(const SnackBar(content: Text('Workout logged.')));
+    unawaited(_refreshAfterSync());
+  }
+
   /// Opens the editor prefilled from a library template and saves the result
   /// as a new owned program; the template itself is never modified.
   void _saveTemplateAsProgram(TrainingProgram template) {
@@ -344,6 +357,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
               onCreateProgram: () => _editProgram(null),
               onBrowseWorkouts: _openLibrary,
               onOpenCoach: _openCoach,
+              onLogCompletedWorkout: _logCompletedWorkout,
             )
           : LiveWorkoutScreen(
               session: _session,
