@@ -187,9 +187,8 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
       ),
     );
     if (saved != true || !mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Workout logged.')),
-    );
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(const SnackBar(content: Text('Workout logged.')));
     unawaited(_refreshAfterSync());
   }
 

@@ -236,6 +236,12 @@ void main() {
         ],
         child: MaterialApp(
           theme: buildGymTheme(Brightness.dark),
+          // The Workout hub repeats a shine animation that would otherwise
+          // keep pumpAndSettle from settling.
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
           home: const Scaffold(body: WorkoutScreen()),
         ),
       ),
