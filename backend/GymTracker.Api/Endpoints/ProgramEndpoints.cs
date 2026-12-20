@@ -377,24 +377,13 @@ public static class ProgramEndpoints
     }
 
     private static async Task<Ok<IReadOnlyList<ProgramTemplateDto>>> ListTemplatesAsync(
-        GymTrackerDbContext db,
-        CancellationToken cancellationToken)
-    {
-        var templates = await db.ProgramTemplates
-            .AsNoTracking()
-            .Include(t => t.Exercises)
-            .ThenInclude(te => te.Exercise)
-            .OrderBy(t => t.Id)
-            .ToListAsync(cancellationToken);
-
-        var response = templates.Select(ToProgramTemplateDto).ToList();
-
-        return TypedResults.Ok<IReadOnlyList<ProgramTemplateDto>>(response);
-    }
+        ProgramTemplateReader reader,
+        CancellationToken cancellationToken) =>
+        TypedResults.Ok(await reader.ReadAsync(cancellationToken));
 
     private static async Task<Results<Ok<ProgramTemplateDto>, NotFound<ApiErrorResponse>>> GetTemplateByIdAsync(
         string templateId,
-        GymTrackerDbContext db,
+        ProgramTemplateReader reader,
         CancellationToken cancellationToken)
     {
         if (!TryNormalizeCatalogueKey(templateId, out var normalizedId))
@@ -402,38 +391,13 @@ public static class ProgramEndpoints
             return TypedResults.NotFound(new ApiErrorResponse("Program template not found."));
         }
 
-        var template = await db.ProgramTemplates
-            .AsNoTracking()
-            .Include(t => t.Exercises)
-            .ThenInclude(te => te.Exercise)
-            .SingleOrDefaultAsync(t => t.Id == normalizedId, cancellationToken);
+        var templates = await reader.ReadAsync(cancellationToken);
+        var template = templates.FirstOrDefault(t => string.Equals(t.Id, normalizedId, StringComparison.Ordinal));
 
         return template is null
             ? TypedResults.NotFound(new ApiErrorResponse("Program template not found."))
-            : TypedResults.Ok(ToProgramTemplateDto(template));
+            : TypedResults.Ok(template);
     }
-
-    private static ProgramTemplateDto ToProgramTemplateDto(ProgramTemplate template) =>
-        new(
-            template.Id,
-            template.Name,
-            template.Description,
-            template.RecommendedExperienceLevel,
-            template.Exercises
-                .OrderBy(e => e.DisplayOrder)
-                .ThenBy(e => e.ExerciseId, StringComparer.Ordinal)
-                .Select(e => new ProgramExerciseSnapshotDto(
-                    e.ExerciseId,
-                    e.Exercise?.Name ?? e.ExerciseId,
-                    e.Exercise?.PrimaryMuscleGroup ?? string.Empty,
-                    e.Exercise?.Category ?? "Resistance",
-                    e.DisplayOrder,
-                    e.TargetSets,
-                    e.TargetReps,
-                    e.TargetLoadKg,
-                    e.RestSeconds,
-                    ExerciseTargets.Find(e.Exercise?.PrimaryTargetId)))
-                .ToList());
 
     private static async Task<Ok<IReadOnlyList<ProgramSummaryResponse>>> ListOwnedProgramsAsync(
         ClaimsPrincipal principal,

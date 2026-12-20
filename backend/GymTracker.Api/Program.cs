@@ -24,6 +24,12 @@ builder.Services.AddCors(options =>
 });
 builder.Services.AddDbContext<GymTrackerDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("GymTracker")));
+builder.Services.AddMemoryCache();
+builder.Services.AddOptions<ProgramTemplateCacheOptions>()
+    .BindConfiguration(ProgramTemplateCacheOptions.SectionName)
+    .Validate(options => options.TtlSeconds > 0, "ProgramTemplateCache:TtlSeconds must be positive.")
+    .ValidateOnStart();
+builder.Services.AddSingleton<ProgramTemplateReader>();
 
 builder.Services.Configure<FirebaseAuthOptions>(
     builder.Configuration.GetSection(FirebaseAuthOptions.SectionName));

@@ -570,10 +570,13 @@ public sealed class ProgramEndpointsTests(PostgresApiFactory factory)
                     SecondaryTargetIds = null
                 });
 
-            var templates = await client.GetFromJsonAsync<List<ProgramTemplateDto>>("/api/program-templates");
+            using var app = factory.WithWebHostBuilder(_ => { });
+            using var templateClient = app.CreateClient();
+            templateClient.DefaultRequestHeaders.Authorization = client.DefaultRequestHeaders.Authorization;
+            var templates = await templateClient.GetFromJsonAsync<List<ProgramTemplateDto>>("/api/program-templates");
             Assert.NotNull(templates);
             var listed = Assert.Single(templates, item => item.Id == id);
-            var detail = await client.GetFromJsonAsync<ProgramTemplateDto>($"/api/program-templates/{id}");
+            var detail = await templateClient.GetFromJsonAsync<ProgramTemplateDto>($"/api/program-templates/{id}");
             Assert.NotNull(detail);
             AssertTemplatesEqual(listed, detail);
             Assert.Equal(template.Name, detail.Name);
