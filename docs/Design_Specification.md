@@ -10,20 +10,31 @@
 | **Group name / number** | CSHA |
 | **Group members** | Ahmet Abalı (150240052), Can Sei Keçeci (150240007), Hamza Çevikbaş (150240025), Selim Efe Aytemur (150230070) |
 | **Instructor** | Prof. Dr. Tolga Ovatman and Assoc. Prof. Dr. Ayşe Tosun |
-| **Report date** | 17 December 2026 |
-| **Document version** | 1.0 |
+| **Submission date** | 20-12-2026 |
+| **Document version** | 1.1 |
 
 ## Change Log
 
 | Version | Date | Author(s) | Sections | Change | Description |
 |---|---|---|---|---|---|
-| 1.0 | 2026-12-17 | CSHA | All | Added | Documented the pilot architecture, component interfaces, use-case sequences, and synchronization data flows. |
+| 1.0 | 17-12-2026 | CSHA | All | Added | Documented the pilot architecture, component interfaces, use-case sequences, and synchronisation data flows. |
+| 1.1 | 20-12-2026 | CSHA | §§1–3 | Updated | Aligned interfaces, sequences and data flows, including template caching and recovery paths. |
 
 ## 1. Introduction
 
 GymTracker is an Android application for planning training, recording workouts, reviewing progress, and sharing selected workout summaries with friends. The design also supports local workout drafts and AI-assisted planning and logging. A proposal remains editable until the user confirms it through the ordinary save workflow.
 
-This report fulfils D-10 and WBS-12.3 of the [Project Plan](Project_Plan.md). It covers the pilot requirements T-01–T-09 and the deployment decisions in T-10. The design traces to the [Requirements Specification](https://github.com/kececi24/GymTracker/blob/0ca13c2/docs/Requirements_Specification.md) and [Requirements Analysis](Requirements_Analysis.md). The [API reference](https://github.com/kececi24/GymTracker/blob/93b4430/docs/API_Reference.md) describes request bodies and response codes.
+This design fulfils D-10 and WBS-12.3 of the Project Plan. The Requirements Specification governs use case identifiers and scope. The Requirements Analysis groups reminder delivery under scheduling. Here UC-09 covers the user's calendar actions and UC-10 describes the resulting background dispatch. Both belong to process 3.0.
+
+### 1.1 Glossary
+
+The **pilot** is the Android release defined by tasks T-01–T-09 and the T-10 deployment environment. A **stub** simulates a provider with controlled responses. The application programming interface (API) connects the client and server. A data flow diagram (DFD) shows exchanges between processes, stores and external entities.
+
+| Actor | Role | Actor | Role |
+|---|---|---|---|
+| UT-01 | Registered user | UT-06 | Identity provider |
+| UT-02 | Prospective user | UT-07 | AI provider |
+| UT-03 | Connected friend | UT-08 | Push notification service |
 
 ## 2. System Architecture
 
@@ -44,8 +55,8 @@ flowchart LR
     Push[Firebase Cloud Messaging]
     AI[Google Gemini]
     U <--> UI
-    UI <-->|Drafts and queued writes| Local
-    UI <-->|HTTPS JSON and bearer token| API
+    UI <-->|Drafts, queued writes and cached history| Local
+    UI <-->|HTTPS JSON, bearer token and App Check token| API
     UI <-->|Sign-in and identity tokens| Auth
     UI <-->|Application attestation| Check
     API -->|Token verification and identity deletion| Auth
@@ -53,13 +64,22 @@ flowchart LR
     API <-->|Entity Framework Core queries and transactions| PG
     Tick <-->|Due sessions and dispatch state| PG
     Tick -->|Reminder payload| Push
-    Push -->|Device notification| UI
+    UI -->|Registration request| Push
+    Push -->|Device token and notifications| UI
     API <-->|Minimised input and structured result| AI
 ```
 
-The Flutter application keeps screen state and presents loading, validation, and retry feedback. Drift persists drafts and pending workout writes in a local SQLite database. The client sends the user's Firebase ID token to the API with private requests. The server verifies the token and checks ownership against its authenticated user identifier (UID). App Check attests to the application instance. Firebase Cloud Messaging (FCM) delivers reminder payloads to registered devices. The API uses the Gemini adapter for structured suggestions and progress explanations.
+#### Internal components
 
-Entity Framework Core (EF Core) maps the server schema to PostgreSQL through Npgsql. The API and the reminder worker share the same backend host and database. Docker Compose starts the API and a PostgreSQL 17 service with a persistent volume. The mobile application receives the deployment base URL at build time. The emulator can use the local debug endpoint. Traffic outside local development uses HTTPS. AI and FCM credentials remain in server configuration.
+- Flutter renders screens and sends JSON requests over HTTPS. Drift stores account-specific drafts and queued writes in SQLite.
+- The ASP.NET Core API verifies the caller's Firebase user identifier (UID) and checks ownership. Its hosted worker selects due reminders.
+- PostgreSQL 17 holds server records on a persistent Docker Compose volume. Entity Framework Core (EF Core) and Npgsql handle database access.
+
+#### External components
+
+- Firebase Authentication and Google Sign-In supply identity credentials. Firebase App Check attests to the client instance.
+- Firebase Cloud Messaging (FCM) receives reminder payloads and delivers notifications to devices.
+- Google Gemini returns structured artificial intelligence (AI) proposals or explanations. Provider credentials stay on the server.
 
 ### 2.2 Component (Package) Diagram
 
@@ -72,7 +92,7 @@ flowchart TB
         Cat["CMP-04 Catalogue and programs"]
         Plan["CMP-05 Scheduling and reminders"]
         Work["CMP-06 Workout records"]
-        Sync["CMP-07 Offline synchronization"]
+        Sync["CMP-07 Offline synchronisation"]
         Prog["CMP-08 History and progress"]
         AI["CMP-09 AI assistance"]
         Share["CMP-10 Friends and private sharing"]
@@ -80,46 +100,52 @@ flowchart TB
     Data["CMP-11 Server persistence"]
     App --> IAM & Goals & Cat & Plan & Work & Prog & AI & Share
     App --> Sync
+    IAM --> Sync & Prog & Plan
     Work <--> Sync
     Plan --> Cat
-    Work --> Cat
+    Work --> Cat & Plan
     Prog --> Work
-    AI --> Goals & Cat & Prog
+    Prog --> AI
+    AI --> Goals & Cat & Work
     Share --> Work
     IAM & Goals & Cat & Plan & Work & Prog & AI & Share --> Data
 ```
 
-Each feature component groups Flutter entry points and API handlers for a particular responsibility. The arrows show dependencies between these groups. Requests between the client and server pass through the HTTP boundary in §2.1. In particular, the AI handler reads application data and returns a proposal. Confirmation submits a new request to the component that owns the write.
+Arrows point from each caller to the component it uses. The shell invokes feature repositories over a shared HTTP transport. Account cleanup clears local data and unregisters reminders. Planning and logging consult program versions. Logging queues changes and synchronisation submits them to workout handlers. Progress and sharing read workout records. Logging updates session completion. The dashboard requests AI insights. The AI endpoint computes its own metrics from workout records and exercise categories. The bottom arrows denote access through the same EF Core context. These logical packages share one backend process.
 
 | Component | Responsibility and principal output | Project Plan |
 |---|---|---|
-| CMP-01 Android shell and transport | Route screens and provide the shared Dio HTTP client. | T-01, WBS-1.1–1.2, D-01 |
-| CMP-02 Identity and account | Establish sessions, store profiles, clear session data, and coordinate account deletion. | T-01, WBS-1.2–1.4, D-01, D-08 |
-| CMP-03 Goals and preferences | Read and write owned goals, equipment, experience, and preferences. | T-02, WBS-2.1, D-01 |
-| CMP-04 Catalogue and programs | Return catalogue entries and templates. Save immutable versions of owned programs. | T-03, WBS-3.1–3.4, D-02 |
-| CMP-05 Scheduling and reminders | Store session changes and dispatch due reminders. | T-04, WBS-4.1–4.3, D-03 |
-| CMP-06 Workout records | Validate sets and references. Return or change owned records. | T-05, WBS-5.1–5.2, D-04 |
-| CMP-07 Offline synchronization | Store local drafts, replay queued writes, and expose synchronization status. | T-06, WBS-6.1–6.3, D-04 |
-| CMP-08 History and progress | Return workout history and compute metrics for the dashboard. | T-07, WBS-7.1–7.3, D-06 |
-| CMP-09 AI assistance | Return validated previews, suggestions, and explanations through a bounded provider adapter. | T-08, WBS-8.1–8.5, D-05 |
-| CMP-10 Friends and private sharing | Maintain relationships and enforce access to individual shared summaries. | T-09, WBS-9.1–9.2, D-07 |
-| CMP-11 Server persistence | Map entities and constraints, apply schema migrations, and support transactional writes. | T-10, WBS-10.1–10.2, D-08, D-09 |
+| CMP-01 Android shell and transport | The shell routes screens and provides Dio. | T-01, WBS-1.1–1.2, D-01 |
+| CMP-02 Identity and account | The API manages sessions, profiles and account deletion. | T-01, WBS-1.2–1.4, D-01, D-08 |
+| CMP-03 Goals and preferences | Users manage goals, equipment and preferences. | T-02, WBS-2.1, D-01 |
+| CMP-04 Catalogue and programs | The catalogue supplies templates. Program edits create immutable versions. | T-03, WBS-3.1–3.4, D-02 |
+| CMP-05 Scheduling and reminders | The scheduler manages sessions, device registration and reminders. | T-04, WBS-4.1–4.3, D-03 |
+| CMP-06 Workout records | The API validates sets and updates workout records. | T-05, WBS-5.1–5.2, D-04 |
+| CMP-07 Offline synchronisation | The client stores drafts and replays queued writes. | T-06, WBS-6.1–6.3, D-04 |
+| CMP-08 History and progress | The dashboard presents history and metrics. | T-07, WBS-7.1–7.3, D-06 |
+| CMP-09 AI assistance | The adapter returns validated proposals and explanations. | T-08, WBS-8.1–8.5, D-05 |
+| CMP-10 Friends and private sharing | Friendship and share permissions govern access. | T-09, WBS-9.1–9.2, D-07 |
+| CMP-11 Server persistence | EF Core maps entities and manages transactions. | T-10, WBS-10.1–10.2, D-08, D-09 |
 
 ### 2.3 Architectural Decisions and Constraints
 
-**Identity and privacy.** A route UID or record identifier identifies the requested resource. The authenticated principal identifies the caller. Handlers compare the two where access depends on ownership. A shared-summary read additionally checks the recipient, current friendship, and revocation status. The deletion workflow uses a tombstone and a pending identity-deletion record to support reconciliation across PostgreSQL and Firebase. After an isolated restore, deletions made since the backup must be reapplied before reopening the service. The seeded backup rehearsal establishes schema and sample-record recovery. See the [deletion checklist](https://github.com/kececi24/GymTracker/blob/93b4430/docs/Account_Deletion_And_Release_Checklist.md) and [restore rehearsal](https://github.com/kececi24/GymTracker/blob/93b4430/docs/evidence/WBS-10.2-backup-restore.md).
+**Identity and privacy.** Profile routes compare the requested UID with the authenticated caller. Shared reads require the named recipient, an accepted friendship and an unrevoked share. A deletion tombstone prevents stale tokens from recreating an erased account. Recovery procedures reapply deletions made since the backup before service resumes.
 
-**Record consistency.** Saved workouts and sessions refer to a program version. A program edit creates another version so earlier records retain their original exercise prescription. Workout sets store repetitions and optional external load in kilograms. Progress reads committed sets, so a later query reflects a successful edit or deletion. For queued workout creates and updates, the server stores an operation receipt scoped to the authenticated owner and operation ID. A repeated request with the same payload returns its earlier result. Reusing the ID with a different payload produces a conflict. The queue carries POST and PUT requests. Workout deletion uses its own resource endpoint.
+**Consistency.** Each program edit creates a version, preserving earlier workout prescriptions. For queued writes, the server pairs the owner and operation ID with a request hash and result. Repeating the same request returns that result. A different payload under the same key causes a conflict.
 
-**External services.** The [provider decision record](https://github.com/kececi24/GymTracker/blob/93b4430/docs/AI_Provider_Feasibility.md) selects `gemini-2.5-flash` and records a pilot cap of USD 5 and 200 requests per configured period. The adapter checks quota before calling the provider and applies the 30-second request bound. The feature validates structured replies against the applicable schema and catalogue. Provider policy and account configuration determine retention. User identifiers stay out of the structured provider payloads for the flows documented here. The stub supports local verification. FCM is an external delivery dependency. A dispatch result records the server's attempt and controlled-device testing establishes receipt.
+**Provider limits.** The provider decision record specifies USD 5 and 200 requests per budget period. The adapter enforces quota and a 30-second timeout. Domain validators check structured responses before display.
 
-**Deployment and verification.** Version-controlled migrations define the server schema. Docker Compose and GitHub Actions support repeatable builds, PostgreSQL-backed tests, and release scans (WBS-10.1–10.4). `GET /health` checks API liveness. `GET /openapi/v1.json` exposes the generated contract. The pilot runs a single reminder worker. Its 30-second polling interval places dispatch on a server tick at or after the due time. NFR-05 and NFR-07 define the latency and accessibility acceptance thresholds.
+**Deployment.** Docker Compose hosts PostgreSQL and the API. Versioned migrations define the schema. GitHub Actions runs builds, integration tests and scans (WBS-10.1–10.4). The API exposes liveness at `/health` and its OpenAPI contract at `/openapi/v1.json`.
+
+**Performance (NFR-05).** The target for non-AI API calls is a 95th percentile of one second or less over five minutes with ten concurrent users. Cached screens should open within two seconds.
+
+**Accessibility (NFR-07).** Primary screens support 200% text scaling, labelled controls and touch targets of at least 48 × 48 density-independent pixels. Minimum contrast is 4.5:1 for ordinary text and 3:1 for large text and controls.
 
 ## 3. Low Level Design
 
 ### 3.1 Class Diagrams
 
-The diagrams show selected fields and operations. Signatures omit framework and cancellation parameters where the omission leaves the interface clear. Private endpoint handlers are marked with `-`. Public attributes and operations are marked with `+`.
+Dart uses `Future<T>` and C# uses `Task<T>`. Signatures omit cancellation and framework parameters. `Task` alone denotes completion without a result. `HttpResult` represents an HTTP response. Result types summarise successful payloads. `Json` denotes a JSON map and plural result names denote collections. Visibility follows UML conventions with `+` for public, `-` for private and `#` for protected members. Multiplicities describe stored associations. Dotted arrows indicate use or interface realisation. Repeated classes show selected members of one type. The diagrams describe the target design, including the NFR-09 history cache.
 
 #### 3.1.1 CMP-01 Android shell and transport
 
@@ -127,15 +153,17 @@ The diagrams show selected fields and operations. Signatures omit framework and 
 classDiagram
 AppShell ..> Dio
 AppShell ..> AuthRepository
-class AppShell
+class AppShell {
+  +ThemeMode themeMode
+}
 class Dio {
-  +get(path) Future
-  +post(path, data) Future
-  +close()
+  +get(path) Future~Response~
+  +post(path, data) Future~Response~
+  +close() void
 }
 class AuthRepository {
   <<interface>>
-  +authStateChanges() Stream
+  +authStateChanges() Stream~AuthUser~
 }
 ```
 
@@ -149,39 +177,65 @@ FirebaseAuthRepository ..|> AuthRepository
 OnboardingController ..> ProfileRepository
 AuthController ..> AuthRepository
 AuthController ..> ProfileRepository
+AuthController ..> DevicePushService
+class DevicePushService {
+  +unregisterOnSignOut() Future~void~
+}
 ProfileRepository ..> IdentityAndProfileEndpoints
 ProfileRepository ..> AccountDeletionEndpoints
 AccountDeletionEndpoints ..> AccountDeletionService
 FirebaseAuthenticationHandler ..> FirebaseTokenVerifier
 class AuthRepository {
   <<interface>>
+  +reauthenticateWithGoogle() Future~String~
+  +reauthenticateWithPassword(password) Future~String~
+  +registerWithEmail(email, password) Future~AuthUser~
+  +signInWithEmail(email, password) Future~AuthUser~
   +signInWithGoogle() Future~AuthUser~
-  +signOut() Future
+  +signOut() Future~void~
 }
-class FirebaseAuthRepository
-class OnboardingController
+class FirebaseAuthRepository {
+  +reauthenticateWithGoogle() Future~String~
+  +reauthenticateWithPassword(password) Future~String~
+  +signInWithEmail(email, password) Future~AuthUser~
+  +registerWithEmail(email, password) Future~AuthUser~
+  +signInWithGoogle() Future~AuthUser~
+  +signOut() Future~void~
+}
+class OnboardingController {
+  +submit(profile) Future~void~
+}
 class AuthController {
   +signOut() Future~bool~
-  +deleteAccount(password) Future~AccountDeletionResult~
+  +deleteAccount(String? password) Future~AccountDeletionResult~
 }
 class ProfileRepository {
-  +load() Future
-  +save(profile) Future
-  +deleteAccount(parameters) Future~AccountDeletionReceipt~
+  +load() Future~Json~
+  +completeOnboarding(profile) Future~Json~
+  +save(profile) Future~Json~
+  +deleteAccount(uid, idToken) Future~AccountDeletionReceipt~
 }
 class IdentityAndProfileEndpoints {
-  -EstablishSessionAsync(principal) Task
-  -CompleteOnboardingAsync(uid, request) Task
+  -EstablishSessionAsync(principal) Task~Session~
+  -GetProfileAsync(uid) Task~Profile~
+  -UpdateProfileAsync(uid, request) Task~Profile~
+  -CompleteOnboardingAsync(uid, request) Task~HttpResult~
 }
-class AccountDeletionEndpoints
+class AccountDeletionEndpoints {
+  -DeleteAccountAsync(uid) Task~DeletionReceipt~
+}
 class AccountDeletionService {
-  +DeleteSelfAsync(principal, uid, requestChannel, token) Task~AccountDeletionOutcome~
+  +DeleteSelfAsync(principal, uid, requestChannel) Task~AccountDeletionOutcome~
 }
-class FirebaseAuthenticationHandler
-class FirebaseTokenVerifier
+class FirebaseAuthenticationHandler {
+  #HandleAuthenticateAsync() Task~AuthenticateResult~
+}
+class FirebaseTokenVerifier {
+  +VerifyAsync(idToken) Task~TokenVerificationResult~
+}
 ```
 
-The identity adapter manages Firebase sign-in. The API authenticates the bearer token independently. The deletion service coordinates application erasure and provider deletion.
+Password accounts supply a password for reauthentication. Google-only accounts use the Google sign-in prompt and omit the optional password. The API authenticates the bearer token independently. The deletion service coordinates application erasure and provider deletion.
 
 #### 3.1.3 CMP-03 Goals and preferences
 
@@ -190,10 +244,18 @@ classDiagram
 GoalsPreferencesRepository ..> GoalsAndPreferencesEndpoints
 GoalsAndPreferencesEndpoints ..> UserGoal
 UserAccount "1" -- "0..*" UserGoal
-class GoalsPreferencesRepository
+class GoalsPreferencesRepository {
+  +loadPreferences() Future~UserPreferences~
+  +listGoals() Future~Goals~
+  +createGoal(input) Future~UserGoal~
+}
 class GoalsAndPreferencesEndpoints {
-  -UpdatePreferencesAsync(uid, request) Task
-  -CreateGoalAsync(uid, request) Task
+  -UpdatePreferencesAsync(uid, request) Task~HttpResult~
+  -CreateGoalAsync(uid, request) Task~UserGoal~
+  -UpdateGoalAsync(uid, request) Task~UserGoal~
+  -DeleteGoalAsync(uid, goalId) Task~NoContent~
+  -ListGoalsAsync(uid) Task~Goals~
+  -GetPreferencesAsync(uid) Task~Preferences~
 }
 class UserAccount {
   +string FirebaseUid
@@ -227,28 +289,33 @@ Exercise "1" -- "0..*" ProgramVersionExercise
 ProgramTemplate "1" *-- "1..*" ProgramTemplateExercise
 Exercise "1" -- "0..*" ProgramTemplateExercise
 class WorkoutRepository {
-  +exercises() Future
-  +templates() Future
-  +saveProgram(payload, id) Future
+  +exercises() Future~Exercises~
+  +templates() Future~Templates~
+  +saveProgram(payload, id) Future~Json~
 }
 class ProgramEndpoints {
-  -ListExercisesAsync(filter) Task
-  -ListTemplatesAsync(reader) Task
-  -GetTemplateByIdAsync(templateId, reader) Task
-  -UpdateProgramAsync(programId, request) Task
+  -ListExercisesAsync(filter) Task~HttpResult~
+  -ListTemplatesAsync(reader) Task~HttpResult~
+  -GetTemplateByIdAsync(templateId, reader) Task~HttpResult~
+  -CreateProgramAsync(request) Task~ProgramVersion~
+  -UpdateProgramAsync(programId, request) Task~HttpResult~
 }
 class ProgramTemplateReader {
   -TimeSpan ttl
   -SemaphoreSlim refreshLock
-  +ReadAsync(cancellationToken) Task
+  +ReadAsync() Task~Templates~
 }
 class IMemoryCache {
   <<interface>>
+  +TryGetValue(key, value) bool
+  +CreateEntry(key) ICacheEntry
 }
 class ProgramTemplateCacheOptions {
   +int TtlSeconds
 }
-class GymTrackerDbContext
+class GymTrackerDbContext {
+  +DbSet~ProgramTemplate~ ProgramTemplates
+}
 class TrainingProgram {
   +Guid CurrentVersionId
   +string OwnerUid
@@ -265,44 +332,80 @@ class Exercise {
   +string Id
   +string PrimaryMuscleGroup
 }
-class ProgramTemplate
-class ProgramTemplateExercise
+class ProgramTemplate {
+  +string Id
+}
+class ProgramTemplateExercise {
+  +int DisplayOrder
+}
 ```
 
 An exercise can appear in many template and version entries. Saving an edit appends a snapshot and updates the program's current version pointer.
 
-The list and detail endpoints for predefined program templates share one in-memory snapshot per API instance. `ProgramTemplateReader` loads the template data and its shared catalogue exercises from PostgreSQL. The snapshot expires 600 seconds after loading by default. A positive value for `ProgramTemplateCache__TtlSeconds` overrides that interval. The reader serializes refreshes and checks the cache again after acquiring the lock so concurrent requests can reuse a snapshot loaded by an earlier request.
+The list and detail endpoints for predefined program templates share one in-memory snapshot per API instance. `ProgramTemplateReader` loads the template data and its shared catalogue exercises from PostgreSQL. The snapshot expires 600 seconds after loading by default. A positive value for `ProgramTemplateCache__TtlSeconds` overrides that interval. The reader serialises refreshes and checks the cache again after acquiring the lock so concurrent requests can reuse a snapshot loaded by an earlier request.
 
 #### 3.1.5 CMP-05 Scheduling and reminders
 
 ```mermaid
 classDiagram
 PlanRepository ..> SchedulingEndpoints
+DevicePushService ..> DeviceTokenEndpoints
+DeviceTokenEndpoints ..> DeviceToken
+class DevicePushService {
+  +registerReminders() Future~bool~
+  +upsertDeviceToken(deviceToken) Future~void~
+  +unregisterOnSignOut() Future~void~
+}
+class DeviceTokenEndpoints {
+  -UpsertAsync(deviceId, request) Task~HttpResult~
+  -RemoveAsync(deviceId) Task~HttpResult~
+}
 SchedulingEndpoints ..> ScheduledSession
 FcmReminderService ..> ScheduledSession
 FcmReminderService ..> DeviceToken
+UserAccount "1" -- "0..*" ScheduledSession
+UserAccount "1" -- "0..*" DeviceToken
+ProgramVersion "0..1" -- "0..*" ScheduledSession
+class ProgramVersion {
+  +Guid Id
+}
+class UserAccount {
+  +string FirebaseUid
+}
 class PlanRepository {
-  +sessions(from, to) Future
-  +cancel(id) Future
+  +sessions(from, to) Future~Sessions~
+  +create(input) Future~void~
+  +move(id, input) Future~void~
+  +cancel(id) Future~void~
 }
 class SchedulingEndpoints {
-  -CreateAsync(request) Task
-  -MoveAsync(sessionId, request) Task
-  -CancelAsync(sessionId) Task
+  -ListAsync(period) Task~Sessions~
+  -CreateAsync(request) Task~HttpResult~
+  -MoveAsync(sessionId, request) Task~HttpResult~
+  -CancelAsync(sessionId) Task~HttpResult~
 }
 class FcmReminderService {
-  +DispatchAsync(token) Task
+  +DispatchAsync() Task
 }
 class ScheduledSession {
+  +Guid Id
+  +string OwnerUid
+  +Guid? ProgramVersionId
+  +DateTimeOffset? CancelledAtUtc
+  +Guid? CompletedWorkoutId
   +DateTimeOffset StartAtUtc
   +string DisplayTimezone
   +int ReminderLeadMinutes
   +DateTimeOffset? ReminderSentAtUtc
 }
-class DeviceToken
+class DeviceToken {
+  +Guid Id
+  +string OwnerUid
+  +string Token
+}
 ```
 
-The API applies session changes. The worker checks the scheduled state and notification preferences before using the account's device registrations.
+The authenticated client registers each installation through `PUT /api/devices/{deviceId}`. Token refresh replaces the stored token. Sign-out requests removal through `DELETE` at the same path.
 
 #### 3.1.6 CMP-06 Workout records
 
@@ -313,31 +416,36 @@ WorkoutEndpoints ..> WorkoutRecord
 WorkoutRecord "1" *-- "1..*" WorkoutSet
 ProgramVersion "0..1" -- "0..*" WorkoutRecord
 class WorkoutRepository {
-  +finish(parameters) Future
-  +workout(id) Future
-  +deleteWorkout(id) Future
+  +finish(parameters) Future~void~
+  +workout(id) Future~Json~
+  +deleteWorkout(id) Future~void~
 }
 class WorkoutEndpoints {
-  -CreateAsync(request) Task
-  -UpdateAsync(workoutId, request) Task
-  -DeleteAsync(workoutId) Task
+  -CreateAsync(request) Task~HttpResult~
+  -FindOperationAsync(owner, operationId) Task~WorkoutSyncOperation~
+  -UpdateAsync(workoutId, request) Task~HttpResult~
+  -DeleteAsync(workoutId) Task~HttpResult~
 }
 class WorkoutRecord {
   +Guid Id
   +string OwnerUid
+  +Guid? ProgramVersionId
   +DateTimeOffset PerformedAtUtc
 }
 class WorkoutSet {
+  +int DisplayOrder
   +string ExerciseId
   +int Repetitions
   +decimal? LoadKg
 }
-class ProgramVersion
+class ProgramVersion {
+  +Guid Id
+}
 ```
 
-A workout contains ordered sets and may reference a program version. External load is optional. The server validates the changes before touching persisted sets.
+CMP-04 and CMP-06 show two views of the same Dart `WorkoutRepository`. A committed `WorkoutRecord` represents a completed workout. `PerformedAtUtc` dates the session and `DisplayOrder` orders its sets. Local drafts are excluded from metrics and shares.
 
-#### 3.1.7 CMP-07 Offline synchronization
+#### 3.1.7 CMP-07 Offline synchronisation
 
 ```mermaid
 classDiagram
@@ -348,7 +456,7 @@ LocalWorkoutRepository --> WorkoutDatabase
 LocalWorkoutRepository ..> LocalWorkoutDraft
 LocalWorkoutRepository ..> QueuedWorkoutOperation
 class WorkoutSyncService {
-  +setActiveUser(uid) Future
+  +setActiveUser(uid) Future~void~
   +sync(ownerUid, manual) Future~SyncRunResult~
 }
 class ConnectivityMonitor {
@@ -356,19 +464,35 @@ class ConnectivityMonitor {
   +isOnline() Future~bool~
 }
 class LocalWorkoutRepository {
-  +pendingWritesFor(ownerUid) Future
-  +clearAccountData(ownerUid) Future
+  +saveDraft(input) Future~void~
+  +enqueueWrite(input) Future~String~
+  +recordFailedAttempt(ownerUid, operationId, error) Future~void~
+  +deleteQueuedWrite(ownerUid, operationId) Future~void~
+  +pendingWritesFor(ownerUid) Future~Operations~
+  +clearAccountData(ownerUid) Future~void~
 }
-class WorkoutDatabase
-class LocalWorkoutDraft
+class WorkoutDatabase {
+  +int schemaVersion
+}
+class LocalWorkoutDraft {
+  +String ownerUid
+}
 class QueuedWorkoutOperation {
   +String operationId
+  +String ownerUid
+  +String? workoutId
+  +Json payload
+  +String? lastError
   +int attemptCount
 }
-class WorkoutEndpoints
+class WorkoutEndpoints {
+  -CreateAsync(request) Task~HttpResult~
+  -FindOperationAsync(owner, operationId) Task~WorkoutSyncOperation~
+  -UpdateAsync(workoutId, request) Task~HttpResult~
+}
 ```
 
-The local repository scopes storage queries to an owner. The synchronization service sends writes in order, records failures, and removes acknowledged operations.
+The client derives queue status from connectivity, replay activity, `lastError` and `attemptCount`. Permanent errors and five failed attempts suspend automatic replay for that owner.
 
 #### 3.1.8 CMP-08 History and progress
 
@@ -377,19 +501,34 @@ classDiagram
 ProgressRepository ..> ProgressEndpoints
 ProgressRepository ..> ProgressData
 ProgressEndpoints ..> WorkoutRecord
-ProgressData ..> WorkoutHistory
+ProgressData "1" *-- "0..*" WorkoutHistory
+ProgressRepository --> HistoryCache
+class HistoryCache {
+  +read(uid, period) Future~History~
+  +write(uid, period, history) Future~void~
+  +clear(uid) Future~void~
+}
 class ProgressRepository {
   +load(weeks) Future~ProgressData~
   +homeSummary() Future~HomeSummaryData~
-  +insight(cancelToken) Future~String~
+  +insight() Future~String~
 }
 class ProgressEndpoints {
-  -GetProgressAsync(weeks) Task
-  -GetHomeSummaryAsync(principal) Task
+  -GetProgressAsync(weeks) Task~HttpResult~
+  -GetHomeSummaryAsync(principal) Task~HttpResult~
 }
-class ProgressData
-class WorkoutHistory
-class WorkoutRecord
+class ProgressData {
+  +List~WorkoutHistory~ history
+  +List~ProgressWeek~ weeks
+}
+class WorkoutHistory {
+  +String? id
+  +DateTime performedAtUtc
+}
+class WorkoutRecord {
+  +Guid Id
+  +string OwnerUid
+}
 ```
 
 Progress responses contain aggregate metrics and history for the requested period. The dashboard renders these values. The server reads committed workout records to compute them.
@@ -404,17 +543,21 @@ StubAiProviderAdapter ..|> IAiProviderAdapter
 GeminiAiProviderAdapter ..> AiBudgetTracker
 StubAiProviderAdapter ..> AiBudgetTracker
 class AiAdapterEndpoints {
-  -GenerateWorkoutDraftPreviewAsync(request) Task
-  -GenerateGoalSuggestionAsync(request) Task
-  -GenerateProgramProposalAsync(request) Task
-  -GenerateProgressInsightAsync(request) Task
+  -GenerateWorkoutDraftPreviewAsync(request) Task~HttpResult~
+  -GenerateGoalSuggestionAsync(request) Task~HttpResult~
+  -GenerateProgramProposalAsync(request) Task~HttpResult~
+  -GenerateProgressInsightAsync(request) Task~HttpResult~
 }
 class IAiProviderAdapter {
   <<interface>>
-  +GenerateStructuredAsync(request, validator, token) Task
+  +GenerateStructuredAsync(request, validator) Task~AiResult~
 }
-class GeminiAiProviderAdapter
-class StubAiProviderAdapter
+class GeminiAiProviderAdapter {
+  +GenerateStructuredAsync(request, validator) Task~AiResult~
+}
+class StubAiProviderAdapter {
+  +GenerateStructuredAsync(request, validator) Task~AiResult~
+}
 class AiBudgetTracker {
   +TryReserveRequest(options, denialMessage) bool
 }
@@ -433,62 +576,98 @@ WorkoutShareEndpoints ..> WorkoutShare
 FriendConnection "1" -- "0..*" WorkoutShare
 WorkoutRecord "1" -- "0..*" WorkoutShare
 class FriendSharingRepository {
-  +respond(id, accept) Future
-  +shareWorkout(workoutId, recipientUid) Future
+  +sendRequest(friendCode) Future~void~
+  +removeConnection(id) Future~void~
+  +revokeShare(workoutId, shareId) Future~void~
+  +respond(id, accept) Future~void~
+  +shareWorkout(workoutId, recipientUid) Future~void~
   +receivedWorkout(shareId) Future~SharedWorkout~
 }
 class FriendEndpoints {
-  -RespondAsync(connectionId, request) Task
+  -SendAsync(request) Task~Connection~
+  -RemoveAsync(connectionId) Task~NoContent~
+  -RespondAsync(connectionId, request) Task~HttpResult~
 }
 class WorkoutShareEndpoints {
-  -RevokeAsync(workoutId, shareId) Task
-  -GetReceivedAsync(shareId) Task
+  -CreateAsync(workoutId, request) Task~Share~
+  -RevokeAsync(workoutId, shareId) Task~HttpResult~
+  -GetReceivedAsync(shareId) Task~HttpResult~
 }
 class FriendConnection {
   +Guid Id
+  +string FirstUid
+  +string SecondUid
+  +bool RequestedByFirst
   +FriendConnectionStatus Status
 }
 class WorkoutShare {
+  +Guid Id
+  +DateTimeOffset? RevokedAtUtc
   +Guid WorkoutId
   +Guid FriendConnectionId
   +string RecipientUid
 }
-class WorkoutRecord
+class WorkoutRecord {
+  +Guid Id
+  +string OwnerUid
+}
 ```
 
-Each share connects a workout to a recipient through an accepted friendship. The recipient read path checks all three records before constructing the summary.
+Each share connects a workout to a recipient through an accepted friendship. `RequestedByFirst` identifies which of the two ordered UIDs sent the request. The other received it. A read requires a matching recipient, an accepted friendship and a null `RevokedAtUtc`.
 
 #### 3.1.11 CMP-11 Server persistence
 
 ```mermaid
 classDiagram
 GymTrackerDbContext --|> DbContext
+UserAccount "1" -- "0..*" WorkoutRecord
+UserAccount "1" -- "0..*" WorkoutSyncOperation
+UserAccount "1" -- "0..*" ScheduledSession
+ScheduledSession "0..1" -- "0..1" WorkoutRecord : completion
+WorkoutRecord "1" -- "0..*" WorkoutShare
 GymTrackerDbContext ..> UserAccount
 GymTrackerDbContext ..> WorkoutRecord
 GymTrackerDbContext ..> WorkoutSyncOperation
 GymTrackerDbContext ..> ScheduledSession
 GymTrackerDbContext ..> WorkoutShare
 class DbContext {
-  +SaveChangesAsync(token) Task~int~
+  +SaveChangesAsync() Task~int~
 }
 class GymTrackerDbContext {
-  +DbSet UserAccounts
-  +DbSet WorkoutRecords
-  +DbSet WorkoutSyncOperations
-  #OnModelCreating(modelBuilder)
+  +DbSet~UserAccount~ UserAccounts
+  +DbSet~WorkoutRecord~ WorkoutRecords
+  +DbSet~WorkoutSyncOperation~ WorkoutSyncOperations
+  #OnModelCreating(modelBuilder) void
 }
-class UserAccount
-class WorkoutRecord
-class WorkoutSyncOperation
-class ScheduledSession
-class WorkoutShare
+class UserAccount {
+  +string FirebaseUid
+}
+class WorkoutRecord {
+  +Guid Id
+  +string OwnerUid
+}
+class WorkoutSyncOperation {
+  +Guid OperationId
+  +string OwnerUid
+  +string RequestHash
+  +int ResponseStatusCode
+  +string ResponseJson
+}
+class ScheduledSession {
+  +Guid Id
+  +string OwnerUid
+}
+class WorkoutShare {
+  +Guid Id
+  +string RecipientUid
+}
 ```
 
 The context exposes entity sets and applies EF Core mappings. The migrations define foreign keys, indexes, and uniqueness constraints. Write handlers choose where a group of changes needs a single transaction.
 
-### 3.2 Sequence or Collaboration Diagrams
+### 3.2 Sequence Diagrams
 
-The sequences follow the specification's use case names. The analysis places reminder dispatch inside UC-09. The design retains UC-10 as the corresponding background interaction for specification traceability. CMP-01 supplies Android presentation and HTTP transport for user-initiated cases. CMP-11 denotes server persistence where a sequence queries or modifies system records.
+The matrix lists direct participants. UC-04 and UC-05 use the CMP-08 cache interface to clear history. User messages pass through CMP-01, which supplies the screen and HTTP transport. A call to another use case ends at its entry point. CMP-11 represents access through GymTrackerDbContext.
 
 #### 3.2.1 Use Case Design Coverage Matrix
 
@@ -497,22 +676,22 @@ The sequences follow the specification's use case names. The analysis places rem
 | UC-01 | Register an account or sign in | FR-01–FR-03 | CMP-01, CMP-02, CMP-11 | 3.2.2 |
 | UC-02 | Complete first-time user onboarding | FR-04, FR-05 | CMP-01, CMP-02, CMP-11 | 3.2.3 |
 | UC-03 | View and edit user profile | FR-03, FR-06 | CMP-01, CMP-02, CMP-11 | 3.2.4 |
-| UC-04 | Log out and clear user-scoped local data | FR-07, FR-08, FR-24–FR-26 | CMP-01, CMP-02, CMP-07 | 3.2.5 |
-| UC-05 | Permanently delete user account and personal data | FR-03, FR-09 | CMP-01, CMP-02, CMP-07, CMP-11 | 3.2.6 |
+| UC-04 | Log out and clear user-scoped local data | FR-07, FR-08, FR-24–FR-26 | CMP-01, CMP-02, CMP-05, CMP-07, CMP-08 | 3.2.5 |
+| UC-05 | Permanently delete user account and personal data | FR-03, FR-09 | CMP-01, CMP-02, CMP-07, CMP-08, CMP-11 | 3.2.6 |
 | UC-06 | Manage fitness goals, equipment, and preferences | FR-10–FR-12 | CMP-01, CMP-03, CMP-11 | 3.2.7 |
 | UC-07 | Browse exercise catalogue and predefined program templates | FR-13, FR-14 | CMP-01, CMP-04, CMP-11 | 3.2.8 |
 | UC-08 | Create or edit a reusable training program | FR-15–FR-17 | CMP-01, CMP-04, CMP-11 | 3.2.9 |
-| UC-09 | Schedule, reschedule, or cancel a planned training session | FR-17–FR-21 | CMP-01, CMP-04, CMP-05, CMP-11 | 3.2.10 |
-| UC-10 | Dispatch scheduled workout push reminder | FR-12, FR-20, FR-21 | CMP-05, CMP-11 | 3.2.11 |
-| UC-11 | Record, edit, or delete a workout log | FR-17, FR-22, FR-23, FR-35 | CMP-01, CMP-04, CMP-06, CMP-07, CMP-08, CMP-11 | 3.2.12 |
-| UC-12 | Save workout draft offline and synchronize queued operations | FR-24–FR-28 | CMP-01, CMP-06, CMP-07, CMP-11 | 3.2.13 |
-| UC-13 | Browse workout history and inspect progress dashboard | FR-29–FR-35 | CMP-01, CMP-06, CMP-08, CMP-11 | 3.2.14 |
-| UC-14 | Convert a natural-language workout description into an editable draft | FR-36, FR-37, FR-42–FR-44 | CMP-01, CMP-06, CMP-07, CMP-09, CMP-11 | 3.2.15 |
+| UC-09 | Schedule, reschedule, or cancel a planned training session | FR-17–FR-21 | CMP-01, CMP-05, CMP-11 | 3.2.10 |
+| UC-10 | Dispatch scheduled workout push reminder | FR-12, FR-20, FR-21 | CMP-01, CMP-05, CMP-11 | 3.2.11 |
+| UC-11 | Record, edit, or delete a workout log | FR-17, FR-22, FR-23, FR-35 | CMP-01, CMP-06, CMP-07, CMP-11 | 3.2.12 |
+| UC-12 | Save workout draft offline and synchronise queued operations | FR-24–FR-28 | CMP-01, CMP-06, CMP-07, CMP-11 | 3.2.13 |
+| UC-13 | Browse workout history and inspect progress dashboard | FR-29–FR-35 | CMP-01, CMP-08, CMP-11 | 3.2.14 |
+| UC-14 | Convert a natural-language workout description into an editable draft | FR-36, FR-37, FR-42–FR-44 | CMP-01, CMP-06, CMP-09, CMP-11 | 3.2.15 |
 | UC-15 | Request and review an AI goal or training program proposal | FR-37–FR-40, FR-42–FR-44 | CMP-01, CMP-03, CMP-04, CMP-09, CMP-11 | 3.2.16 |
 | UC-16 | Request an AI explanation of computed progress patterns | FR-41–FR-44 | CMP-01, CMP-08, CMP-09, CMP-11 | 3.2.17 |
 | UC-17 | Send, accept, reject, or remove a friend connection | FR-45, FR-46 | CMP-01, CMP-10, CMP-11 | 3.2.18 |
-| UC-18 | Share a completed-workout summary with a friend or revoke access | FR-47–FR-49 | CMP-01, CMP-06, CMP-10, CMP-11 | 3.2.19 |
-| UC-19 | View a workout summary shared by a connected friend | FR-47–FR-49 | CMP-01, CMP-06, CMP-10, CMP-11 | 3.2.20 |
+| UC-18 | Share a completed-workout summary with a friend or revoke access | FR-47–FR-49 | CMP-01, CMP-10, CMP-11 | 3.2.19 |
+| UC-19 | View a workout summary shared by a connected friend | FR-47–FR-49 | CMP-01, CMP-10, CMP-11 | 3.2.20 |
 
 #### 3.2.2 UC-01 Register an account or sign in
 
@@ -527,22 +706,27 @@ participant R as FirebaseAuthRepository
 participant F as Firebase Authentication
 participant A as IdentityAndProfileEndpoints
 participant D as GymTrackerDbContext
-U->>R: registerWithEmail or signInWithEmail or signInWithGoogle
-R->>F: Create account or sign in
-F-->>R: Firebase identity
-R-->>U: Auth state and email verification step if required
-U->>A: POST /api/auth/session with ID token
-A->>D: EstablishSessionAsync loads account state
-A-->>U: Profile and onboarding status
+U->>R: registerWithEmail, signInWithEmail or signInWithGoogle
+R->>F: Authentication request
+alt Valid credentials
+ F-->>R: Identity token
+ R->>A: EstablishSessionAsync via POST /api/auth/session
+ A->>D: Account lookup or creation
+ A-->>U: Onboarding or dashboard
+else Cancelled or invalid
+ R-->>U: Sign-in screen
+end
 ```
 
-The application obtains the ID token after sign-in and passes it through API authentication. Invalid credentials, a cancelled Google dialog, or a rejected token leave the user at account access.
+**Main success flow.** Firebase authenticates the user and the API loads the account.
+
+**Alternative flows.** Cancellation or invalid credentials return to sign-in.
 
 #### 3.2.3 UC-02 Complete first-time user onboarding
 
 **Traceability.** T-01 · WBS-1.2–1.3. UT-02.
 
-**Precondition.** A verified session exists and onboarding is incomplete. **Outcome.** Server profile marks onboarding complete.
+**Precondition.** A verified session exists and onboarding is incomplete. **Outcome.** The server profile marks onboarding complete.
 
 ```mermaid
 sequenceDiagram
@@ -551,15 +735,20 @@ participant O as OnboardingController
 participant R as ProfileRepository
 participant A as IdentityAndProfileEndpoints
 participant D as GymTrackerDbContext
-U->>O: Complete profile steps and submit
-O->>R: completeOnboarding(profile)
-R->>A: PUT /api/users/{uid}/onboarding
-A->>D: CompleteOnboardingAsync saves profile and completion status
-A-->>O: Updated profile
-O-->>U: Open signed-in shell
+U->>O: Details and acknowledgement
+alt Complete
+ O->>R: completeOnboarding(profile)
+ R->>A: CompleteOnboardingAsync
+ A->>D: Onboarding update
+ A-->>U: Dashboard
+else Missing input
+ O-->>U: Retained draft with highlighted omissions
+end
 ```
 
-The client can retain a local onboarding draft and validation failures keep the form open. FR-05 specifies acknowledgement of the medical-advice disclaimer before onboarding is complete.
+**Main success flow.** The controller submits the profile after disclaimer acknowledgement (FR-05).
+
+**Alternative flows.** Missing fields or acknowledgement keep the draft open.
 
 #### 3.2.4 UC-03 View and edit user profile
 
@@ -574,16 +763,22 @@ participant R as ProfileRepository
 participant A as IdentityAndProfileEndpoints
 participant D as GymTrackerDbContext
 U->>R: load()
-R->>A: GET /api/users/{uid}/profile
-A->>D: GetProfileAsync queries owner profile
+R->>A: GetProfileAsync
+A->>D: Profile query
 A-->>U: Profile fields
 U->>R: save(profile)
-R->>A: PUT /api/users/{uid}/profile
-A->>D: UpdateProfileAsync validates and commits fields
-A-->>U: Updated profile
+R->>A: UpdateProfileAsync
+alt Valid owner and input
+ A->>D: SaveChangesAsync()
+ A-->>U: Updated profile
+else Invalid or forbidden
+ A-->>U: Change rejected
+end
 ```
 
-The server rejects another user's UID before performing a write. Invalid input returns field feedback and preserves the stored profile.
+**Main success flow.** The owner reads and updates the profile.
+
+**Alternative flows.** Invalid input preserves saved values. An ownership mismatch denies access.
 
 #### 3.2.5 UC-04 Log out and clear user-scoped local data
 
@@ -599,15 +794,32 @@ participant S as WorkoutSyncService
 participant P as DevicePushService
 participant L as LocalWorkoutRepository
 participant F as FirebaseAuthRepository
-U->>A: Confirm sign-out
-A->>S: setActiveUser(null)
-A->>P: unregisterOnSignOut()
-A->>L: clearAccountData(uid)
-A->>F: signOut()
-A-->>U: Return to account access or show sign-out error
+participant H as HistoryCache
+U->>A: Logout request
+A->>L: Draft count and pendingWritesFor(uid)
+opt Pending items
+ A-->>U: Count and available choices
+ opt Sync first online
+  A->>S: sync(ownerUid, manual)
+  S-->>A: Result and remaining count
+ end
+end
+alt Confirm logout or discard
+ A->>S: setActiveUser(null)
+ A->>P: unregisterOnSignOut()
+ A->>L: clearAccountData(uid)
+ A->>H: clear(uid)
+ A->>A: Onboarding draft removed
+ A->>F: signOut()
+ A-->>U: Account access
+else Cancel or sync failure
+ A-->>U: Session retained
+end
 ```
 
-FR-07 specifies a prompt before `AuthController.signOut()` when local items are pending. The prompt shows the count and offers *Sync first* when online, *Log out anyway*, and *Cancel*. If synchronization fails, the user can choose whether to discard the remaining items.
+**Main success flow.** Confirmation stops sync, unregisters push delivery and clears local data.
+
+**Alternative flows.** FR-07 lets users cancel, discard pending items or sync online before logout. Failed sync returns to the choice.
 
 #### 3.2.6 UC-05 Permanently delete user account and personal data
 
@@ -623,19 +835,36 @@ participant A as AccountDeletionEndpoints
 participant S as AccountDeletionService
 participant D as GymTrackerDbContext
 participant F as Firebase Authentication
-U->>R: Reauthenticate and confirm deletion
-R->>A: DELETE /api/users/{uid} with fresh ID token
-A->>S: DeleteSelfAsync(principal, uid)
-S->>D: Erase account data and record deletion state
-S->>F: Delete Firebase identity
-alt Provider unavailable
-    S->>D: Keep pending identity deletion for reconciliation
+participant H as HistoryCache
+participant C as AuthController
+participant B as FirebaseAuthRepository
+participant L as LocalWorkoutRepository
+U->>C: Deletion confirmation
+C->>B: reauthenticateWithPassword or reauthenticateWithGoogle
+B->>F: Credential check
+F-->>B: New token or rejection
+B-->>C: Reauthentication result
+alt Fresh token
+ C->>R: deleteAccount(uid, idToken)
+ R->>A: DELETE /api/users/{uid}
+ A->>S: DeleteSelfAsync
+ S->>D: Data erasure and tombstone
+ S->>F: Identity deletion
+ opt Provider unavailable
+  S->>D: Pending deletion record
+ end
+ S-->>C: Receipt
+ C->>L: clearAccountData(uid)
+ C->>H: clear(uid)
+ C->>B: signOut()
+else Stale credentials
+ C-->>U: Reauthentication required
 end
-S-->>R: Deletion outcome
-R-->>U: Show receipt and return to account access
 ```
 
-The backend checks ownership and recent reauthentication before erasure. A tombstone guards session setup against a replayed token during its configured lifetime. The maintenance service retries a pending identity deletion.
+**Main success flow.** Reauthentication precedes server erasure and local cleanup.
+
+**Alternative flows.** A stale token prompts reauthentication. Firebase outages defer identity removal to reconciliation.
 
 #### 3.2.7 UC-06 Manage fitness goals, equipment, and preferences
 
@@ -649,17 +878,19 @@ actor U as Registered user
 participant R as GoalsPreferencesRepository
 participant A as GoalsAndPreferencesEndpoints
 participant D as GymTrackerDbContext
-U->>R: View or edit goals and preferences
-R->>A: GET /api/users/{uid}/goals or /preferences
-A->>D: ListGoalsAsync or GetPreferencesAsync
-A-->>U: Current values
-U->>R: Confirm changes
-R->>A: POST, PUT, or DELETE goal or PUT preferences
-A->>D: Validate and apply owner-scoped change
-A-->>U: Saved values or deletion acknowledgement
+U->>R: Goal or preference changes
+R->>A: Updated values
+alt Valid owner and fields
+ A->>D: SaveChangesAsync()
+ A-->>U: Saved values
+else Invalid
+ A-->>U: Field errors
+end
 ```
 
-The preference record supplies equipment and experience for proposal generation and a notification setting for the reminder worker. Invalid fields stay in the form for correction.
+**Main success flow.** The API saves the owner’s goals or preferences.
+
+**Alternative flows.** Validation errors preserve input for correction.
 
 #### 3.2.8 UC-07 Browse exercise catalogue and predefined program templates
 
@@ -675,34 +906,40 @@ participant A as ProgramEndpoints
 participant T as ProgramTemplateReader
 participant C as IMemoryCache
 participant D as GymTrackerDbContext
-U->>R: Open catalogue or templates
+U->>R: Catalogue or template request
 alt Catalogue
     R->>A: GET /api/exercises with optional filter
-    A->>D: ListExercisesAsync queries matching exercises
+    A->>D: Filtered exercise query
     D-->>A: Matching exercises
 else Templates
     R->>A: GET /api/program-templates or /api/program-templates/{id}
     A->>T: ReadAsync()
-    T->>C: Look up the template snapshot
+    T->>C: Snapshot lookup
     alt Cache hit
         C-->>T: Cached snapshot
     else Cache miss or expiry
-        T->>T: Acquire refresh lock and check cache again
+        T->>T: Cache recheck under refresh lock
         opt Snapshot is still missing
-            T->>D: Load predefined templates with shared exercises
+            T->>D: Template and exercise query
             D-->>T: Template data
-            T->>C: Store the snapshot with absolute expiry
+            T->>C: Snapshot with absolute expiry
         end
-        T->>T: Release refresh lock
+        T->>T: Lock released
     end
     T-->>A: Template snapshot
-    A->>A: Return the list or select the requested template
+    alt List or known ID
+        A->>A: List or individual template
+    else Unknown ID
+        A->>A: HTTP 404
+    end
 end
 A-->>R: Response
-R-->>U: Display results or an error
+R-->>U: Results or error
 ```
 
-Catalogue filters apply to the exercise query. Template detail requests look up the requested ID in the same snapshot that supplies the list. An unknown or invalid template ID returns HTTP 404.
+**Main success flow.** Both template routes reuse one snapshot. Catalogue filters query exercises directly.
+
+**Alternative flows.** Expiry triggers a locked refresh. Unknown template IDs return HTTP 404.
 
 #### 3.2.9 UC-08 Create or edit a reusable training program
 
@@ -717,14 +954,19 @@ participant R as WorkoutRepository
 participant A as ProgramEndpoints
 participant D as GymTrackerDbContext
 U->>R: saveProgram(payload, id)
-R->>A: POST /api/programs or PUT /api/programs/{id}
-A->>D: Read catalogue and validate ownership
-A->>D: CreateProgramAsync or UpdateProgramAsync saves version
-A-->>R: Program and current version ID
-R-->>U: Show saved program
+R->>A: CreateProgramAsync or UpdateProgramAsync
+A->>D: Catalogue and ownership checks
+alt Valid
+ A->>D: New version and updated pointer
+ A-->>U: Current version
+else Invalid
+ A-->>U: Changes rejected
+end
 ```
 
-The draft may come from the catalogue, a template, or a confirmed AI proposal. Invalid set data receives validation feedback. Earlier sessions and workouts retain their version references.
+**Main success flow.** Saving appends an immutable version and advances the current pointer.
+
+**Alternative flows.** Invalid sets or foreign references leave earlier versions intact.
 
 #### 3.2.10 UC-09 Schedule, reschedule, or cancel a planned training session
 
@@ -738,21 +980,26 @@ actor U as Registered user
 participant R as PlanRepository
 participant A as SchedulingEndpoints
 participant D as GymTrackerDbContext
-U->>R: View calendar or confirm session change
-R->>A: GET, POST, PUT or DELETE /api/scheduled-sessions
-A->>D: Check owner and selected program version
-A->>D: ListAsync, CreateAsync, MoveAsync or CancelAsync
-A-->>R: Sessions or mutation acknowledgement
-R-->>U: Render in display timezone
+U->>R: Calendar request
+R->>A: ListAsync, CreateAsync, MoveAsync or CancelAsync
+A->>D: Ownership and session checks
+alt Valid
+ A->>D: Schedule query or update
+ A-->>U: Local calendar
+else Invalid time, version or state
+ A-->>U: Request rejected
+end
 ```
 
-The API converts a local start into UTC and stores the display timezone. A move changes the timestamp used by reminder polling. Cancelling records the cancellation. Invalid timestamps and non-owned versions are rejected. The subsequent reminder steps appear under UC-10.
+**Main success flow.** The API stores the UTC start and display timezone.
+
+**Alternative flows.** Invalid changes fail. Cancellation suppresses dispatch. Moving a session preserves `ReminderSentAtUtc`, so an already notified session receives no second reminder.
 
 #### 3.2.11 UC-10 Dispatch scheduled workout push reminder
 
 **Traceability.** T-04 · WBS-4.3. UT-01 (recipient), UT-08 (delivery).
 
-**Precondition.** A due session and valid device registration exist. **Outcome.** A successful dispatch is recorded.
+**Precondition.** The user has signed in. **Outcome.** The worker records each dispatch accepted by FCM.
 
 ```mermaid
 sequenceDiagram
@@ -760,20 +1007,42 @@ participant J as FcmReminderService
 participant D as GymTrackerDbContext
 participant F as Firebase Cloud Messaging
 actor U as Recipient
-J->>J: DispatchAsync on the 30-second timer
-J->>D: Read due sessions, preferences and device tokens
-J->>D: Recheck current eligibility
-alt Session is still eligible
-    J->>F: Send reminder payload
-    F-->>J: Dispatch response
-    J->>D: Record ReminderSentAtUtc on successful send
-    F-->>U: Deliver notification to registered device
-else Session is ineligible
-    J->>J: Skip dispatch
+participant P as DevicePushService
+participant T as DeviceTokenEndpoints
+opt Initial registration or token refresh
+ opt Initial request
+  U->>P: registerReminders()
+  P->>F: Registration request
+ end
+ alt Token available
+  F-->>P: Device token
+  P->>P: upsertDeviceToken(deviceToken)
+  P->>T: UpsertAsync(deviceId, request)
+  T->>D: Device ID, owner and token
+  T-->>P: Registration status
+ else Permission denied or unavailable
+  P-->>U: Reminders unavailable
+ end
+end
+J->>J: DispatchAsync()
+J->>D: Eligible session query
+alt Eligible
+ J->>F: Reminder for registered device
+ F-->>J: Dispatch result
+ alt Accepted
+  J->>D: ReminderSentAtUtc update
+  F-->>U: Notification
+ else Permanent token failure
+  J->>D: Registration removal
+ end
+else Ineligible
+ J->>J: No dispatch
 end
 ```
 
-The timer initiates the sequence. Cancellation, completion, a superseded due time, disabled preferences, or a zero lead time suppress dispatch. Permanent token errors cause token removal. The server timestamp records successful dispatch to FCM.
+**Main success flow.** Every 30 seconds the worker checks due sessions and records successful FCM dispatches.
+
+**Alternative flows.** Cancellation, completion, previous dispatch, disabled reminders or zero lead time suppress sending. Permanent token errors remove the registration.
 
 #### 3.2.12 UC-11 Record, edit, or delete a workout log
 
@@ -786,24 +1055,48 @@ sequenceDiagram
 actor U as Registered user
 participant R as WorkoutRepository
 participant S as WorkoutSyncService
+participant L as LocalWorkoutRepository
 participant A as WorkoutEndpoints
 participant D as GymTrackerDbContext
-U->>R: finish(workout) or confirm deleteWorkout(id)
-alt Create or edit
-    R->>S: Queue and attempt write
-    S->>A: POST or PUT /api/workouts with operationId
-    A->>D: Validate and save workout with receipt
-else Delete online
-    R->>A: DELETE /api/workouts/{id}
-    A->>D: DeleteAsync clears session link and removes workout
+U->>R: Confirmed change
+alt Edit or deletion before creation acknowledgement
+ R-->>U: Pending creation remains read-only
+else Create or edit
+ R->>L: enqueueWrite(input)
+ alt Online
+  R->>S: sync(ownerUid, manual)
+  S->>A: CreateAsync or UpdateAsync
+  alt Valid write
+   A->>D: Workout, receipt and optional session completion
+   A-->>S: Saved workout
+  else Rejected
+   A-->>S: Validation error or conflict
+  end
+  S-->>R: UC-12 replay result
+  R-->>U: Saved, pending or failed with reason
+ else Offline
+  R-->>U: Queued locally
+ end
+else Online deletion
+ R->>A: DeleteAsync
+ alt Owned record
+  A->>D: Completion reset, workout and share deletion
+  A-->>R: HTTP 204
+  R-->>U: Deletion confirmed
+ else Missing or forbidden
+  A-->>R: Error
+  R-->>U: Deletion failed
+ end
+else Offline deletion
+ R-->>U: Connection required
 end
-A-->>R: Saved record or deletion acknowledgement
-R-->>U: Show workout status
 ```
 
-The server checks catalogue references, units, program versions, and ownership. A transient create or edit failure enters UC-12. Subsequent progress reads reflect accepted changes.
+**Main success flow.** Creation with an eligible `ScheduledSessionId` sets the owned session’s `CompletedWorkoutId`. Deletion clears that link and cascades to all associated `WorkoutShare` rows.
 
-#### 3.2.13 UC-12 Save workout draft offline and synchronize queued operations
+**Alternative flows.** Offline deletion leaves the record intact. A pending creation remains read-only until acknowledgement supplies the workout ID. Edits and deletions then target that ID.
+
+#### 3.2.13 UC-12 Save workout draft offline and synchronise queued operations
 
 **Traceability.** T-06 · WBS-6.1–6.3. UT-01.
 
@@ -816,24 +1109,45 @@ participant L as LocalWorkoutRepository
 participant S as WorkoutSyncService
 participant A as WorkoutEndpoints
 participant D as GymTrackerDbContext
-U->>L: Save draft or enqueueWrite
+participant C as ConnectivityMonitor
+U->>L: saveDraft or enqueueWrite
 L-->>U: Saved on device
-S->>L: pendingWritesFor(ownerUid) on reconnect or manual retry
-loop In creation order
-    S->>A: POST or PUT with stable operationId
-    A->>D: FindOperationAsync(owner, operationId)
-    alt First accepted request
-        A->>D: Save workout and receipt
-    else Matching replay
-        D-->>A: Prior result
-    end
-    A-->>S: Acknowledgement or error
+alt Reconnected
+ C-->>S: Online
+else Manual retry
+ U->>S: sync(ownerUid, true)
 end
-S->>L: Remove acknowledged rows and retain failures
-S-->>U: Expose synchronization status
+S->>L: pendingWritesFor(ownerUid)
+loop Until empty or first failure
+ S->>A: POST or PUT with operation ID
+ A->>D: Receipt lookup by owner and operation ID
+ alt New valid write
+  A->>D: Workout and receipt
+  A-->>S: Saved result
+ else Identical replay
+  D-->>A: Stored response
+  A-->>S: Original status and body
+ else Server rejection
+  A-->>S: HTTP 409 or other error
+ else Transport failure
+  S->>S: Connection error or timeout
+ end
+ alt Failed attempt
+  S->>L: recordFailedAttempt(ownerUid, operationId, error)
+  S-->>U: Blocked item and reason
+ else Acknowledged
+  S->>L: deleteQueuedWrite
+ end
+end
+opt Confirmed discard after permanent rejection
+ U->>L: deleteQueuedWrite(ownerUid, operationId)
+ U->>S: sync(ownerUid, true)
+end
 ```
 
-Retries stop after the configured bound of five for transient failures. Manual retry or a later reconnection resumes eligible work. The server applies accepted edits in arrival order. A payload conflict stops automatic retry of the affected operation.
+**Main success flow.** The service replays writes in order. Drafts remain editable outside the queue.
+
+**Alternative flows.** Each failed attempt increments `attemptCount` and records `lastError`. Manual retry resends the unchanged request. A 409 blocks later writes. The recovery design lets the user check server history and discard the rejected local item before replay resumes. A corrected submission receives a new operation ID. Discard leaves server data intact.
 
 #### 3.2.14 UC-13 Browse workout history and inspect progress dashboard
 
@@ -847,15 +1161,23 @@ actor U as Registered user
 participant R as ProgressRepository
 participant A as ProgressEndpoints
 participant D as GymTrackerDbContext
+participant H as HistoryCache
 U->>R: load(weeks)
-R->>A: GET /api/progress
-A->>D: Query owned workouts, sets and exercise labels
-A->>A: GetProgressAsync builds history and metrics
-A-->>R: ProgressData
-R-->>U: Render charts, records and history
+R->>A: GetProgressAsync
+alt Online
+ A->>D: Owned sets and exercises
+ A-->>R: ProgressData
+ R->>H: write(uid, period, history)
+ R-->>U: Charts and history
+else Unreachable
+ R->>H: read(uid, period)
+ R-->>U: Cached history or retry
+end
 ```
 
-Resistance volume sums repetitions multiplied by external kilograms for eligible sets. Frequency counts completed workouts. The dashboard also shows muscle-group workload and personal records. An empty period yields empty history and zero totals. The ProgressRepository reads history and metrics from the API. NFR-09 specifies cached history when the backend is unavailable.
+**Main success flow.** Completed records determine frequency. Resistance volume sums repetitions times external kilograms. The repository caches history by account and period.
+
+**Alternative flows.** An empty period yields zero totals. Offline, show labelled cached history or offer retry.
 
 #### 3.2.15 UC-14 Convert a natural-language workout description into an editable draft
 
@@ -869,16 +1191,23 @@ actor U as Registered user
 participant A as AiAdapterEndpoints
 participant G as IAiProviderAdapter
 participant R as WorkoutRepository
-U->>A: POST /api/ai/workout-draft-preview
-A->>G: GenerateStructuredAsync(input, catalogue validator)
-G-->>A: Validated draft or typed failure
-A-->>U: Draft beside original input or manual fallback
-opt User edits and confirms draft
-    U->>R: finish(confirmed workout)
+participant D as GymTrackerDbContext
+U->>A: GenerateWorkoutDraftPreviewAsync
+A->>D: Eligible exercise query
+A->>G: GenerateStructuredAsync
+alt Valid preview
+ A-->>U: Draft alongside note
+ opt Confirm
+  U->>R: finish(edited workout)
+ end
+else Cancelled or failed
+ A-->>U: Manual entry with original note
 end
 ```
 
-The client retains the original text while the request runs. Cancelling or discarding the preview keeps it outside workout history. Timeout, quota exhaustion, or invalid exercises lead back to manual logging.
+**Main success flow.** Confirmation passes the edited preview to UC-11.
+
+**Alternative flows.** Discard saves nothing. Cancellation, invalid output, timeout or quota exhaustion preserves the note for manual entry.
 
 #### 3.2.16 UC-15 Request and review an AI goal or training program proposal
 
@@ -889,45 +1218,62 @@ The client retains the original text while the request runs. Cancelling or disca
 ```mermaid
 sequenceDiagram
 actor U as Registered user
-participant A as AiPlanningEndpoints
+participant A as AiAdapterEndpoints
 participant D as GymTrackerDbContext
 participant G as IAiProviderAdapter
-participant W as GoalsAndPreferencesEndpoints or ProgramEndpoints
-U->>A: POST /api/ai/goal-suggestion or /program-proposal
-A->>D: Load caller context and allowed catalogue
-A->>G: GenerateStructuredAsync(request, domain validator)
-G-->>A: Editable proposal or failure
-A-->>U: Review result or manual fallback
-opt User confirms
-    U->>W: Save reviewed goal or program
-    W->>D: Commit ordinary application write
+participant W as GoalsAndPreferencesEndpoints
+participant P as ProgramEndpoints
+U->>A: GenerateGoalSuggestionAsync or GenerateProgramProposalAsync
+A->>D: Preference and catalogue query
+A->>G: GenerateStructuredAsync
+alt Valid proposal
+ A-->>U: Editable proposal
+ alt Accept goal
+  U->>W: CreateGoalAsync
+  W->>D: New goal
+ else Accept program with disclaimer
+  U->>P: CreateProgramAsync
+  P->>D: New version
+ else Reject
+  U->>U: Proposal discarded
+ end
+else Provider failure
+ A-->>U: Manual planning
 end
 ```
 
-Goals use the applicable preferences. Program validation checks catalogue references and equipment. FR-40 requires a visible medical-advice disclaimer at program confirmation.
+**Main success flow.** The user reviews a goal or equipment-compatible program. FR-40 places the disclaimer beside program confirmation.
+
+**Alternative flows.** Rejection discards the proposal. Provider failure restores manual planning.
 
 #### 3.2.17 UC-16 Request an AI explanation of computed progress patterns
 
 **Traceability.** T-08 · WBS-8.4–8.5. UT-01, UT-07.
 
-**Precondition.** The signed-in user requests an explanation and has recent workout data. **Outcome.** The explanation appears alongside the existing metrics.
+**Precondition.** The signed-in user requests an explanation. **Outcome.** The explanation appears alongside the existing metrics.
 
 ```mermaid
 sequenceDiagram
 actor U as Registered user
 participant R as ProgressRepository
-participant A as AiPlanningEndpoints
+participant A as AiAdapterEndpoints
 participant D as GymTrackerDbContext
 participant G as IAiProviderAdapter
-U->>R: insight(cancelToken)
-R->>A: POST /api/ai/progress-insight
-A->>D: Aggregate two 30-day periods for caller
-A->>G: GenerateStructuredAsync(aggregate metrics)
-G-->>A: Validated explanation or error
-A-->>U: Explanation or recoverable notice
+U->>R: insight()
+R->>A: GenerateProgressInsightAsync
+A->>D: Owned sets and exercise categories over 60 days
+alt Recent records
+ A->>G: GenerateStructuredAsync
+ G-->>A: Explanation or failure
+ A-->>U: Explanation or notice
+else Empty history
+ A-->>U: Prompt to log a workout
+end
 ```
 
-The baseline prompt contains session counts, resistance volume, and bodyweight repetitions from the caller's recent aggregate data. There is no workout write. If recent data are absent or the provider fails, the existing charts remain available.
+**Main success flow.** The endpoint aggregates session counts, resistance volume and bodyweight repetitions over consecutive 30-day periods. The provider explains the differences.
+
+**Alternative flows.** Insufficient data or provider failure leaves charts available.
 
 #### 3.2.18 UC-17 Send, accept, reject, or remove a friend connection
 
@@ -943,18 +1289,24 @@ participant R as FriendSharingRepository
 participant A as FriendEndpoints
 participant D as GymTrackerDbContext
 U->>R: sendRequest(friendCode)
-R->>A: POST /api/friend-requests
-A->>D: SendAsync stores pending request
-V->>R: respond(connectionId, accept)
-R->>A: PUT /api/friend-requests/{id}/response
-A->>D: RespondAsync updates relationship
-opt Either friend removes the connection
-    R->>A: DELETE /api/friends/{id}
-    A->>D: RemoveAsync removes access through the connection
+R->>A: SendAsync
+alt Eligible pair
+ A->>D: Pending connection
+ V->>R: respond(id, accept)
+ R->>A: RespondAsync
+ A->>D: Acceptance or rejection
+ opt Remove accepted connection
+  R->>A: RemoveAsync
+  A->>D: Connection and share removal
+ end
+else Duplicate
+ A-->>U: Request rejected
 end
 ```
 
-The server normalizes the account pair and checks who can respond. Duplicate requests and unauthorized responses fail. Removing an accepted connection ends access to summaries granted through it.
+**Main success flow.** Only the recipient can accept a pending request.
+
+**Alternative flows.** Duplicates fail. Rejection prevents connection and removal ends shared access.
 
 #### 3.2.19 UC-18 Share a completed-workout summary with a friend or revoke access
 
@@ -969,16 +1321,24 @@ participant R as FriendSharingRepository
 participant A as WorkoutShareEndpoints
 participant D as GymTrackerDbContext
 U->>R: shareWorkout(workoutId, recipientUid)
-R->>A: POST /api/workouts/{id}/shares
-A->>D: CreateAsync checks owner and accepted connection
-A-->>U: Share acknowledgement
-opt Owner revokes access
-    R->>A: DELETE /api/workouts/{id}/shares/{shareId}
-    A->>D: RevokeAsync marks revocation
+R->>A: CreateAsync
+A->>D: Ownership and friendship checks
+alt Eligible
+ A->>D: New share
+ A-->>U: Share acknowledgement
+ opt Revoke
+  U->>R: revokeShare(workoutId, shareId)
+  R->>A: RevokeAsync
+  A->>D: RevokedAtUtc update
+ end
+else Ineligible
+ A-->>U: Share rejected
 end
 ```
 
-The endpoint scopes management to the owner and checks sharing settings. A stale or removed connection prevents creating a new share.
+**Main success flow.** An owner grants one friend access to a completed workout.
+
+**Alternative flows.** An inactive connection prevents sharing. Revocation ends access.
 
 #### 3.2.20 UC-19 View a workout summary shared by a connected friend
 
@@ -993,47 +1353,187 @@ participant R as FriendSharingRepository
 participant A as WorkoutShareEndpoints
 participant D as GymTrackerDbContext
 U->>R: receivedWorkout(shareId)
-R->>A: GET /api/shared-workouts/{shareId}
-A->>D: GetReceivedAsync queries eligible share and workout
+R->>A: GetReceivedAsync via GET /api/shared-workouts/{shareId}
+A->>D: Eligible share and workout query
 alt Recipient, friendship and share are valid
     A-->>R: Workout summary projection
-    R-->>U: Display summary
+    R-->>U: Shared summary
 else Access check fails
     A-->>U: Share unavailable
 end
 ```
 
-The read checks the stored recipient and current access state for each request. Revocation or friendship removal prevents subsequent reads.
+**Main success flow.** The API returns the permitted summary to its recipient.
 
-### 3.3 Data Flow Diagram
+**Alternative flows.** A different recipient, revoked share or removed friendship prevents disclosure.
+
+### 3.3 Data Flow Diagrams
 
 #### 3.3.1 Level 0 — Context Diagram
 
-![Level 0 DFD for GymTracker](analysis_diagrams/dfd-context.svg)
+```mermaid
+flowchart LR
+ E1[Registered or prospective user E1] -->|Account, plan, workout, progress, AI and sharing requests| G((0 GymTracker))
+ G -->|Results, status, metrics and proposals| E1
+ E2[Friend E2] -->|Responses and shared reads| G
+ G -->|Connection status and summaries| E2
+ G -->|Authentication and deletion requests| E3[Identity provider E3]
+ E3 -->|Identity tokens and deletion status| G
+ G -->|Registration request and reminder payload| E4[Push service E4]
+ E4 -->|Device token and dispatch status| G
+ G -->|Minimised request| E5[AI provider E5]
+ E5 -->|Structured reply or error| G
+ G -->|Attestation requests and token checks| E6[Firebase App Check E6]
+ E6 -->|Attestation tokens and verdicts| G
+```
 
-The application and API are inside the same logical process. E1 supplies account, plan, workout, AI, and sharing requests and receives results, status, and metrics. E2 performs connection actions and requests shared summaries. E3 exchanges authentication and identity-deletion data. E4 receives reminder payloads and returns dispatch status. E5 receives minimised AI inputs and returns a structured result or error. App Check is part of request authentication at this level. Client caches and PostgreSQL remain inside the system boundary.
+The boundary includes Android, local storage, the API, the worker and PostgreSQL. E1 and E2 distinguish user roles. E3 establishes identity, E4 transports notifications, E5 generates suggestions and E6 attests to the app instance.
 
 #### 3.3.2 Level 1 — Main System Processes
 
-![Level 1 processes 1.0 and 2.0](analysis_diagrams/dfd-access-planning.svg)
+Repeated identifiers denote the same process, entity or store across views.
 
-![Level 1 processes 3.0 to 5.0](analysis_diagrams/dfd-training.svg)
+```mermaid
+flowchart LR
+ P1(["1.0 Manage access"])
+ E1[E1]
+ E3[E3]
+ E6[E6]
+ D1[("D1 Accounts")]
+ D7[("D7 Device storage")]
+ D3[("D3 Programs")]
+ D4[("D4 Sessions")]
+ D5[("D5 Workouts")]
+ D6[("D6 Connections and shares")]
+ D8[("D8 Sync receipts")]
+ E1 -->|Account actions| P1
+ E3 -->|Identity tokens and deletion status| P1
+ E6 -->|Attestation tokens and verdicts| P1
+ D1 -->|Account state| P1
+ D7 -->|Pending count| P1
+ P1 -->|Session or account result| E1
+ P1 -->|Authentication and deletion requests| E3
+ P1 -->|Attestation requests and token checks| E6
+ P1 -->|Account changes and deletion state| D1
+ P1 -->|Local cleanup| D7
+ P1 -->|Owned program removal| D3
+ P1 -->|Session removal| D4
+ P1 -->|Workout removal| D5
+ P1 -->|Connection and share removal| D6
+ P1 -->|Receipt removal| D8
+```
 
-![Level 1 processes 6.0 and 7.0](analysis_diagrams/dfd-ai-sharing.svg)
+```mermaid
+flowchart LR
+ P2(["2.0 Goals and programs"])
+ E1[E1]
+ D1[("D1 Accounts")]
+ D2[("D2 Catalogue")]
+ D3[("D3 Programs")]
+ P3(["3.0 Sessions and reminders"])
+ D4[("D4 Sessions")]
+ E4[E4]
+ E1 -->|Preferences and program requests| P2
+ D1 -->|Preferences and goals| P2
+ D2 -->|Exercises and templates| P2
+ D3 -->|Saved versions| P2
+ P2 -->|Settings and program results| E1
+ P2 -->|Updated settings and goals| D1
+ P2 -->|Program snapshots| D3
+ E1 -->|Schedule actions| P3
+ D1 -->|Preferences and device tokens| P3
+ D3 -->|Version references| P3
+ D4 -->|Due sessions| P3
+ E4 -->|Device token and dispatch status| P3
+ P3 -->|Device registration| D1
+ P3 -->|Calendar and status| E1
+ P3 -->|Session and reminder state| D4
+ P3 -->|Registration request and reminder payload| E4
+```
 
-| Process | Input | Output | Stores | Traceability |
+```mermaid
+flowchart LR
+ P4(["4.0 Record and sync"])
+ E1[E1]
+ D2[("D2 Catalogue")]
+ D3[("D3 Programs")]
+ D5[("D5 Workouts")]
+ D7[("D7 Device storage")]
+ D8[("D8 Sync receipts")]
+ E1 -->|Workout change| P4
+ D2 -->|Exercise references and units| P4
+ D3 -->|Program version references| P4
+ D4[("D4 Sessions")] <-->|Session and completion link| P4
+ P4 -->|Share deletion| D6[("D6 Connections and shares")]
+ D5 -->|Owned workout records| P4
+ D7 -->|Saved drafts and queued changes| P4
+ D8 -->|Prior operation acknowledgement| P4
+ P4 -->|Workout result and sync status| E1
+ P4 -->|Workout writes and deletes| D5
+ P4 -->|Draft and queue updates| D7
+ P4 -->|Operation receipt for create or update| D8
+```
+
+```mermaid
+flowchart LR
+ P5(["5.0 History and progress"])
+ E1[E1]
+ D2[("D2 Catalogue")]
+ D3[("D3 Programs")]
+ D5[("D5 Workouts")]
+ D7[("D7 Device storage")]
+ P6(["6.0 AI assistance"])
+ D1[("D1 Accounts")]
+ E5[E5]
+ E1 -->|History or progress query| P5
+ D2 -->|Exercise categories| P5
+ D3 -->|Version details| P5
+ D5 -->|Committed sets| P5
+ D7 -->|Cached history| P5
+ P5 -->|History and metrics| E1
+ P5 -->|History cache update| D7
+ D5 -->|Owned workouts and sets| P6
+ E1 -->|AI request or cancellation| P6
+ D1 -->|Goals and preferences| P6
+ D2 -->|Catalogue references| P6
+ E5 -->|Structured reply or error| P6
+ P6 -->|Proposal, explanation or fallback| E1
+ P6 -->|Minimised request| E5
+```
+
+```mermaid
+flowchart LR
+ P7(["7.0 Connections and shares"])
+ E1[E1]
+ E2[E2]
+ D1[("D1 Accounts")]
+ D5[("D5 Workouts")]
+ D6[("D6 Connections and shares")]
+ E1 -->|Friend and sharing actions| P7
+ E2 -->|Responses and shared reads| P7
+ D1 -->|Account settings| P7
+ D5 -->|Completed workout| P7
+ D6 -->|Friendship and share state| P7
+ P7 -->|Sharing status| E1
+ P7 -->|Connection status and summaries| E2
+ P7 -->|Connection and share changes| D6
+```
+
+| Process | Input | Output | Stores | Requirements and cases |
 |---|---|---|---|---|
-| 1.0 Manage access | Credentials or identity token, profile updates, logout or deletion requests | Session/profile state, warning or deletion result | D1 accounts and preferences, D7 device storage | FR-01–FR-09, UC-01–UC-05 |
-| 2.0 Goals and programs | Preference changes, catalogue queries, program data | Personal settings, catalogue results, saved versions | D1 accounts/goals/preferences, D2 catalogue, D3 programs | FR-10–FR-17, UC-06–UC-08 |
-| 3.0 Sessions and reminders | Session changes, owner preferences, due times and dispatch status | Calendar data, schedule changes, outbound reminder payloads | D1 accounts/preferences, D3 programs, D4 sessions and reminders | FR-18–FR-21, UC-09 and UC-10 |
-| 4.0 Record and sync | Workout change, queued data and server references | Workout result, synchronization status, changed records and receipts | D2 catalogue, D3 programs, D5 workouts, D7 device storage, D8 sync receipts | FR-22–FR-28, UC-11 and UC-12 |
-| 5.0 History and progress | History query, records and catalogue references | History details and computed metrics | D2 catalogue, D3 programs, D5 workouts, D7 history cache | FR-29–FR-35, UC-13 |
-| 6.0 AI assistance | Request or cancel, context, computed metrics and provider result | Minimized provider request and review content or failure | D1 accounts/preferences, D2 catalogue | FR-36–FR-44, UC-14–UC-16 |
-| 7.0 Connections and shares | Friendship and share actions, account and workout references | Connection status and permitted summaries | D1 accounts/preferences, D5 workouts, D6 connections and shares | FR-45–FR-49, UC-17–UC-19 |
+| 1.0 Manage access | Credentials, attestation, account changes | Session, cleanup and deletion commands | D1, D3–D8 | FR-01–FR-09, UC-01–UC-05 |
+| 2.0 Goals and programs | Settings, catalogue and version queries | Goals, templates and versions | D1–D3 | FR-10–FR-17, UC-06–UC-08 |
+| 3.0 Sessions and reminders | Device tokens and calendar actions | Registration, schedule and dispatch results | D1, D3, D4 | FR-18–FR-21, UC-09–UC-10 |
+| 4.0 Record and sync | Changes, references and receipts | Committed or queued results | D2–D8 | FR-22–FR-28, UC-11–UC-12 |
+| 5.0 History and progress | Period and workout data | History and metrics | D2, D3, D5, D7 | FR-29–FR-35, UC-13 |
+| 6.0 AI assistance | User context and workouts | Validated content or fallback | D1, D2, D5 | FR-36–FR-44, UC-14–UC-16 |
+| 7.0 Connections and shares | Requests and permissions | Access changes and summaries | D1, D5, D6 | FR-45–FR-49, UC-17–UC-19 |
 
-The Level 1 views retain the paired exchanges with E2–E5. The seven E1 exchanges decompose the grouped requests and responses in Level 0. Process 5.0 supplies computed metrics to 6.0. A confirmed proposal returns through E1 as an ordinary goal, program, or workout save. D1–D6 and D8 denote logical server stores within PostgreSQL. D7 denotes local user-scoped data.
+Process 1.0 authenticates requests and coordinates deletion across owner-specific stores. Process 2.0 combines personal preferences with catalogue data and versions each program. Process 3.0 checks due sessions against current preferences. Process 4.0 reconciles local changes with server receipts. Process 5.0 computes progress and caches history in D7. Process 6.0 computes its own metrics from D5 and D2 for AI explanations. Confirmed edits re-enter 2.0 or 4.0 through E1. Process 7.0 checks friendship and share permissions before returning a summary.
 
-#### 3.3.3 Level 2 — Record and Synchronize
+**Balance.** The seven E1 paths partition Level 0 requests and results. E2–E6 each retain their incoming and outgoing flows. Store exchanges remain internal.
+
+#### 3.3.3 Level 2 — Record and Synchronise
 
 | Field | Description |
 |---|---|
@@ -1057,35 +1557,44 @@ flowchart LR
     E1 -->|Workout change| P41
     P41 -->|Create or update with operation ID| P42
     P41 -->|Online delete request| P43
+    P41 -->|Offline deletion refused| P44
     D7 -->|Saved drafts and queued changes| P42
     P42 -->|Draft and queue updates| D7
     P42 -->|Next queued POST or PUT| P43
     D2 -->|Exercise references and units| P43
     D3 -->|Program version references| P43
+    D4[("D4 Sessions")] <-->|Session and completion link| P43
+    P43 -->|Share deletion| D6[("D6 Connections and shares")]
     D5 -->|Owned workout records| P43
     P43 -->|Workout writes and deletes| D5
     D8 -->|Prior operation acknowledgement| P43
     P43 -->|Operation receipt for create or update| D8
-    P43 -->|Acknowledgement or retryable error| P42
+    P43 -->|Acknowledgement, conflict or error| P42
     P42 -->|Local save or replay outcome| P44
     P43 -->|Server result or validation error| P44
     P44 -->|Workout result and sync status| E1
 ```
 
-| Subprocess | Transformation |
-|---|---|
-| 4.1 Receive change | Converts the confirmed form into a workout change. Routes online deletes directly to the API. |
-| 4.2 Manage draft and ordered replay | Persists drafts and queued creates or updates. Replays one operation at a time and retains failures for retry. |
-| 4.3 Verify and apply | Checks ownership and references. For a first create or update, saves the write and its receipt. For a matching replay, returns the recorded result. |
-| 4.4 Report outcome | Presents pending, saved, or failed status using the acknowledgement currently available. |
+| Subprocess | Input | Output | Purpose |
+|---|---|---|---|
+| 4.1 Receive change | Confirmed form | Identified write, online deletion or offline refusal | The client selects the delivery path. |
+| 4.2 Manage draft and ordered replay | Draft, queue, acknowledgement or failure | Next write, queue update and local status | Replay stops at the first failure. |
+| 4.3 Verify and apply | Write or deletion, references, owned records and receipts | Database changes, receipt, acknowledgement or error | The API checks ownership and detects replays. |
+| 4.4 Report outcome | Local status, refusal or server result | Workout result and sync status | The result distinguishes local and server saves. |
 
-E1, D2, D3, D5, D7, and D8 are the parent process boundaries. The detailed arrows distinguish acceptance on the device from acceptance by the server. D8 holds receipts for workout creates and edits. Deleting a workout uses the owned resource route and is part of the D5 write flow.
+**Balance.** The E1 change enters 4.1 and the result leaves 4.4. Process 4.2 reads and updates D7. Process 4.3 reads D2 and D3, updates D4–D6 and exchanges receipts with D8. These are exactly the external flows of 4.0.
 
 #### DFD Updates from Requirements Analysis
 
-| View | Design decision | Traceability |
+| View | Change and rationale | Traceability |
 |---|---|---|
-| Level 0 | Retain the external exchanges. Firebase identity and attestation support the authentication boundary shown in §2.1. | CMP-02 |
-| Level 1, process 3.0 | Retain one scheduling process. The scheduled worker implements the dispatch part of UC-09, identified as UC-10 in the specification. | CMP-05, FR-21 |
-| Level 1, process 5.0 | D7 represents the cached history exchange specified by NFR-09. | CMP-08, FR-29, NFR-09 |
-| Level 2, process 4.0 | Show create and update replay separately from online deletion and identify when the server writes an operation receipt. | CMP-06, CMP-07, FR-24–FR-28 |
+| Levels 0 and 1 | E6 makes application attestation explicit. | CMP-02 |
+| 1.0 | Deletion reaches dependent records and local copies. | FR-09 |
+| 5.0 | D7 device storage supplies offline history. | NFR-09 |
+| 4.0 and Level 2 | Only creates and edits use receipts. Deletion requires connectivity. | CMP-06, CMP-07 |
+
+## 4. References
+
+- The [Project Plan](https://github.com/kececi24/GymTracker/blob/main/docs/Project_Plan.md) defines tasks and deliverables. The [Requirements Specification](https://github.com/kececi24/GymTracker/blob/0ca13c2/docs/Requirements_Specification.md) defines requirements and cases. The [Requirements Analysis](https://github.com/kececi24/GymTracker/blob/0e5a9c1/docs/Requirements_Analysis.md) supplies the original data flows.
+- The [API reference](https://github.com/kececi24/GymTracker/blob/97703d5/docs/API_Reference.md) documents routes and response formats. The [deletion checklist](https://github.com/kececi24/GymTracker/blob/97703d5/docs/Account_Deletion_And_Release_Checklist.md) describes account erasure and recovery controls.
+- The [provider decision record](https://github.com/kececi24/GymTracker/blob/97703d5/docs/AI_Provider_Feasibility.md) records model selection, quota and data handling.
