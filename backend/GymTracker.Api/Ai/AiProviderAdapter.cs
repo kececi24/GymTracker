@@ -7,25 +7,6 @@ using Microsoft.Extensions.Options;
 
 namespace GymTracker.Api.Ai;
 
-public sealed class AiProviderOptions
-{
-    public const string SectionName = "Ai";
-
-    public string Provider { get; set; } = "GoogleGemini";
-    public string ModelId { get; set; } = "gemini-2.5-flash";
-    public string Endpoint { get; set; } = "https://generativelanguage.googleapis.com/v1beta";
-    public string? ApiKey { get; set; }
-    public bool UseStub { get; set; } = false;
-    public bool Enabled { get; set; } = true;
-    public int TimeoutSeconds { get; set; } = 30;
-    public int MaxInputCharacters { get; set; } = 2000;
-    public int MaxOutputTokens { get; set; } = 1024;
-    public int MaxRequestsPerPeriod { get; set; } = 200;
-    public decimal BudgetCapUsd { get; set; } = 5.00m;
-    public decimal EstimatedCostPerRequestUsd { get; set; } = 0.0005m;
-    public bool ZeroDataRetention { get; set; } = true;
-}
-
 public enum AiFailureReason
 {
     None = 0,
@@ -37,7 +18,9 @@ public enum AiFailureReason
     ProviderUnavailable = 6,
     MalformedOutput = 7,
     SchemaValidationFailed = 8,
-    MissingPermission = 9
+    MissingPermission = 9,
+    Refused = 10,
+    IncompleteOutput = 11
 }
 
 public sealed record AiProviderMetadata(
@@ -62,7 +45,8 @@ public sealed record AiStructuredRequest(
     string UserPrompt,
     string? ResponseSchemaJson = null,
     string? ImageData = null,
-    string? ImageMimeType = null);
+    string? ImageMimeType = null,
+    int AdditionalInputCharacters = 0);
 
 public sealed record AiAdapterResult<T>(
     bool IsSuccess,
@@ -122,6 +106,7 @@ public sealed record WorkoutDraftSetProposal(
 
 public interface IAiProviderAdapter
 {
+    bool IsConfigured => true;
     AiProviderMetadata GetMetadata();
 
     Task<AiAdapterResult<T>> GenerateStructuredAsync<T>(
@@ -136,6 +121,7 @@ public sealed class AiBudgetTracker
     private readonly Lock _sync = new();
     private int _requestsUsed;
     private decimal _estimatedSpendUsd;
+    private readonly Dictionary<string, (int Requests, decimal Spend)> _providerUsage = new();
 
     public (int RequestsUsed, decimal EstimatedSpendUsd) GetUsage()
     {
@@ -145,7 +131,7 @@ public sealed class AiBudgetTracker
         }
     }
 
-    public bool TryReserveRequest(AiProviderOptions options, out string? denialMessage)
+    public bool TryReserveRequest(AiProviderOptions options, bool hasImage, out string? denialMessage)
     {
         lock (_sync)
         {
@@ -155,20 +141,23 @@ public sealed class AiBudgetTracker
                 return false;
             }
 
-            if (_requestsUsed >= options.MaxRequestsPerPeriod)
+            var provider = _providerUsage.GetValueOrDefault(options.Provider);
+            if (_requestsUsed >= options.MaxRequestsPerPeriod || provider.Requests >= options.ProviderRequestLimit)
             {
                 denialMessage = "AI request quota has been reached for this period. Please continue with manual entry.";
                 return false;
             }
 
-            if (_estimatedSpendUsd + options.EstimatedCostPerRequestUsd > options.BudgetCapUsd)
+            var cost = options.EstimatedCostPerRequestUsd + (hasImage ? options.ImageCostUsd : 0);
+            if (_estimatedSpendUsd + cost > options.BudgetCapUsd || provider.Spend + cost > options.ProviderBudgetCapUsd)
             {
                 denialMessage = "Approved AI budget cap has been reached. AI features are paused while manual workflows remain available.";
                 return false;
             }
 
             _requestsUsed++;
-            _estimatedSpendUsd += options.EstimatedCostPerRequestUsd;
+            _estimatedSpendUsd += cost;
+            _providerUsage[options.Provider] = (provider.Requests + 1, provider.Spend + cost);
             denialMessage = null;
             return true;
         }
@@ -180,8 +169,14 @@ public sealed class AiBudgetTracker
         {
             _requestsUsed = 0;
             _estimatedSpendUsd = 0m;
+            _providerUsage.Clear();
         }
     }
+}
+
+internal sealed class AiProviderOutputException(AiFailureReason reason, string message) : Exception(message)
+{
+    internal AiFailureReason Reason { get; } = reason;
 }
 
 public static class AiStructuredOutputPipeline
@@ -220,7 +215,8 @@ public static class AiStructuredOutputPipeline
         AiBudgetTracker budgetTracker,
         Func<CancellationToken, Task<string>> rawJsonGenerator,
         Func<T, string?>? domainValidator,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool configured = true)
         where T : class
     {
         var stopwatch = Stopwatch.StartNew();
@@ -245,7 +241,7 @@ public static class AiStructuredOutputPipeline
                 stopwatch.ElapsedMilliseconds);
         }
 
-        if (request.UserPrompt.Length > options.MaxInputCharacters)
+        if ((long)request.UserPrompt.Length + request.AdditionalInputCharacters > options.MaxInputCharacters)
         {
             return AiAdapterResult<T>.Failure(
                 AiFailureReason.InputTooLarge,
@@ -255,7 +251,20 @@ public static class AiStructuredOutputPipeline
                 stopwatch.ElapsedMilliseconds);
         }
 
-        if (!budgetTracker.TryReserveRequest(options, out var denialMessage))
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return AiAdapterResult<T>.Failure(AiFailureReason.Cancelled, "The AI request was cancelled.",
+                options.Provider, options.ModelId, stopwatch.ElapsedMilliseconds);
+        }
+
+        if (options.Enabled && !configured)
+        {
+            return AiAdapterResult<T>.Failure(AiFailureReason.ProviderUnavailable,
+                "The selected AI provider is not configured. Manual entry remains available.",
+                options.Provider, options.ModelId, stopwatch.ElapsedMilliseconds);
+        }
+
+        if (!budgetTracker.TryReserveRequest(options, request.ImageData is not null, out var denialMessage))
         {
             var reason = options.Enabled ? AiFailureReason.QuotaExhausted : AiFailureReason.Disabled;
             return AiAdapterResult<T>.Failure(
@@ -274,6 +283,17 @@ public static class AiStructuredOutputPipeline
         try
         {
             rawJson = await rawJsonGenerator(linkedCts.Token);
+        }
+        catch (AiProviderOutputException ex)
+        {
+            return AiAdapterResult<T>.Failure(ex.Reason, ex.Message,
+                options.Provider, options.ModelId, stopwatch.ElapsedMilliseconds);
+        }
+        catch (JsonException)
+        {
+            return AiAdapterResult<T>.Failure(AiFailureReason.MalformedOutput,
+                "The AI provider returned malformed output. Manual entry remains available.",
+                options.Provider, options.ModelId, stopwatch.ElapsedMilliseconds);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -312,11 +332,11 @@ public static class AiStructuredOutputPipeline
                 stopwatch.ElapsedMilliseconds);
         }
 
-        if (string.IsNullOrWhiteSpace(rawJson))
+        if (string.IsNullOrWhiteSpace(rawJson) || rawJson.Length > 65_536)
         {
             return AiAdapterResult<T>.Failure(
                 AiFailureReason.MalformedOutput,
-                "The AI provider returned an empty response. Manual entry remains available.",
+                "The AI provider returned an empty or oversized response. Manual entry remains available.",
                 options.Provider,
                 options.ModelId,
                 stopwatch.ElapsedMilliseconds);
@@ -376,7 +396,7 @@ public sealed class StubAiProviderAdapter(
     public Func<AiStructuredRequest, CancellationToken, Task<string>>? CustomHandler { get; set; }
 
     public AiProviderMetadata GetMetadata() =>
-        AiStructuredOutputPipeline.BuildMetadata(optionsAccessor.Value, budgetTracker);
+        AiStructuredOutputPipeline.BuildMetadata(optionsAccessor.Value.For(AiBackend.Stub), budgetTracker);
 
     public Task<AiAdapterResult<T>> GenerateStructuredAsync<T>(
         AiStructuredRequest request,
@@ -384,7 +404,7 @@ public sealed class StubAiProviderAdapter(
         CancellationToken cancellationToken = default)
         where T : class
     {
-        var options = optionsAccessor.Value;
+        var options = optionsAccessor.Value.For(AiBackend.Stub);
         return AiStructuredOutputPipeline.ExecuteAsync(
             request,
             options,
@@ -433,8 +453,12 @@ public sealed class GeminiAiProviderAdapter(
     IOptions<AiProviderOptions> optionsAccessor,
     AiBudgetTracker budgetTracker) : IAiProviderAdapter
 {
+    private readonly AiProviderOptions _options = optionsAccessor.Value.For(AiBackend.Gemini);
+
+    public bool IsConfigured => !string.IsNullOrWhiteSpace(_options.ApiKey);
+
     public AiProviderMetadata GetMetadata() =>
-        AiStructuredOutputPipeline.BuildMetadata(optionsAccessor.Value, budgetTracker);
+        AiStructuredOutputPipeline.BuildMetadata(_options, budgetTracker);
 
     public Task<AiAdapterResult<T>> GenerateStructuredAsync<T>(
         AiStructuredRequest request,
@@ -442,19 +466,14 @@ public sealed class GeminiAiProviderAdapter(
         CancellationToken cancellationToken = default)
         where T : class
     {
-        var options = optionsAccessor.Value;
+        var options = _options;
         return AiStructuredOutputPipeline.ExecuteAsync(
             request,
             options,
             budgetTracker,
             async token =>
             {
-                if (string.IsNullOrWhiteSpace(options.ApiKey))
-                {
-                    throw new InvalidOperationException("Gemini API key is not configured.");
-                }
-
-                var endpoint = $"{options.Endpoint.TrimEnd('/')}/models/{options.ModelId}:generateContent";
+                var endpoint = $"{options.Endpoint.TrimEnd('/')}/models/{Uri.EscapeDataString(options.ModelId)}:generateContent";
                 using var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpoint);
                 httpRequest.Headers.Add("x-goog-api-key", options.ApiKey);
                 httpRequest.Content = JsonContent.Create(new
@@ -507,6 +526,7 @@ public sealed class GeminiAiProviderAdapter(
                 return text ?? string.Empty;
             },
             domainValidator,
-            cancellationToken);
+            cancellationToken,
+            IsConfigured);
     }
 }

@@ -54,20 +54,28 @@ builder.Services.AddAuthentication(FirebaseAuthConstants.SchemeName)
         _ => { });
 builder.Services.AddAuthorization();
 
-builder.Services.Configure<AiProviderOptions>(
-    builder.Configuration.GetSection(AiProviderOptions.SectionName));
+builder.Services.AddOptions<AiProviderOptions>()
+    .BindConfiguration(AiProviderOptions.SectionName)
+    .Validate(AiProviderOptions.IsValid, "Invalid AI provider, endpoint, or limits configuration.")
+    .ValidateOnStart();
 builder.Services.AddSingleton<AiBudgetTracker>();
 builder.Services.AddSingleton<StubAiProviderAdapter>();
-builder.Services.AddHttpClient<GeminiAiProviderAdapter>();
-builder.Services.AddScoped<IAiProviderAdapter>(sp =>
-{
-    var options = sp.GetRequiredService<IOptions<AiProviderOptions>>().Value;
-    return options.UseStub
-        ? sp.GetRequiredService<StubAiProviderAdapter>()
-        : sp.GetRequiredService<GeminiAiProviderAdapter>();
-});
+builder.Services.AddHttpClient<GeminiAiProviderAdapter>(ConfigureAiHttpClient)
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+    .RemoveAllLoggers();
+builder.Services.AddHttpClient<OpenAiProviderAdapter>(ConfigureAiHttpClient)
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+    .RemoveAllLoggers();
+builder.Services.AddScoped<AiProviderSelector>();
+builder.Services.AddScoped<IAiProviderAdapter>(sp => sp.GetRequiredService<AiProviderSelector>().Active());
 
 var app = builder.Build();
+
+static void ConfigureAiHttpClient(HttpClient client)
+{
+    client.Timeout = Timeout.InfiniteTimeSpan;
+    client.MaxResponseContentBufferSize = 1_000_000;
+}
 
 if (app.Environment.IsProduction())
 {

@@ -471,7 +471,7 @@ Purpose-specific data access and safety rules:
 - **Insights**: Grounded in saved goals, gym story, internal review, and computed progress metrics (last 30d vs prior 30d); explicitly flags `insufficientHistory` when total workouts < 2.
 - **Nutrition**: Provides chat-only meal and timing discussion with a visible AI disclaimer notice; never logs food or creates saved meal-plan records.
 - **Program creation**: Discusses split, schedule, and constraints in chat; `POST /api/ai/program-proposal` accepts optional `{ "instructions": "...", "conversationId": "<program_creation-id>" }` (while preserving empty-body callers) and opens the existing editable program form without persisting until confirmed.
-- **Typed coach gateway errors**: `400` (`PurposeMismatch`, `InputTooLarge`, `InvalidInput`), `403` (`MissingPermission`), `422` (`MalformedOutput`, `SchemaValidationFailed`), `429` (`QuotaExhausted`, `Disabled`), `503` (`ProviderUnavailable`, `NotConfigured`, `Cancelled`), `504` (`Timeout`).
+- **Typed coach gateway errors** include `400` (`PurposeMismatch`, `InputTooLarge`, `InvalidInput`), `403` (`MissingPermission`), `422` (`MalformedOutput`, `SchemaValidationFailed`), `429` (`QuotaExhausted`, `Disabled`), `503` (`ProviderUnavailable`, `NotConfigured`, `Cancelled`, `Refused`, `IncompleteOutput`), and `504` (`Timeout`).
 
 In program-creation chats with permission, the assistant may attach a validated `program` draft to a concrete routine. Legacy conversations also support drafts. **Review program** opens that exact draft, without calling the AI again. Only **Save Program** submits it to `POST /api/programs`; canceling generation or discarding edits leaves the library unchanged.
 
@@ -499,6 +499,32 @@ Respond with `{"decision":"accepted"}` or `{"decision":"declined"}`. Only the ad
 
 The joint cancellation endpoint is available only for sessions with at least one invitation. The session owner and accepted invitees can cancel it; a pending or declined invitee and unrelated users cannot. Cancellation writes the existing `scheduled_sessions.cancelled_at_utc` field, so the shared cancellation state is available to scheduled-session reminder processing. Repeated cancellation preserves the original timestamp. Use `DELETE /api/scheduled-sessions/{sessionId}` for an ordinary session without invitations.
 
+### Developer coach provider test
+
+`POST /api/coach/provider-test` requires a Firebase bearer token and an `X-Coach-Test-Credential` header matching the server's separate `Ai__DeveloperTest__Credential`. With `Ai__DeveloperTest__Enabled` off or the credential unset, the authenticated route returns `404`. A missing or incorrect developer credential returns `403`.
+
+Each of these synthetic JSON bodies is a separate request.
+
+```json
+{"provider":"gemini","purpose":"logging","text":"Yesterday I did 3 sets of 8 push-ups. What details are missing?"}
+```
+
+```json
+{"provider":"openai","purpose":"insights","text":"Give general guidance on comparing weekly session counts.","instructionOverride":"Keep the answer to two sentences."}
+```
+
+```json
+{"provider":"openai","purpose":"nutrition","text":"Suggest general hydration advice for a short gym session."}
+```
+
+```json
+{"provider":"gemini","purpose":"program_creation","text":"Suggest a two-day bodyweight routine with 20-minute sessions."}
+```
+
+Send 1–1,000 characters of text. An optional `instructionOverride` of up to 500 characters adds guidance beneath the purpose instructions and counts toward the same input budget. The server continues to enforce consent, output validation, and user confirmation. Optional `imageData` accepts one base64 JPEG or PNG up to 1 MB. Set `requireDataAccess: true` to reject the request if the caller has declined or revoked the purpose's data permission. With permission off, the route uses only the submitted input and general guidance. With permission on, it can use the same permitted caller context as chat. It reads no conversation history and saves no records.
+
+The response includes the selected provider, model, purpose, latency, success, failure reason, fallback flag, limited-context flag, and validated `answer` when successful. Invalid input returns `400`. Provider failures use the [AI failure mapping](#ai-failures). Refusals and incomplete output return `503`. The route never retries to a different provider.
+
 ## AI provider and workout draft previews
 
 | Method and path | Purpose | Success response |
@@ -512,7 +538,7 @@ The joint cancellation endpoint is available only for sessions with at least one
 
 The metadata response contains `provider`, `modelId`, `supportsStructuredOutput`, `timeoutSeconds`, `maxInputCharacters`, `maxOutputTokens`, `maxRequestsPerPeriod`, `budgetCapUsd`, `estimatedCostPerRequestUsd`, `zeroDataRetention`, `enabled`, `requestsUsed`, and `estimatedSpendUsd`. These describe configuration and local accounting, rather than provider billing or a successful live-provider health check.
 
-The backend uses the live Gemini adapter by default. Set `Ai__ApiKey` on the server to enable generation; with no key, coach messages return `503` and are not saved. Set `Ai:UseStub=true` explicitly only for deterministic development or tests. The mobile chat marks the coach available only when live AI is configured.
+The backend selects Gemini by default. Set `Ai__Provider=OpenAI` to select the OpenAI adapter. Configure the chosen provider's server-side key. A missing key yields `503` for coach messages and saves neither turn. Set `Ai__UseStub=true` for deterministic development or tests. The mobile chat marks the coach available only when the selected live adapter is configured.
 
 ### Preview request and response
 
