@@ -23,11 +23,14 @@ import 'package:gymtracker/features/progress/domain/home_summary_models.dart';
 import 'package:gymtracker/features/progress/domain/progress_models.dart';
 import 'package:gymtracker/features/progress/domain/progress_repository.dart';
 import 'package:gymtracker/features/onboarding/data/onboarding_draft_store.dart';
-import 'package:gymtracker/features/plan/plan_repository.dart';
+import 'package:gymtracker/features/plan/domain/plan_models.dart';
+import 'package:gymtracker/features/plan/domain/plan_repository.dart';
+import 'package:gymtracker/features/plan/plan_providers.dart';
 import 'package:gymtracker/features/profile/data/friend_sharing_repository.dart';
 import 'package:gymtracker/features/profile/data/profile_repository.dart';
 import 'package:gymtracker/features/profile/domain/account_deletion_receipt.dart';
 import 'package:gymtracker/features/workouts/data/workout_repository.dart';
+import 'package:gymtracker/features/workouts/domain/training_programs.dart';
 import 'package:gymtracker/core/time/device_timezone.dart';
 
 class FakeWorkoutRepository extends WorkoutRepository {
@@ -261,16 +264,46 @@ class FakeProfileRepository extends ProfileRepository {
   }
 }
 
-class FakePlanRepository extends PlanRepository {
-  FakePlanRepository({this.scheduledSessions = const []}) : super(Dio());
+class FakePlanRepository implements PlanRepository {
+  FakePlanRepository({
+    this.scheduledSessions = const [],
+    this.versions = const {},
+  });
 
-  List<Map<String, dynamic>> scheduledSessions;
+  List<ScheduledSession> scheduledSessions;
+  final Map<String, TrainingProgram> versions;
 
   @override
-  Future<List<Map<String, dynamic>>> sessions(
-    DateTime from,
-    DateTime to,
-  ) async => scheduledSessions;
+  Future<List<ScheduledSession>> sessions(DateTime from, DateTime to) async =>
+      scheduledSessions;
+
+  @override
+  Future<List<PlanProgramChoice>> programs() async => const [];
+
+  @override
+  Future<TrainingProgram> version(String id) async =>
+      versions[id] ?? (throw StateError('Missing fake program version $id'));
+
+  @override
+  Future<void> create(
+    DateTime localStart,
+    String versionId,
+    int reminderMinutes,
+  ) async => throw UnimplementedError();
+
+  @override
+  Future<void> move(
+    String id,
+    DateTime localStart,
+    String versionId,
+    int reminderMinutes,
+  ) async => throw UnimplementedError();
+
+  @override
+  Future<void> cancel(String id) async => throw UnimplementedError();
+
+  @override
+  Future<bool> registerReminders() async => false;
 }
 
 class FakeConnectivityMonitor implements ConnectivityMonitor {

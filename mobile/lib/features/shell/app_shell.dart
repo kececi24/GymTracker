@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../progress/presentation/progress_screen.dart';
 import '../home/presentation/home_page.dart';
 import '../profile/presentation/screens/profile_screen.dart';
-import '../plan/plan_page.dart';
+import '../plan/presentation/screens/plan_page.dart';
 import '../workouts/domain/training_programs.dart';
 import '../workouts/presentation/screens/workout_screen.dart';
 import '../workouts/presentation/workouts_page.dart';

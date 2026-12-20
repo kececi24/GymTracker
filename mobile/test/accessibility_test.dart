@@ -1,6 +1,8 @@
 import 'dart:ui' show Tristate;
 
 import 'package:dio/dio.dart';
+import 'package:gymtracker/features/plan/domain/plan_models.dart';
+import 'package:gymtracker/features/workouts/domain/training_programs.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -295,41 +297,33 @@ HomeSummaryData _richSummary(
   ],
 );
 
-List<Map<String, dynamic>> _richScheduledSessions() {
-  final today = DateTime.now().toUtc();
-  final iso = DateTime.utc(
-    today.year,
-    today.month,
-    today.day,
-    18,
-    30,
-  ).toIso8601String();
-  return [
-    {
-      'id': 'scheduled-1',
-      'programId': 'program-1',
-      'programName': 'Total Strength',
-      'startAtUtc': iso,
-      'displayTimezone': 'Europe/Istanbul',
-      'reminderLeadMinutes': 30,
-      'exercises': [
-        {
-          'exerciseId': 'barbell-bench-press',
-          'exerciseName': 'Barbell Bench Press',
-          'targetSets': 4,
-          'targetReps': 8,
-          'targetLoadKg': 80,
-        },
-        {
-          'exerciseId': 'barbell-back-squat',
-          'exerciseName': 'Barbell Back Squat',
-          'targetSets': 4,
-          'targetReps': 6,
-          'targetLoadKg': 110,
-        },
-      ],
+FakePlanRepository _richPlanRepository() {
+  final today = DateTime.now();
+  return FakePlanRepository(
+    scheduledSessions: [
+      ScheduledSession(
+        id: 'scheduled-1',
+        programVersionId: 'version-1',
+        localStart: DateTime(today.year, today.month, today.day, 18, 30),
+        reminderLeadMinutes: 30,
+      ),
+    ],
+    versions: const {
+      'version-1': TrainingProgram(
+        id: 'program-1',
+        versionId: 'version-1',
+        name: 'Total Strength',
+        category: 'Intermediate',
+        description: 'Heavy compound session',
+        moves: ['Barbell Bench Press', 'Barbell Back Squat'],
+        exerciseIds: ['barbell-bench-press', 'barbell-back-squat'],
+        targetSets: [4, 4],
+        targetReps: [8, 6],
+        targetLoads: [80, 110],
+        accent: Color(0xFFFF3D00),
+      ),
     },
-  ];
+  );
 }
 
 class _RichWorkoutRepository extends FakeWorkoutRepository {
@@ -550,9 +544,7 @@ void main() {
               progress: progress,
               summary: _richSummary(bodyMap),
             ),
-            planRepository: FakePlanRepository(
-              scheduledSessions: _richScheduledSessions(),
-            ),
+            planRepository: _richPlanRepository(),
             goalsPreferencesRepository: _GoalsRepository(),
             workoutRepositoryFactory: _RichWorkoutRepository.new,
           ),
