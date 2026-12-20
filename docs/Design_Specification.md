@@ -11,7 +11,7 @@
 | **Group members** | Ahmet Abalı (150240052), Can Sei Keçeci (150240007), Hamza Çevikbaş (150240025), Selim Efe Aytemur (150230070) |
 | **Instructor** | Prof. Dr. Tolga Ovatman and Assoc. Prof. Dr. Ayşe Tosun |
 | **Submission date** | 20-12-2026 |
-| **Document version** | 1.1 |
+| **Document version** | 1.2 |
 
 ## Change Log
 
@@ -19,6 +19,7 @@
 |---|---|---|---|---|---|
 | 1.0 | 17-12-2026 | CSHA | All | Added | Documented the pilot architecture, component interfaces, use-case sequences, and synchronisation data flows. |
 | 1.1 | 20-12-2026 | CSHA | §§1–3 | Updated | Aligned interfaces, sequences and data flows, including template caching and recovery paths. |
+| 1.2 | 20-12-2026 | CSHA | §§2.1, 2.3, 3.1.5–3.1.7, 3.2.10–3.2.13, 3.3 | Updated | Aligned the design with the Requirements Specification: queued deletions, reminders for moved sessions, retry backoff and resumption, last-write-wins, backup rotation, the AI model, timezone display and zero lead time. |
 
 ## 1. Introduction
 
@@ -79,7 +80,7 @@ flowchart LR
 
 - Firebase Authentication and Google Sign-In supply identity credentials. Firebase App Check attests to the client instance.
 - Firebase Cloud Messaging (FCM) receives reminder payloads and delivers notifications to devices.
-- Google Gemini returns structured artificial intelligence (AI) proposals or explanations. Provider credentials stay on the server.
+- Google Gemini returns structured artificial intelligence (AI) proposals or explanations. The pilot uses the `gemini-2.5-flash` model (CON-06). Provider credentials stay on the server.
 
 ### 2.2 Component (Package) Diagram
 
@@ -131,11 +132,13 @@ Arrows point from each caller to the component it uses. The shell invokes featur
 
 **Identity and privacy.** Profile routes compare the requested UID with the authenticated caller. Shared reads require the named recipient, an accepted friendship and an unrevoked share. A deletion tombstone prevents stale tokens from recreating an erased account. Recovery procedures reapply deletions made since the backup before service resumes.
 
-**Consistency.** Each program edit creates a version, preserving earlier workout prescriptions. For queued writes, the server pairs the owner and operation ID with a request hash and result. Repeating the same request returns that result. A different payload under the same key causes a conflict.
+**Consistency.** Each program edit creates a version, preserving earlier workout prescriptions. A queued operation is a workout create, update or delete (FR-24). The server pairs the owner and operation ID with a request hash and result. Repeating the same request returns that result (FR-27). HTTP 409 has one meaning for these operations: the same operation ID arrived with a different method, workout or payload. The API never returns 409 for an edit conflict. An accepted edit replaces the stored record without asking the user to resolve anything (last-write-wins, FR-28). The server orders writes by when it accepts them, so device timestamps have no influence.
 
-**Provider limits.** The provider decision record specifies USD 5 and 200 requests per budget period. The adapter enforces quota and a 30-second timeout. Domain validators check structured responses before display.
+**Provider limits.** The single provider is the Google Gemini API with the `gemini-2.5-flash` model (CON-06). A different model requires an update to the provider decision record and this document. The provider decision record specifies USD 5 and 200 requests per budget period. The adapter enforces quota and a 30-second timeout. Domain validators check structured responses before display.
 
 **Deployment.** Docker Compose hosts PostgreSQL and the API. Versioned migrations define the schema. GitHub Actions runs builds, integration tests and scans (WBS-10.1–10.4). The API exposes liveness at `/health` and its OpenAPI contract at `/openapi/v1.json`.
+
+**Backup and recovery (CON-08).** A daily job writes a PostgreSQL custom-format dump with `pg_dump -Fc`. The rotation period is 14 days and older dumps are deleted. Data from an erased account can therefore remain in backups for at most 14 days after deletion. The restore target is 60 minutes for the pilot dataset. The restore rehearsal loads a dump into an isolated instance with `pg_restore`, compares row counts and sample records, and reports the elapsed time (WBS-10.2). Deletions made after the restored backup are reapplied before the service reopens.
 
 **Performance (NFR-05).** The target for non-AI API calls is a 95th percentile of one second or less over five minutes with ten concurrent users. Cached screens should open within two seconds.
 
@@ -371,6 +374,8 @@ class ProgramVersion {
 }
 class UserAccount {
   +string FirebaseUid
+  +string DisplayTimezone
+  +bool WorkoutRemindersEnabled
 }
 class PlanRepository {
   +sessions(from, to) Future~Sessions~
@@ -406,6 +411,8 @@ class DeviceToken {
 ```
 
 The authenticated client registers each installation through `PUT /api/devices/{deviceId}`. Token refresh replaces the stored token. Sign-out requests removal through `DELETE` at the same path.
+
+`UserAccount.DisplayTimezone` is the user's current display timezone. The calendar and reminder text convert `StartAtUtc` with this value. `ScheduledSession.DisplayTimezone` records the zone in which the session was entered or last moved. The API uses it once, to convert the entered local time to UTC, and keeps it for audit. It never drives display. After a profile timezone change every session appears in the new zone and no stored UTC value changes (TZ-2).
 
 #### 3.1.6 CMP-06 Workout records
 
@@ -443,7 +450,7 @@ class ProgramVersion {
 }
 ```
 
-CMP-04 and CMP-06 show two views of the same Dart `WorkoutRepository`. A committed `WorkoutRecord` represents a completed workout. `PerformedAtUtc` dates the session and `DisplayOrder` orders its sets. Local drafts are excluded from metrics and shares.
+CMP-04 and CMP-06 show two views of the same Dart `WorkoutRepository`. A committed `WorkoutRecord` represents a completed workout. `PerformedAtUtc` dates the session and `DisplayOrder` orders its sets. Local drafts are excluded from metrics and shares. The client generates `WorkoutRecord.Id` when it queues a creation, so later queued edits and deletions can name the record before the server acknowledges it.
 
 #### 3.1.7 CMP-07 Offline synchronisation
 
@@ -462,11 +469,13 @@ class WorkoutSyncService {
 class ConnectivityMonitor {
   <<interface>>
   +isOnline() Future~bool~
+  +onStatusChange() Stream~bool~
 }
 class LocalWorkoutRepository {
   +saveDraft(input) Future~void~
   +enqueueWrite(input) Future~String~
   +recordFailedAttempt(ownerUid, operationId, error) Future~void~
+  +resetAttempts(ownerUid) Future~void~
   +deleteQueuedWrite(ownerUid, operationId) Future~void~
   +pendingWritesFor(ownerUid) Future~Operations~
   +clearAccountData(ownerUid) Future~void~
@@ -480,19 +489,24 @@ class LocalWorkoutDraft {
 class QueuedWorkoutOperation {
   +String operationId
   +String ownerUid
-  +String? workoutId
-  +Json payload
+  +String kind
+  +String workoutId
+  +Json? payload
   +String? lastError
   +int attemptCount
+  +DateTime? nextAttemptAt
 }
 class WorkoutEndpoints {
   -CreateAsync(request) Task~HttpResult~
   -FindOperationAsync(owner, operationId) Task~WorkoutSyncOperation~
   -UpdateAsync(workoutId, request) Task~HttpResult~
+  -DeleteAsync(workoutId) Task~HttpResult~
 }
 ```
 
-The client derives queue status from connectivity, replay activity, `lastError` and `attemptCount`. Permanent errors and five failed attempts suspend automatic replay for that owner.
+`kind` is create, update or delete. A delete carries no payload. The client derives queue status from connectivity, replay activity, `lastError` and `attemptCount`.
+
+A transient failure is a connection error, a timeout or an HTTP 5xx response. The service sends each operation at most five times in a row. It waits 2, 4, 8 and 16 seconds between those attempts and stores the next time in `nextAttemptAt` (FR-26). After the fifth failure the operation stays queued and the client shows *sync failed* with a manual retry option. The next connectivity change or app start calls `resetAttempts` and automatic replay resumes. A permanent rejection is never retried automatically. It blocks the queue until the user discards the item.
 
 #### 3.1.8 CMP-08 History and progress
 
@@ -991,9 +1005,9 @@ else Invalid time, version or state
 end
 ```
 
-**Main success flow.** The API stores the UTC start and display timezone.
+**Main success flow.** The API converts the entered local time with the user's current display timezone and stores the UTC start. The calendar renders every session in the current profile timezone (§3.1.5, TZ-2).
 
-**Alternative flows.** Invalid changes fail. Cancellation suppresses dispatch. Moving a session preserves `ReminderSentAtUtc`, so an already notified session receives no second reminder.
+**Alternative flows.** Invalid changes fail. Cancellation suppresses dispatch. Moving a session or changing its lead time clears `ReminderSentAtUtc`. The worker then dispatches a reminder at the new start time minus the lead time, even when the session was already reminded for its original time (FR-21). A session moved before its reminder was sent produces no dispatch at the original time.
 
 #### 3.2.11 UC-10 Dispatch scheduled workout push reminder
 
@@ -1040,9 +1054,9 @@ else Ineligible
 end
 ```
 
-**Main success flow.** Every 30 seconds the worker checks due sessions and records successful FCM dispatches.
+**Main success flow.** Every 30 seconds the worker checks due sessions and records successful FCM dispatches. A session is due once the current time reaches `StartAtUtc` minus `ReminderLeadMinutes`. A zero lead time sends the reminder at the start time.
 
-**Alternative flows.** Cancellation, completion, previous dispatch, disabled reminders or zero lead time suppress sending. Permanent token errors remove the registration.
+**Alternative flows.** Cancellation, completion, a previous dispatch for the current start time or disabled reminders suppress sending. Permanent token errors remove the registration.
 
 #### 3.2.12 UC-11 Record, edit, or delete a workout log
 
@@ -1058,49 +1072,33 @@ participant S as WorkoutSyncService
 participant L as LocalWorkoutRepository
 participant A as WorkoutEndpoints
 participant D as GymTrackerDbContext
-U->>R: Confirmed change
-alt Edit or deletion before creation acknowledgement
- R-->>U: Pending creation remains read-only
-else Create or edit
- R->>L: enqueueWrite(input)
- alt Online
-  R->>S: sync(ownerUid, manual)
-  S->>A: CreateAsync or UpdateAsync
-  alt Valid write
-   A->>D: Workout, receipt and optional session completion
-   A-->>S: Saved workout
-  else Rejected
-   A-->>S: Validation error or conflict
-  end
-  S-->>R: UC-12 replay result
-  R-->>U: Saved, pending or failed with reason
- else Offline
-  R-->>U: Queued locally
+U->>R: Confirmed create, edit or deletion
+R->>L: enqueueWrite(input)
+alt Online
+ R->>S: sync(ownerUid, manual)
+ S->>A: CreateAsync, UpdateAsync or DeleteAsync
+ alt Valid operation
+  A->>D: Workout change, receipt and session completion link
+  A-->>S: Saved workout or HTTP 204
+ else Rejected
+  A-->>S: Validation, ownership or operation ID error
  end
-else Online deletion
- R->>A: DeleteAsync
- alt Owned record
-  A->>D: Completion reset, workout and share deletion
-  A-->>R: HTTP 204
-  R-->>U: Deletion confirmed
- else Missing or forbidden
-  A-->>R: Error
-  R-->>U: Deletion failed
- end
-else Offline deletion
- R-->>U: Connection required
+ S-->>R: UC-12 replay result
+ R-->>U: Saved, deleted, pending or failed with reason
+else Offline
+ R-->>U: Queued locally
 end
 ```
 
-**Main success flow.** Creation with an eligible `ScheduledSessionId` sets the owned session’s `CompletedWorkoutId`. Deletion clears that link and cascades to all associated `WorkoutShare` rows.
+**Main success flow.** Every create, edit and deletion enters the queue with its own operation ID and the client-generated workout ID. Creation with an eligible `ScheduledSessionId` sets the owned session’s `CompletedWorkoutId`. Deletion clears that link and cascades to all associated `WorkoutShare` rows. The API commits each change and its receipt in one transaction.
 
-**Alternative flows.** Offline deletion leaves the record intact. A pending creation remains read-only until acknowledgement supplies the workout ID. Edits and deletions then target that ID.
+**Alternative flows.** Offline, the change stays queued and the screen shows it as saved on device. A workout whose creation is still pending can be edited or deleted. Those operations queue behind the creation and UC-12 replays them in creation order (FR-25). A record with a queued deletion appears as pending deletion until the server acknowledges it. A missing or foreign record fails with a reason.
 
 #### 3.2.13 UC-12 Save workout draft offline and synchronise queued operations
 
 **Traceability.** T-06 · WBS-6.1–6.3. UT-01.
 
-**Precondition.** There is an offline draft or a queued create or update. **Outcome.** Acknowledged entries leave the queue. Unacknowledged entries remain available.
+**Precondition.** There is an offline draft or a queued create, update or delete. **Outcome.** Acknowledged entries leave the queue. Unacknowledged entries remain available.
 
 ```mermaid
 sequenceDiagram
@@ -1112,31 +1110,35 @@ participant D as GymTrackerDbContext
 participant C as ConnectivityMonitor
 U->>L: saveDraft or enqueueWrite
 L-->>U: Saved on device
-alt Reconnected
+alt Connectivity change or app start
  C-->>S: Online
+ S->>L: resetAttempts(ownerUid)
 else Manual retry
  U->>S: sync(ownerUid, true)
 end
 S->>L: pendingWritesFor(ownerUid)
-loop Until empty or first failure
- S->>A: POST or PUT with operation ID
+loop Until the queue is empty or replay stops
+ S->>A: POST, PUT or DELETE with operation ID
  A->>D: Receipt lookup by owner and operation ID
- alt New valid write
-  A->>D: Workout and receipt
+ alt New valid operation
+  A->>D: Workout change and receipt
   A-->>S: Saved result
  else Identical replay
   D-->>A: Stored response
   A-->>S: Original status and body
- else Server rejection
-  A-->>S: HTTP 409 or other error
- else Transport failure
-  S->>S: Connection error or timeout
+ else Permanent rejection
+  A-->>S: HTTP 409 or validation error
+ else Transient failure
+  S->>S: Connection error, timeout or HTTP 5xx
  end
- alt Failed attempt
-  S->>L: recordFailedAttempt(ownerUid, operationId, error)
-  S-->>U: Blocked item and reason
- else Acknowledged
+ alt Acknowledged
   S->>L: deleteQueuedWrite
+ else Transient failure before the fifth attempt
+  S->>L: recordFailedAttempt(ownerUid, operationId, error)
+  S->>S: Wait 2, 4, 8 or 16 seconds and resend the same operation
+ else Fifth failure or permanent rejection
+  S->>L: recordFailedAttempt(ownerUid, operationId, error)
+  S-->>U: Sync failed with reason and manual retry
  end
 end
 opt Confirmed discard after permanent rejection
@@ -1145,9 +1147,9 @@ opt Confirmed discard after permanent rejection
 end
 ```
 
-**Main success flow.** The service replays writes in order. Drafts remain editable outside the queue.
+**Main success flow.** The service replays creates, updates and deletes in the order they were queued (FR-25). Drafts remain editable outside the queue. An accepted edit replaces the stored record. The server applies writes in the order it accepts them, so a queued edit that arrives after a newer online edit still wins (FR-28).
 
-**Alternative flows.** Each failed attempt increments `attemptCount` and records `lastError`. Manual retry resends the unchanged request. A 409 blocks later writes. The recovery design lets the user check server history and discard the rejected local item before replay resumes. A corrected submission receives a new operation ID. Discard leaves server data intact.
+**Alternative flows.** Each failed attempt increments `attemptCount` and records `lastError`. A transient failure is retried up to five attempts with delays of 2, 4, 8 and 16 seconds. Later operations wait behind it, which preserves order. After the fifth failure the operation stays queued with a *sync failed* status. Manual retry resends the unchanged request at once. The next connectivity change or app start resets the attempt count and resumes automatic retries (FR-26). A 409 means the operation ID was reused with a different method, workout or payload. It never signals an edit conflict. A 409 or validation error blocks later writes without automatic retry. The recovery design lets the user check server history and discard the rejected local item before replay resumes. A corrected submission receives a new operation ID. Discard leaves server data intact.
 
 #### 3.2.14 UC-13 Browse workout history and inspect progress dashboard
 
@@ -1471,7 +1473,7 @@ flowchart LR
  P4 -->|Workout result and sync status| E1
  P4 -->|Workout writes and deletes| D5
  P4 -->|Draft and queue updates| D7
- P4 -->|Operation receipt for create or update| D8
+ P4 -->|Operation receipt| D8
 ```
 
 ```mermaid
@@ -1555,12 +1557,10 @@ flowchart LR
     D7[("D7 Device storage")]
     D8[("D8 Sync receipts")]
     E1 -->|Workout change| P41
-    P41 -->|Create or update with operation ID| P42
-    P41 -->|Online delete request| P43
-    P41 -->|Offline deletion refused| P44
+    P41 -->|Create, update or delete with operation ID| P42
     D7 -->|Saved drafts and queued changes| P42
     P42 -->|Draft and queue updates| D7
-    P42 -->|Next queued POST or PUT| P43
+    P42 -->|Next queued POST, PUT or DELETE| P43
     D2 -->|Exercise references and units| P43
     D3 -->|Program version references| P43
     D4[("D4 Sessions")] <-->|Session and completion link| P43
@@ -1568,7 +1568,7 @@ flowchart LR
     D5 -->|Owned workout records| P43
     P43 -->|Workout writes and deletes| D5
     D8 -->|Prior operation acknowledgement| P43
-    P43 -->|Operation receipt for create or update| D8
+    P43 -->|Operation receipt| D8
     P43 -->|Acknowledgement, conflict or error| P42
     P42 -->|Local save or replay outcome| P44
     P43 -->|Server result or validation error| P44
@@ -1577,10 +1577,10 @@ flowchart LR
 
 | Subprocess | Input | Output | Purpose |
 |---|---|---|---|
-| 4.1 Receive change | Confirmed form | Identified write, online deletion or offline refusal | The client selects the delivery path. |
-| 4.2 Manage draft and ordered replay | Draft, queue, acknowledgement or failure | Next write, queue update and local status | Replay stops at the first failure. |
-| 4.3 Verify and apply | Write or deletion, references, owned records and receipts | Database changes, receipt, acknowledgement or error | The API checks ownership and detects replays. |
-| 4.4 Report outcome | Local status, refusal or server result | Workout result and sync status | The result distinguishes local and server saves. |
+| 4.1 Receive change | Confirmed form or deletion | Create, update or delete with an operation ID | The client identifies each change before queuing it. |
+| 4.2 Manage draft and ordered replay | Draft, queue, acknowledgement or failure | Next operation, queue update and local status | Replay keeps creation order. It retries transient failures with backoff and stops at a fifth failure or a permanent rejection. |
+| 4.3 Verify and apply | Create, update or delete, references, owned records and receipts | Database changes, receipt, acknowledgement or error | The API checks ownership, detects replays and applies accepted edits as last-write-wins. |
+| 4.4 Report outcome | Local status or server result | Workout result and sync status | The result distinguishes local and server saves. |
 
 **Balance.** The E1 change enters 4.1 and the result leaves 4.4. Process 4.2 reads and updates D7. Process 4.3 reads D2 and D3, updates D4–D6 and exchanges receipts with D8. These are exactly the external flows of 4.0.
 
@@ -1591,7 +1591,7 @@ flowchart LR
 | Levels 0 and 1 | E6 makes application attestation explicit. | CMP-02 |
 | 1.0 | Deletion reaches dependent records and local copies. | FR-09 |
 | 5.0 | D7 device storage supplies offline history. | NFR-09 |
-| 4.0 and Level 2 | Only creates and edits use receipts. Deletion requires connectivity. | CMP-06, CMP-07 |
+| 4.0 and Level 2 | Creates, edits and deletions all pass through the device queue and leave a receipt, so a deletion can be queued offline. | FR-24, FR-25, FR-27, CMP-06, CMP-07 |
 
 ## 4. References
 
