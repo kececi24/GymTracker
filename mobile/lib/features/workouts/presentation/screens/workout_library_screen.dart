@@ -19,6 +19,7 @@ class WorkoutLibraryScreen extends StatefulWidget {
     required this.history,
     required this.onEdit,
     required this.onCreate,
+    this.onSaveAsProgram,
     this.catalogue = const [],
     this.imperial = false,
     super.key,
@@ -31,6 +32,7 @@ class WorkoutLibraryScreen extends StatefulWidget {
   final List<Map<String, dynamic>> history;
   final ValueChanged<TrainingProgram> onEdit;
   final VoidCallback onCreate;
+  final ValueChanged<TrainingProgram>? onSaveAsProgram;
   final bool imperial;
 
   @override
@@ -69,6 +71,11 @@ class _WorkoutLibraryScreenState extends State<WorkoutLibraryScreen> {
     setState(update);
   }
 
+  VoidCallback? _saveAsProgramFor(TrainingProgram program) {
+    final save = widget.onSaveAsProgram;
+    return save == null ? null : () => save(program);
+  }
+
   void _back() {
     if (_movement != null) {
       _showFromTop(() => _movement = null);
@@ -100,6 +107,7 @@ class _WorkoutLibraryScreenState extends State<WorkoutLibraryScreen> {
               onBack: _back,
               onStart: () => widget.onStart(selected),
               onEdit: () => widget.onEdit(selected),
+              onSaveAsProgram: _saveAsProgramFor(selected),
               onExercise: (move) => _showFromTop(() => _movement = move),
             )
           : ListView(

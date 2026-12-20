@@ -16,6 +16,7 @@ class WorkoutDetailsScreen extends StatelessWidget {
     required this.onStart,
     required this.onEdit,
     required this.onExercise,
+    this.onSaveAsProgram,
   });
 
   final TrainingProgram program;
@@ -24,6 +25,9 @@ class WorkoutDetailsScreen extends StatelessWidget {
   final VoidCallback onStart;
   final VoidCallback onEdit;
   final ValueChanged<String> onExercise;
+
+  /// Opens the editor to save this template as an owned program.
+  final VoidCallback? onSaveAsProgram;
 
   @override
   Widget build(BuildContext context) {
@@ -64,7 +68,35 @@ class WorkoutDetailsScreen extends StatelessWidget {
           ),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: WorkoutLibraryButton(text: 'Start Workout', onTap: onStart),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (program.versionId == null && onSaveAsProgram != null) ...[
+                  OutlinedButton(
+                    key: const Key('workout-template-save-as-program'),
+                    onPressed: onSaveAsProgram,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: colors.text,
+                      side: BorderSide(color: colors.hairline),
+                      minimumSize: const Size(0, 48),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                    ),
+                    child: Text(
+                      'Save as My Program',
+                      style: GymTypography.display(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: colors.text,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                WorkoutLibraryButton(text: 'Start Workout', onTap: onStart),
+              ],
+            ),
           ),
         ),
       ],

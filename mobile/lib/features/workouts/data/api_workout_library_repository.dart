@@ -65,6 +65,8 @@ class ApiWorkoutLibraryRepository implements WorkoutLibraryRepository {
           for (final item in request.exercises)
             Map<String, Object?>.of(item)..remove('exerciseName'),
         ],
+        if (id == null && request.templateId != null)
+          'templateId': request.templateId,
       }, id: id);
       if (detail['currentVersion'] is! Map ||
           detail['currentVersionId'] is! String) {
