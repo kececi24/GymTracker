@@ -38,6 +38,8 @@ public sealed class CoachEndpointsTests(PostgresApiFactory factory)
         Assert.Null(first.Program);
         Assert.All(messages, message => Assert.Null(message.Program));
         Assert.Equal(4, messages.Select(message => message.Id).Distinct().Count());
+        Assert.Equal(first.AssistantMessageId, messages[1].Id);
+        Assert.Equal(second.AssistantMessageId, messages[3].Id);
         Assert.Equal(first.CreatedAtUtc, messages[0].CreatedAtUtc);
         Assert.True(messages[0].CreatedAtUtc < messages[1].CreatedAtUtc);
         Assert.Equal(second.CreatedAtUtc, messages[2].CreatedAtUtc);
@@ -277,6 +279,6 @@ public sealed class CoachEndpointsTests(PostgresApiFactory factory)
 
     private sealed record Conversation(Message[] Messages);
     private sealed record Message(Guid Id, string Role, string Text, DateTimeOffset CreatedAtUtc, string? ImageData, string? ImageMimeType, ProgramProposal? Program);
-    private sealed record SendReply(string Text, DateTimeOffset CreatedAtUtc, ProgramProposal? Program);
+    private sealed record SendReply(string Text, DateTimeOffset CreatedAtUtc, ProgramProposal? Program, Guid AssistantMessageId);
     private sealed record SendError(string Reason);
 }
