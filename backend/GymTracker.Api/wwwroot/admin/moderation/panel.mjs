@@ -76,14 +76,14 @@ export function mountDesk(doc, makeApi = staffApi) {
     const needed = status === 'resolved';
     const previous = el('decision-reason').value;
     const decisions = Object.entries(DECISION).filter(([key]) =>
-      !['resolved', 'escalated'].includes(status) || !['triage', 'assignment'].includes(key));
+      status === selected?.status || !['resolved', 'escalated'].includes(status) || !['triage', 'assignment'].includes(key));
     options('decision-reason', Object.fromEntries(decisions), 'Select a reason');
     if (decisions.some(([key]) => key === previous)) el('decision-reason').value = previous;
     options('disposition', needed ? {noAction: DISPOSITION.noAction, contentAction: DISPOSITION.contentAction, userAction: DISPOSITION.userAction} : {}, status === 'escalated' ? 'Escalate' : needed ? 'Select a disposition' : 'Not applicable');
     el('disposition').disabled = !needed; el('disposition').required = needed;
     el('action-hint').textContent = selected?.source === 'coach'
-      ? 'Route escalated Coach cases to the team responsible for model safeguards.'
-      : 'Route community cases to content and member moderation.';
+      ? 'Recording a decision does not notify the model team. Follow the Coach escalation procedure.'
+      : 'Recording a decision does not remove content or suspend members. Follow the community moderation procedure.';
   }
   function renderDetail(data, focus) {
     selected = data;

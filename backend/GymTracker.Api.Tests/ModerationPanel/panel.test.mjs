@@ -25,6 +25,7 @@ test('resolving or escalating enforces a controlled disposition and reason', () 
     status:'resolved', version:2, decisionReason:'duplicate', disposition:'noAction',
   });
   assert.equal(casePatch(row, {status:'escalated', decisionReason:'safetyEscalation'}).disposition, 'escalate');
+  assert.equal(casePatch({...row, status:'escalated'}, {status:'escalated', assignee:'staff-b', decisionReason:'assignment'}).assignee, 'staff-b');
   assert.throws(() => casePatch({status:'resolved', version:3}, {status:'inReview', decisionReason:'triage'}));
 });
 
