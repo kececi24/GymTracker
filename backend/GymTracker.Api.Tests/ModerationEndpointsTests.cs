@@ -48,12 +48,21 @@ public sealed class ModerationEndpointsTests(PostgresApiFactory baseFactory)
         var conversation = new CoachConversation { Id = Guid.NewGuid(), OwnerUid = reporter, Purpose = CoachPurposes.Nutrition };
         var input = new CoachMessage
         {
-            Id = Guid.NewGuid(), ConversationId = conversation.Id, CreatedAtUtc = now,
-            Role = "user", Text = coachPrompt, ImageBytes = [1, 2, 3], ImageMimeType = "image/jpeg"
+            Id = Guid.NewGuid(),
+            ConversationId = conversation.Id,
+            CreatedAtUtc = now,
+            Role = "user",
+            Text = coachPrompt,
+            ImageBytes = [1, 2, 3],
+            ImageMimeType = "image/jpeg"
         };
         var output = new CoachMessage
         {
-            Id = Guid.NewGuid(), ConversationId = conversation.Id, CreatedAtUtc = now, Role = "assistant", Text = coachReply
+            Id = Guid.NewGuid(),
+            ConversationId = conversation.Id,
+            CreatedAtUtc = now,
+            Role = "assistant",
+            Text = coachReply
         };
         await using var factory = CreateFactory(true, reporter, sender, stranger, Staff, Reader);
         using var asReporter = Client(factory, reporter);
@@ -72,7 +81,10 @@ public sealed class ModerationEndpointsTests(PostgresApiFactory baseFactory)
         }));
         db.AddRange(group, conversation, message, input, output, new GroupMessage
         {
-            GroupId = group.Id, SenderUid = sender, Text = unrelatedMessage, SentAtUtc = now
+            GroupId = group.Id,
+            SenderUid = sender,
+            Text = unrelatedMessage,
+            SentAtUtc = now
         });
         await db.SaveChangesAsync();
 
@@ -166,13 +178,21 @@ public sealed class ModerationEndpointsTests(PostgresApiFactory baseFactory)
         var retained = StoredCase("124", -7);
         var newAudit = new ModerationAudit
         {
-            Id = Guid.NewGuid(), ReportId = expired.Id, ActorUid = Staff,
-            Action = "caseRead", Reason = "caseReview", OccurredAtUtc = now.AddDays(-91)
+            Id = Guid.NewGuid(),
+            ReportId = expired.Id,
+            ActorUid = Staff,
+            Action = "caseRead",
+            Reason = "caseReview",
+            OccurredAtUtc = now.AddDays(-91)
         };
         var expiredAudit = new ModerationAudit
         {
-            Id = Guid.NewGuid(), ReportId = expired.Id, ActorUid = Staff,
-            Action = "caseRead", Reason = "caseReview", OccurredAtUtc = now.AddDays(-366)
+            Id = Guid.NewGuid(),
+            ReportId = expired.Id,
+            ActorUid = Staff,
+            Action = "caseRead",
+            Reason = "caseReview",
+            OccurredAtUtc = now.AddDays(-366)
         };
         db.AddRange(expired, retained, newAudit, expiredAudit);
         await db.SaveChangesAsync();
@@ -190,8 +210,15 @@ public sealed class ModerationEndpointsTests(PostgresApiFactory baseFactory)
 
         ModerationReport StoredCase(string target, int days) => new()
         {
-            Id = Guid.NewGuid(), Source = "ugc", TargetType = "groupMessage", TargetId = target, Reason = "harassment",
-            ReporterUid = reporter, SubjectUid = subject, CreatedAtUtc = now.AddDays(days), UpdatedAtUtc = now.AddDays(days)
+            Id = Guid.NewGuid(),
+            Source = "ugc",
+            TargetType = "groupMessage",
+            TargetId = target,
+            Reason = "harassment",
+            ReporterUid = reporter,
+            SubjectUid = subject,
+            CreatedAtUtc = now.AddDays(days),
+            UpdatedAtUtc = now.AddDays(days)
         };
     }
 

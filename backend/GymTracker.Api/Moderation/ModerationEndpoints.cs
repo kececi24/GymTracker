@@ -98,13 +98,13 @@ internal static class ModerationEndpoints
             await db.SaveChangesAsync(ct);
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException
-            { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: ModerationModel.UniqueReportIndex })
+        { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: ModerationModel.UniqueReportIndex })
         {
             var concurrent = await matching.Select(x => (Guid?)x.Id).SingleOrDefaultAsync(ct);
             return concurrent is Guid id ? Results.Ok(new { id }) : Results.Conflict();
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException
-            { SqlState: PostgresErrorCodes.ForeignKeyViolation, TableName: "moderation_reports" })
+        { SqlState: PostgresErrorCodes.ForeignKeyViolation, TableName: "moderation_reports" })
         {
             // The reporter or subject may have been erased after the read.
             return Results.NotFound();
@@ -145,9 +145,9 @@ internal static class ModerationEndpoints
             Guid.TryParseExact(input.TargetId, "D", out var replyId) && replyId != Guid.Empty)
         {
             var reply = await (from message in db.CoachMessages.AsNoTracking()
-                join conversation in db.CoachConversations.AsNoTracking() on message.ConversationId equals conversation.Id
-                where message.Id == replyId && message.Role == "assistant" && conversation.OwnerUid == uid
-                select new { message.CreatedAtUtc, conversation.Purpose }).SingleOrDefaultAsync(ct);
+                               join conversation in db.CoachConversations.AsNoTracking() on message.ConversationId equals conversation.Id
+                               where message.Id == replyId && message.Role == "assistant" && conversation.OwnerUid == uid
+                               select new { message.CreatedAtUtc, conversation.Purpose }).SingleOrDefaultAsync(ct);
             return reply is null ? null : new TargetMetadata(uid, replyId.ToString("D"), reply.CreatedAtUtc, reply.Purpose);
         }
         return null;
@@ -236,11 +236,11 @@ internal static class ModerationEndpoints
         if (!statusChanged && input.Disposition is not null)
             return Bad("Change the status to record a disposition.");
         if (statusChanged && (status switch
-            {
-                "escalated" => input.Disposition != "escalate",
-                "resolved" => input.Disposition is null or "escalate",
-                _ => input.Disposition is not null
-            }))
+        {
+            "escalated" => input.Disposition != "escalate",
+            "resolved" => input.Disposition is null or "escalate",
+            _ => input.Disposition is not null
+        }))
             return Bad("Resolution and escalation require a corresponding disposition.");
         if (statusChanged && (status is "resolved" or "escalated") && (input.DecisionReason is "triage" or "assignment"))
             return Bad("Choose a reason for the decision.");
@@ -289,9 +289,21 @@ internal static class ModerationEndpoints
 
     private static object ToView(ModerationReport x) => new
     {
-        x.Id, x.Source, x.TargetType, x.TargetId, x.GroupId, x.Reason,
-        x.CreatedAtUtc, x.TargetCreatedAtUtc, x.CoachPurpose, x.Status, x.Assignee,
-        x.Disposition, x.DecisionReason, x.UpdatedAtUtc, x.Version
+        x.Id,
+        x.Source,
+        x.TargetType,
+        x.TargetId,
+        x.GroupId,
+        x.Reason,
+        x.CreatedAtUtc,
+        x.TargetCreatedAtUtc,
+        x.CoachPurpose,
+        x.Status,
+        x.Assignee,
+        x.Disposition,
+        x.DecisionReason,
+        x.UpdatedAtUtc,
+        x.Version
     };
 
     private static void AddReadAudit(

@@ -7,9 +7,10 @@ import '../../../core/api/api_client.dart';
 enum ReportTargetType { groupMessage, user, coachResponse }
 
 class ReportTarget {
-  const ReportTarget.groupMessage({required this.id, required String groupId})
-    : groupId = groupId,
-      type = ReportTargetType.groupMessage;
+  const ReportTarget.groupMessage({
+    required this.id,
+    required String this.groupId,
+  }) : type = ReportTargetType.groupMessage;
 
   const ReportTarget.user({required this.id, this.groupId})
     : type = ReportTargetType.user;
