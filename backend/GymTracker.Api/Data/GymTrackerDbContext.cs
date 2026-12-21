@@ -1,3 +1,4 @@
+using GymTracker.Api.Moderation;
 using Microsoft.EntityFrameworkCore;
 
 namespace GymTracker.Api.Data;
@@ -48,6 +49,8 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
         modelBuilder.ApplyConfiguration(new JointWorkoutInvitationConfiguration());
         modelBuilder.ApplyConfiguration(new FriendConnectionConfiguration());
         FriendGroup.Configure(modelBuilder);
+        CommunitySafetyModel.Configure(modelBuilder);
+        ModerationModel.Configure(modelBuilder);
         modelBuilder.ApplyConfiguration(new WorkoutShareConfiguration());
         modelBuilder.ApplyConfiguration(new CoachConversationConfiguration());
         modelBuilder.ApplyConfiguration(new CoachMessageConfiguration());
