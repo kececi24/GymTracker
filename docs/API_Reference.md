@@ -671,11 +671,25 @@ Revocation and workout deletion remove access. Removing a friendship also remove
 
 `DELETE /api/users/{uid}` requires recent re-authentication (`auth_time` within `AccountDeletion:ReauthMaxAgeSeconds`, default `300` seconds). A stale session returns `403` with `{ "error": "...", "code": "reauthentication_required" }`. Once deleted, a short-lived HMAC-keyed tombstone (`deleted_account_tombstones`, default 2-hour TTL) causes any replayed token for that UID to fail with `401` so `user_accounts` can never be auto-provisioned again. See [Account Deletion & Release Checklist](Account_Deletion_And_Release_Checklist.md) for testing vs. production launch configuration.
 
+## Friend group chat
+
+Open **Friends → Group chats**. All routes require authentication. Creating a group makes the caller its first member. Only the creator can add accepted friends and remove other members. Membership controls access to the entire history, including messages sent before joining. Removing a member preserves their messages. Deleting an account removes its messages, memberships and groups it created.
+
+| Method and path | Behaviour |
+| --- | --- |
+| `GET /api/friend-groups` | List the caller's groups with `id`, `name`, `creatorUid` and members with `userUid` and `displayName`. |
+| `POST /api/friend-groups` | Send `{"name":"Runners"}` (1–80 characters). Returns the group ID. |
+| `PUT /api/friend-groups/{id}/members` | Send `{"userUid":"…","include":true}` to add or `false` to remove. Returns 204. |
+| `POST /api/friend-groups/{id}/messages` | Send `{"text":"Ready?"}` (1–2000 characters). Returns the message ID. |
+| `GET /api/friend-groups/{id}/messages` | Returns messages with ID, sender UID, display name, text and UTC timestamp. Use `before` for older messages in descending ID order or `after` for newer messages in ascending order. Cursors are exclusive. The default page contains up to 30 messages, with `limit` from 1 to 100. |
+
+Inaccessible groups return 404. The open conversation polls every four seconds and clears history when access is denied.
+
 ## Planned APIs
 
 The following project-plan areas do not currently have registered endpoints. Route names, request bodies, and response contracts are deferred until implementation:
 
-- Optional badges/quotes and group chat.
+- Optional badges/quotes.
 
 This list describes planned scope, not working API capabilities. See the [project plan](Project_Plan.md) and [requirements specification](Requirements_Specification.md) for ownership and acceptance criteria.
 

@@ -1,6 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../auth/presentation/controllers/auth_controller.dart';
+import '../profile/presentation/screens/friends_screen.dart';
 
 import '../progress/presentation/progress_screen.dart';
 import '../home/presentation/home_page.dart';
@@ -115,6 +119,19 @@ class _AppShellState extends State<AppShell> {
           );
         },
       ),
+      if (_selectedIndex == 4)
+        Consumer(
+          builder: (context, ref, _) {
+            final uid = ref.watch(
+              authControllerProvider.select((state) => state.uid),
+            );
+            return uid == null
+                ? const Center(child: Text('Sign in to view friends.'))
+                : FriendsScreen(key: ValueKey(uid), friendCode: uid);
+          },
+        )
+      else
+        const SizedBox.shrink(),
       ProfileScreen(
         key: _profileKey,
         themeMode: widget.themeMode,
@@ -133,7 +150,7 @@ class _AppShellState extends State<AppShell> {
             _progressKey.currentState?.closeDetail();
             _progressKey.currentState?.refresh();
           }
-          if (index == 4) _profileKey.currentState?.refresh();
+          if (index == 5) _profileKey.currentState?.refresh();
           if (index == 2) _workoutKey.currentState?.showHub();
           setState(() => _selectedIndex = index);
         },

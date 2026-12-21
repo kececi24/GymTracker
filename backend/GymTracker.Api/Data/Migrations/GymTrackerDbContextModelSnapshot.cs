@@ -843,6 +843,75 @@ namespace GymTracker.Api.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("GymTracker.Api.Data.FriendGroup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CreatorUid")
+                        .IsRequired()
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatorUid");
+
+                    b.ToTable("friend_groups", (string)null);
+                });
+
+            modelBuilder.Entity("GymTracker.Api.Data.GroupMember", b =>
+                {
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("UserUid")
+                        .HasColumnType("character varying(128)");
+
+                    b.HasKey("GroupId", "UserUid");
+
+                    b.HasIndex("UserUid");
+
+                    b.ToTable("group_members", (string)null);
+                });
+
+            modelBuilder.Entity("GymTracker.Api.Data.GroupMessage", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SenderUid")
+                        .IsRequired()
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTimeOffset>("SentAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SenderUid");
+
+                    b.HasIndex("GroupId", "Id");
+
+                    b.ToTable("group_messages", (string)null);
+                });
+
             modelBuilder.Entity("GymTracker.Api.Data.JointWorkoutInvitation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1682,8 +1751,9 @@ namespace GymTracker.Api.Data.Migrations
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint")
-                        .HasColumnName("id")
-                        .UseIdentityByDefaultColumn();
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<DateTimeOffset>("MeasuredAtUtc")
                         .HasColumnType("timestamp with time zone")
@@ -1934,6 +2004,49 @@ namespace GymTracker.Api.Data.Migrations
                     b.Navigation("SecondUser");
                 });
 
+            modelBuilder.Entity("GymTracker.Api.Data.FriendGroup", b =>
+                {
+                    b.HasOne("GymTracker.Api.Data.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("CreatorUid")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GymTracker.Api.Data.GroupMember", b =>
+                {
+                    b.HasOne("GymTracker.Api.Data.FriendGroup", null)
+                        .WithMany("Members")
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GymTracker.Api.Data.UserAccount", "User")
+                        .WithMany()
+                        .HasForeignKey("UserUid")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("GymTracker.Api.Data.GroupMessage", b =>
+                {
+                    b.HasOne("GymTracker.Api.Data.FriendGroup", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GymTracker.Api.Data.UserAccount", "Sender")
+                        .WithMany()
+                        .HasForeignKey("SenderUid")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Sender");
+                });
+
             modelBuilder.Entity("GymTracker.Api.Data.JointWorkoutInvitation", b =>
                 {
                     b.HasOne("GymTracker.Api.Data.UserAccount", null)
@@ -2136,6 +2249,11 @@ namespace GymTracker.Api.Data.Migrations
             modelBuilder.Entity("GymTracker.Api.Data.CoachConversation", b =>
                 {
                     b.Navigation("Messages");
+                });
+
+            modelBuilder.Entity("GymTracker.Api.Data.FriendGroup", b =>
+                {
+                    b.Navigation("Members");
                 });
 
             modelBuilder.Entity("GymTracker.Api.Data.ProgramTemplate", b =>
