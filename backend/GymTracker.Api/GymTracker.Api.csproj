@@ -17,5 +17,7 @@
                       LogicalName="FreeExerciseDb-v1.1.0.json" />
     <EmbeddedResource Include="Data/Migrations/Catalogue/ExerciseTargetReview.json"
                       LogicalName="ExerciseTargetReview.json" />
+    <EmbeddedResource Include="Ai/Prompts/Coach/*.txt"
+                      LogicalName="CoachPrompts.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

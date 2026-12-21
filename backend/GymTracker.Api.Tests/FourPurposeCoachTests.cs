@@ -211,7 +211,7 @@ public sealed class FourPurposeCoachTests(PostgresApiFactory factory)
         Assert.Contains("Nutrition", capturedByPurpose[CoachPurposes.Nutrition], StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Never claim to have logged food", capturedByPurpose[CoachPurposes.Nutrition], StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Training Insights", capturedByPurpose[CoachPurposes.Insights], StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("Log Workouts", capturedByPurpose[CoachPurposes.Logging], StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("structured workout drafts", capturedByPurpose[CoachPurposes.Logging], StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Program Creation", capturedByPurpose[CoachPurposes.ProgramCreation], StringComparison.OrdinalIgnoreCase);
     }
 
