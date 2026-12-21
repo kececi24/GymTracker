@@ -25,11 +25,6 @@ enum CoachPurpose {
 }
 
 /// Centralized configuration for each of the four AI Coach cards and chat flows.
-/// Order matches the 2x2 hub layout:
-/// 0: Upper left (Log workouts, Yellow)
-/// 1: Upper right (Training insights, Orange)
-/// 2: Lower left (Nutrition coach, Purple)
-/// 3: Lower right (Create a program, Red)
 @immutable
 class CoachPurposeConfig {
   const CoachPurposeConfig({

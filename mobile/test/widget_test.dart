@@ -41,6 +41,16 @@ void main() {
     expect(find.byKey(const Key('workout-hub-create')), findsOneWidget);
     expect(find.byKey(const Key('workout-hub-library')), findsOneWidget);
     expect(find.byKey(const Key('workout-hub-coach')), findsOneWidget);
+    final library = find.byKey(const Key('workout-hub-library'));
+    final create = find.byKey(const Key('workout-hub-create'));
+    expect(
+      find.descendant(of: library, matching: find.text('Workout Library')),
+      findsOneWidget,
+    );
+    expect(
+      tester.getTopLeft(library).dy,
+      lessThan(tester.getTopLeft(create).dy),
+    );
 
     await tester.tap(find.text('Progress'));
     await tester.pumpAndSettle();

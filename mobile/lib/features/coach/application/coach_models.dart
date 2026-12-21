@@ -4,6 +4,12 @@ import 'coach_purpose.dart';
 
 typedef CoachReceiptSet = ({int reps, double? loadKg});
 typedef CoachReceiptExercise = ({String name, List<CoachReceiptSet> sets});
+typedef CoachProgramReceipt = ({
+  String id,
+  String name,
+  List<String> exercises,
+  DateTime savedAt,
+});
 
 DateTime coachWorkoutPerformedAt(DateTime date, DateTime now) {
   if (date.year == now.year && date.month == now.month && date.day == now.day) {
@@ -116,6 +122,7 @@ class CoachMessageItem {
     this.imageMimeType,
     this.program,
     this.workoutReceipt,
+    this.programReceipt,
   });
 
   final String? id;
@@ -126,6 +133,7 @@ class CoachMessageItem {
   final String? imageMimeType;
   final Map<String, dynamic>? program;
   final CoachWorkoutReceipt? workoutReceipt;
+  final CoachProgramReceipt? programReceipt;
 
   factory CoachMessageItem.fromWorkoutReceipt(CoachWorkoutReceipt receipt) =>
       CoachMessageItem(
@@ -133,6 +141,14 @@ class CoachMessageItem {
         text: 'Your workout was saved.',
         createdAtUtc: receipt.savedAt,
         workoutReceipt: receipt,
+      );
+
+  factory CoachMessageItem.fromProgramReceipt(CoachProgramReceipt receipt) =>
+      CoachMessageItem(
+        role: 'assistant',
+        text: 'Workout saved to My Programs.',
+        createdAtUtc: receipt.savedAt,
+        programReceipt: receipt,
       );
 
   bool get isUser => role == 'user';

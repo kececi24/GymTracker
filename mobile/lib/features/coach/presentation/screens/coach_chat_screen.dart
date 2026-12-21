@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'dart:ui' show ImageFilter;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -93,6 +94,9 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
       widget.purpose == null ? null : coachConfigFor(widget.purpose!);
   bool get _isLegacy => widget.purpose == null;
 
+  List<String> _suggestedMessages(bool imperial) =>
+      _config?.promptsFor(imperial: imperial) ?? _legacyPrompts;
+
   @override
   void initState() {
     super.initState();
@@ -175,7 +179,8 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
         _conversationId = detail.id;
         _available = status.available;
         final receipts = _messages.where(
-          (message) => message.workoutReceipt != null,
+          (message) =>
+              message.workoutReceipt != null || message.programReceipt != null,
         );
         _messages = [...detail.messages, ...receipts]
           ..sort((a, b) => a.createdAtUtc.compareTo(b.createdAtUtc));
@@ -251,9 +256,15 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
     final owner = _programOwner;
     if (owner == null) return;
     try {
-      final drafts = await ref.read(coachProgramDraftStoreProvider).read(owner);
+      final store = ref.read(coachProgramDraftStoreProvider);
+      final drafts = await store.read(owner);
+      final receipts = await store.readReceipts(owner);
       if (!mounted || owner != _repo.currentOwnerUid) return;
-      setState(() => _programDrafts = drafts);
+      setState(() {
+        _programDrafts = drafts;
+        _messages.addAll(receipts.map(CoachMessageItem.fromProgramReceipt));
+      });
+      if (receipts.isNotEmpty) _scrollToBottom();
     } catch (_) {
       if (mounted) {
         setState(() => _error = 'Could not restore your program drafts.');
@@ -261,13 +272,23 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
     }
   }
 
-  Future<void> _keepProgramDrafts(List<CoachProgramDraft> drafts) async {
+  Future<void> _keepProgramDrafts(
+    List<CoachProgramDraft> drafts, {
+    CoachProgramReceipt? saved,
+  }) async {
     final owner = _programOwner;
     if (!mounted || owner != _repo.currentOwnerUid) return;
-    setState(() => _programDrafts = drafts);
+    setState(() {
+      _programDrafts = drafts;
+      if (saved != null) {
+        _messages.add(CoachMessageItem.fromProgramReceipt(saved));
+      }
+    });
     if (owner == null) return;
     try {
-      await ref.read(coachProgramDraftStoreProvider).write(owner, drafts);
+      await ref
+          .read(coachProgramDraftStoreProvider)
+          .write(owner, drafts, saved: saved);
     } catch (_) {
       if (mounted) {
         setState(
@@ -280,6 +301,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
   Future<void> _reviewProgramDraft(CoachProgramDraft draft) async {
     if (_reviewOpen || _sending) return;
     final library = ref.read(workoutLibraryRepositoryProvider);
+    CoachProgramReceipt? receipt;
     ScaffoldMessenger.of(context).removeCurrentSnackBar();
     setState(() => _reviewOpen = true);
     final saved = await Navigator.of(context).push<bool>(
@@ -306,13 +328,31 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
             ]),
           ),
           onSave: (request) async {
-            await library.saveProgram(
+            final program = await library.saveProgram(
               ProgramSaveRequest(
                 name: request.name,
                 description: request.description,
                 exercises: request.exercises,
                 clientProgramId: draft.id,
               ),
+            );
+            final names = {
+              for (final exercise in _catalogue)
+                exercise['id']: exercise['name'],
+            };
+            receipt = (
+              id: draft.id,
+              name: program?.name ?? request.name,
+              exercises:
+                  program?.moves ??
+                  [
+                    for (final exercise in request.exercises)
+                      (exercise['exerciseName'] ??
+                              names[exercise['exerciseId']] ??
+                              exercise['exerciseId'])
+                          .toString(),
+                  ],
+              savedAt: DateTime.now().toUtc(),
             );
           },
         ),
@@ -322,16 +362,35 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
     if (saved != null) {
       await _keepProgramDrafts(
         _programDrafts.where((item) => item.id != draft.id).toList(),
+        saved: receipt,
       );
       if (!mounted) return;
     }
     setState(() => _reviewOpen = false);
     if (saved == true) {
       widget.onProgramSaved?.call();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Program saved to My Programs.')),
+      _scrollToBottom();
+      _showSavedBanner(
+        'Workout saved to My Programs.',
+        const Key('coach-program-saved-banner'),
       );
     }
+  }
+
+  void _showSavedBanner(String message, Key key) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: context.gym.card,
+        padding: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        content: PreferencesStatusBanner(
+          key: key,
+          message: message,
+          isError: false,
+        ),
+      ),
+    );
   }
 
   CoachProgramDraft _newProgramDraft(Map<String, dynamic> proposal) {
@@ -464,6 +523,82 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
     }
   }
 
+  void _fillComposer(String message) {
+    setState(() {
+      _draft.value = TextEditingValue(
+        text: message,
+        selection: TextSelection.collapsed(offset: message.length),
+      );
+    });
+  }
+
+  Future<void> _showSuggestedMessages() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final suggestions = _suggestedMessages(ref.read(useImperialUnitsProvider));
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        final colors = dialogContext.gym;
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: IgnorePointer(
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 3, sigmaY: 3),
+                  child: const SizedBox.expand(),
+                ),
+              ),
+            ),
+            CoachActionDialog(
+              key: const Key('coach-suggestions-dialog'),
+              icon: Icons.chat_bubble_outline_rounded,
+              title: 'Suggested messages',
+              content: SizedBox(
+                width: 320,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final (index, prompt) in suggestions.take(3).indexed)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: OutlinedButton(
+                          key: Key('coach-suggested-message-$index'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: colors.text,
+                            backgroundColor: colors.fill,
+                            side: BorderSide(color: colors.hairline),
+                            alignment: AlignmentDirectional.centerStart,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                          onPressed: () =>
+                              Navigator.of(dialogContext).pop(prompt),
+                          child: Text(
+                            prompt,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: const Text('Close'),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+    if (mounted && selected != null) _fillComposer(selected);
+  }
+
   Future<void> _pickImage() async {
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
@@ -527,8 +662,8 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
           bytes[2] == 0x4e &&
           bytes[3] == 0x47;
 
-  Future<void> _send([String? suggestion]) async {
-    final originalText = suggestion ?? _draft.text;
+  Future<void> _send() async {
+    final originalText = _draft.text;
     final isLogging = widget.purpose == CoachPurpose.logging;
     final value = isLogging ? originalText : originalText.trim();
     final image = _imageBytes;
@@ -801,20 +936,9 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
         _messages.add(CoachMessageItem.fromWorkoutReceipt(receipt));
       });
       _scrollToBottom();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: context.gym.card,
-          padding: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          content: const PreferencesStatusBanner(
-            key: Key('coach-workout-saved-banner'),
-            message: 'Your workout changed.',
-            isError: false,
-          ),
-        ),
+      _showSavedBanner(
+        'Your workout changed.',
+        const Key('coach-workout-saved-banner'),
       );
     }
   }
@@ -1057,6 +1181,13 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
               ],
             ),
           ),
+          IconButton(
+            key: const Key('chat-suggestions'),
+            tooltip: 'Suggested messages',
+            icon: const Icon(Icons.chat_bubble_outline_rounded),
+            color: colors.text,
+            onPressed: _sending ? null : _showSuggestedMessages,
+          ),
           if (widget.purpose != null)
             IconButton(
               key: const Key('chat-permissions-menu'),
@@ -1066,9 +1197,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
               onPressed: _permission != null && !_permissionBusy
                   ? _showPermissionDialog
                   : null,
-            )
-          else
-            const SizedBox(width: 48),
+            ),
         ],
       ),
     );
@@ -1258,9 +1387,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
 
   Widget _welcome(BuildContext context, Color accent, Color onAccent) {
     final colors = context.gym;
-    final prompts =
-        _config?.promptsFor(imperial: ref.watch(useImperialUnitsProvider)) ??
-        _legacyPrompts;
+    final prompts = _suggestedMessages(ref.watch(useImperialUnitsProvider));
     return ListView(
       key: const Key('chat-welcome'),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
@@ -1361,15 +1488,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
     final colors = context.gym;
     return InkWell(
       key: Key('chat-prompt-$prompt'),
-      onTap: _available && !_sending
-          ? () {
-              if (widget.purpose == CoachPurpose.programCreation) {
-                setState(() => _draft.text = prompt);
-              } else {
-                _send(prompt);
-              }
-            }
-          : null,
+      onTap: _sending ? null : () => _fillComposer(prompt),
       borderRadius: BorderRadius.circular(99),
       child: Container(
         constraints: const BoxConstraints(minHeight: 48),
@@ -1395,10 +1514,16 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
   }
 
   Widget _feed(BuildContext context, Color accent, Color onAccent) {
+    final newestIsProgramReceipt = _messages.lastOrNull?.programReceipt != null;
+    final draftCards = _programDrafts.map(
+      (draft) => _programDraftCard(context, draft),
+    );
     final children = <Widget>[
       ..._topContextBanners(context, accent),
       const SizedBox(height: 6),
       for (var index = 0; index < _messages.length; index++) ...[
+        if (newestIsProgramReceipt && index == _messages.length - 1)
+          ...draftCards,
         if (index == 0 ||
             !CoachDateDivider.sameDay(
               _messages[index].createdAtUtc.toLocal(),
@@ -1407,12 +1532,16 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
           CoachDateDivider(date: _messages[index].createdAtUtc.toLocal()),
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: switch (_messages[index].workoutReceipt) {
-            final receipt? => CoachWorkoutReceiptCard(
+          child: switch ((
+            _messages[index].workoutReceipt,
+            _messages[index].programReceipt,
+          )) {
+            (final receipt?, _) => CoachWorkoutReceiptCard(
               receipt: receipt,
               ownerUid: _loggingOwner,
             ),
-            null => CoachMessageBubble(
+            (_, final receipt?) => _savedProgramCard(context, receipt),
+            _ => CoachMessageBubble(
               message: _messages[index],
               accent: accent,
               onAccent: onAccent,
@@ -1432,7 +1561,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
             ),
           ),
       ],
-      for (final draft in _programDrafts) _programDraftCard(context, draft),
+      if (!newestIsProgramReceipt) ...draftCards,
       if (_available && _isLegacy)
         Padding(
           padding: const EdgeInsets.only(top: 6),
@@ -1457,6 +1586,73 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
       reverse: true,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
       children: children.reversed.toList(),
+    );
+  }
+
+  Widget _savedProgramCard(BuildContext context, CoachProgramReceipt receipt) {
+    final colors = context.gym;
+    final count = receipt.exercises.length;
+    return Card(
+      key: Key('coach-program-receipt-${receipt.id}'),
+      color: colors.card,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: colors.red.withValues(alpha: .42)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: colors.red.withValues(alpha: .10),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(16),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.check_circle_outline, color: colors.green, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Workout saved to My Programs.',
+                    style: GymTypography.body(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  receipt.name,
+                  style: GymTypography.display(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '$count ${count == 1 ? 'exercise' : 'exercises'}',
+                  style: GymTypography.body(color: colors.muted, fontSize: 12),
+                ),
+                Text(
+                  receipt.exercises.join(' · '),
+                  style: GymTypography.body(fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 

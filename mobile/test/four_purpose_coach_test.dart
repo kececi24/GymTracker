@@ -531,16 +531,15 @@ void main() {
 
           if (size.width >= 390) {
             // 2x2 grid positions:
-            // Upper left: logging, Upper right: insights
-            // Lower left: nutrition, Lower right: program_creation
-            expect(logPos.dy, equals(insightsPos.dy));
-            expect(logPos.dx, lessThan(insightsPos.dx));
-            expect(nutritionPos.dy, equals(programPos.dy));
-            expect(nutritionPos.dx, lessThan(programPos.dx));
+            expect(logPos.dy, equals(programPos.dy));
+            expect(logPos.dx, lessThan(programPos.dx));
+            expect(nutritionPos.dy, equals(insightsPos.dy));
+            expect(nutritionPos.dx, lessThan(insightsPos.dx));
             expect(nutritionPos.dy, greaterThan(logPos.dy));
           } else {
             // Ultra-narrow screen stacks cleanly in 1 column.
-            expect(insightsPos.dy, greaterThan(logPos.dy));
+            expect(programPos.dy, greaterThan(logPos.dy));
+            expect(insightsPos.dy, greaterThan(nutritionPos.dy));
           }
 
           expect(find.byKey(const Key('coach-hub-legacy')), findsNothing);
@@ -974,7 +973,7 @@ void main() {
     'Send answers questions and continues an unclear workout in chat',
     (tester) async {
       final server = _FakeCoachServer()
-        ..loggingReply = 'Alex, three sets can fit your plan.';
+        ..loggingReply = 'Alex, **three sets** can fit your plan.';
       final links = CoachConversationLinkStore.inMemory();
       await tester.pumpWidget(
         ProviderScope(
@@ -1004,8 +1003,17 @@ void main() {
       }
 
       expect(find.text('Review as log'), findsNothing);
-      await send('Is 3x8 enough for bench press?');
-      expect(find.text('Alex, three sets can fit your plan.'), findsOneWidget);
+      await send('Is **3x8** enough for bench press?');
+      expect(find.text('Is **3x8** enough for bench press?'), findsOneWidget);
+      final reply = find.text('Alex, three sets can fit your plan.');
+      expect(reply, findsOneWidget);
+      expect(find.textContaining('**three sets**'), findsNothing);
+      final spans =
+          (tester.widget<Text>(reply).textSpan! as TextSpan).children!;
+      final highlighted = spans.whereType<TextSpan>().singleWhere(
+        (span) => span.text == 'three sets',
+      );
+      expect(highlighted.style?.fontWeight, FontWeight.w700);
       expect(server.loggingDraftCalls, hasLength(1));
       expect(server.loggingDraftCalls.single.containsKey('firstName'), isFalse);
       expect(review, findsNothing);
@@ -1328,9 +1336,16 @@ void main() {
 
       final input = find.byKey(const Key('chat-input'));
       final send = find.byKey(const Key('chat-send'));
-      final starter = find.text('Build a Push / Pull / Legs split');
-      await tester.ensureVisible(starter);
+      await tester.tap(find.byKey(const Key('chat-suggestions')));
       await tester.pumpAndSettle();
+      final suggestions = find.byKey(const Key('coach-suggestions-dialog'));
+      expect(
+        find.descendant(of: suggestions, matching: find.byType(OutlinedButton)),
+        findsNWidgets(3),
+      );
+      final starter = find.byKey(const Key('coach-suggested-message-2'));
+      final label = find.descendant(of: starter, matching: find.byType(Text));
+      expect(tester.widget<Text>(label).overflow, TextOverflow.ellipsis);
       await tester.tap(starter);
       await tester.pumpAndSettle();
       expect(
@@ -1385,6 +1400,8 @@ void main() {
       await tester.tap(save);
       await tester.pumpAndSettle();
       expect(find.text('Program save failed. Try again.'), findsOneWidget);
+      final banner = find.byKey(const Key('coach-program-saved-banner'));
+      expect(banner, findsNothing);
       await tester.tap(save);
       await tester.pumpAndSettle();
       expect(server.programSaves, hasLength(2));
@@ -1395,7 +1412,27 @@ void main() {
       );
       expect(server.programSaves.last['name'], 'My Upper Workout');
       expect(find.text('Legs & Core'), findsOneWidget);
-      expect(find.text('My Upper Workout'), findsNothing);
+      final receipt = find.byKey(
+        Key(
+          'coach-program-receipt-${server.programSaves.last['clientProgramId']}',
+        ),
+      );
+      expect(
+        find.descendant(of: receipt, matching: find.text('My Upper Workout')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: receipt, matching: find.text('Push-up')),
+        findsOneWidget,
+      );
+      final success = find.descendant(
+        of: banner,
+        matching: find.byIcon(Icons.check_circle_outline),
+      );
+      expect(
+        tester.widget<Icon>(success).color,
+        tester.element(banner).gym.green,
+      );
       expect(server.coachProgramRequests, hasLength(2));
 
       await tester.tap(reviewAction('Legs & Core'));
@@ -1410,8 +1447,15 @@ void main() {
       server.unavailable = false;
       await launch();
       await tester.pumpAndSettle();
+      expect(receipt, findsOneWidget);
       await sendMessage('Make a quick workout');
-      await sendMessage('Build a Push / Pull / Legs split');
+      await tester.tap(find.byKey(const Key('chat-suggestions')));
+      await tester.pumpAndSettle();
+      await tester.tap(starter);
+      await tester.pumpAndSettle();
+      expect(server.coachProgramRequests, hasLength(3));
+      await tester.tap(send);
+      await tester.pumpAndSettle();
       final drafts = CoachProgramDraftStore(LocalWorkoutRepository(database));
       expect(
         (await drafts.read('user-1')).map((draft) => draft.proposal['name']),

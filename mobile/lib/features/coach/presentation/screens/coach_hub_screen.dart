@@ -39,6 +39,12 @@ class CoachHubScreen extends ConsumerStatefulWidget {
 
 class _CoachHubScreenState extends ConsumerState<CoachHubScreen>
     with SingleTickerProviderStateMixin {
+  static const _cardOrder = [
+    CoachPurpose.logging,
+    CoachPurpose.programCreation,
+    CoachPurpose.nutrition,
+    CoachPurpose.insights,
+  ];
   late final AnimationController _shineController;
   late List<Map<String, dynamic>> _catalogue;
   Map<CoachPurpose, String> _linkedConversations = {};
@@ -345,7 +351,9 @@ class _CoachHubScreenState extends ConsumerState<CoachHubScreen>
                                     runSpacing: 12,
                                     children: [
                                       for (final (index, config)
-                                          in coachPurposeConfigs.indexed)
+                                          in _cardOrder
+                                              .map(coachConfigFor)
+                                              .indexed)
                                         CoachHubCard(
                                           config: config,
                                           width: cardWidth,
