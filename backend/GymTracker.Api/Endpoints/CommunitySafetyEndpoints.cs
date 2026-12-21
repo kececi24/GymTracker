@@ -39,7 +39,10 @@ public static class CommunitySafetyEndpoints
             GymTrackerDbContext db, CancellationToken ct) =>
         {
             var uid = user.GetFirebaseUid()!;
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            await db.LockCommunityPairAsync(uid, targetUid, ct);
             await db.Set<AppUserBlock>().Where(b => b.BlockerUid == uid && b.BlockedUid == targetUid).ExecuteDeleteAsync(ct);
+            await tx.CommitAsync(ct);
             return Results.NoContent();
         });
     }
@@ -80,7 +83,10 @@ public static class CommunitySafetyEndpoints
                           where (session.OwnerUid == uid && invitation.InviteeUid == target) ||
                                 (session.OwnerUid == target && invitation.InviteeUid == uid)
                           select invitation;
-        if (!await connections.AnyAsync(f => f.Status != FriendConnectionStatus.Rejected, ct) &&
+        // The first block removes a friendship. Each party can still independently
+        // maintain their own block, including when both acted from the same old friend list.
+        if (!await db.Set<AppUserBlock>().AnyAsync(edge => edge.BlockerUid == target && edge.BlockedUid == uid, ct) &&
+            !await connections.AnyAsync(f => f.Status != FriendConnectionStatus.Rejected, ct) &&
             !await db.Set<FriendGroup>().AnyAsync(g => g.Members.Any(m => m.UserUid == uid) &&
                 g.Members.Any(m => m.UserUid == target), ct) && !await invitations.AnyAsync(ct))
             return Results.NotFound(new ApiErrorResponse("This user is unavailable."));

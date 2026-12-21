@@ -198,8 +198,13 @@ public static class ProgramSharingEndpoints
         }
 
         var source = await db.LockTrainingProgramAsync(programId, cancellationToken);
-        if (source is null || source.IsArchived || source.PublishedVersionId is null ||
-            await db.HiddenPeers(uid).ContainsAsync(source.OwnerUid, cancellationToken))
+        if (source is null || source.IsArchived || source.PublishedVersionId is null)
+        {
+            return TypedResults.NotFound(new ApiErrorResponse("Published program not found."));
+        }
+        // Serialize the final visibility check and the grant of an independent copy with blocks.
+        await db.LockCommunityPairAsync(uid, source.OwnerUid, cancellationToken);
+        if (await db.HiddenPeers(uid).ContainsAsync(source.OwnerUid, cancellationToken))
         {
             return TypedResults.NotFound(new ApiErrorResponse("Published program not found."));
         }

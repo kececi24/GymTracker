@@ -371,6 +371,24 @@ public sealed class FriendSharingEndpointsTests(PostgresApiFactory factory)
         Assert.Equal(HttpStatusCode.NotFound, (await bob.GetAsync($"/api/shared-workouts/{share.Id}")).StatusCode);
     }
 
+    [Fact]
+    public async Task ReciprocalBlocksCanBeMaintainedAfterTheFriendshipWasRemoved()
+    {
+        var firstUid = NewUid();
+        var secondUid = NewUid();
+        using var first = await AccountAsync(firstUid, "First");
+        using var second = await AccountAsync(secondUid, "Second");
+        await SetPreferencesAsync(first, firstUid, new { allowFriendRequests = true });
+        await SetPreferencesAsync(second, secondUid, new { allowFriendRequests = true });
+        await ConnectAsync(first, second, secondUid);
+        (await first.PostAsJsonAsync("/api/community/blocks", new { userUid = secondUid })).EnsureSuccessStatusCode();
+        (await second.PostAsJsonAsync("/api/community/blocks", new { userUid = firstUid })).EnsureSuccessStatusCode();
+        (await first.DeleteAsync($"/api/community/blocks/{secondUid}")).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, await SendAsync(first, secondUid));
+        (await second.DeleteAsync($"/api/community/blocks/{firstUid}")).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.OK, await SendAsync(first, secondUid));
+    }
+
     private static async Task AcceptTermsAsync(HttpClient client)
     {
         var terms = await client.GetFromJsonAsync<JsonElement>("/api/community/terms");
