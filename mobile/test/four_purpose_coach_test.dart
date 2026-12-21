@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -18,6 +19,7 @@ import 'package:gymtracker/features/coach/data/coach_repository.dart';
 import 'package:gymtracker/features/coach/presentation/screens/coach_chat_screen.dart';
 import 'package:gymtracker/features/coach/presentation/screens/coach_hub_screen.dart';
 import 'package:gymtracker/features/coach/presentation/screens/legacy_coach_chats_screen.dart';
+import 'package:gymtracker/features/profile/presentation/unit_preference.dart';
 import 'package:gymtracker/features/workouts/data/local_workout_session_repository.dart';
 import 'package:gymtracker/features/workouts/data/workout_repository.dart';
 import 'package:gymtracker/features/workouts/presentation/screens/workout_screen.dart';
@@ -61,6 +63,9 @@ class _FakeCoachServer implements HttpClientAdapter {
   bool returnUnmatchedKnownRegion = false;
   bool unavailable = false;
   final List<Map<String, dynamic>> loggingDraftCalls = [];
+  Completer<void>? loggingResponseGate;
+  bool failLogging = false;
+  String loggingReply = 'Three sets can fit your plan.';
 
   ResponseBody _json(Object body, {int statusCode = 200}) =>
       ResponseBody.fromString(
@@ -224,6 +229,12 @@ class _FakeCoachServer implements HttpClientAdapter {
     if (method == 'POST' && path == '/api/coach/logging-draft') {
       final data = Map<String, dynamic>.from(options.data as Map);
       loggingDraftCalls.add(data);
+      await loggingResponseGate?.future;
+      if (failLogging) {
+        return _json({
+          'error': 'Workout logging is temporarily unavailable.',
+        }, statusCode: 503);
+      }
       final text = data['text'] as String? ?? '';
       final pending = data['pendingWorkoutNote'] as String?;
       final continuesDraft = text == 'kg' && pending != null;
@@ -232,10 +243,7 @@ class _FakeCoachServer implements HttpClientAdapter {
               as String? ??
           '2026-12-10';
       if (text.startsWith('Is ')) {
-        return _json({
-          'status': 'reply',
-          'summary': 'Three sets can fit your plan.',
-        });
+        return _json({'status': 'reply', 'summary': loggingReply});
       }
       if (text == 'Bench press 3x8 at 70') {
         return _json({
@@ -372,9 +380,14 @@ class _FakeCoachServer implements HttpClientAdapter {
 }
 
 class _RecordingWorkoutRepository extends FakeWorkoutRepository {
-  _RecordingWorkoutRepository(super.local, this.savedWorkouts);
+  _RecordingWorkoutRepository(
+    super.local,
+    this.savedWorkouts, {
+    this.failNextSave = false,
+  });
 
   final List<Map<String, dynamic>> savedWorkouts;
+  bool failNextSave;
 
   @override
   String get uid => 'user-1';
@@ -384,6 +397,10 @@ class _RecordingWorkoutRepository extends FakeWorkoutRepository {
     required Map<String, Object?> body,
     required Map<String, Object?> receipt,
   }) async {
+    if (failNextSave) {
+      failNextSave = false;
+      throw StateError('Local save failed');
+    }
     await super.finishCoachWorkout(body: body, receipt: receipt);
     savedWorkouts.add(Map<String, dynamic>.from(body));
   }
@@ -731,6 +748,7 @@ void main() {
               (ref) => _RecordingWorkoutRepository(
                 ref.watch(localWorkoutRepositoryProvider),
                 savedWorkouts,
+                failNextSave: true,
               ),
             ),
           ],
@@ -806,7 +824,19 @@ void main() {
       );
       expect(savedWorkouts, isEmpty);
 
-      // Tap Approve -> Confirm save -> saves exactly once with non-empty operationId!
+      // A failed save keeps the review open and avoids showing a success receipt.
+      await tester.tap(find.byKey(const Key('coach-draft-approve')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('coach-draft-confirm-save')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Could not save right now.'), findsOneWidget);
+      expect(
+        find.byKey(const Key('coach-draft-review-screen')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('coach-workout-receipt')), findsNothing);
+      expect(savedWorkouts, isEmpty);
+
       await tester.tap(find.byKey(const Key('coach-draft-approve')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('coach-draft-confirm-save')));
@@ -902,7 +932,8 @@ void main() {
   testWidgets(
     'Send answers questions and continues an unclear workout in chat',
     (tester) async {
-      final server = _FakeCoachServer();
+      final server = _FakeCoachServer()
+        ..loggingReply = 'Alex, three sets can fit your plan.';
       final links = CoachConversationLinkStore.inMemory();
       await tester.pumpWidget(
         ProviderScope(
@@ -933,7 +964,9 @@ void main() {
 
       expect(find.text('Review as log'), findsNothing);
       await send('Is 3x8 enough for bench press?');
-      expect(find.text('Three sets can fit your plan.'), findsOneWidget);
+      expect(find.text('Alex, three sets can fit your plan.'), findsOneWidget);
+      expect(server.loggingDraftCalls, hasLength(1));
+      expect(server.loggingDraftCalls.single.containsKey('firstName'), isFalse);
       expect(review, findsNothing);
       expect(find.byKey(const Key('coach-logging-draft-card')), findsNothing);
 
@@ -950,6 +983,73 @@ void main() {
       await tester.tap(find.text('Original note'));
       await tester.pumpAndSettle();
       expect(find.text('$note\nkg'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Logging shows progress, preserves a failed note and retries into review',
+    (tester) async {
+      final gate = Completer<void>();
+      final server = _FakeCoachServer()
+        ..loggingResponseGate = gate
+        ..failLogging = true;
+      final links = CoachConversationLinkStore.inMemory();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            inMemoryWorkoutDatabaseOverride(),
+            coachRepositoryProvider.overrideWithValue(
+              _buildRepo(server, links),
+            ),
+            useImperialUnitsProvider.overrideWithValue(true),
+          ],
+          child: MaterialApp(
+            theme: buildGymTheme(Brightness.light),
+            home: CoachChatScreen(
+              purpose: CoachPurpose.logging,
+              onReviewProgram: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      const note = 'Bench press 2x8 at 70 kg';
+      final input = find.byKey(const Key('chat-input'));
+      final send = find.byKey(const Key('chat-send'));
+      final review = find.byKey(const Key('coach-draft-review-screen'));
+      final receipt = find.byKey(const Key('coach-workout-receipt'));
+      await tester.enterText(input, note);
+      await tester.pump();
+      await tester.tap(send);
+      await tester.pump();
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(find.byKey(const Key('chat-cancel-send')), findsOneWidget);
+      expect(tester.widget<IconButton>(send).onPressed, isNull);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(server.loggingDraftCalls, hasLength(1));
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(
+        find.text('Workout logging is temporarily unavailable.'),
+        findsOneWidget,
+      );
+      expect(tester.widget<TextField>(input).controller!.text, note);
+      expect(review, findsNothing);
+      expect(receipt, findsNothing);
+
+      server.failLogging = false;
+      await tester.tap(send);
+      await tester.pumpAndSettle();
+      expect(server.loggingDraftCalls.map((request) => request['text']), [
+        note,
+        note,
+      ]);
+      expect(server.messageSendCalls, isEmpty);
+      expect(review, findsOneWidget);
+      expect(find.textContaining('154.3 lb'), findsNWidgets(2));
+      expect(receipt, findsNothing);
     },
   );
 
