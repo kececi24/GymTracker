@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/core/widgets/muscle_map.dart';
 import 'package:gymtracker/features/home/presentation/widgets/week_activity_chart.dart';
@@ -108,7 +109,14 @@ void main() {
         200,
         scrollable: find.byType(Scrollable),
       );
-      expect(find.text('DAILY MOTIVATION'), findsOneWidget);
+      expect(find.text('DAILY MOTIVATION'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('home-daily-motivation-card')),
+          matching: find.byType(SvgPicture),
+        ),
+        findsOneWidget,
+      );
       expect(
         find.text(
           'Small progress, repeated daily, becomes extraordinary strength.',
@@ -347,6 +355,15 @@ void main() {
       );
       expect(
         find.descendant(of: consistencyScreen, matching: find.text('BEST: 9')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: consistencyScreen,
+          matching: find.text(
+            'Counts active workout days · resets after 5 consecutive rest days.',
+          ),
+        ),
         findsOneWidget,
       );
       expect(progressCalls, 0);

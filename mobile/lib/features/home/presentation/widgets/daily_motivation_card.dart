@@ -29,7 +29,7 @@ class DailyMotivationCard extends StatelessWidget {
             Expanded(
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: colors.fill,
+                  color: colors.accent.withValues(alpha: .12),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Padding(

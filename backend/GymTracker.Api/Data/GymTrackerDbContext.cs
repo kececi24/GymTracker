@@ -94,6 +94,8 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
             account.Property(user => user.AiInternalReview).HasColumnName("ai_internal_review").HasMaxLength(2000);
             account.Property(user => user.AiInternalReviewUpdatedAtUtc).HasColumnName("ai_internal_review_updated_at_utc");
             account.Property(user => user.DisplayTimezone).HasColumnName("display_timezone").HasMaxLength(64).HasDefaultValue("UTC");
+            account.Property(user => user.ProgressExerciseRecordIds).HasColumnName("progress_exercise_record_ids").HasDefaultValueSql("ARRAY[]::text[]");
+            account.Property(user => user.ProfilePersonalRecordIds).HasColumnName("profile_personal_record_ids").HasDefaultValueSql("ARRAY[]::text[]");
             account.Property(user => user.OnboardingCompleted).HasColumnName("onboarding_completed").HasDefaultValue(false);
             account.Property(user => user.CreatedAtUtc).HasColumnName("created_at_utc");
             account.Property(user => user.UpdatedAtUtc).HasColumnName("updated_at_utc");
@@ -298,6 +300,8 @@ public sealed class UserAccount
     public string? AiInternalReview { get; set; }
     public DateTimeOffset? AiInternalReviewUpdatedAtUtc { get; set; }
     public string DisplayTimezone { get; set; } = "UTC";
+    public string[] ProgressExerciseRecordIds { get; set; } = [];
+    public string[] ProfilePersonalRecordIds { get; set; } = [];
     public bool OnboardingCompleted { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; }
     public DateTimeOffset UpdatedAtUtc { get; set; }

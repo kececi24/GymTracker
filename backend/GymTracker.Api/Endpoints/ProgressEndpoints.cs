@@ -236,26 +236,8 @@ public static class ProgressEndpoints
 
         // 3. Real consistency (current streak, best streak, last 30 days)
         var workoutDaySet = localWorkouts.Select(x => x.LocalDay).ToHashSet();
-        var streakCursor = workoutDaySet.Contains(todayDate) ? todayDate : todayDate.AddDays(-1);
-        var currentStreak = 0;
-        while (workoutDaySet.Contains(streakCursor))
-        {
-            currentStreak++;
-            streakCursor = streakCursor.AddDays(-1);
-        }
-
         var orderedDays = workoutDaySet.OrderBy(d => d).ToList();
-        var bestStreak = 0;
-        var runningStreak = 0;
-        DateOnly? previousDay = null;
-        foreach (var day in orderedDays)
-        {
-            runningStreak = previousDay.HasValue && day == previousDay.Value.AddDays(1)
-                ? runningStreak + 1
-                : 1;
-            if (runningStreak > bestStreak) bestStreak = runningStreak;
-            previousDay = day;
-        }
+        var (currentStreak, bestStreak) = ComputeStreaks(orderedDays, todayDate);
 
         var last30Start = todayDate.AddDays(-29);
         var last30Days = Enumerable.Range(0, 30)
@@ -623,6 +605,42 @@ public static class ProgressEndpoints
         db.TransformationPhotos.Remove(photo);
         await db.SaveChangesAsync(cancellationToken);
         return Results.NoContent();
+    }
+
+    /// <summary>
+    /// Computes current and best workout streaks in distinct active workout days.
+    /// Up to 4 consecutive rest days between workouts (gap of at most 5 calendar days)
+    /// keeps the streak alive; 5 or more consecutive rest days (gap of 6+ calendar days)
+    /// resets the streak. Only individual days with a logged workout are counted.
+    /// </summary>
+    internal static (int CurrentStreakDays, int BestStreakDays) ComputeStreaks(
+        IEnumerable<DateOnly> workoutDays,
+        DateOnly todayDate)
+    {
+        const int maxStreakDayGap = 5;
+        var orderedDays = workoutDays
+            .Where(day => day <= todayDate)
+            .Distinct()
+            .OrderBy(day => day)
+            .ToList();
+
+        var bestStreak = 0;
+        var runningStreak = 0;
+        DateOnly? previousDay = null;
+        foreach (var day in orderedDays)
+        {
+            runningStreak = previousDay.HasValue && (day.DayNumber - previousDay.Value.DayNumber) <= maxStreakDayGap
+                ? runningStreak + 1
+                : 1;
+            if (runningStreak > bestStreak) bestStreak = runningStreak;
+            previousDay = day;
+        }
+
+        var currentStreak = previousDay.HasValue && (todayDate.DayNumber - previousDay.Value.DayNumber) <= maxStreakDayGap
+            ? runningStreak
+            : 0;
+
+        return (currentStreak, bestStreak);
     }
 
     private static PhotoResponse ToPhoto(TransformationPhotoRecord photo) => new(photo.Pose, photo.Slot,

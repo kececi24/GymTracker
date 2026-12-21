@@ -11,6 +11,8 @@ public static class GoalsAndPreferencesValidator
     public const int MaxAiInternalReviewLength = 2000;
     public const int MaxAvatarDecodedBytes = 1_000_000;
     public const int MaxAvatarBase64Length = 1_400_000;
+    public const int MaxExerciseRecordSelectionCount = 5;
+    public const int MaxExerciseIdLength = 64;
 
     public static readonly IReadOnlyList<string> CanonicalGoalTypes =
     [
@@ -229,6 +231,44 @@ public static class GoalsAndPreferencesValidator
         }
 
         return null;
+    }
+
+    public static (string? Error, string[]? Normalized) ValidateExerciseRecordIds(
+        string[]? ids,
+        string fieldLabel)
+    {
+        if (ids is null)
+        {
+            return (null, null);
+        }
+
+        var normalized = new List<string>(ids.Length);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var raw in ids)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return ($"{fieldLabel} cannot contain empty exercise IDs.", null);
+            }
+
+            var trimmed = raw.Trim();
+            if (trimmed.Length > MaxExerciseIdLength)
+            {
+                return ($"{fieldLabel} contains an exercise ID exceeding {MaxExerciseIdLength} characters.", null);
+            }
+
+            if (seen.Add(trimmed))
+            {
+                normalized.Add(trimmed);
+            }
+        }
+
+        if (normalized.Count > MaxExerciseRecordSelectionCount)
+        {
+            return ($"You can select at most {MaxExerciseRecordSelectionCount} exercises.", null);
+        }
+
+        return (null, [.. normalized]);
     }
 
     public static (string? Error, byte[]? Bytes) ValidateAndDecodeAvatar(string? base64Data)
