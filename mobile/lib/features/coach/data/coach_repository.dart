@@ -235,8 +235,11 @@ class CoachRepository {
     bool requireDataAccess = false,
   }) async {
     try {
+      final action = purpose == CoachPurpose.programCreation.apiValue
+          ? 'program-draft'
+          : 'messages';
       final response = await _client.post<Map<String, dynamic>>(
-        '/api/coach/conversations/$conversationId/messages',
+        '/api/coach/conversations/$conversationId/$action',
         data: {
           'text': text,
           'purpose': purpose,

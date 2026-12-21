@@ -127,6 +127,7 @@ internal static class OpenAiSchemas
         [typeof(CoachReply)] = Object(("text", Type("string")),
             ("program", new { anyOf = new[] { Program, Type("null") } })),
         [typeof(ProgramProposal)] = Program,
+        [typeof(CoachProgramDraftReply)] = Object(("status", Type("string")), ("text", Type("string")), ("programs", Array(Program))),
         [typeof(GoalSuggestion)] = Object(("primaryGoal", Type("string"))),
         [typeof(ProgressInsight)] = Object(("explanation", Type("string"))),
         [typeof(GymStoryReviewProposal)] = Object(("internalReview", Type("string"))),

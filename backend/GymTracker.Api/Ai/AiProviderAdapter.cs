@@ -438,6 +438,9 @@ public sealed class StubAiProviderAdapter(
                     "ProgramProposal" => """{"name":"Push-up practice","exercises":[{"exerciseId":"push-up","targetSets":3,"targetReps":8,"targetLoadKg":null}]}""",
                     "ProgressInsight" => """{"explanation":"Compare session counts and training volume across the two periods to assess consistency."}""",
                     "CoachReply" => """{"text":"Review your recent training and choose a manageable next session. I can help you adjust a program after you review it."}""",
+                    "CoachProgramDraft" when request.SystemInstruction.Contains("Apply these rules to each workout:", StringComparison.Ordinal) =>
+                        """{"status":"draft","text":"Here is a workout to review.","programs":[{"name":"Push-up practice","description":"Bodyweight training","exercises":[{"exerciseId":"push-up","targetSets":3,"targetReps":8,"targetLoadKg":null,"restSeconds":60}]}]}""",
+                    "CoachProgramDraft" => """{"status":"reply","text":"Tell me what you want to train. Allow data access to receive a workout draft.","programs":[]}""",
                     "CoachLoggingDraft" => """{"status":"ready","summary":"Parsed workout draft ready for review.","clarificationQuestion":null,"proposedWorkoutDate":null,"unresolvedFields":[],"entries":[{"exerciseId":"barbell-back-squat","rawExerciseName":"Barbell Back Squat","proposedExerciseName":null,"proposedCategory":"Resistance","proposedPrimaryTargetId":"leg","sets":3,"repetitions":8,"loadKg":60,"missingFields":[]}]}""",
                     "GymStoryReview" => """{"internalReview":"User shared personal training history. Tailor upcoming workouts with sustainable progressive overload, joint-friendly volume, and clear weekly recovery pacing."}""",
                     _ => throw new InvalidOperationException($"No default stub response registered for type {typeof(T).Name}.")

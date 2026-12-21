@@ -22,6 +22,7 @@ class CoachHubScreen extends ConsumerStatefulWidget {
     required this.onReviewProgram,
     this.catalogue = const [],
     this.onWorkoutSaved,
+    this.onProgramSaved,
     this.onCustomExerciseCreated,
     super.key,
   });
@@ -29,6 +30,7 @@ class CoachHubScreen extends ConsumerStatefulWidget {
   final ValueChanged<Map<String, dynamic>> onReviewProgram;
   final List<Map<String, dynamic>> catalogue;
   final VoidCallback? onWorkoutSaved;
+  final VoidCallback? onProgramSaved;
   final ValueChanged<Map<String, dynamic>>? onCustomExerciseCreated;
 
   @override
@@ -111,6 +113,7 @@ class _CoachHubScreenState extends ConsumerState<CoachHubScreen>
           onReviewProgram: widget.onReviewProgram,
           catalogue: _catalogue,
           onWorkoutSaved: widget.onWorkoutSaved,
+          onProgramSaved: widget.onProgramSaved,
           onCustomExerciseCreated: (created) {
             _catalogue = [..._catalogue, created];
             widget.onCustomExerciseCreated?.call(created);

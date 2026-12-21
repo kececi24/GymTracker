@@ -215,6 +215,7 @@ class CoachSendResult {
     required this.limitedContext,
     required this.permissionStatus,
     this.program,
+    this.programs = const [],
   });
 
   final String text;
@@ -223,6 +224,7 @@ class CoachSendResult {
   final bool limitedContext;
   final String permissionStatus;
   final Map<String, dynamic>? program;
+  final List<Map<String, dynamic>> programs;
 
   factory CoachSendResult.fromJson(Map<String, dynamic> json) =>
       CoachSendResult(
@@ -234,6 +236,8 @@ class CoachSendResult {
         limitedContext: json['limitedContext'] == true,
         permissionStatus: json['permissionStatus'] as String? ?? 'unset',
         program: json['program'] as Map<String, dynamic>?,
+        programs: (json['programs'] as List? ?? const [])
+            .cast<Map<String, dynamic>>(),
       );
 }
 

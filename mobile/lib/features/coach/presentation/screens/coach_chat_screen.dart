@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -12,9 +13,13 @@ import '../../../../core/theme/gym_typography.dart';
 import '../../../../core/widgets/gym_mode_switch.dart';
 import '../../../profile/presentation/unit_preference.dart';
 import '../../../profile/presentation/widgets/goals_preferences_fields.dart';
+import '../../../workouts/domain/workout_library_repository.dart';
+import '../../../workouts/presentation/controllers/workout_providers.dart';
+import '../../../workouts/presentation/screens/program_editor_screen.dart';
 import '../../application/coach_models.dart';
 import '../../application/coach_purpose.dart';
 import '../../data/coach_logging_draft_store.dart';
+import '../../data/coach_program_draft_store.dart';
 import '../../data/coach_repository.dart';
 import '../widgets/coach_action_dialog.dart';
 import '../widgets/coach_avatar.dart';
@@ -35,6 +40,7 @@ class CoachChatScreen extends ConsumerStatefulWidget {
     this.legacyConversationId,
     this.catalogue = const [],
     this.onWorkoutSaved,
+    this.onProgramSaved,
     this.onCustomExerciseCreated,
     super.key,
   });
@@ -44,6 +50,7 @@ class CoachChatScreen extends ConsumerStatefulWidget {
   final String? legacyConversationId;
   final List<Map<String, dynamic>> catalogue;
   final VoidCallback? onWorkoutSaved;
+  final VoidCallback? onProgramSaved;
   final ValueChanged<Map<String, dynamic>>? onCustomExerciseCreated;
 
   @override
@@ -75,6 +82,8 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
   CoachPermissionState? _permission;
   DateTime _selectedWorkoutDate = DateTime.now();
   late final String? _loggingOwner;
+  late final String? _programOwner;
+  List<CoachProgramDraft> _programDrafts = [];
   CoachLoggingSession? _loggingSession;
   bool _showExerciseConfirmation = true;
   bool _reviewOpen = false;
@@ -89,6 +98,9 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
     super.initState();
     _catalogue = List<Map<String, dynamic>>.from(widget.catalogue);
     _loggingOwner = widget.purpose == CoachPurpose.logging
+        ? _repo.currentOwnerUid
+        : null;
+    _programOwner = widget.purpose == CoachPurpose.programCreation
         ? _repo.currentOwnerUid
         : null;
     _open(restoreDraft: true);
@@ -115,7 +127,11 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
       _error = null;
     });
     if (restoreDraft) {
-      await Future.wait([_restoreLoggingDraft(), _restoreWorkoutReceipts()]);
+      await Future.wait([
+        _restoreLoggingDraft(),
+        _restoreWorkoutReceipts(),
+        _restoreProgramDrafts(),
+      ]);
     }
     if (!mounted) return;
     try {
@@ -229,6 +245,112 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
         );
       }
     }
+  }
+
+  Future<void> _restoreProgramDrafts() async {
+    final owner = _programOwner;
+    if (owner == null) return;
+    try {
+      final drafts = await ref.read(coachProgramDraftStoreProvider).read(owner);
+      if (!mounted || owner != _repo.currentOwnerUid) return;
+      setState(() => _programDrafts = drafts);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Could not restore your program drafts.');
+      }
+    }
+  }
+
+  Future<void> _keepProgramDrafts(List<CoachProgramDraft> drafts) async {
+    final owner = _programOwner;
+    if (!mounted || owner != _repo.currentOwnerUid) return;
+    setState(() => _programDrafts = drafts);
+    if (owner == null) return;
+    try {
+      await ref.read(coachProgramDraftStoreProvider).write(owner, drafts);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error = 'Could not keep your program drafts on this device.',
+        );
+      }
+    }
+  }
+
+  Future<void> _reviewProgramDraft(CoachProgramDraft draft) async {
+    if (_reviewOpen || _sending) return;
+    final library = ref.read(workoutLibraryRepositoryProvider);
+    ScaffoldMessenger.of(context).removeCurrentSnackBar();
+    setState(() => _reviewOpen = true);
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => ProgramEditorScreen(
+          existing: library.programFromProposal(draft.proposal, _catalogue),
+          asNew: true,
+          catalogue: _catalogue,
+          imperial: ref.read(useImperialUnitsProvider),
+          onDraftChanged: (request) => unawaited(
+            _keepProgramDrafts([
+              for (final existing in _programDrafts)
+                if (existing.id == draft.id)
+                  (
+                    id: draft.id,
+                    proposal: {
+                      'name': request.name,
+                      'description': request.description,
+                      'exercises': request.exercises,
+                    },
+                  )
+                else
+                  existing,
+            ]),
+          ),
+          onSave: (request) async {
+            await library.saveProgram(
+              ProgramSaveRequest(
+                name: request.name,
+                description: request.description,
+                exercises: request.exercises,
+                clientProgramId: draft.id,
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (saved != null) {
+      await _keepProgramDrafts(
+        _programDrafts.where((item) => item.id != draft.id).toList(),
+      );
+      if (!mounted) return;
+    }
+    setState(() => _reviewOpen = false);
+    if (saved == true) {
+      widget.onProgramSaved?.call();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Program saved to My Programs.')),
+      );
+    }
+  }
+
+  CoachProgramDraft _newProgramDraft(Map<String, dynamic> proposal) {
+    final names = {for (final item in _catalogue) item['id']: item['name']};
+    return (
+      id: LocalWorkoutRepository.newOperationId(),
+      proposal: {
+        ...proposal,
+        'exercises': [
+          for (final exercise
+              in (proposal['exercises'] as List).cast<Map<String, dynamic>>())
+            {
+              ...exercise,
+              'exerciseName':
+                  names[exercise['exerciseId']] ?? exercise['exerciseName'],
+            },
+        ],
+      },
+    );
   }
 
   void _scrollToBottom() {
@@ -498,6 +620,13 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
           imageBytes: image,
           cancelToken: cancel,
         );
+        if (!mounted) return;
+        if (result.programs.isNotEmpty) {
+          await _keepProgramDrafts([
+            ..._programDrafts,
+            ...result.programs.map(_newProgramDraft),
+          ]);
+        }
         reply = CoachMessageItem(
           role: 'assistant',
           text: result.text,
@@ -788,7 +917,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
                   ),
                 if (_error != null) _errorBanner(context, accent),
                 Expanded(
-                  child: _messages.isEmpty
+                  child: _messages.isEmpty && _programDrafts.isEmpty
                       ? _welcome(context, accent, onAccent)
                       : _feed(context, accent, onAccent),
                 ),
@@ -859,11 +988,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
                   onRemoveImage: () => setState(() => _imageBytes = null),
                   onChanged: () => setState(() {}),
                   onSend: () => _send(),
-                  topBar: isLogging
-                      ? _loggingDateChip(context, accent)
-                      : widget.purpose == CoachPurpose.programCreation
-                      ? _programComposerBar(context, accent, onAccent)
-                      : null,
+                  topBar: isLogging ? _loggingDateChip(context, accent) : null,
                 ),
               ],
             ),
@@ -994,27 +1119,6 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
           ),
           TextButton(onPressed: _open, child: const Text('Retry')),
         ],
-      ),
-    );
-  }
-
-  Widget _programComposerBar(
-    BuildContext context,
-    Color accent,
-    Color onAccent,
-  ) {
-    return Align(
-      alignment: Alignment.centerRight,
-      child: FilledButton.icon(
-        key: const Key('coach-generate-program'),
-        onPressed: _available && !_sending ? _proposeProgram : null,
-        style: FilledButton.styleFrom(
-          backgroundColor: accent,
-          foregroundColor: onAccent,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        ),
-        icon: const Icon(Icons.auto_awesome, size: 17),
-        label: const Text('Generate an editable program'),
       ),
     );
   }
@@ -1257,7 +1361,15 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
     final colors = context.gym;
     return InkWell(
       key: Key('chat-prompt-$prompt'),
-      onTap: _available && !_sending ? () => _send(prompt) : null,
+      onTap: _available && !_sending
+          ? () {
+              if (widget.purpose == CoachPurpose.programCreation) {
+                setState(() => _draft.text = prompt);
+              } else {
+                _send(prompt);
+              }
+            }
+          : null,
       borderRadius: BorderRadius.circular(99),
       child: Container(
         constraints: const BoxConstraints(minHeight: 48),
@@ -1320,6 +1432,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
             ),
           ),
       ],
+      for (final draft in _programDrafts) _programDraftCard(context, draft),
       if (_available && _isLegacy)
         Padding(
           padding: const EdgeInsets.only(top: 6),
@@ -1344,6 +1457,57 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
       reverse: true,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
       children: children.reversed.toList(),
+    );
+  }
+
+  Widget _programDraftCard(BuildContext context, CoachProgramDraft draft) {
+    final colors = context.gym;
+    final program = ref
+        .read(workoutLibraryRepositoryProvider)
+        .programFromProposal(draft.proposal, _catalogue);
+    final count = program.moves.length;
+    return Card(
+      key: Key('coach-program-draft-${draft.id}'),
+      color: colors.card,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              program.name.isEmpty ? 'Untitled workout' : program.name,
+              style: GymTypography.display(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            if (program.description.isNotEmpty)
+              Text(
+                program.description,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            const SizedBox(height: 6),
+            Text(
+              '$count ${count == 1 ? 'exercise' : 'exercises'}',
+              style: GymTypography.body(color: colors.muted),
+            ),
+            Text(
+              program.moves.join(' · '),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 8),
+            FilledButton(
+              onPressed: _sending || _reviewOpen
+                  ? null
+                  : () => _reviewProgramDraft(draft),
+              style: CoachActionDialog.primaryButtonStyle(context),
+              child: const Text('Review workout'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

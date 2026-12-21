@@ -28,6 +28,7 @@ public static partial class CoachEndpoints
         conversations.MapPost("", CreateAsync);
         conversations.MapGet("/{id:guid}", GetAsync);
         conversations.MapPost("/{id:guid}/messages", SendAsync);
+        conversations.MapPost("/{id:guid}/program-draft", SendProgramDraftAsync);
 
         coach.MapPost("/provider-test", TestProviderAsync)
             .WithName("TestCoachProvider")
@@ -318,9 +319,17 @@ public static partial class CoachEndpoints
             existing.UpdatedAtUtc));
     }
 
-    private static async Task<IResult> SendAsync(Guid id, CoachSendRequest input, ClaimsPrincipal principal,
+    private static Task<IResult> SendAsync(Guid id, CoachSendRequest input, ClaimsPrincipal principal,
+        GymTrackerDbContext db, IAiProviderAdapter ai, TimeProvider clock, CancellationToken token) =>
+        SendMessageAsync(id, input, principal, db, ai, clock, programDraft: false, token);
+
+    private static Task<IResult> SendProgramDraftAsync(Guid id, CoachSendRequest input, ClaimsPrincipal principal,
+        GymTrackerDbContext db, IAiProviderAdapter ai, TimeProvider clock, CancellationToken token) =>
+        SendMessageAsync(id, input with { Purpose = CoachPurposes.ProgramCreation }, principal, db, ai, clock, programDraft: true, token);
+
+    private static async Task<IResult> SendMessageAsync(Guid id, CoachSendRequest input, ClaimsPrincipal principal,
         GymTrackerDbContext db, IAiProviderAdapter ai,
-        TimeProvider clock, CancellationToken token)
+        TimeProvider clock, bool programDraft, CancellationToken token)
     {
         var uid = principal.GetFirebaseUid()!;
         var text = input.Text?.Trim();
@@ -374,8 +383,9 @@ public static partial class CoachEndpoints
             }, statusCode: StatusCodes.Status403Forbidden);
         }
 
-        var reply = await GenerateReplyAsync(conversation, uid, hasDataPermission, text ?? string.Empty,
-            image, ai, db, clock, testInstruction: null, token);
+        var reply = programDraft
+            ? await GenerateProgramDraftReplyAsync(conversation, uid, hasDataPermission, text ?? string.Empty, image, ai, db, clock, token)
+            : await GenerateReplyAsync(conversation, uid, hasDataPermission, text ?? string.Empty, image, ai, db, clock, testInstruction: null, token);
         if (!reply.IsSuccess || reply.Proposal is null)
         {
             var statusCode = AiAdapterEndpoints.GetAiFailureStatus(reply.FailureReason);
@@ -416,11 +426,54 @@ public static partial class CoachEndpoints
         {
             text = reply.Proposal.Text,
             program = reply.Proposal.Program,
+            programs = reply.Proposal.Programs,
             createdAtUtc = now,
             purpose = conversation.Purpose,
             limitedContext = isActivePurpose && !hasDataPermission,
             permissionStatus
         });
+    }
+
+    private static async Task<AiAdapterResult<CoachReply>> GenerateProgramDraftReplyAsync(
+        CoachConversation conversation, string uid, bool hasDataPermission, string text, CoachImage image,
+        IAiProviderAdapter ai, GymTrackerDbContext db, TimeProvider clock, CancellationToken token)
+    {
+        var (instructions, payload) = await BuildPurposePromptAsync(conversation, uid, hasDataPermission,
+            text, image.Bytes is not null, db, clock, ai.GetMetadata().MaxInputCharacters, token);
+        AiAdapterEndpoints.ProgramRules? rules = null;
+        if (hasDataPermission)
+        {
+            var equipment = await db.UserAccounts.AsNoTracking().Where(x => x.FirebaseUid == uid)
+                .Select(x => x.AvailableEquipment).SingleOrDefaultAsync(token);
+            rules = await AiAdapterEndpoints.ReadProgramRulesAsync(db, uid, equipment, token);
+        }
+
+        instructions += "\n\n" + CoachPrompts.ProgramDraft;
+        instructions += rules is null
+            ? "\nData access is off. Answer questions normally. For a workout request, return access_required and explain how to allow access in the three-dot menu."
+            : $"\nApply these rules to each workout:\n{rules.Instructions}";
+
+        var request = new AiStructuredRequest("CoachProgramDraft", uid, instructions, payload,
+            ImageData: image.Bytes is null ? null : Convert.ToBase64String(image.Bytes), ImageMimeType: image.MimeType);
+        var result = await ai.GenerateStructuredAsync<CoachProgramDraftReply>(request, proposal =>
+        {
+            if (string.IsNullOrWhiteSpace(proposal.Text) || proposal.Text.Length > 4000 ||
+                proposal.Status is not ("draft" or "reply" or "clarification" or "access_required") ||
+                proposal.Programs is null || proposal.Programs.Count > 7 || proposal.Programs.Any(program => program is null))
+                return "Invalid program draft reply.";
+            if ((proposal.Status == "draft") != (proposal.Programs.Count > 0))
+                return "A draft reply must include workouts, and other replies must have an empty programs array.";
+            if (proposal.Status == "access_required" && hasDataPermission)
+                return "Data access is already allowed.";
+            if (proposal.Status != "draft") return null;
+            if (rules is null) return "Program drafts require data access permission.";
+            return proposal.Programs.Select(rules.Validate).FirstOrDefault(error => error is not null);
+        }, token);
+
+        return new AiAdapterResult<CoachReply>(result.IsSuccess,
+            result.Proposal is { } reply ? new CoachReply(reply.Text, Programs: reply.Programs) : null,
+            result.RequiresUserConfirmation, result.ManualFallbackAvailable, result.Provider,
+            result.ModelId, result.LatencyMs, result.FailureReason, result.ErrorMessage);
     }
 
     private static async Task<AiAdapterResult<CoachReply>> GenerateReplyAsync(
@@ -755,6 +808,7 @@ public static partial class CoachEndpoints
 
 public sealed record CoachCreateConversationRequest(string? Purpose = null);
 public sealed record CoachSendRequest(string? Text, string? ImageData = null, string? Purpose = null, bool RequireDataAccess = false);
-public sealed record CoachReply(string Text, ProgramProposal? Program = null);
+public sealed record CoachReply(string Text, ProgramProposal? Program = null, IReadOnlyList<ProgramProposal>? Programs = null);
+internal sealed record CoachProgramDraftReply(string Status, string Text, IReadOnlyList<ProgramProposal>? Programs);
 public sealed record CoachPermissionUpdateRequest(bool Granted);
 public sealed record CoachPermissionResponse(string Purpose, string Status, bool Granted, DateTimeOffset? UpdatedAtUtc);

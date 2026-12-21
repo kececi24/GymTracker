@@ -434,6 +434,29 @@ public static class ProgramEndpoints
         var uid = principal.GetFirebaseUid()!;
         var now = timeProvider.GetUtcNow();
 
+        if (request.ClientProgramId == Guid.Empty)
+            return TypedResults.BadRequest(new ApiErrorResponse("Program ID must not be empty."));
+
+        var programId = request.ClientProgramId ?? Guid.NewGuid();
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (request.ClientProgramId is not null)
+        {
+            var lockKey = $"program-create:{programId}";
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0))", cancellationToken);
+            var existing = await db.TrainingPrograms.AsNoTracking()
+                .Include(p => p.Versions).ThenInclude(v => v.Exercises).ThenInclude(e => e.Exercise)
+                .SingleOrDefaultAsync(p => p.Id == programId, cancellationToken);
+            if (existing is not null)
+            {
+                if (existing.OwnerUid != uid || existing.IsArchived)
+                    return TypedResults.BadRequest(new ApiErrorResponse("This program ID is unavailable."));
+
+                var current = existing.Versions.Single(v => v.Id == existing.CurrentVersionId);
+                return TypedResults.Created($"/api/programs/{programId}", ToProgramDetailResponse(existing, current));
+            }
+        }
+
         string? resolvedName = request.Name?.Trim();
         string? resolvedDescription = request.Description?.Trim();
         List<ProgramExerciseInput>? resolvedExercises = request.Exercises?.ToList();
@@ -481,7 +504,6 @@ public static class ProgramEndpoints
             return TypedResults.BadRequest(new ApiErrorResponse(validationError));
         }
 
-        var programId = Guid.NewGuid();
         var versionId = Guid.NewGuid();
 
         var version = BuildProgramVersion(
@@ -509,7 +531,6 @@ public static class ProgramEndpoints
             Versions = [version]
         };
 
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await UserAccountPersistence.EnsureExistsAsync(db, principal, now, cancellationToken);
         db.TrainingPrograms.Add(program);
         await db.SaveChangesAsync(cancellationToken);
@@ -958,7 +979,8 @@ public sealed record UpsertProgramRequest(
     string? Name,
     string? Description,
     string? TemplateId,
-    IReadOnlyList<ProgramExerciseInput>? Exercises);
+    IReadOnlyList<ProgramExerciseInput>? Exercises,
+    Guid? ClientProgramId = null);
 
 public sealed record ProgramExerciseSnapshotDto(
     string ExerciseId,

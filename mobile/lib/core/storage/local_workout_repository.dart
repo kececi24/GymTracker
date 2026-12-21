@@ -21,6 +21,7 @@ class LocalWorkoutRepository {
   LocalWorkoutRepository(this._database);
 
   static const coachLoggingDraftId = 'coach-logging-draft';
+  static const coachProgramDraftId = 'coach-program-drafts';
 
   final WorkoutDatabase _database;
 

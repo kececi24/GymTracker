@@ -565,6 +565,74 @@ public sealed class FourPurposeCoachTests(PostgresApiFactory factory)
     }
 
     [Fact]
+    public async Task ProgramDraftChat_ReturnsMultipleWorkoutsInOneCall_AndSavesOneIdempotently()
+    {
+        var requests = new List<AiStructuredRequest>();
+        var modelReply = """{"status":"clarification","text":"How many workouts do you want?","programs":[]}""";
+        using var app = WithStub((request, _) =>
+        {
+            requests.Add(request);
+            return Task.FromResult(modelReply);
+        });
+        var uid = $"coach-program-drafts-{Guid.NewGuid():N}";
+        using var client = NewClient(app, uid);
+        await EnsureSessionAsync(client);
+        using var profile = await client.PutAsJsonAsync($"/api/users/{uid}/onboarding", new
+        {
+            displayName = "Alex Morgan",
+            primaryGoal = "Build strength",
+            experienceLevel = "Intermediate",
+            availableEquipment = "Full Gym"
+        });
+        profile.EnsureSuccessStatusCode();
+        using var conversation = await client.PostAsJsonAsync("/api/coach/conversations", new { purpose = CoachPurposes.ProgramCreation });
+        var conversationId = (await conversation.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var url = $"/api/coach/conversations/{conversationId}/program-draft";
+
+        using var question = await client.PostAsJsonAsync(url, new { text = "Can you help me plan?" });
+        question.EnsureSuccessStatusCode();
+        Assert.Empty((await question.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("programs").EnumerateArray());
+        using var permission = await client.PutAsJsonAsync("/api/coach/permissions/program_creation", new { granted = true });
+        permission.EnsureSuccessStatusCode();
+        modelReply = """
+            {"status":"draft","text":"Two workouts to review.","programs":[
+              {"name":"Chest and back","description":null,"exercises":[{"exerciseId":"push-up","targetSets":3,"targetReps":8,"targetLoadKg":null,"restSeconds":60}]},
+              {"name":"Legs and core","description":null,"exercises":[{"exerciseId":"barbell-back-squat","targetSets":3,"targetReps":8,"targetLoadKg":null,"restSeconds":90}]}
+            ]}
+            """;
+        using var ready = await client.PostAsJsonAsync(url, new { text = "Chest and back, legs and core" });
+        ready.EnsureSuccessStatusCode();
+        var response = await ready.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(2, response.GetProperty("programs").GetArrayLength());
+        Assert.Equal(2, requests.Count);
+        Assert.Contains("How many workouts do you want?", requests[1].UserPrompt);
+        Assert.Contains("Treat short workout labels as creation requests", requests[1].SystemInstruction);
+        Assert.Contains("One Send must return the workout drafts", requests[1].SystemInstruction);
+        Assert.Empty((await client.GetFromJsonAsync<JsonElement[]>("/api/programs"))!);
+
+        var draft = response.GetProperty("programs")[0];
+        var saveId = Guid.NewGuid();
+        var body = new
+        {
+            clientProgramId = saveId,
+            name = draft.GetProperty("name").GetString(),
+            exercises = draft.GetProperty("exercises")
+        };
+        using var save = await client.PostAsJsonAsync("/api/programs", body);
+        using var retry = await client.PostAsJsonAsync("/api/programs", body);
+        Assert.Equal(HttpStatusCode.Created, save.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, retry.StatusCode);
+        Assert.Equal(save.Headers.Location, retry.Headers.Location);
+        Assert.Single((await client.GetFromJsonAsync<JsonElement[]>("/api/programs"))!);
+        Assert.Equal(2, requests.Count);
+
+        modelReply = """{"status":"draft","text":"Your workout is ready.","programs":[]}""";
+        using var malformed = await client.PostAsJsonAsync(url, new { text = "Push Pull Legs" });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, malformed.StatusCode);
+        Assert.Equal(3, requests.Count);
+    }
+
+    [Fact]
     public async Task ProgramProposal_AcceptsOptionalUserInstructionsAndConversation_WhilePreservingNoBodyCallers()
     {
         AiStructuredRequest? captured = null;
