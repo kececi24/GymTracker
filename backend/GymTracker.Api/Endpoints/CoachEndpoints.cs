@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using GymTracker.Api.Ai;
 using GymTracker.Api.Auth;
 using GymTracker.Api.Data;
@@ -525,6 +526,18 @@ public static partial class CoachEndpoints
             ImageMimeType: image.MimeType,
             AdditionalInputCharacters: testInstruction?.Length ?? 0);
 
+        if (conversation.Purpose == CoachPurposes.Insights)
+        {
+            var insight = await ai.GenerateStructuredAsync<CoachInsightsReply>(
+                request with { OperationName = "CoachInsights" },
+                reply => string.IsNullOrWhiteSpace(reply.Text) || reply.Text.Length > 4000 ? "Invalid coach reply." : null,
+                token);
+            return new AiAdapterResult<CoachReply>(insight.IsSuccess,
+                insight.Proposal is { } reply ? new CoachReply(reply.Text) : null,
+                insight.RequiresUserConfirmation, insight.ManualFallbackAvailable, insight.Provider,
+                insight.ModelId, insight.LatencyMs, insight.FailureReason, insight.ErrorMessage);
+        }
+
         return await ai.GenerateStructuredAsync<CoachReply>(
             request,
             x => string.IsNullOrWhiteSpace(x.Text) || x.Text.Length > 4000 ? "Invalid coach reply."
@@ -581,7 +594,7 @@ public static partial class CoachEndpoints
             {
                 purpose,
                 limitedContext = true,
-                history,
+                history = purpose == CoachPurposes.Insights ? null : history,
                 message = userMessage,
                 imageAttached
             };
@@ -589,15 +602,50 @@ public static partial class CoachEndpoints
         else if (purpose == CoachPurposes.Insights)
         {
             var insightsContext = await BuildInsightsContextAsync(uid, db, clock, token);
-            payload = new
+            var context = JsonSerializer.SerializeToNode(insightsContext, PromptJson)!.AsObject();
+            string SerializeInsights() => JsonSerializer.Serialize(new
             {
                 purpose,
                 limitedContext = false,
-                insights = insightsContext,
+                insights = context,
                 history,
                 message = userMessage,
                 imageAttached
-            };
+            }, PromptJson);
+            var insightsPrompt = SerializeInsights();
+            while (insightsPrompt.Length > maxInputCharacters && history.Count > 0)
+            {
+                history.RemoveAt(0);
+                insightsPrompt = SerializeInsights();
+            }
+            foreach (var field in new[] { "aiInternalReview", "recent" })
+            {
+                if (insightsPrompt.Length <= maxInputCharacters) break;
+                context.Remove(field);
+                insightsPrompt = SerializeInsights();
+            }
+            var story = context["gymStory"]?.GetValue<string>();
+            while (insightsPrompt.Length > maxInputCharacters && story is { Length: > 160 })
+            {
+                story = Truncate(story, Math.Max(160, story.Length / 2));
+                context["gymStory"] = story;
+                insightsPrompt = SerializeInsights();
+            }
+            foreach (var field in new[] { "exerciseComparisons", "primaryMuscleSets", "gymStory" })
+            {
+                if (insightsPrompt.Length <= maxInputCharacters) break;
+                context.Remove(field);
+                insightsPrompt = SerializeInsights();
+            }
+            if (insightsPrompt.Length > maxInputCharacters && context["goals"] is JsonArray goals)
+            {
+                while (insightsPrompt.Length > maxInputCharacters && goals.Count > 0)
+                {
+                    goals.RemoveAt(goals.Count - 1);
+                    insightsPrompt = SerializeInsights();
+                }
+            }
+            return (systemInstruction, insightsPrompt);
         }
         else if (purpose == CoachPurposes.Nutrition)
         {
@@ -728,8 +776,7 @@ public static partial class CoachEndpoints
                 x.PrimaryGoal,
                 x.ExperienceLevel,
                 x.GymStory,
-                x.AiInternalReview,
-                x.DisplayTimezone
+                x.AiInternalReview
             })
             .SingleOrDefaultAsync(token);
 
@@ -748,14 +795,26 @@ public static partial class CoachEndpoints
         var totalWorkouts = await db.WorkoutRecords.AsNoTracking()
             .CountAsync(w => w.OwnerUid == uid && w.PerformedAtUtc <= now, token);
 
+        var periodSets = from workout in db.WorkoutRecords.AsNoTracking()
+                         where workout.OwnerUid == uid && workout.PerformedAtUtc >= previousStart && workout.PerformedAtUtc <= now
+                         from set in workout.Sets
+                         join exercise in db.Exercises on set.ExerciseId equals exercise.Id
+                         where exercise.OwnerUid == null || exercise.OwnerUid == uid
+                         select new
+                         {
+                             workout.Id,
+                             workout.PerformedAtUtc,
+                             set.Repetitions,
+                             set.LoadKg,
+                             ExerciseId = exercise.Id,
+                             exercise.Name,
+                             exercise.Category,
+                             exercise.PrimaryTargetId
+                         };
+
         var periodMetrics = await (
-            from workout in db.WorkoutRecords.AsNoTracking()
-            where workout.OwnerUid == uid && workout.PerformedAtUtc >= previousStart && workout.PerformedAtUtc <= now
-            from set in workout.Sets
-            join exercise in db.Exercises on set.ExerciseId equals exercise.Id
-            where exercise.OwnerUid == null || exercise.OwnerUid == uid
-            group new { workout.Id, set.Repetitions, set.LoadKg, exercise.Category }
-                by workout.PerformedAtUtc >= currentStart into period
+            from set in periodSets
+            group set by set.PerformedAtUtc >= currentStart into period
             select new
             {
                 IsCurrent = period.Key,
@@ -766,6 +825,37 @@ public static partial class CoachEndpoints
 
         var current = periodMetrics.SingleOrDefault(p => p.IsCurrent);
         var previous = periodMetrics.SingleOrDefault(p => !p.IsCurrent);
+
+        var muscleSets = await periodSets.Where(x => x.PerformedAtUtc >= currentStart)
+            .GroupBy(x => x.PrimaryTargetId)
+            .Select(group => new { TargetId = group.Key, Sets = group.Count() })
+            .OrderByDescending(x => x.Sets).ThenBy(x => x.TargetId).Take(5)
+            .ToListAsync(token);
+
+        var comparableLoads = await periodSets.Where(x => x.Category == "Resistance" && x.LoadKg > 0)
+            .GroupBy(x => new { x.ExerciseId, x.Name, x.Repetitions, IsCurrent = x.PerformedAtUtc >= currentStart })
+            .Select(group => new
+            {
+                group.Key.ExerciseId,
+                group.Key.Name,
+                group.Key.Repetitions,
+                group.Key.IsCurrent,
+                BestKg = group.Max(x => x.LoadKg),
+                Sessions = group.Select(x => x.Id).Distinct().Count()
+            }).ToListAsync(token);
+        var matchedLoads = from latest in comparableLoads.Where(x => x.IsCurrent)
+                           join earlier in comparableLoads.Where(x => !x.IsCurrent)
+                               on new { latest.ExerciseId, latest.Repetitions } equals new { earlier.ExerciseId, earlier.Repetitions }
+                           orderby Math.Min(latest.Sessions, earlier.Sessions) descending, latest.ExerciseId, latest.Repetitions
+                           select new
+                           {
+                               exercise = latest.Name,
+                               reps = latest.Repetitions,
+                               last30dBestKg = latest.BestKg,
+                               prior30dBestKg = earlier.BestKg,
+                               last30dSessions = latest.Sessions,
+                               prior30dSessions = earlier.Sessions
+                           };
 
         var recent = await db.WorkoutRecords.AsNoTracking()
             .Where(w => w.OwnerUid == uid && w.PerformedAtUtc <= now)
@@ -778,8 +868,8 @@ public static partial class CoachEndpoints
         {
             primaryGoal = account?.PrimaryGoal,
             experienceLevel = account?.ExperienceLevel,
-            gymStory = Truncate(account?.GymStory, 160),
-            aiInternalReview = Truncate(account?.AiInternalReview, 160),
+            gymStory = account?.GymStory,
+            aiInternalReview = Truncate(account?.AiInternalReview, 200),
             goals,
             totalWorkouts,
             insufficientHistory = totalWorkouts < 2,
@@ -795,7 +885,9 @@ public static partial class CoachEndpoints
                 volumeKg = previous?.ResistanceVolumeKg ?? 0m,
                 bwReps = previous?.BodyweightReps ?? 0L
             },
-            recent
+            recent,
+            primaryMuscleSets = muscleSets.Select(x => new { muscle = ExerciseTargets.Find(x.TargetId)?.Label ?? x.TargetId, x.Sets }),
+            exerciseComparisons = matchedLoads.DistinctBy(x => x.exercise).Take(3)
         };
     }
 
@@ -810,5 +902,6 @@ public sealed record CoachCreateConversationRequest(string? Purpose = null);
 public sealed record CoachSendRequest(string? Text, string? ImageData = null, string? Purpose = null, bool RequireDataAccess = false);
 public sealed record CoachReply(string Text, ProgramProposal? Program = null, IReadOnlyList<ProgramProposal>? Programs = null);
 internal sealed record CoachProgramDraftReply(string Status, string Text, IReadOnlyList<ProgramProposal>? Programs);
+internal sealed record CoachInsightsReply(string Text);
 public sealed record CoachPermissionUpdateRequest(bool Granted);
 public sealed record CoachPermissionResponse(string Purpose, string Status, bool Granted, DateTimeOffset? UpdatedAtUtc);

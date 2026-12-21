@@ -438,6 +438,7 @@ public sealed class StubAiProviderAdapter(
                     "ProgramProposal" => """{"name":"Push-up practice","exercises":[{"exerciseId":"push-up","targetSets":3,"targetReps":8,"targetLoadKg":null}]}""",
                     "ProgressInsight" => """{"explanation":"Compare session counts and training volume across the two periods to assess consistency."}""",
                     "CoachReply" => """{"text":"Review your recent training and choose a manageable next session. I can help you adjust a program after you review it."}""",
+                    "CoachInsights" => """{"text":"Compare your logged sessions with your current goal and look for changes across comparable workouts."}""",
                     "CoachProgramDraft" when request.SystemInstruction.Contains("Apply these rules to each workout:", StringComparison.Ordinal) =>
                         """{"status":"draft","text":"Here is a workout to review.","programs":[{"name":"Push-up practice","description":"Bodyweight training","exercises":[{"exerciseId":"push-up","targetSets":3,"targetReps":8,"targetLoadKg":null,"restSeconds":60}]}]}""",
                     "CoachProgramDraft" => """{"status":"reply","text":"Tell me what you want to train. Allow data access to receive a workout draft.","programs":[]}""",

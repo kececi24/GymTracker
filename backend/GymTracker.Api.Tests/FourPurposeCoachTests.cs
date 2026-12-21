@@ -162,6 +162,7 @@ public sealed class FourPurposeCoachTests(PostgresApiFactory factory)
         Assert.False(groundedJson.GetProperty("limitedContext").GetBoolean());
         Assert.NotNull(captured);
         Assert.Contains("SecretStrengthGoal123", captured.UserPrompt, StringComparison.Ordinal);
+        Assert.Contains("PrivateStoryMarker789", captured.UserPrompt, StringComparison.Ordinal);
         Assert.Contains("\"totalWorkouts\":1", captured.UserPrompt, StringComparison.Ordinal);
         Assert.Contains("\"insufficientHistory\":true", captured.UserPrompt, StringComparison.Ordinal);
 
@@ -179,6 +180,78 @@ public sealed class FourPurposeCoachTests(PostgresApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, afterRevoke.StatusCode);
         Assert.NotNull(captured);
         Assert.DoesNotContain("SecretStrengthGoal123", captured.UserPrompt, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Insights_UsesGymStoryAndComparableTrainingDataWithinThePromptBudget()
+    {
+        AiStructuredRequest? captured = null;
+        using var app = WithStub((request, _) =>
+        {
+            captured = request;
+            return Task.FromResult(ValidReply);
+        });
+        var uid = $"coach-insights-{Guid.NewGuid():N}";
+        using var client = NewClient(app, uid);
+        await EnsureSessionAsync(client);
+        using var profile = await client.PutAsJsonAsync($"/api/users/{uid}/onboarding", new
+        {
+            displayName = "Alex Morgan",
+            primaryGoal = "Improve squat strength",
+            primaryGoalType = "Strength",
+            experienceLevel = "Intermediate",
+            availableEquipment = "Full Gym",
+            gymStory = "Started with light squat practice after a long break. " + new string('x', 690)
+        });
+        profile.EnsureSuccessStatusCode();
+
+        foreach (var entry in new[] { (DaysAgo: 38, Reps: 5, Kg: 70), (DaysAgo: 8, Reps: 5, Kg: 90), (DaysAgo: 5, Reps: 2, Kg: 110) })
+        {
+            using var workout = await client.PostAsJsonAsync("/api/workouts", new
+            {
+                operationId = Guid.NewGuid(),
+                performedAtUtc = DateTimeOffset.UtcNow.AddDays(-entry.DaysAgo),
+                sets = new[] { new { exerciseId = "barbell-back-squat", repetitions = entry.Reps, loadKg = entry.Kg } }
+            });
+            workout.EnsureSuccessStatusCode();
+        }
+
+        using var conversation = await client.PostAsJsonAsync("/api/coach/conversations", new { purpose = CoachPurposes.Insights });
+        var id = (await conversation.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        using var grant = await client.PutAsJsonAsync("/api/coach/permissions/insights", new { granted = true });
+        grant.EnsureSuccessStatusCode();
+        using var response = await client.PostAsJsonAsync($"/api/coach/conversations/{id}/messages", new
+        {
+            text = "How does my squat progress compare to when I started?"
+        });
+        response.EnsureSuccessStatusCode();
+        Assert.NotNull(captured);
+        Assert.Equal("CoachInsights", captured.OperationName);
+        Assert.Contains("same repetition count", captured.SystemInstruction);
+
+        using var prompt = JsonDocument.Parse(captured.UserPrompt);
+        var insights = prompt.RootElement.GetProperty("insights");
+        Assert.Equal("Improve squat strength", insights.GetProperty("primaryGoal").GetString());
+        Assert.Contains("Started with light squat practice", insights.GetProperty("gymStory").GetString());
+        Assert.Equal(3, insights.GetProperty("totalWorkouts").GetInt32());
+        Assert.Equal(2, insights.GetProperty("last30d").GetProperty("sessions").GetInt32());
+        var muscle = Assert.Single(insights.GetProperty("primaryMuscleSets").EnumerateArray());
+        Assert.Equal(2, muscle.GetProperty("sets").GetInt32());
+        var comparison = Assert.Single(insights.GetProperty("exerciseComparisons").EnumerateArray());
+        Assert.Equal(5, comparison.GetProperty("reps").GetInt32());
+        Assert.Equal(90m, comparison.GetProperty("last30dBestKg").GetDecimal());
+        Assert.Equal(70m, comparison.GetProperty("prior30dBestKg").GetDecimal());
+
+        using var longerQuestion = await client.PostAsJsonAsync($"/api/coach/conversations/{id}/messages", new
+        {
+            text = "How does this support my goal? " + new string('x', 900)
+        });
+        longerQuestion.EnsureSuccessStatusCode();
+        Assert.NotNull(captured);
+        Assert.True(captured.UserPrompt.Length <= 2000);
+        Assert.Contains("Improve squat strength", captured.UserPrompt);
+        Assert.Contains("Started with light squat practice", captured.UserPrompt);
+        Assert.Contains("exerciseComparisons", captured.UserPrompt);
     }
 
     [Fact]

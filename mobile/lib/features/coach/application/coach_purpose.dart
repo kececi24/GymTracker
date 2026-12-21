@@ -121,11 +121,11 @@ const List<CoachPurposeConfig> coachPurposeConfigs = [
     avatarAsset: 'assets/images/muscles.svg',
     eyebrow: 'GYMVIA COACH · TRAINING INSIGHTS',
     welcomeHeadline: 'Understand your progress\nand training consistency',
-    welcomeDescription: 'Ask follow-up questions grounded in your saved goals, gym story, and real workout history.',
+    welcomeDescription: 'See how your logged workouts relate to your goals and where you started.',
     prompts: [
       'How consistent has my training been over the last 30 days?',
       'Which muscle groups have I trained most lately?',
-      'Does my recent volume match my primary goal?',
+      'How does my recent training compare to where I started?',
     ],
     composerHint: 'Ask about your progress, consistency, or goals...',
     permissionDescription: 'Allow Training Insights to read your saved goals, gym story, and workout history metrics.',
