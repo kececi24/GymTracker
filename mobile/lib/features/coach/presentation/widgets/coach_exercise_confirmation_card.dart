@@ -40,7 +40,11 @@ class CoachExerciseConfirmationCard extends StatelessWidget {
     if (load != null) {
       return '$sets × $reps @ ${formatWeightLoad(load, imperial: imperial)}';
     }
-    return '$sets × $reps (bodyweight / unloaded)';
+    if (entry.missingFields.contains('units') ||
+        entry.missingFields.contains('load')) {
+      return '$sets × $reps · Load to review';
+    }
+    return '$sets × $reps · No load recorded';
   }
 
   @override
@@ -110,6 +114,11 @@ class CoachExerciseConfirmationCard extends StatelessWidget {
               _InfoPill(label: entry.category, accent: colors.muted),
               _InfoPill(label: _setSummary(), accent: colors.muted),
             ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Adding saves this exercise to your library. You approve the workout separately.',
+            style: GymTypography.body(fontSize: 11, color: colors.muted),
           ),
           if (entry.candidateMatches.isNotEmpty) ...[
             const SizedBox(height: 10),
