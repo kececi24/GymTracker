@@ -16,6 +16,8 @@ export function describe(value) {
 export function casePatch(current, values) {
   if (!NEXT[current.status]?.includes(values.status)) throw new Error('Choose a valid next status.');
   if (!own(DECISION, values.decisionReason)) throw new Error('Choose why you are updating this case.');
+  if (['resolved', 'escalated'].includes(values.status) && ['triage', 'assignment'].includes(values.decisionReason))
+    throw new Error('Choose a decision reason for the outcome, not triage or assignment.');
   const patch = {version: current.version, decisionReason: values.decisionReason};
   const assigned = values.assignee || null;
   if (assigned !== (current.assignee || null)) {

@@ -19,6 +19,8 @@ test('resolving or escalating enforces a controlled disposition and reason', () 
   const row = {status:'inReview', version:2};
   assert.throws(() => casePatch(row, {status:'resolved', decisionReason:'duplicate', disposition:'escalate'}));
   assert.throws(() => casePatch(row, {status:'resolved', decisionReason:'', disposition:'noAction'}));
+  assert.throws(() => casePatch(row, {status:'resolved', decisionReason:'triage', disposition:'noAction'}), /decision reason/);
+  assert.throws(() => casePatch(row, {status:'escalated', decisionReason:'assignment'}), /decision reason/);
   assert.deepEqual(casePatch(row, {status:'resolved', decisionReason:'duplicate', disposition:'noAction'}), {
     status:'resolved', version:2, decisionReason:'duplicate', disposition:'noAction',
   });
@@ -120,4 +122,47 @@ test('late case response after sign-out cannot repopulate sensitive details', as
   assert.equal(get('desk').hidden, true);
   assert.equal(get('case-content').hidden, true);
   assert.equal(get('facts').children.length, 0);
+});
+
+test('limited preview is opt-in and erased when the next record is opened', async () => {
+  const doc = documentStub(), get = doc.getElementById;
+  const rows = [
+    {id:'group', source:'ugc', targetType:'groupMessage', status:'inReview'},
+    {id:'coach', source:'coach', targetType:'coachResponse', status:'open'},
+  ];
+  let previews = 0;
+  const desk = mountDesk(doc, () => ({
+    permissions:async () => ({canModerate:true}), assignees:async () => ({items:[]}),
+    list:async () => ({items:rows, total:2}), detail:async id => rows.find(r => r.id === id),
+    preview:async id => { assert.equal(id, 'group'); previews++; return {excerpt:'synthetic text', truncated:false}; },
+  }));
+  desk.ready(identity);
+  await get('sign-in').fire('click');
+  await get('cases').children[0].children[0].fire('click');
+  assert.equal(previews, 0);
+  await get('preview-button').fire('click');
+  assert.equal(get('excerpt').textContent, 'synthetic text');
+  await get('cases').children[1].children[0].fire('click');
+  assert.equal(get('preview-box').hidden, true);
+  assert.equal(get('excerpt').textContent, '');
+  await get('preview-button').fire('click');
+  assert.equal(previews, 1);
+});
+
+test('stale case version refreshes instead of silently replaying the decision', async () => {
+  const doc = documentStub(), get = doc.getElementById;
+  const row = {id:'synth-2', source:'ugc', targetType:'groupMessage', status:'inReview', version:1};
+  let reads = 0, writes = 0;
+  const desk = mountDesk(doc, () => ({
+    permissions:async () => ({canModerate:true}), assignees:async () => ({items:[]}),
+    list:async () => ({items:[row], total:1}), detail:async () => ({...row, version:++reads}),
+    update:async (_id, body) => { writes++; assert.equal(body.version, 1); throw new ApiError(409); },
+  }));
+  desk.ready(identity);
+  await get('sign-in').fire('click');
+  await get('cases').children[0].children[0].fire('click');
+  get('action-status').value = 'resolved'; get('disposition').value = 'noAction';
+  get('decision-reason').value = 'duplicate'; await get('action-form').fire('submit');
+  assert.equal(reads, 2); assert.equal(writes, 1);
+  assert.match(get('notice').textContent, /Another moderator/);
 });

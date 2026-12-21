@@ -74,6 +74,11 @@ export function mountDesk(doc, makeApi = staffApi) {
   function refreshDisposition() {
     const status = el('action-status').value;
     const needed = status === 'resolved';
+    const previous = el('decision-reason').value;
+    const decisions = Object.entries(DECISION).filter(([key]) =>
+      !['resolved', 'escalated'].includes(status) || !['triage', 'assignment'].includes(key));
+    options('decision-reason', Object.fromEntries(decisions), 'Select a reason');
+    if (decisions.some(([key]) => key === previous)) el('decision-reason').value = previous;
     options('disposition', needed ? {noAction: DISPOSITION.noAction, contentAction: DISPOSITION.contentAction, userAction: DISPOSITION.userAction} : {}, status === 'escalated' ? 'Escalate' : needed ? 'Select a disposition' : 'Not applicable');
     el('disposition').disabled = !needed; el('disposition').required = needed;
     el('action-hint').textContent = selected?.source === 'coach'
@@ -235,6 +240,10 @@ export function mountDesk(doc, makeApi = staffApi) {
       if (error?.status === 409) {
         await show(id, false);
         if (selected?.id === id) message('Another moderator updated this case. Check the latest values before saving.');
+      } else if (error?.status === 400) {
+        message('This update is not valid for the current case. Check the assignee, status, disposition and decision reason.');
+      } else if (error?.status === 404) {
+        await loadQueue(undefined, 'This case is no longer available.');
       } else fail(error);
     } finally { if (ticket === record) el('save').disabled = false; }
   });
