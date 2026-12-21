@@ -20,7 +20,20 @@ final localWorkoutRepositoryProvider = Provider<LocalWorkoutRepository>(
 class LocalWorkoutRepository {
   LocalWorkoutRepository(this._database);
 
+  static const coachLoggingDraftId = 'coach-logging-draft';
+
   final WorkoutDatabase _database;
+
+  Future<LocalWorkoutDraft?> draftFor(String ownerUid, String draftId) async {
+    _validateOwner(ownerUid);
+    final row =
+        await (_database.select(_database.workoutDraftEntries)..where(
+              (row) =>
+                  row.ownerUid.equals(ownerUid) & row.draftId.equals(draftId),
+            ))
+            .getSingleOrNull();
+    return row == null ? null : LocalWorkoutDraft.fromRow(row);
+  }
 
   Future<void> saveDraft({
     required String ownerUid,
@@ -96,6 +109,8 @@ class LocalWorkoutRepository {
     required Map<String, Object?> payload,
     String? workoutId,
     String? operationId,
+    String? completedDraftId,
+    Map<String, Object?>? coachReceipt,
     DateTime? now,
   }) async {
     _validateOwner(ownerUid);
@@ -111,7 +126,7 @@ class LocalWorkoutRepository {
       throw ArgumentError('A workoutId is required for an edit.');
     }
 
-    final id = operationId ?? _newOperationId();
+    final id = operationId ?? newOperationId();
     final suppliedId = payload['operationId'];
     if (suppliedId != null && suppliedId != id) {
       throw ArgumentError(
@@ -140,24 +155,50 @@ class LocalWorkoutRepository {
             'This operationId is already queued with different data.',
           );
         }
-        return;
+      } else {
+        await _database
+            .into(_database.queuedWorkoutWrites)
+            .insert(
+              QueuedWorkoutWritesCompanion.insert(
+                ownerUid: ownerUid,
+                operationId: id,
+                method: normalizedMethod,
+                workoutId: Value(workoutId),
+                payloadJson: encodedPayload,
+                queuedAtEpochMs: queuedAt,
+              ),
+            );
       }
 
-      await _database
-          .into(_database.queuedWorkoutWrites)
-          .insert(
-            QueuedWorkoutWritesCompanion.insert(
-              ownerUid: ownerUid,
-              operationId: id,
-              method: normalizedMethod,
-              workoutId: Value(workoutId),
-              payloadJson: encodedPayload,
-              queuedAtEpochMs: queuedAt,
-            ),
-          );
+      if (completedDraftId != null) {
+        await deleteDraft(ownerUid: ownerUid, draftId: completedDraftId);
+      }
+      if (coachReceipt != null) {
+        await _database.customStatement(
+          'INSERT INTO coach_workout_receipts (owner_uid, operation_id, payload_json) '
+          'VALUES (?, ?, ?) ON CONFLICT(owner_uid, operation_id) DO NOTHING',
+          [ownerUid, id, jsonEncode(coachReceipt)],
+        );
+      }
     });
 
     return id;
+  }
+
+  Future<List<Map<String, dynamic>>> coachWorkoutReceipts(
+    String ownerUid,
+  ) async {
+    _validateOwner(ownerUid);
+    final rows = await _database
+        .customSelect(
+          'SELECT payload_json FROM coach_workout_receipts WHERE owner_uid = ?',
+          variables: [Variable(ownerUid)],
+        )
+        .get();
+    return [
+      for (final row in rows)
+        jsonDecode(row.read<String>('payload_json')) as Map<String, dynamic>,
+    ];
   }
 
   Future<List<QueuedWorkoutOperation>> pendingWritesFor(String ownerUid) async {
@@ -254,6 +295,10 @@ class LocalWorkoutRepository {
         _database.workoutDraftEntries,
       )..where((row) => row.ownerUid.equals(ownerUid))).go();
       await _database.clearMeasurementUnit(ownerUid);
+      await _database.customStatement(
+        'DELETE FROM coach_workout_receipts WHERE owner_uid = ?',
+        [ownerUid],
+      );
     });
   }
 
@@ -263,8 +308,9 @@ class LocalWorkoutRepository {
     }
   }
 
-  static String _newOperationId() {
-    final bytes = List<int>.generate(16, (_) => Random.secure().nextInt(256));
+  static String newOperationId() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
     bytes[6] = (bytes[6] & 0x0f) | 0x40;
     bytes[8] = (bytes[8] & 0x3f) | 0x80;
     final hex = bytes

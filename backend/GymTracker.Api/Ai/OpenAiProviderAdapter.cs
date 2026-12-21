@@ -135,6 +135,7 @@ internal static class OpenAiSchemas
                 ("repetitions", Type("integer")), ("loadKg", Nullable("number")))))),
         [typeof(CoachLoggingDraftModelOutput)] = Object(("status", Type("string")), ("summary", Type("string")),
             ("clarificationQuestion", Nullable("string")), ("proposedWorkoutDate", Nullable("string")),
+            ("continuesDraft", Nullable("boolean")),
             ("unresolvedFields", Array(Type("string"))),
             ("entries", Array(Object(("exerciseId", Nullable("string")), ("rawExerciseName", Nullable("string")),
                 ("proposedExerciseName", Nullable("string")), ("proposedCategory", Nullable("string")),

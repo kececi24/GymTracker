@@ -142,6 +142,35 @@ class _DynamicProgressRepository extends FakeProgressRepository {
 }
 
 void main() {
+  test(
+    'finishing a Coach draft syncs with its original operation ID',
+    () async {
+      final db = WorkoutDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final local = LocalWorkoutRepository(db);
+      final adapter = _FakeWorkoutApiAdapter();
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost:8080'))
+        ..httpClientAdapter = adapter;
+      final repository = WorkoutRepository(
+        dio,
+        local,
+        getUid: () => 'coach-user',
+        getAuthToken: ({bool forceRefresh = false}) async => 'test-token',
+      );
+      const operationId = '2c71b51c-16e9-4d40-ba8b-2a6491f3703e';
+
+      await repository.finish(
+        draftId: 'coach-log-test',
+        body: {..._workoutPayload(loadKg: 60), 'operationId': operationId},
+      );
+
+      expect(adapter.requests.single.path, '/api/workouts');
+      expect(adapter.requests.single.payload['operationId'], operationId);
+      expect(adapter.workouts.length, 1);
+      expect(await local.pendingWritesFor('coach-user'), isEmpty);
+    },
+  );
+
   test('replays queued operations in strict FIFO order automatically after reconnect', () async {
     final db = WorkoutDatabase(NativeDatabase.memory());
     addTearDown(db.close);

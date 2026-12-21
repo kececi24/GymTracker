@@ -2,6 +2,67 @@ import 'package:flutter/foundation.dart';
 
 import 'coach_purpose.dart';
 
+typedef CoachReceiptSet = ({int reps, double? loadKg});
+typedef CoachReceiptExercise = ({String name, List<CoachReceiptSet> sets});
+
+DateTime coachWorkoutPerformedAt(DateTime date, DateTime now) {
+  if (date.year == now.year && date.month == now.month && date.day == now.day) {
+    return now;
+  }
+  return DateTime(date.year, date.month, date.day, 12);
+}
+
+@immutable
+class CoachWorkoutReceipt {
+  const CoachWorkoutReceipt({
+    required this.operationId,
+    required this.savedAt,
+    required this.workoutDate,
+    required this.exercises,
+  });
+
+  final String operationId;
+  final DateTime savedAt;
+  final DateTime workoutDate;
+  final List<CoachReceiptExercise> exercises;
+
+  factory CoachWorkoutReceipt.fromJson(Map<String, dynamic> json) =>
+      CoachWorkoutReceipt(
+        operationId: json['operationId'] as String,
+        savedAt: DateTime.parse(json['savedAt'] as String),
+        workoutDate: DateTime.parse(json['workoutDate'] as String),
+        exercises: [
+          for (final exercise in (json['exercises'] as List).cast<Map>())
+            (
+              name: exercise['name'] as String,
+              sets: [
+                for (final set in (exercise['sets'] as List).cast<Map>())
+                  (
+                    reps: set['reps'] as int,
+                    loadKg: (set['loadKg'] as num?)?.toDouble(),
+                  ),
+              ],
+            ),
+        ],
+      );
+
+  Map<String, Object?> toJson() => {
+    'operationId': operationId,
+    'savedAt': savedAt.toUtc().toIso8601String(),
+    'workoutDate': workoutDate.toIso8601String(),
+    'exercises': [
+      for (final exercise in exercises)
+        {
+          'name': exercise.name,
+          'sets': [
+            for (final set in exercise.sets)
+              {'reps': set.reps, 'loadKg': set.loadKg},
+          ],
+        },
+    ],
+  };
+}
+
 @immutable
 class CoachStatus {
   const CoachStatus({required this.available, required this.purposes});
@@ -54,6 +115,7 @@ class CoachMessageItem {
     this.imageData,
     this.imageMimeType,
     this.program,
+    this.workoutReceipt,
   });
 
   final String? id;
@@ -63,6 +125,15 @@ class CoachMessageItem {
   final String? imageData;
   final String? imageMimeType;
   final Map<String, dynamic>? program;
+  final CoachWorkoutReceipt? workoutReceipt;
+
+  factory CoachMessageItem.fromWorkoutReceipt(CoachWorkoutReceipt receipt) =>
+      CoachMessageItem(
+        role: 'assistant',
+        text: 'Your workout was saved.',
+        createdAtUtc: receipt.savedAt,
+        workoutReceipt: receipt,
+      );
 
   bool get isUser => role == 'user';
 
@@ -184,6 +255,15 @@ class CoachExerciseCandidate {
   final String primaryTargetLabel;
   final bool isCustom;
 
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'category': category,
+    'primaryTargetId': primaryTargetId,
+    'primaryTargetLabel': primaryTargetLabel,
+    'isCustom': isCustom,
+  };
+
   factory CoachExerciseCandidate.fromJson(Map<String, dynamic> json) =>
       CoachExerciseCandidate(
         id: json['id'] as String,
@@ -227,6 +307,24 @@ class CoachLoggingDraftExercise {
   final bool regionKnown;
   final List<String> missingFields;
   final List<CoachExerciseCandidate> candidateMatches;
+
+  Map<String, dynamic> toJson() => {
+    'exerciseId': exerciseId,
+    'exerciseName': exerciseName,
+    'rawExerciseName': rawExerciseName,
+    'matched': matched,
+    'sets': sets,
+    'repetitions': repetitions,
+    'loadKg': loadKg,
+    'category': category,
+    'primaryTargetId': primaryTargetId,
+    'primaryTargetLabel': primaryTargetLabel,
+    'regionKnown': regionKnown,
+    'missingFields': missingFields,
+    'candidateMatches': candidateMatches
+        .map((candidate) => candidate.toJson())
+        .toList(),
+  };
 
   CoachLoggingDraftExercise copyWith({
     String? exerciseId,
@@ -295,9 +393,11 @@ class CoachLoggingDraft {
     required this.unresolvedFields,
     required this.requiresUserConfirmation,
     required this.persisted,
+    this.createdAtUtc,
+    this.continuesDraft = false,
   });
 
-  final String status; // ready | needs_clarification
+  final String status; // ready | needs_clarification | reply
   final String originalText;
   final String? proposedWorkoutDate;
   final String summary;
@@ -306,8 +406,23 @@ class CoachLoggingDraft {
   final List<String> unresolvedFields;
   final bool requiresUserConfirmation;
   final bool persisted;
+  final DateTime? createdAtUtc;
+  final bool continuesDraft;
+
+  Map<String, dynamic> toJson() => {
+    'status': status,
+    'originalText': originalText,
+    'proposedWorkoutDate': proposedWorkoutDate,
+    'summary': summary,
+    'clarificationQuestion': clarificationQuestion,
+    'exercises': exercises.map((exercise) => exercise.toJson()).toList(),
+    'unresolvedFields': unresolvedFields,
+    'requiresUserConfirmation': requiresUserConfirmation,
+    'persisted': persisted,
+  };
 
   bool get isReady => status == 'ready';
+  bool get isReply => status == 'reply';
 
   CoachLoggingDraftExercise? get firstConfirmableUnmatched {
     for (final entry in exercises) {
@@ -337,6 +452,8 @@ class CoachLoggingDraft {
     unresolvedFields: unresolvedFields ?? this.unresolvedFields,
     requiresUserConfirmation: requiresUserConfirmation,
     persisted: persisted,
+    createdAtUtc: createdAtUtc,
+    continuesDraft: continuesDraft,
   );
 
   factory CoachLoggingDraft.fromJson(Map<String, dynamic> json) =>
@@ -358,6 +475,9 @@ class CoachLoggingDraft {
             .toList(),
         requiresUserConfirmation: json['requiresUserConfirmation'] != false,
         persisted: json['persisted'] == true,
+        createdAtUtc: DateTime.tryParse(json['createdAtUtc'] as String? ?? '')
+            ?.toUtc(),
+        continuesDraft: json['continuesDraft'] == true,
       );
 }
 

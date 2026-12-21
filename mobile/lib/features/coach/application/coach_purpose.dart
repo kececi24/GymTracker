@@ -105,9 +105,9 @@ const List<CoachPurposeConfig> coachPurposeConfigs = [
     avatarAsset: 'assets/images/workout_log.svg',
     eyebrow: 'GYMVIA COACH · LOG WORKOUTS',
     welcomeHeadline: 'Paste a workout note\nto turn it into a log',
-    welcomeDescription: 'Pick a date, paste rough notes or chat through unclear sets, and review everything before saving.',
+    welcomeDescription: 'Send a workout note or ask a question. You can review and edit a workout before saving.',
     prompts: ['Help me log a past session from my notebook'],
-    composerHint: 'Paste workout notes or answer a clarification...',
+    composerHint: 'Describe your workout or ask Coach...',
     permissionDescription: 'Allow Log Workouts to reference your saved primary goal and custom exercises for smoother logging.',
   ),
   CoachPurposeConfig(

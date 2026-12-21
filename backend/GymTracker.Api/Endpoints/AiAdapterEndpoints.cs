@@ -201,6 +201,32 @@ public static partial class AiAdapterEndpoints
 
     internal static bool ContainsUnitlessLoad(string text) => UnitlessLoadPattern().IsMatch(text);
 
+    internal static string ApplyLoadUnitFollowUps(string text)
+    {
+        var lines = text.Split('\n');
+        var pendingLine = -1;
+        for (var index = 0; index < lines.Length; index++)
+        {
+            var unit = lines[index].Trim().TrimEnd('.', '!').ToLowerInvariant() switch
+            {
+                "kg" or "kilogram" or "kilograms" or "kilo" or "kilos" => "kg",
+                "lb" or "lbs" or "pound" or "pounds" => "lb",
+                _ => null
+            };
+            if (unit is not null && pendingLine >= 0)
+            {
+                lines[pendingLine] = UnitlessLoadPattern().Replace(lines[pendingLine], match => $"{match.Value} {unit}");
+                pendingLine = -1;
+            }
+            else
+            {
+                var matches = UnitlessLoadPattern().Matches(lines[index]).Count;
+                if (matches > 0) pendingLine = matches == 1 ? index : -1;
+            }
+        }
+        return string.Join('\n', lines);
+    }
+
     private static readonly string[] CoachExerciseIds = CatalogSeedData.Exercises
         .Select(exercise => exercise.Id)
         .ToArray();

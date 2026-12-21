@@ -141,6 +141,8 @@ public sealed class FourPurposeCoachTests(PostgresApiFactory factory)
         var limitedJson = await limitedReply.Content.ReadFromJsonAsync<JsonElement>();
         Assert.True(limitedJson.GetProperty("limitedContext").GetBoolean());
         Assert.NotNull(captured);
+        Assert.Contains("first name is \"Permission\"", captured.SystemInstruction);
+        Assert.DoesNotContain("Tester", captured.SystemInstruction);
         Assert.DoesNotContain("SecretStrengthGoal123", captured.UserPrompt, StringComparison.Ordinal);
         Assert.DoesNotContain("PrivateStoryMarker789", captured.UserPrompt, StringComparison.Ordinal);
 
@@ -211,7 +213,7 @@ public sealed class FourPurposeCoachTests(PostgresApiFactory factory)
         Assert.Contains("Nutrition", capturedByPurpose[CoachPurposes.Nutrition], StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Never claim to have logged food", capturedByPurpose[CoachPurposes.Nutrition], StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Training Insights", capturedByPurpose[CoachPurposes.Insights], StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("Log Workouts", capturedByPurpose[CoachPurposes.Logging], StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("draft review and approval", capturedByPurpose[CoachPurposes.Logging], StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Program Creation", capturedByPurpose[CoachPurposes.ProgramCreation], StringComparison.OrdinalIgnoreCase);
     }
 
@@ -482,6 +484,84 @@ public sealed class FourPurposeCoachTests(PostgresApiFactory factory)
         Assert.Equal("ready", ready.Status);
         Assert.Equal(custom!.Id, Assert.Single(ready.Exercises).ExerciseId);
         Assert.True(Assert.Single(ready.Exercises).Matched);
+    }
+
+    [Fact]
+    public async Task InteractiveLogging_AnswersQuestions_AndContinuesAWorkoutInOneCallPerMessage()
+    {
+        var requests = new List<AiStructuredRequest>();
+        var aiJson = """
+            {"status":"reply","summary":"Three sets can fit your plan.","entries":[]}
+            """;
+        using var app = WithStub((request, _) =>
+        {
+            requests.Add(request);
+            return Task.FromResult(aiJson);
+        });
+        var uid = $"coach-logging-{Guid.NewGuid():N}";
+        using var client = NewClient(app, uid);
+        await EnsureSessionAsync(client);
+        using var profile = await client.PutAsJsonAsync($"/api/users/{uid}/onboarding", new
+        {
+            displayName = "Alex ExampleSurname",
+            primaryGoal = "Build strength",
+            experienceLevel = "Intermediate",
+            availableEquipment = "Barbell, Dumbbells"
+        });
+        profile.EnsureSuccessStatusCode();
+        using var created = await client.PostAsJsonAsync("/api/coach/conversations", new { purpose = CoachPurposes.Logging });
+        var conversationId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+
+        async Task<CoachLoggingDraftResponse> Send(string text, string? pending = null)
+        {
+            using var response = await client.PostAsJsonAsync("/api/coach/logging-draft", new
+            {
+                text,
+                conversationId,
+                interactive = true,
+                workoutDate = "2026-12-10",
+                pendingWorkoutNote = pending,
+                pendingWorkoutDate = pending is null ? null : "2026-12-09"
+            });
+            response.EnsureSuccessStatusCode();
+            return (await response.Content.ReadFromJsonAsync<CoachLoggingDraftResponse>())!;
+        }
+
+        var answer = await Send("Is 3x8 enough for squats?");
+        Assert.Equal("reply", answer.Status);
+        Assert.False(answer.RequiresUserConfirmation);
+        Assert.Empty(answer.Exercises);
+
+        aiJson = """
+            {"status":"ready","summary":"Squat session","continuesDraft":true,"unresolvedFields":[],"entries":[
+              {"exerciseId":"barbell-back-squat","rawExerciseName":"Squat","sets":3,"repetitions":8,"loadKg":70,"missingFields":[]}
+            ]}
+            """;
+        const string originalNote = "Squat 3x8 at 70";
+        var unclear = await Send(originalNote);
+        Assert.Equal("needs_clarification", unclear.Status);
+        Assert.Contains("units", unclear.UnresolvedFields);
+        var ready = await Send("kg", originalNote);
+        Assert.Equal("ready", ready.Status);
+        Assert.True(ready.ContinuesDraft);
+        Assert.Equal("2026-12-09", ready.ProposedWorkoutDate);
+        Assert.Equal("Squat 3x8 at 70\nkg", ready.OriginalText);
+        Assert.Equal(70m, Assert.Single(ready.Exercises).LoadKg);
+        Assert.True(ready.RequiresUserConfirmation);
+        Assert.False(ready.Persisted);
+        Assert.Equal(3, requests.Count);
+        Assert.All(requests, request =>
+        {
+            Assert.Contains("first name is \"Alex\"", request.SystemInstruction);
+            Assert.DoesNotContain("ExampleSurname", request.SystemInstruction);
+            Assert.DoesNotContain("ExampleSurname", request.UserPrompt);
+        });
+
+        var conversation = await client.GetFromJsonAsync<JsonElement>($"/api/coach/conversations/{conversationId}");
+        var messages = conversation.GetProperty("messages").EnumerateArray().ToArray();
+        Assert.Equal(6, messages.Length);
+        Assert.Equal("Three sets can fit your plan.", messages[1].GetProperty("text").GetString());
+        Assert.Empty((await client.GetFromJsonAsync<JsonElement[]>("/api/workouts"))!);
     }
 
     [Fact]

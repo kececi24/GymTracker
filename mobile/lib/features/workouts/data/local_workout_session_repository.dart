@@ -1,3 +1,4 @@
+import '../../../core/storage/local_workout_repository.dart';
 import '../domain/live_workout.dart';
 import 'workout_repository.dart';
 
@@ -8,9 +9,13 @@ class LocalWorkoutSessionRepository implements WorkoutSessionRepository {
 
   @override
   Future<WorkoutDraft?> latestDraft() async {
-    final drafts = await _repository.drafts();
-    if (drafts.isEmpty) return null;
-    final draft = drafts.first;
+    final draft = (await _repository.drafts())
+        .where(
+          (draft) =>
+              draft.draftId != LocalWorkoutRepository.coachLoggingDraftId,
+        )
+        .firstOrNull;
+    if (draft == null) return null;
     final data = draft.payload;
     return WorkoutDraft(
       id: draft.draftId,
