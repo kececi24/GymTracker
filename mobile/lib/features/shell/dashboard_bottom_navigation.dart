@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/gym_theme.dart';
 import '../../core/theme/gym_typography.dart';
 
-enum DashboardNavIcon { home, chart, fire, calendar, user }
+enum DashboardNavIcon { home, chart, fire, calendar, friends, user }
 
 class DashboardBottomNavigationBar extends StatelessWidget {
   const DashboardBottomNavigationBar({
@@ -23,6 +23,7 @@ class DashboardBottomNavigationBar extends StatelessWidget {
     (icon: DashboardNavIcon.chart, label: 'Progress'),
     (icon: DashboardNavIcon.fire, label: 'Workout'),
     (icon: DashboardNavIcon.calendar, label: 'Plan'),
+    (icon: DashboardNavIcon.friends, label: 'Friends'),
     (icon: DashboardNavIcon.user, label: 'Profile'),
   ];
 
@@ -132,17 +133,20 @@ class _DashboardNavItemState extends State<_DashboardNavItem> {
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  widget.label,
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.fade,
-                  style: GymTypography.display(
-                    fontSize: 12,
-                    color: color,
-                    fontWeight: FontWeight.w400,
-                    letterSpacing: .48,
-                    height: 1,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    widget.label,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.fade,
+                    style: GymTypography.display(
+                      fontSize: 12,
+                      color: color,
+                      fontWeight: FontWeight.w400,
+                      letterSpacing: .48,
+                      height: 1,
+                    ),
                   ),
                 ),
                 if (widget.selected) ...[
@@ -185,6 +189,23 @@ class DashboardNavIconPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     switch (icon) {
+      case DashboardNavIcon.friends:
+        canvas.drawCircle(const Offset(9, 8), 4, stroke);
+        canvas.drawPath(
+          Path()
+            ..moveTo(2, 20)
+            ..quadraticBezierTo(2, 14, 9, 14)
+            ..quadraticBezierTo(16, 14, 16, 20),
+          stroke,
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(16, 4)
+            ..cubicTo(21, 5, 21, 11, 16, 12)
+            ..moveTo(18, 15)
+            ..quadraticBezierTo(22, 16, 22, 20),
+          stroke,
+        );
       case DashboardNavIcon.home:
         canvas.drawPath(
           Path()

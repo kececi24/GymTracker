@@ -43,6 +43,37 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('Friends tab opens chat and clears history after removal', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 720);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final server = _FriendSharingServer()
+      ..setPrefs(
+        'bob',
+        const UserPreferences(friendRequestsPromptAnswered: true),
+      );
+    await pumpAccount(tester, server, 'bob');
+    for (final label in ['Friends', 'Group chats', 'Runners']) {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Ready?'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Yes!');
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pumpAndSettle();
+    expect(find.text('Yes!'), findsOneWidget);
+    server.removed = true;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('Ready?'), findsNothing);
+    expect(find.text('This group is no longer available.'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   Future<void> openFriends(WidgetTester tester) async {
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
@@ -592,6 +623,8 @@ class _SignedInAccount extends FakeAuthRepository {
 }
 
 class _FriendSharingServer {
+  bool removed = false;
+  final messages = [ChatMessage(1, 'alice', 'Alice', 'Ready?', DateTime(2026))];
   bool pending = false;
   bool friends = false;
   bool shared = false;
@@ -639,6 +672,38 @@ class _AccountPreferencesRepository extends GoalsPreferencesRepository {
 }
 
 class _AccountFriendSharingRepository extends FriendSharingRepository {
+  @override
+  Future<List<ChatGroup>> groups(String uid) async => [
+    const ChatGroup('one', 'Runners', 'alice', {
+      'alice': 'Alice',
+      'bob': 'Bob',
+    }),
+  ];
+
+  @override
+  Future<List<ChatMessage>> messages(
+    String uid,
+    String group, {
+    int? before,
+    int? after,
+  }) async {
+    if (server.removed) {
+      final request = RequestOptions(path: '/messages');
+      throw DioException(
+        requestOptions: request,
+        response: Response(requestOptions: request, statusCode: 404),
+      );
+    }
+    return server.messages
+        .where((message) => message.id > (after ?? 0))
+        .toList();
+  }
+
+  @override
+  Future<void> sendMessage(String uid, String group, String text) async {
+    server.messages.add(ChatMessage(2, uid, 'Bob', text, DateTime(2026)));
+  }
+
   _AccountFriendSharingRepository(this.server, this.uid) : super(Dio());
 
   final _FriendSharingServer server;

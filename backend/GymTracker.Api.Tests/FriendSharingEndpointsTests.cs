@@ -255,6 +255,44 @@ public sealed class FriendSharingEndpointsTests(PostgresApiFactory factory)
         Assert.False(afterRevokeB.HasUnrevokedShares);
     }
 
+    [Fact]
+    public async Task GroupChatEnforcesCurrentMembershipAndPagesMessages()
+    {
+        const string groups = "/api/friend-groups";
+        var bobUid = NewUid();
+        using var alice = await AccountAsync(NewUid(), "Alice");
+        using var bob = await AccountAsync(bobUid, "Bob");
+        using var outsider = await AccountAsync(NewUid(), "Other");
+        using var created = await alice.PostAsJsonAsync(groups, new { name = "Runners" });
+        var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var members = $"{groups}/{id}/members";
+        var messages = $"{groups}/{id}/messages";
+        var invite = new { userUid = bobUid, include = true };
+        Assert.Equal(HttpStatusCode.BadRequest, (await alice.PutAsJsonAsync(members, invite)).StatusCode);
+        await SetPreferencesAsync(bob, bobUid, new { allowFriendRequests = true, friendRequestsPromptAnswered = true });
+        await ConnectAsync(alice, bob, bobUid);
+        Assert.Equal(HttpStatusCode.NoContent, (await alice.PutAsJsonAsync(members, invite)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await bob.PutAsJsonAsync(members, invite)).StatusCode);
+        Assert.Single((await bob.GetFromJsonAsync<JsonElement[]>(groups))!);
+        (await alice.PostAsJsonAsync(messages, new { text = "Ready?" })).EnsureSuccessStatusCode();
+        (await bob.PostAsJsonAsync(messages, new { text = "Yes!" })).EnsureSuccessStatusCode();
+        var latest = Assert.Single((await alice.GetFromJsonAsync<JsonElement[]>($"{messages}?limit=1"))!);
+        Assert.Equal("Yes!", latest.GetProperty("text").GetString());
+        var cursor = latest.GetProperty("id").GetInt64();
+        var older = Assert.Single((await bob.GetFromJsonAsync<JsonElement[]>($"{messages}?before={cursor}"))!);
+        Assert.Equal("Ready?", older.GetProperty("text").GetString());
+        var first = older.GetProperty("id").GetInt64();
+        Assert.Single((await bob.GetFromJsonAsync<JsonElement[]>($"{messages}?after={first}"))!);
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await alice.PutAsJsonAsync(members, new { userUid = bobUid, include = false })).StatusCode);
+        foreach (var denied in new[] { outsider, bob })
+        {
+            Assert.Empty((await denied.GetFromJsonAsync<JsonElement[]>(groups))!);
+            Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(messages)).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await denied.PostAsJsonAsync(messages, new { text = "Hi" })).StatusCode);
+        }
+    }
+
     private static string NewUid() => $"friend-{Guid.NewGuid():N}";
 
     private async Task<HttpClient> AccountAsync(string uid, string displayName)

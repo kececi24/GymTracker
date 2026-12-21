@@ -127,6 +127,7 @@ app.MapProgressEndpoints();
 app.MapSchedulingEndpoints();
 app.MapJointWorkoutEndpoints();
 app.MapFriendEndpoints();
+app.MapGroupChatEndpoints();
 app.MapWorkoutShareEndpoints();
 app.MapAiAdapterEndpoints();
 app.MapCoachEndpoints();

@@ -11,6 +11,7 @@ import '../../data/friend_sharing_repository.dart';
 import '../../domain/friend_sharing_models.dart';
 import '../widgets/friends_dialogs.dart';
 import '../widgets/friends_sections.dart';
+import 'group_chats.dart';
 
 class FriendsScreen extends ConsumerStatefulWidget {
   const FriendsScreen({required this.friendCode, super.key});
@@ -409,6 +410,16 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
           children: [
+            FilledButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => GroupChats(uid: widget.friendCode),
+                ),
+              ),
+              icon: const Icon(Icons.forum_outlined),
+              label: const Text('Group chats'),
+            ),
+            const SizedBox(height: 12),
             FriendCodeCard(
               friendCode: widget.friendCode,
               available: available,

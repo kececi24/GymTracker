@@ -1,5 +1,28 @@
 enum FriendStatus { incoming, outgoing, friend }
 
+class ChatGroup {
+  const ChatGroup(this.id, this.name, this.creatorUid, this.members);
+  final String id;
+  final String name;
+  final String creatorUid;
+  final Map<String, String> members;
+}
+
+class ChatMessage {
+  const ChatMessage(
+    this.id,
+    this.senderUid,
+    this.displayName,
+    this.text,
+    this.sentAt,
+  );
+  final int id;
+  final String senderUid;
+  final String displayName;
+  final String text;
+  final DateTime sentAt;
+}
+
 class FriendConnection {
   const FriendConnection(this.id, this.userUid, this.displayName, this.status);
 
