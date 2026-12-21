@@ -141,6 +141,8 @@ public sealed class FourPurposeCoachTests(PostgresApiFactory factory)
         var limitedJson = await limitedReply.Content.ReadFromJsonAsync<JsonElement>();
         Assert.True(limitedJson.GetProperty("limitedContext").GetBoolean());
         Assert.NotNull(captured);
+        Assert.Contains("first name is \"Permission\"", captured.SystemInstruction);
+        Assert.DoesNotContain("Tester", captured.SystemInstruction);
         Assert.DoesNotContain("SecretStrengthGoal123", captured.UserPrompt, StringComparison.Ordinal);
         Assert.DoesNotContain("PrivateStoryMarker789", captured.UserPrompt, StringComparison.Ordinal);
 
@@ -496,8 +498,17 @@ public sealed class FourPurposeCoachTests(PostgresApiFactory factory)
             requests.Add(request);
             return Task.FromResult(aiJson);
         });
-        using var client = NewClient(app);
+        var uid = $"coach-logging-{Guid.NewGuid():N}";
+        using var client = NewClient(app, uid);
         await EnsureSessionAsync(client);
+        using var profile = await client.PutAsJsonAsync($"/api/users/{uid}/onboarding", new
+        {
+            displayName = "Alex ExampleSurname",
+            primaryGoal = "Build strength",
+            experienceLevel = "Intermediate",
+            availableEquipment = "Barbell, Dumbbells"
+        });
+        profile.EnsureSuccessStatusCode();
         using var created = await client.PostAsJsonAsync("/api/coach/conversations", new { purpose = CoachPurposes.Logging });
         var conversationId = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
 
@@ -539,6 +550,12 @@ public sealed class FourPurposeCoachTests(PostgresApiFactory factory)
         Assert.True(ready.RequiresUserConfirmation);
         Assert.False(ready.Persisted);
         Assert.Equal(3, requests.Count);
+        Assert.All(requests, request =>
+        {
+            Assert.Contains("first name is \"Alex\"", request.SystemInstruction);
+            Assert.DoesNotContain("ExampleSurname", request.SystemInstruction);
+            Assert.DoesNotContain("ExampleSurname", request.UserPrompt);
+        });
 
         var conversation = await client.GetFromJsonAsync<JsonElement>($"/api/coach/conversations/{conversationId}");
         var messages = conversation.GetProperty("messages").EnumerateArray().ToArray();

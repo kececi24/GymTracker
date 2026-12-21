@@ -516,6 +516,10 @@ public static partial class CoachEndpoints
             CoachPurposes.ProgramCreation => CoachPrompts.ProgramCreation,
             _ => CoachPrompts.Legacy
         };
+        var displayName = await db.UserAccounts.AsNoTracking()
+            .Where(x => x.FirebaseUid == uid)
+            .Select(x => x.DisplayName).SingleOrDefaultAsync(token);
+        systemInstruction = CoachPrompts.WithFirstName(systemInstruction, displayName);
 
         object payload;
         if (!hasDataPermission && CoachPurposes.IsActive(purpose))

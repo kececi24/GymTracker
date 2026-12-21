@@ -156,11 +156,14 @@ public static class CoachLoggingDraftEndpoints
                 """;
         }
 
-        var primaryGoal = request.Interactive &&
-            await CoachEndpoints.ReadPermissionAsync(uid, CoachPurposes.Logging, db, token) == CoachPermissionStatuses.Granted
-                ? await db.UserAccounts.AsNoTracking().Where(x => x.FirebaseUid == uid)
-                    .Select(x => x.PrimaryGoal).SingleOrDefaultAsync(token)
-                : null;
+        var canUseGoal = request.Interactive &&
+            await CoachEndpoints.ReadPermissionAsync(uid, CoachPurposes.Logging, db, token) == CoachPermissionStatuses.Granted;
+        var profile = request.Interactive
+            ? await db.UserAccounts.AsNoTracking().Where(x => x.FirebaseUid == uid)
+                .Select(x => new { x.DisplayName, PrimaryGoal = canUseGoal ? x.PrimaryGoal : null })
+                .SingleOrDefaultAsync(token)
+            : null;
+        systemInstruction = CoachPrompts.WithFirstName(systemInstruction, profile?.DisplayName);
         var boundedNote = !request.Interactive && trimmedText.Length > 1300 ? trimmedText[..1300] : trimmedText;
         string BuildPrompt(bool includeChatContext) => JsonSerializer.Serialize(new
         {
@@ -168,7 +171,7 @@ public static class CoachLoggingDraftEndpoints
             note = boundedNote,
             pendingWorkoutNote = request.Interactive ? request.PendingWorkoutNote : null,
             pendingWorkoutDate = request.Interactive ? request.PendingWorkoutDate : null,
-            primaryGoal = includeChatContext ? primaryGoal : null,
+            primaryGoal = includeChatContext ? profile?.PrimaryGoal : null,
             recentTurns = includeChatContext && conversationContext.Count > 0 ? conversationContext : null
         }, PromptJson);
         var promptPayload = BuildPrompt(includeChatContext: true);
