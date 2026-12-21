@@ -15,8 +15,9 @@ void _notice(BuildContext context, String message) {
 
 Future<void> _openPolicy(BuildContext context, String url) async {
   try {
-    if (await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication))
+    if (await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)) {
       return;
+    }
   } catch (_) {
     // Show the fallback below if a browser is not available.
   }
@@ -74,8 +75,9 @@ Future<bool> ensureCommunityTerms(
         ],
       ),
     );
-    if (agreed != true || !context.mounted || !_current(context, ref, uid))
+    if (agreed != true || !context.mounted || !_current(context, ref, uid)) {
       return false;
+    }
     await api.accept(uid, terms.version);
     return context.mounted && _current(context, ref, uid);
   } catch (_) {
@@ -116,16 +118,18 @@ Future<bool> confirmBlockUser(
       ],
     ),
   );
-  if (confirmed != true || !context.mounted || !_current(context, ref, uid))
+  if (confirmed != true || !context.mounted || !_current(context, ref, uid)) {
     return false;
+  }
   try {
     await ref.read(communitySafetyProvider).block(uid, targetUid);
     if (!context.mounted || !_current(context, ref, uid)) return false;
     _notice(context, 'User blocked.');
     return true;
   } catch (_) {
-    if (context.mounted && _current(context, ref, uid))
+    if (context.mounted && _current(context, ref, uid)) {
       _notice(context, 'Could not block this user. Try again.');
+    }
     return false;
   }
 }
@@ -185,8 +189,9 @@ class _BlockedUsersState extends ConsumerState<_BlockedUsers> {
         'Unblocked. Previous friendships and shares were not restored.',
       );
     } catch (_) {
-      if (mounted && _current(context, ref, widget.uid))
+      if (mounted && _current(context, ref, widget.uid)) {
         _notice(context, 'Could not unblock. Try again.');
+      }
     } finally {
       if (mounted) setState(() => busy.remove(target));
     }
@@ -200,18 +205,21 @@ class _BlockedUsersState extends ConsumerState<_BlockedUsers> {
         : FutureBuilder<List<({String uid, String name})>>(
             future: users,
             builder: (context, snapshot) {
-              if (snapshot.connectionState != ConnectionState.done)
+              if (snapshot.connectionState != ConnectionState.done) {
                 return const Center(child: CircularProgressIndicator());
-              if (snapshot.hasError)
+              }
+              if (snapshot.hasError) {
                 return Center(
                   child: TextButton(
                     onPressed: reload,
                     child: const Text('Could not load blocked users. Retry'),
                   ),
                 );
+              }
               final list = snapshot.requireData;
-              if (list.isEmpty)
+              if (list.isEmpty) {
                 return const Center(child: Text('No blocked users.'));
+              }
               return ListView(
                 children: [
                   for (final user in list)
