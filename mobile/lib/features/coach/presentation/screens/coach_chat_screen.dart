@@ -233,12 +233,13 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
 
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_scroll.hasClients) return;
+      if (!mounted || !_scroll.hasClients) return;
+      final end = _scroll.position.minScrollExtent;
       if (MediaQuery.disableAnimationsOf(context)) {
-        _scroll.jumpTo(_scroll.position.maxScrollExtent);
+        _scroll.jumpTo(end);
       } else {
         _scroll.animateTo(
-          _scroll.position.maxScrollExtent,
+          end,
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOut,
         );
@@ -1282,64 +1283,67 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
   }
 
   Widget _feed(BuildContext context, Color accent, Color onAccent) {
-    return ListView(
-      controller: _scroll,
-      key: const Key('chat-feed'),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-      children: [
-        ..._topContextBanners(context, accent),
-        const SizedBox(height: 6),
-        for (var index = 0; index < _messages.length; index++) ...[
-          if (index == 0 ||
-              !CoachDateDivider.sameDay(
-                _messages[index].createdAtUtc.toLocal(),
-                _messages[index - 1].createdAtUtc.toLocal(),
-              ))
-            CoachDateDivider(date: _messages[index].createdAtUtc.toLocal()),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: switch (_messages[index].workoutReceipt) {
-              final receipt? => CoachWorkoutReceiptCard(
-                receipt: receipt,
-                ownerUid: _loggingOwner,
-              ),
-              null => CoachMessageBubble(
-                message: _messages[index],
-                accent: accent,
-                onAccent: onAccent,
-                avatarAsset: _config?.avatarAsset,
-              ),
-            },
-          ),
-          if (!_messages[index].isUser && _messages[index].program != null)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: _sending
-                    ? null
-                    : () => widget.onReviewProgram(_messages[index].program!),
-                icon: const Icon(Icons.edit_outlined, size: 16),
-                label: const Text('Review program'),
-              ),
+    final children = <Widget>[
+      ..._topContextBanners(context, accent),
+      const SizedBox(height: 6),
+      for (var index = 0; index < _messages.length; index++) ...[
+        if (index == 0 ||
+            !CoachDateDivider.sameDay(
+              _messages[index].createdAtUtc.toLocal(),
+              _messages[index - 1].createdAtUtc.toLocal(),
+            ))
+          CoachDateDivider(date: _messages[index].createdAtUtc.toLocal()),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: switch (_messages[index].workoutReceipt) {
+            final receipt? => CoachWorkoutReceiptCard(
+              receipt: receipt,
+              ownerUid: _loggingOwner,
             ),
-        ],
-        if (_available && _isLegacy)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Center(
-              child: FilledButton.icon(
-                key: const Key('coach-generate-program'),
-                onPressed: _sending ? null : _proposeProgram,
-                style: FilledButton.styleFrom(
-                  backgroundColor: accent,
-                  foregroundColor: onAccent,
-                ),
-                icon: const Icon(Icons.auto_awesome, size: 16),
-                label: const Text('Generate an editable program'),
-              ),
+            null => CoachMessageBubble(
+              message: _messages[index],
+              accent: accent,
+              onAccent: onAccent,
+              avatarAsset: _config?.avatarAsset,
+            ),
+          },
+        ),
+        if (!_messages[index].isUser && _messages[index].program != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _sending
+                  ? null
+                  : () => widget.onReviewProgram(_messages[index].program!),
+              icon: const Icon(Icons.edit_outlined, size: 16),
+              label: const Text('Review program'),
             ),
           ),
       ],
+      if (_available && _isLegacy)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Center(
+            child: FilledButton.icon(
+              key: const Key('coach-generate-program'),
+              onPressed: _sending ? null : _proposeProgram,
+              style: FilledButton.styleFrom(
+                backgroundColor: accent,
+                foregroundColor: onAccent,
+              ),
+              icon: const Icon(Icons.auto_awesome, size: 16),
+              label: const Text('Generate an editable program'),
+            ),
+          ),
+        ),
+    ];
+    return ListView(
+      controller: _scroll,
+      key: const Key('chat-feed'),
+      // Keep the newest message anchored while older history loads above it.
+      reverse: true,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+      children: children.reversed.toList(),
     );
   }
 }

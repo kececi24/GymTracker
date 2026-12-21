@@ -1159,16 +1159,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(await store.read('user-1'), isNull);
       expect(await store.readReceipts('user-2'), isEmpty);
-      expect(
-        (await store.readReceipts('user-1'))
-            .single
-            .exercises
-            .first
-            .sets
-            .first
-            .reps,
-        12,
-      );
+      final savedReceipt = (await store.readReceipts('user-1')).single;
+      expect(savedReceipt.exercises.first.sets.first.reps, 12);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
       await restartedDatabase.close();
@@ -1190,6 +1182,28 @@ void main() {
       }
       expect(server.loggingDraftCalls, hasLength(1));
       expect(server.messageSendCalls, isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+
+      server.unavailable = false;
+      server.conversations['conv-logging']!['messages'] = [
+        for (var i = 24; i > 0; i--)
+          {
+            'id': 'previous-reply-$i',
+            'role': 'assistant',
+            'text': 'Earlier Coach reply $i about the workout.',
+            'createdAtUtc': savedReceipt.savedAt
+                .subtract(Duration(minutes: i))
+                .toIso8601String(),
+          },
+      ];
+      await launch(reopenedDatabase);
+      final feed = find.byKey(const Key('chat-feed'));
+      expect(receipt, findsOneWidget);
+      final gapBelowReceipt =
+          tester.getBottomRight(feed).dy - tester.getBottomRight(receipt).dy;
+      expect(gapBelowReceipt, inInclusiveRange(0, 40));
+      expect(server.loggingDraftCalls, hasLength(1));
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
     },
