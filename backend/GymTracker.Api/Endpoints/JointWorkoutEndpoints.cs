@@ -77,7 +77,9 @@ public static class JointWorkoutEndpoints
         {
             return SessionCancelledConflict();
         }
-        if (!await db.UserAccounts.AnyAsync(user => user.FirebaseUid == inviteeUid, cancellationToken))
+        await db.LockCommunityPairAsync(ownerUid, inviteeUid, cancellationToken);
+        if (await db.HiddenPeers(ownerUid).ContainsAsync(inviteeUid, cancellationToken) ||
+            !await db.UserAccounts.AnyAsync(user => user.FirebaseUid == inviteeUid, cancellationToken))
         {
             return TypedResults.NotFound(new ApiErrorResponse("Invitee account not found."));
         }

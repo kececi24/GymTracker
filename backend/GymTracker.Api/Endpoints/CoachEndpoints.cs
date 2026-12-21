@@ -399,9 +399,10 @@ public static partial class CoachEndpoints
             ImageMimeType = imageMimeType,
             CreatedAtUtc = now
         });
+        var assistantMessageId = Guid.NewGuid();
         db.CoachMessages.Add(new CoachMessage
         {
-            Id = Guid.NewGuid(),
+            Id = assistantMessageId,
             ConversationId = id,
             Role = "assistant",
             Text = reply.Proposal.Text,
@@ -416,6 +417,7 @@ public static partial class CoachEndpoints
         {
             text = reply.Proposal.Text,
             program = reply.Proposal.Program,
+            assistantMessageId,
             createdAtUtc = now,
             purpose = conversation.Purpose,
             limitedContext = isActivePurpose && !hasDataPermission,

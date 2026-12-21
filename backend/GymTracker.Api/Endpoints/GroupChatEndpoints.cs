@@ -21,19 +21,23 @@ public static class GroupChatEndpoints
         groups.MapPost("/{id:guid}/messages", PostAsync);
     }
 
-    private static IQueryable<FriendGroup> Visible(GymTrackerDbContext db, string uid) =>
-        db.Set<FriendGroup>().Where(g => g.Members.Any(m => m.UserUid == uid));
+    private static IQueryable<FriendGroup> Visible(GymTrackerDbContext db, string uid)
+    {
+        var hidden = db.HiddenPeers(uid);
+        return db.Set<FriendGroup>().Where(g => g.Members.Any(m => m.UserUid == uid) && !hidden.Contains(g.CreatorUid));
+    }
 
     private static async Task<IResult> ListAsync(ClaimsPrincipal user, GymTrackerDbContext db, CancellationToken ct)
     {
         var uid = user.GetFirebaseUid()!;
+        var hidden = db.HiddenPeers(uid);
         return Results.Ok(await Visible(db, uid).OrderBy(g => g.Name).ThenBy(g => g.Id)
             .Select(g => new
             {
                 g.Id,
                 g.Name,
                 g.CreatorUid,
-                Members = g.Members.OrderBy(m => m.User.DisplayName)
+                Members = g.Members.Where(m => !hidden.Contains(m.UserUid)).OrderBy(m => m.User.DisplayName)
                     .Select(m => new { m.UserUid, m.User.DisplayName }).ToList()
             }).ToListAsync(ct));
     }
@@ -45,6 +49,7 @@ public static class GroupChatEndpoints
         if (string.IsNullOrEmpty(name) || name.Length > 80 || name.Any(char.IsControl))
             return Results.BadRequest(new ApiErrorResponse("Enter a group name up to 80 characters."));
         var uid = user.GetFirebaseUid()!;
+        if (!await db.AcceptedCommunityTermsAsync(uid, ct)) return TermsRequired();
         await UserAccountPersistence.EnsureExistsAsync(db, user, clock.GetUtcNow(), ct);
         var group = new FriendGroup { Id = Guid.NewGuid(), CreatorUid = uid, Name = name };
         group.Members.Add(new GroupMember { UserUid = uid });
@@ -78,6 +83,9 @@ public static class GroupChatEndpoints
         }
         else if (!await member.AnyAsync(ct))
         {
+            await db.LockCommunityPairAsync(uid, target, ct);
+            if (await db.HiddenPeers(uid).ContainsAsync(target, ct))
+                return Results.BadRequest(new ApiErrorResponse("Only available friends can join."));
             var (first, second) = FriendConnection.OrderPair(uid, target);
             if (!await db.FriendConnections.AnyAsync(f => f.FirstUid == first && f.SecondUid == second
                 && f.Status == FriendConnectionStatus.Accepted, ct))
@@ -99,7 +107,8 @@ public static class GroupChatEndpoints
         var visible = Visible(db, uid).Where(g => g.Id == id);
         if (!await visible.AnyAsync(ct)) return Results.NotFound();
 
-        var messages = db.Set<GroupMessage>().Where(m => m.GroupId == id && visible.Any());
+        var hidden = db.HiddenPeers(uid);
+        var messages = db.Set<GroupMessage>().Where(m => m.GroupId == id && visible.Any() && !hidden.Contains(m.SenderUid));
         if (before.HasValue) messages = messages.Where(m => m.Id < before.Value);
         if (after.HasValue) messages = messages.Where(m => m.Id > after.Value);
         var ordered = after.HasValue ? messages.OrderBy(m => m.Id) : messages.OrderByDescending(m => m.Id);
@@ -116,6 +125,7 @@ public static class GroupChatEndpoints
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         if (await LockAsync(id, db, ct) is null || !await Visible(db, uid).AnyAsync(g => g.Id == id, ct))
             return Results.NotFound();
+        if (!await db.AcceptedCommunityTermsAsync(uid, ct)) return TermsRequired();
         var text = input.Text?.Trim();
         if (string.IsNullOrEmpty(text) || text.Length > 2000 || text.Contains('\0'))
             return Results.BadRequest(new ApiErrorResponse("Enter a message up to 2000 characters."));
@@ -131,4 +141,8 @@ public static class GroupChatEndpoints
         await transaction.CommitAsync(ct);
         return Results.Ok(new { message.Id });
     }
+
+    private static IResult TermsRequired() => Results.Json(
+        new ApiErrorResponse("Accept the current community terms before posting."),
+        statusCode: StatusCodes.Status428PreconditionRequired);
 }

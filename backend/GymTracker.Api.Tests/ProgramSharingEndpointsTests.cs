@@ -479,8 +479,16 @@ public sealed class ProgramSharingEndpointsTests(PostgresApiFactory factory)
         return program;
     }
 
-    private static Task<HttpResponseMessage> SetPublicationAsync(HttpClient client, Guid programId, bool published) =>
-        client.PutAsJsonAsync($"/api/programs/{programId}/publication", new ProgramPublicationRequest(published));
+    private static async Task<HttpResponseMessage> SetPublicationAsync(HttpClient client, Guid programId, bool published)
+    {
+        if (published)
+        {
+            var terms = await client.GetFromJsonAsync<JsonElement>("/api/community/terms");
+            using var accepted = await client.PutAsJsonAsync("/api/community/terms", new { version = terms.GetProperty("version").GetString() });
+            accepted.EnsureSuccessStatusCode();
+        }
+        return await client.PutAsJsonAsync($"/api/programs/{programId}/publication", new ProgramPublicationRequest(published));
+    }
 
     private static async Task<HttpResponseMessage> ImportAsync(HttpClient client, Guid programId, Guid idempotencyKey)
     {

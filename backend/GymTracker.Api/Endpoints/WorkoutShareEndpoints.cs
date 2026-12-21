@@ -86,6 +86,9 @@ public static class WorkoutShareEndpoints
             return TypedResults.Conflict(new ApiErrorResponse("Workout sharing is currently off. Enable sharing to share a workout summary."));
         }
 
+        await db.LockCommunityPairAsync(uid, recipientUid, cancellationToken);
+        if (await db.HiddenPeers(uid).ContainsAsync(recipientUid, cancellationToken))
+            return TypedResults.Conflict(new ApiErrorResponse("You can only share with a current friend."));
         var (first, second) = FriendConnection.OrderPair(uid, recipientUid);
         // Holding the connection lock prevents a concurrent removal from leaving an orphaned grant.
         var connection = await db.FriendConnections.FromSqlInterpolated($"""
@@ -153,19 +156,22 @@ public static class WorkoutShareEndpoints
 
     // Reapply all access conditions on both list and detail reads and project only the summary.
     private static IQueryable<ReceivedWorkoutResponse> VisibleShares(
-        GymTrackerDbContext db, string uid, DateTimeOffset now, Guid? shareId = null) =>
-        from share in db.WorkoutShares
-        join owner in db.UserAccounts on share.Workout.OwnerUid equals owner.FirebaseUid
-        where (shareId == null || share.Id == shareId) &&
-              share.RecipientUid == uid && share.RevokedAtUtc == null && owner.AllowWorkoutSharing &&
-              share.Workout.PerformedAtUtc <= now && share.Connection.Status == FriendConnectionStatus.Accepted &&
-              (share.Connection.FirstUid == owner.FirebaseUid && share.Connection.SecondUid == uid ||
-               share.Connection.SecondUid == owner.FirebaseUid && share.Connection.FirstUid == uid)
-        orderby share.SharedAtUtc descending, share.Id
-        select new ReceivedWorkoutResponse(
-            share.Id, owner.DisplayName, share.Workout.PerformedAtUtc, share.SharedAtUtc,
-            share.Workout.Sets.Select(x => x.ExerciseId).Distinct().Count(),
-            share.Workout.Sets.Count, share.Workout.Sets.Sum(x => x.Repetitions));
+        GymTrackerDbContext db, string uid, DateTimeOffset now, Guid? shareId = null)
+    {
+        var hidden = db.HiddenPeers(uid);
+        return from share in db.WorkoutShares
+               join owner in db.UserAccounts on share.Workout.OwnerUid equals owner.FirebaseUid
+               where (shareId == null || share.Id == shareId) && !hidden.Contains(owner.FirebaseUid) &&
+                     share.RecipientUid == uid && share.RevokedAtUtc == null && owner.AllowWorkoutSharing &&
+                     share.Workout.PerformedAtUtc <= now && share.Connection.Status == FriendConnectionStatus.Accepted &&
+                     (share.Connection.FirstUid == owner.FirebaseUid && share.Connection.SecondUid == uid ||
+                      share.Connection.SecondUid == owner.FirebaseUid && share.Connection.FirstUid == uid)
+               orderby share.SharedAtUtc descending, share.Id
+               select new ReceivedWorkoutResponse(
+                   share.Id, owner.DisplayName, share.Workout.PerformedAtUtc, share.SharedAtUtc,
+                   share.Workout.Sets.Select(x => x.ExerciseId).Distinct().Count(),
+                   share.Workout.Sets.Count, share.Workout.Sets.Sum(x => x.Repetitions));
+    }
 
     private static NotFound<ApiErrorResponse> WorkoutNotFound() =>
         TypedResults.NotFound(new ApiErrorResponse("Workout not found."));
