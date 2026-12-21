@@ -10,7 +10,7 @@ using Microsoft.Extensions.Options;
 
 namespace GymTracker.Api.Endpoints;
 
-public static class CoachLoggingDraftEndpoints
+public static partial class CoachLoggingDraftEndpoints
 {
     private static readonly JsonSerializerOptions PromptJson = new(JsonSerializerDefaults.Web)
     {
@@ -126,12 +126,7 @@ public static class CoachLoggingDraftEndpoints
                 ManualFallbackAvailable: true), statusCode: StatusCodes.Status503ServiceUnavailable);
         }
 
-        var accessibleExercises = await db.Exercises.AsNoTracking()
-            .Where(e => e.IsSelectable && (e.OwnerUid == null || e.OwnerUid == uid))
-            .OrderBy(e => e.OwnerUid == null ? 0 : 1)
-            .ThenBy(e => e.Name)
-            .ThenBy(e => e.Id)
-            .ToListAsync(token);
+        var accessibleExercises = await ReadLoggingCatalogueAsync(db, uid, token);
 
         var exercisesById = accessibleExercises.ToDictionary(e => e.Id, StringComparer.Ordinal);
         var targetsList = string.Join(", ", ExerciseTargets.All.Select(t => $"{t.Id} ({t.Label})"));

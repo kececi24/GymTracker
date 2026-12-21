@@ -129,11 +129,8 @@ class WorkoutRepository {
   Future<void> finishCoachWorkout({
     required Map<String, Object?> body,
     required Map<String, Object?> receipt,
-  }) => _finish(
-    draftId: LocalWorkoutRepository.coachLoggingDraftId,
-    body: body,
-    coachReceipt: receipt,
-  );
+    String draftId = LocalWorkoutRepository.coachLoggingDraftId,
+  }) => _finish(draftId: draftId, body: body, coachReceipt: receipt);
 
   Future<void> _finish({
     required String draftId,

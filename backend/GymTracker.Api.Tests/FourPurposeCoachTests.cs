@@ -560,6 +560,53 @@ public sealed class FourPurposeCoachTests(PostgresApiFactory factory)
     }
 
     [Fact]
+    public async Task HistoryImport_UsesOneCallAndVerifiesEachDateIndependently()
+    {
+        var requests = new List<AiStructuredRequest>();
+        using var app = WithStub((request, _) =>
+        {
+            requests.Add(request);
+            return Task.FromResult("""
+                {"workouts":[
+                  {"date":"2025-12-20","name":"Squat workout","entries":[{"exerciseId":"barbell-back-squat","sets":3,"repetitions":12,"loadKg":12}]},
+                  {"date":"2025-12-21","name":"Bench workout","entries":[{"exerciseId":"barbell-bench-press","sets":3,"repetitions":12,"loadKg":12}]}
+                ]}
+                """);
+        });
+        using var client = NewClient(app);
+        await EnsureSessionAsync(client);
+        const string path = "/api/coach/logging-history-import";
+        using var invalid = await client.PostAsJsonAsync(path, new { text = "Squat 12x3 12 kg" });
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.Empty(requests);
+
+        using var response = await client.PostAsJsonAsync(path, new
+        {
+            text = "20.12.2025\n12x3 12 kg barbell back squat\n2025-12-21\n12x3 100 kg barbell bench press"
+        });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("CoachLoggingHistoryImport", Assert.Single(requests).OperationName);
+        var payload = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var drafts = payload.GetProperty("workouts").EnumerateArray()
+            .Select(workout => workout.GetProperty("draft").Deserialize<CoachLoggingDraftResponse>(
+                new JsonSerializerOptions(JsonSerializerDefaults.Web))!).ToArray();
+        Assert.Collection(drafts, first =>
+        {
+            Assert.Equal("2025-12-20", first.ProposedWorkoutDate);
+            Assert.Equal(12m, Assert.Single(first.Exercises).LoadKg);
+            Assert.False(first.Persisted);
+        }, second =>
+        {
+            Assert.Equal("2025-12-21", second.ProposedWorkoutDate);
+            Assert.Null(Assert.Single(second.Exercises).LoadKg);
+            Assert.Contains("load", second.UnresolvedFields);
+            Assert.False(second.Persisted);
+        });
+        var saved = await client.GetFromJsonAsync<JsonElement>("/api/workouts");
+        Assert.Equal(0, saved.GetArrayLength());
+    }
+
+    [Fact]
     public async Task InteractiveLogging_AnswersQuestions_AndContinuesAWorkoutInOneCallPerMessage()
     {
         var requests = new List<AiStructuredRequest>();

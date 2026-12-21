@@ -67,6 +67,7 @@ class _FakeCoachServer implements HttpClientAdapter {
   bool returnUnmatchedKnownRegion = false;
   bool unavailable = false;
   final List<Map<String, dynamic>> loggingDraftCalls = [];
+  final List<String> historyImportCalls = [];
   Completer<void>? loggingResponseGate;
   bool failLogging = false;
   String loggingReply = 'Three sets can fit your plan.';
@@ -267,6 +268,38 @@ class _FakeCoachServer implements HttpClientAdapter {
       });
     }
 
+    if (method == 'POST' && path == '/api/coach/logging-history-import') {
+      historyImportCalls.add((options.data as Map)['text'] as String);
+      return _json({
+        'workouts': [
+          for (final (date, name, region, id, sets) in [
+            ('2025-12-20', 'Curl workout', 'Arms', 'dumbbell-curl', 2),
+            ('2025-12-21', 'Bench workout', 'Chest', 'barbell-bench-press', 3),
+          ])
+            {
+              'name': name,
+              'draft': {
+                'originalText': '$date\n$name, $sets sets of 12 at 12 kg',
+                'proposedWorkoutDate': date,
+                'summary': name,
+                'exercises': [
+                  {
+                    'exerciseId': id,
+                    'exerciseName': name,
+                    'matched': true,
+                    'sets': sets,
+                    'repetitions': 12,
+                    'loadKg': 12,
+                    'primaryTargetLabel': region,
+                    'category': 'Resistance',
+                  },
+                ],
+              },
+            },
+        ],
+      });
+    }
+
     if (method == 'POST' && path == '/api/coach/logging-draft') {
       final data = Map<String, dynamic>.from(options.data as Map);
       loggingDraftCalls.add(data);
@@ -437,12 +470,17 @@ class _RecordingWorkoutRepository extends FakeWorkoutRepository {
   Future<void> finishCoachWorkout({
     required Map<String, Object?> body,
     required Map<String, Object?> receipt,
+    String draftId = LocalWorkoutRepository.coachLoggingDraftId,
   }) async {
     if (failNextSave) {
       failNextSave = false;
       throw StateError('Local save failed');
     }
-    await super.finishCoachWorkout(body: body, receipt: receipt);
+    await super.finishCoachWorkout(
+      body: body,
+      receipt: receipt,
+      draftId: draftId,
+    );
     savedWorkouts.add(Map<String, dynamic>.from(body));
   }
 }
@@ -966,6 +1004,90 @@ void main() {
       expect(savedWorkouts.length, 1);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'History import keeps dated drafts and saves one workout at a time',
+    (tester) async {
+      final server = _FakeCoachServer();
+      final links = CoachConversationLinkStore.inMemory();
+      final saved = <Map<String, dynamic>>[];
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            inMemoryWorkoutDatabaseOverride(),
+            coachRepositoryProvider.overrideWithValue(
+              _buildRepo(server, links),
+            ),
+            workoutRepositoryProvider.overrideWith(
+              (ref) => _RecordingWorkoutRepository(
+                ref.watch(localWorkoutRepositoryProvider),
+                saved,
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            theme: buildGymTheme(Brightness.light),
+            home: CoachChatScreen(
+              purpose: CoachPurpose.logging,
+              onReviewProgram: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final import = find.byKey(const Key('coach-history-import'));
+      await tester.tap(import);
+      await tester.pumpAndSettle();
+      const note =
+          '20.12.2025\nCurl 2x12 at 12 kg\n21.12.2025\nBench 3x12 at 12 kg';
+      await tester.enterText(
+        find.byKey(const Key('coach-history-import-note')),
+        note,
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('coach-history-import-prepare')));
+      await tester.pumpAndSettle();
+      expect(server.historyImportCalls, [note]);
+      expect(server.loggingDraftCalls, isEmpty);
+      expect(saved, isEmpty);
+      expect(find.textContaining('3 sets · Chest'), findsOneWidget);
+      expect(find.textContaining('2 sets · Arms'), findsOneWidget);
+
+      await tester.tap(find.text('Bench workout'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('SET 1'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, '14');
+      await tester.tap(find.text('DONE'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('coach-draft-back')));
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(import);
+      await tester.pumpAndSettle();
+      expect(server.historyImportCalls, [note]);
+      await tester.tap(find.text('Bench workout'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('14 reps'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('coach-draft-approve')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('coach-draft-confirm-save')));
+      await tester.pumpAndSettle();
+      final workout = saved.single;
+      expect(
+        DateTime.parse(workout['performedAtUtc'] as String).toLocal().day,
+        21,
+      );
+      expect((workout['sets'] as List), hasLength(3));
+      expect((workout['sets'] as List).first['repetitions'], 14);
+      expect(find.text('Bench workout'), findsNothing);
+      expect(find.text('Curl workout'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('coach-workout-receipt')), findsOneWidget);
     },
   );
 

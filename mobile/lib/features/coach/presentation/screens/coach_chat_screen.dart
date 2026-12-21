@@ -30,6 +30,7 @@ import '../widgets/coach_message_bubble.dart';
 import '../widgets/coach_permission_banner.dart';
 import '../widgets/coach_workout_receipt_card.dart';
 import 'coach_draft_review_screen.dart';
+import 'coach_history_import_screen.dart';
 
 /// Shared conversational AI Coach screen tailored to a server-owned [purpose]
 /// (`logging`, `insights`, `nutrition`, `program_creation`) or an existing
@@ -892,6 +893,29 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
     }
   }
 
+  Future<void> _openHistoryImport() async {
+    final owner = _loggingOwner;
+    if (owner == null || owner != _repo.currentOwnerUid) return;
+    var saved = false;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => CoachHistoryImportScreen(
+          owner: owner,
+          catalogue: _catalogue,
+          onWorkoutSaved: widget.onWorkoutSaved,
+          onReceipt: (receipt) {
+            if (!mounted || owner != _repo.currentOwnerUid) return;
+            saved = true;
+            setState(
+              () => _messages.add(CoachMessageItem.fromWorkoutReceipt(receipt)),
+            );
+          },
+        ),
+      ),
+    );
+    if (mounted && saved) _scrollToBottom();
+  }
+
   Future<void> _openDraftReview(CoachLoggingSession session) async {
     if (_reviewOpen || _sending) return;
     setState(() => _reviewOpen = true);
@@ -1188,6 +1212,16 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
             color: colors.text,
             onPressed: _sending ? null : _showSuggestedMessages,
           ),
+          if (widget.purpose == CoachPurpose.logging)
+            IconButton(
+              key: const Key('coach-history-import'),
+              tooltip: 'Import workout history',
+              icon: const Icon(Icons.history_rounded),
+              color: colors.text,
+              onPressed: _sending || _loggingOwner == null
+                  ? null
+                  : _openHistoryImport,
+            ),
           if (widget.purpose != null)
             IconButton(
               key: const Key('chat-permissions-menu'),

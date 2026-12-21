@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/storage/local_workout_repository.dart';
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
 import '../../../../core/widgets/gym_mode_switch.dart';
@@ -21,17 +22,27 @@ class CoachDraftReviewResult {
 }
 
 class _EditableSet {
-  _EditableSet({required this.reps, required this.loadKg});
+  _EditableSet({
+    required this.reps,
+    required this.loadKg,
+    this.needsLoadReview = false,
+  });
 
   int reps;
   double? loadKg;
+  bool needsLoadReview;
 
   factory _EditableSet.fromJson(Map<String, dynamic> json) => _EditableSet(
     reps: json['reps'] as int,
     loadKg: (json['loadKg'] as num?)?.toDouble(),
+    needsLoadReview: json['needsLoadReview'] == true,
   );
 
-  Map<String, dynamic> toJson() => {'reps': reps, 'loadKg': loadKg};
+  Map<String, dynamic> toJson() => {
+    'reps': reps,
+    'loadKg': loadKg,
+    if (needsLoadReview) 'needsLoadReview': true,
+  };
 }
 
 class _EditableExercise {
@@ -77,12 +88,16 @@ class CoachDraftReviewScreen extends ConsumerStatefulWidget {
     required this.onDraftEdited,
     this.reviewEdits,
     this.onWorkoutSaved,
+    this.historyDraftId,
+    this.historyOwner,
     super.key,
   });
 
   final CoachLoggingDraft draft;
   final List<Map<String, dynamic>> catalogue;
   final String operationId;
+  final String? historyDraftId;
+  final String? historyOwner;
   final Map<String, dynamic>? reviewEdits;
   final Future<void> Function(Map<String, dynamic>) onDraftEdited;
   final VoidCallback? onWorkoutSaved;
@@ -118,8 +133,9 @@ class _CoachDraftReviewScreenState
       return;
     }
     _entries = widget.draft.exercises.map((entry) {
-      final count = (entry.sets ?? 1).clamp(1, 50);
-      final reps = (entry.repetitions ?? 8).clamp(1, 500);
+      final isImport = widget.historyDraftId != null;
+      final count = (entry.sets ?? (isImport ? 0 : 1)).clamp(0, 50);
+      final reps = (entry.repetitions ?? (isImport ? 0 : 8)).clamp(0, 500);
       return _EditableExercise(
         exerciseId: entry.matched ? entry.exerciseId : null,
         name: entry.exerciseName.isEmpty
@@ -128,7 +144,15 @@ class _CoachDraftReviewScreenState
         regionLabel: entry.primaryTargetLabel ?? entry.category,
         sets: [
           for (var i = 0; i < count; i++)
-            _EditableSet(reps: reps, loadKg: entry.loadKg),
+            _EditableSet(
+              reps: reps,
+              loadKg: entry.loadKg,
+              needsLoadReview:
+                  isImport &&
+                  entry.loadKg == null &&
+                  (entry.missingFields.contains('units') ||
+                      entry.missingFields.contains('load')),
+            ),
         ],
       );
     }).toList();
@@ -168,7 +192,7 @@ class _CoachDraftReviewScreenState
     final picked = await showDatePicker(
       context: context,
       initialDate: _workoutDate.isAfter(now) ? now : _workoutDate,
-      firstDate: DateTime(2015),
+      firstDate: _workoutDate.year < 2015 ? _workoutDate : DateTime(2015),
       lastDate: now,
     );
     if (picked != null && mounted) {
@@ -204,7 +228,12 @@ class _CoachDraftReviewScreenState
               (selected['primaryTarget'] as Map?)?['label'] as String? ??
               selected['primaryMuscleGroup'] as String? ??
               'Exercise',
-          sets: [_EditableSet(reps: 10, loadKg: null)],
+          sets: [
+            _EditableSet(
+              reps: widget.historyDraftId == null ? 10 : 0,
+              loadKg: null,
+            ),
+          ],
         ),
       );
     });
@@ -225,10 +254,16 @@ class _CoachDraftReviewScreenState
     _editDraft(() {
       set.reps = result.reps;
       set.loadKg = result.loadKg;
+      set.needsLoadReview = false;
     });
   }
 
   String? _validateBeforeSave() {
+    final now = DateTime.now();
+    if (widget.historyDraftId != null &&
+        _workoutDate.isAfter(DateTime(now.year, now.month, now.day, 23, 59))) {
+      return 'Choose a workout date up to today.';
+    }
     if (_entries.isEmpty) {
       return 'Add at least one exercise before approving this workout.';
     }
@@ -239,6 +274,9 @@ class _CoachDraftReviewScreenState
       }
       if (entry.sets.isEmpty) {
         return 'Add at least one set for "${entry.name}".';
+      }
+      if (entry.sets.any((set) => set.reps == 0 || set.needsLoadReview)) {
+        return 'Review the missing reps or load for "${entry.name}".';
       }
       totalSets += entry.sets.length;
     }
@@ -333,16 +371,20 @@ class _CoachDraftReviewScreenState
         ],
       );
 
-      await ref
-          .read(workoutRepositoryProvider)
-          .finishCoachWorkout(
-            body: {
-              'operationId': widget.operationId,
-              'performedAtUtc': performedAtUtc,
-              'sets': flatSets,
-            },
-            receipt: receipt.toJson(),
-          );
+      final repository = ref.read(workoutRepositoryProvider);
+      if (widget.historyOwner case final owner? when owner != repository.uid) {
+        throw StateError('The workout belongs to a different account.');
+      }
+      await repository.finishCoachWorkout(
+        draftId:
+            widget.historyDraftId ?? LocalWorkoutRepository.coachLoggingDraftId,
+        body: {
+          'operationId': widget.operationId,
+          'performedAtUtc': performedAtUtc,
+          'sets': flatSets,
+        },
+        receipt: receipt.toJson(),
+      );
       widget.onWorkoutSaved?.call();
       if (!mounted) return;
       Navigator.of(context).pop(CoachDraftReviewResult.saved(receipt));
@@ -371,7 +413,9 @@ class _CoachDraftReviewScreenState
           foregroundColor: colors.text,
           leading: IconButton(
             key: const Key('coach-draft-back'),
-            tooltip: 'Back to chat',
+            tooltip: widget.historyDraftId == null
+                ? 'Back to chat'
+                : 'Back to imported workouts',
             onPressed: _saving ? null : () => Navigator.of(context).pop(),
             icon: const Icon(Icons.arrow_back_rounded),
           ),
@@ -530,6 +574,13 @@ class _CoachDraftReviewScreenState
                           ),
                         ),
                         const SizedBox(height: 14),
+                        if (widget.historyDraftId != null)
+                          if (widget.draft.clarificationQuestion
+                              case final question?)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: Text(question),
+                            ),
                         for (var i = 0; i < _entries.length; i++) ...[
                           _DraftExerciseCard(
                             imperial: imperial,
@@ -548,12 +599,18 @@ class _CoachDraftReviewScreenState
                             onAddSet: () {
                               final last = _entries[i].sets.isNotEmpty
                                   ? _entries[i].sets.last
-                                  : _EditableSet(reps: 10, loadKg: null);
+                                  : _EditableSet(
+                                      reps: widget.historyDraftId == null
+                                          ? 10
+                                          : 0,
+                                      loadKg: null,
+                                    );
                               _editDraft(() {
                                 _entries[i].sets.add(
                                   _EditableSet(
                                     reps: last.reps,
                                     loadKg: last.loadKg,
+                                    needsLoadReview: last.needsLoadReview,
                                   ),
                                 );
                               });
@@ -731,7 +788,17 @@ class _DraftExerciseCard extends StatelessWidget {
                     const SizedBox(width: 14),
                     Expanded(
                       child: Text(
-                        '${entry.sets[i].reps} reps · ${formatSetLoad(entry.sets[i].loadKg, imperial: imperial)}',
+                        [
+                          entry.sets[i].reps == 0
+                              ? 'Reps needed'
+                              : '${entry.sets[i].reps} reps',
+                          entry.sets[i].needsLoadReview
+                              ? 'Load needs review'
+                              : formatSetLoad(
+                                  entry.sets[i].loadKg,
+                                  imperial: imperial,
+                                ),
+                        ].join(' · '),
                         style: GymTypography.body(
                           fontSize: 13,
                           color: colors.text,

@@ -331,6 +331,31 @@ class CoachRepository {
     }
   }
 
+  Future<List<({String name, CoachLoggingDraft draft})>> importWorkoutHistory(
+    String text,
+  ) async {
+    try {
+      final response = await _client.post<Map<String, dynamic>>(
+        '/api/coach/logging-history-import',
+        data: {'text': text},
+        options: await _authOptions(receiveTimeout: _aiTimeout),
+      );
+      return (response.data!['workouts'] as List)
+          .cast<Map<String, dynamic>>()
+          .map(
+            (workout) => (
+              name: workout['name'] as String,
+              draft: CoachLoggingDraft.fromJson(
+                workout['draft'] as Map<String, dynamic>,
+              ),
+            ),
+          )
+          .toList();
+    } on DioException catch (e) {
+      throw _mapDioError(e, fallbackOriginalText: text);
+    }
+  }
+
   Future<Map<String, dynamic>> createCustomExercise({
     required String name,
     required String category,

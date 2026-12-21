@@ -122,6 +122,12 @@ internal static class OpenAiSchemas
         ("exercises", Array(Object(("exerciseId", Type("string")), ("targetSets", Type("integer")),
             ("targetReps", Type("integer")), ("targetLoadKg", Nullable("number")), ("restSeconds", Nullable("integer"))))));
 
+    private static readonly object LoggingEntries = Array(Object(
+        ("exerciseId", Nullable("string")), ("rawExerciseName", Nullable("string")),
+        ("proposedExerciseName", Nullable("string")), ("proposedCategory", Nullable("string")),
+        ("proposedPrimaryTargetId", Nullable("string")), ("sets", Nullable("integer")),
+        ("repetitions", Nullable("integer")), ("loadKg", Nullable("number")), ("missingFields", Array(Type("string")))));
+
     private static readonly IReadOnlyDictionary<Type, object> Schemas = new Dictionary<Type, object>
     {
         [typeof(CoachReply)] = Object(("text", Type("string")),
@@ -138,11 +144,10 @@ internal static class OpenAiSchemas
         [typeof(CoachLoggingDraftModelOutput)] = Object(("status", Type("string")), ("summary", Type("string")),
             ("clarificationQuestion", Nullable("string")), ("proposedWorkoutDate", Nullable("string")),
             ("continuesDraft", Nullable("boolean")),
-            ("unresolvedFields", Array(Type("string"))),
-            ("entries", Array(Object(("exerciseId", Nullable("string")), ("rawExerciseName", Nullable("string")),
-                ("proposedExerciseName", Nullable("string")), ("proposedCategory", Nullable("string")),
-                ("proposedPrimaryTargetId", Nullable("string")), ("sets", Nullable("integer")),
-                ("repetitions", Nullable("integer")), ("loadKg", Nullable("number")), ("missingFields", Array(Type("string")))))))
+            ("unresolvedFields", Array(Type("string"))), ("entries", LoggingEntries)),
+        [typeof(CoachLoggingHistoryImportModelOutput)] = Object(("workouts", Array(Object(
+            ("date", Type("string")), ("name", Type("string")), ("clarificationQuestion", Nullable("string")),
+            ("entries", LoggingEntries)))))
     };
 
     internal static object For<T>() => Schemas[typeof(T)];

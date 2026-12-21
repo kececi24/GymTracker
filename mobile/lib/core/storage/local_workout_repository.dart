@@ -22,6 +22,7 @@ class LocalWorkoutRepository {
 
   static const coachLoggingDraftId = 'coach-logging-draft';
   static const coachProgramDraftId = 'coach-program-drafts';
+  static const coachHistoryImportPrefix = 'coach-history-import-';
 
   final WorkoutDatabase _database;
 
@@ -79,6 +80,19 @@ class LocalWorkoutRepository {
             .get();
     return rows.map(LocalWorkoutDraft.fromRow).toList(growable: false);
   }
+
+  Future<void> saveDraftBatch(
+    String ownerUid,
+    Map<String, Map<String, Object?>> drafts,
+  ) => _database.transaction(() async {
+    for (final draft in drafts.entries) {
+      await saveDraft(
+        ownerUid: ownerUid,
+        draftId: draft.key,
+        payload: draft.value,
+      );
+    }
+  });
 
   Stream<List<LocalWorkoutDraft>> watchDraftsFor(String ownerUid) {
     _validateOwner(ownerUid);

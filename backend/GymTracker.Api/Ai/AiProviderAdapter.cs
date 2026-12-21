@@ -443,6 +443,8 @@ public sealed class StubAiProviderAdapter(
                         """{"status":"draft","text":"Here is a workout to review.","programs":[{"name":"Push-up practice","description":"Bodyweight training","exercises":[{"exerciseId":"push-up","targetSets":3,"targetReps":8,"targetLoadKg":null,"restSeconds":60}]}]}""",
                     "CoachProgramDraft" => """{"status":"reply","text":"Tell me what you want to train. Allow data access to receive a workout draft.","programs":[]}""",
                     "CoachLoggingDraft" => """{"status":"ready","summary":"Parsed workout draft ready for review.","clarificationQuestion":null,"proposedWorkoutDate":null,"unresolvedFields":[],"entries":[{"exerciseId":"barbell-back-squat","rawExerciseName":"Barbell Back Squat","proposedExerciseName":null,"proposedCategory":"Resistance","proposedPrimaryTargetId":"leg","sets":3,"repetitions":8,"loadKg":60,"missingFields":[]}]}""",
+                    "CoachLoggingHistoryImport" => throw new AiProviderOutputException(
+                        AiFailureReason.ProviderUnavailable, "Workout history import requires a configured AI provider."),
                     "GymStoryReview" => """{"internalReview":"User shared personal training history. Tailor upcoming workouts with sustainable progressive overload, joint-friendly volume, and clear weekly recovery pacing."}""",
                     _ => throw new InvalidOperationException($"No default stub response registered for type {typeof(T).Name}.")
                 };

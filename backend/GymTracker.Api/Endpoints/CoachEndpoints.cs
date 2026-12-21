@@ -44,6 +44,10 @@ public static partial class CoachEndpoints
             .WithName("GenerateCoachLoggingDraft")
             .WithSummary("Parse workout notes into an unpersisted logging draft with clarification and custom exercise matching");
 
+        coach.MapPost("/logging-history-import", CoachLoggingDraftEndpoints.GenerateHistoryImportAsync)
+            .WithName("GenerateCoachLoggingHistoryImport")
+            .WithSummary("Parse dated workout notes into individually reviewable workout drafts");
+
         return app;
     }
 
