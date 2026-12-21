@@ -298,10 +298,13 @@ class CoachRepository {
     }
   }
 
-  Future<CoachLoggingDraft> generateLoggingDraft({
+  Future<CoachLoggingDraft> sendLoggingMessage({
     required String text,
-    String? workoutDate,
-    String? conversationId,
+    required String workoutDate,
+    required String conversationId,
+    String? pendingWorkoutNote,
+    String? pendingWorkoutDate,
+    Uint8List? imageBytes,
     CancelToken? cancelToken,
   }) async {
     try {
@@ -309,8 +312,12 @@ class CoachRepository {
         '/api/coach/logging-draft',
         data: {
           'text': text,
-          'workoutDate': ?workoutDate,
-          'conversationId': ?conversationId,
+          'interactive': true,
+          'workoutDate': workoutDate,
+          'conversationId': conversationId,
+          'pendingWorkoutNote': ?pendingWorkoutNote,
+          'pendingWorkoutDate': ?pendingWorkoutDate,
+          if (imageBytes != null) 'imageData': base64Encode(imageBytes),
         },
         options: await _authOptions(receiveTimeout: _aiTimeout),
         cancelToken: cancelToken,

@@ -480,7 +480,7 @@ public static partial class CoachEndpoints
             token);
     }
 
-    private static async Task<string> ReadPermissionAsync(string uid, string purpose, GymTrackerDbContext db,
+    internal static async Task<string> ReadPermissionAsync(string uid, string purpose, GymTrackerDbContext db,
         CancellationToken token)
     {
         if (!CoachPurposes.IsActive(purpose)) return CoachPermissionStatuses.Granted;

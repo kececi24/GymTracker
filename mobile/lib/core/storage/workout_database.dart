@@ -47,16 +47,18 @@ class WorkoutDatabase extends _$WorkoutDatabase {
       );
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (migrator) async {
       await migrator.createAll();
       await _createMeasurementUnitCache();
+      await _createCoachWorkoutReceipts();
     },
     onUpgrade: (migrator, from, to) async {
       if (from < 2) await _createMeasurementUnitCache();
+      if (from < 3) await _createCoachWorkoutReceipts();
     },
   );
 
@@ -64,6 +66,15 @@ class WorkoutDatabase extends _$WorkoutDatabase {
     CREATE TABLE IF NOT EXISTS measurement_unit_cache (
       owner_uid TEXT NOT NULL PRIMARY KEY,
       preference TEXT NOT NULL
+    )
+  ''');
+
+  Future<void> _createCoachWorkoutReceipts() => customStatement('''
+    CREATE TABLE IF NOT EXISTS coach_workout_receipts (
+      owner_uid TEXT NOT NULL,
+      operation_id TEXT NOT NULL,
+      payload_json TEXT NOT NULL,
+      PRIMARY KEY (owner_uid, operation_id)
     )
   ''');
 

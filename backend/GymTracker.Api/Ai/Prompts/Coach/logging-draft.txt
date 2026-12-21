@@ -16,6 +16,6 @@ EXERCISE MATCHING
 
 OUTPUT
 
-- Return only JSON with the fields status ("ready" or "needs_clarification"), summary, clarificationQuestion (nullable), proposedWorkoutDate (nullable), unresolvedFields (string array), and entries (array).
+- Return only JSON with the fields status ("ready" or "needs_clarification", or "reply" for chat messages when the system instructions allow it), summary, clarificationQuestion (nullable), proposedWorkoutDate (nullable), continuesDraft (nullable boolean), unresolvedFields (string array), and entries (array).
 - Each entry has exactly exerciseId, rawExerciseName, proposedExerciseName, proposedCategory, proposedPrimaryTargetId, sets, repetitions, loadKg, and missingFields. Use the available fields only.
-- Use "needs_clarification" when information or exercise selection still needs review. Keep the summary concise and write the summary and clarification question in the user's language.
+- Use "needs_clarification" when information or exercise selection still needs review. Keep workout summaries, clarification questions, and proposed exercise names in English. Preserve the user's wording in rawExerciseName. A chat reply can follow the user's language.

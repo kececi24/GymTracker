@@ -1,18 +1,24 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/core/storage/local_workout_repository.dart';
+import 'package:gymtracker/core/storage/workout_database.dart';
 import 'package:gymtracker/core/theme/gym_theme.dart';
+import 'package:gymtracker/features/coach/application/coach_models.dart';
 import 'package:gymtracker/features/coach/application/coach_purpose.dart';
 import 'package:gymtracker/features/coach/data/coach_conversation_link_store.dart';
+import 'package:gymtracker/features/coach/data/coach_logging_draft_store.dart';
 import 'package:gymtracker/features/coach/data/coach_repository.dart';
 import 'package:gymtracker/features/coach/presentation/screens/coach_chat_screen.dart';
 import 'package:gymtracker/features/coach/presentation/screens/coach_hub_screen.dart';
 import 'package:gymtracker/features/coach/presentation/screens/legacy_coach_chats_screen.dart';
+import 'package:gymtracker/features/workouts/data/local_workout_session_repository.dart';
 import 'package:gymtracker/features/workouts/data/workout_repository.dart';
 import 'package:gymtracker/features/workouts/presentation/screens/workout_screen.dart';
 
@@ -53,6 +59,8 @@ class _FakeCoachServer implements HttpClientAdapter {
   final List<Map<String, dynamic>> programProposalCalls = [];
   final List<Map<String, dynamic>> messageSendCalls = [];
   bool returnUnmatchedKnownRegion = false;
+  bool unavailable = false;
+  final List<Map<String, dynamic>> loggingDraftCalls = [];
 
   ResponseBody _json(Object body, {int statusCode = 200}) =>
       ResponseBody.fromString(
@@ -73,6 +81,9 @@ class _FakeCoachServer implements HttpClientAdapter {
     final method = options.method.toUpperCase();
 
     if (method == 'GET' && path == '/api/coach/conversations/status') {
+      if (unavailable) {
+        return _json({'error': 'Coach offline'}, statusCode: 503);
+      }
       return _json({
         'available': true,
         'purposes': ['logging', 'insights', 'nutrition', 'program_creation'],
@@ -212,8 +223,31 @@ class _FakeCoachServer implements HttpClientAdapter {
 
     if (method == 'POST' && path == '/api/coach/logging-draft') {
       final data = Map<String, dynamic>.from(options.data as Map);
+      loggingDraftCalls.add(data);
       final text = data['text'] as String? ?? '';
-      final date = data['workoutDate'] as String? ?? '2026-12-10';
+      final pending = data['pendingWorkoutNote'] as String?;
+      final continuesDraft = text == 'kg' && pending != null;
+      final date =
+          (continuesDraft ? data['pendingWorkoutDate'] : data['workoutDate'])
+              as String? ??
+          '2026-12-10';
+      if (text.startsWith('Is ')) {
+        return _json({
+          'status': 'reply',
+          'summary': 'Three sets can fit your plan.',
+        });
+      }
+      if (text == 'Bench press 3x8 at 70') {
+        return _json({
+          'status': 'needs_clarification',
+          'originalText': text,
+          'proposedWorkoutDate': date,
+          'summary': 'Bench session',
+          'clarificationQuestion': 'Was that 70 kg or 70 lb?',
+          'unresolvedFields': ['units'],
+          'exercises': [],
+        });
+      }
       if (returnUnmatchedKnownRegion) {
         return _json({
           'status': 'needs_clarification',
@@ -257,7 +291,8 @@ class _FakeCoachServer implements HttpClientAdapter {
       }
       return _json({
         'status': 'ready',
-        'originalText': text,
+        'originalText': continuesDraft ? '$pending\n$text' : text,
+        'continuesDraft': continuesDraft,
         'proposedWorkoutDate': date,
         'summary': 'Bench session',
         'clarificationQuestion': null,
@@ -342,11 +377,14 @@ class _RecordingWorkoutRepository extends FakeWorkoutRepository {
   final List<Map<String, dynamic>> savedWorkouts;
 
   @override
-  Future<void> finish({
-    required String draftId,
-    required Map<String, dynamic> body,
-    String? workoutId,
+  String get uid => 'user-1';
+
+  @override
+  Future<void> finishCoachWorkout({
+    required Map<String, Object?> body,
+    required Map<String, Object?> receipt,
   }) async {
+    await super.finishCoachWorkout(body: body, receipt: receipt);
     savedWorkouts.add(Map<String, dynamic>.from(body));
   }
 }
@@ -366,6 +404,18 @@ CoachRepository _buildRepo(
 }
 
 void main() {
+  test(
+    'Coach uses the current time for completed workouts logged before noon',
+    () {
+      final now = DateTime(2026, 12, 21, 8, 30);
+      expect(coachWorkoutPerformedAt(DateTime(2026, 12, 21, 12), now), now);
+      expect(
+        coachWorkoutPerformedAt(DateTime(2026, 12, 20), now),
+        DateTime(2026, 12, 20, 12),
+      );
+    },
+  );
+
   testWidgets(
     '2x2 Coach Hub renders all 4 cards in correct positions, adapts to narrow screens, 200% text scale, light/dark themes, and reduced motion',
     (tester) async {
@@ -457,6 +507,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            inMemoryWorkoutDatabaseOverride(),
             coachLinkStoreProvider.overrideWithValue(store),
             coachRepositoryProvider.overrideWithValue(repo),
           ],
@@ -500,6 +551,27 @@ void main() {
         find.byKey(const Key('coach-limited-context-banner')),
         findsOneWidget,
       );
+      final menu = find.byKey(const Key('chat-permissions-menu'));
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('coach-permission-dialog')), findsOneWidget);
+      expect(
+        find.text(coachConfigFor(CoachPurpose.logging).permissionDescription),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('coach-permission-allow')));
+      await tester.pumpAndSettle();
+      expect(server.permissions['logging'], 'granted');
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('coach-permission-done')));
+      await tester.pumpAndSettle();
+      expect(server.permissions['logging'], 'granted');
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('coach-permission-revoke')));
+      await tester.pumpAndSettle();
+      expect(server.permissions['logging'], 'revoked');
     },
   );
 
@@ -585,7 +657,9 @@ void main() {
         find.byKey(const Key('nutrition-disclaimer-banner')),
         findsOneWidget,
       );
-      expect(find.byKey(const Key('coach-permission-prompt')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('chat-permissions-menu')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('coach-permission-dialog')), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('coach-permission-decline')));
       await tester.pumpAndSettle();
@@ -609,6 +683,8 @@ void main() {
       await tester.tap(find.byKey(const Key('coach-hub-insights')));
       await tester.pumpAndSettle();
       expect(find.textContaining('Greek yogurt'), findsNothing);
+      await tester.tap(find.byKey(const Key('chat-permissions-menu')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('coach-permission-allow')));
       await tester.pumpAndSettle();
       await tester.enterText(
@@ -694,7 +770,7 @@ void main() {
         'Pendulum Squat 3x10 at 100 lb',
       );
       await tester.pump();
-      await tester.tap(find.byKey(const Key('logging-parse-draft')));
+      await tester.tap(find.byKey(const Key('chat-send')));
       await tester.pumpAndSettle();
 
       // Confirmation card appears above composer; zero custom exercises created before Yes!
@@ -720,6 +796,8 @@ void main() {
       // Tap Approve -> confirmation dialog -> tap Edit returns to review without saving!
       await tester.tap(find.byKey(const Key('coach-draft-approve')));
       await tester.pumpAndSettle();
+      expect(find.text('Save this workout?'), findsOneWidget);
+      expect(find.text('1 exercise · 3 sets'), findsOneWidget);
       await tester.tap(find.byKey(const Key('coach-draft-edit')));
       await tester.pumpAndSettle();
       expect(
@@ -733,13 +811,66 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('coach-draft-confirm-save')));
       await tester.pumpAndSettle();
+      final savedBanner = find.byKey(const Key('coach-workout-saved-banner'));
+      final successIcon = find.descendant(
+        of: savedBanner,
+        matching: find.byIcon(Icons.check_circle_outline),
+      );
+      expect(
+        tester.widget<Icon>(successIcon).color,
+        tester.element(savedBanner).gym.green,
+      );
       expect(savedWorkouts.length, 1);
+      final receipt = find.byKey(const Key('coach-workout-receipt'));
+      expect(receipt, findsOneWidget);
+      for (final label in [
+        'Your workout was saved.',
+        'Pendulum Squat',
+        '1–3',
+        '10',
+      ]) {
+        expect(
+          find.descendant(of: receipt, matching: find.text(label)),
+          findsOneWidget,
+        );
+      }
+      expect(
+        find.descendant(
+          of: receipt,
+          matching: find.textContaining('Sync pending'),
+        ),
+        findsOneWidget,
+      );
+      expect(server.loggingDraftCalls, hasLength(1));
+      expect(server.messageSendCalls, isEmpty);
       final saved = savedWorkouts.first;
       expect((saved['operationId'] as String).isNotEmpty, isTrue);
       expect((saved['sets'] as List).length, 3);
       expect(
         (saved['sets'] as List).first['exerciseId'],
         'custom-12345678-pendulum-squat',
+      );
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(CoachChatScreen)),
+      );
+      expect(
+        await container.read(coachLoggingDraftStoreProvider).read('user-1'),
+        isNull,
+      );
+      final queued = await container
+          .read(localWorkoutRepositoryProvider)
+          .pendingWritesFor('user-1');
+      expect(queued.single.operationId, saved['operationId']);
+      await container
+          .read(localWorkoutRepositoryProvider)
+          .deleteQueuedWrite(
+            ownerUid: 'user-1',
+            operationId: queued.single.operationId,
+          );
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: receipt, matching: find.textContaining('Synced')),
+        findsOneWidget,
       );
 
       // Discard flow saves no workout!
@@ -752,7 +883,7 @@ void main() {
         'Bench press 2x8 at 70 kg',
       );
       await tester.pump();
-      await tester.tap(find.byKey(const Key('logging-parse-draft')));
+      await tester.tap(find.byKey(const Key('chat-send')));
       await tester.pumpAndSettle();
       expect(
         find.byKey(const Key('coach-draft-review-screen')),
@@ -761,7 +892,206 @@ void main() {
       await tester.tap(find.byKey(const Key('coach-draft-discard')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('coach-draft-review-screen')), findsNothing);
+      expect(receipt, findsOneWidget);
       expect(savedWorkouts.length, 1);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'Send answers questions and continues an unclear workout in chat',
+    (tester) async {
+      final server = _FakeCoachServer();
+      final links = CoachConversationLinkStore.inMemory();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            inMemoryWorkoutDatabaseOverride(),
+            coachRepositoryProvider.overrideWithValue(
+              _buildRepo(server, links),
+            ),
+          ],
+          child: MaterialApp(
+            theme: buildGymTheme(Brightness.light),
+            home: CoachChatScreen(
+              purpose: CoachPurpose.logging,
+              onReviewProgram: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final review = find.byKey(const Key('coach-draft-review-screen'));
+
+      Future<void> send(String message) async {
+        await tester.enterText(find.byKey(const Key('chat-input')), message);
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('chat-send')));
+        await tester.pumpAndSettle();
+      }
+
+      expect(find.text('Review as log'), findsNothing);
+      await send('Is 3x8 enough for bench press?');
+      expect(find.text('Three sets can fit your plan.'), findsOneWidget);
+      expect(review, findsNothing);
+      expect(find.byKey(const Key('coach-logging-draft-card')), findsNothing);
+
+      const note = 'Bench press 3x8 at 70';
+      await send(note);
+      expect(find.text('Was that 70 kg or 70 lb?'), findsOneWidget);
+      expect(review, findsNothing);
+
+      await send('kg');
+      expect(review, findsOneWidget);
+      expect(server.loggingDraftCalls, hasLength(3));
+      expect(server.loggingDraftCalls.last['pendingWorkoutNote'], note);
+      expect(server.messageSendCalls, isEmpty);
+      await tester.tap(find.text('Original note'));
+      await tester.pumpAndSettle();
+      expect(find.text('$note\nkg'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Coach restores an edited draft and its saved receipt from disk while offline',
+    (tester) async {
+      final directory = Directory.systemTemp.createTempSync('coach-review-');
+      addTearDown(() => directory.deleteSync(recursive: true));
+      final file = File(
+        '${directory.path}${Platform.pathSeparator}workouts.db',
+      );
+      final server = _FakeCoachServer();
+      const note = 'Bench press 2x8 at 70 kg';
+      final sendButton = find.byKey(const Key('chat-send'));
+      final reviewButton = find.byKey(const Key('coach-open-draft-review'));
+
+      Future<void> launch(WorkoutDatabase database) async {
+        final links = CoachConversationLinkStore.inMemory();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              workoutDatabaseProvider.overrideWithValue(database),
+              coachLinkStoreProvider.overrideWithValue(links),
+              coachRepositoryProvider.overrideWithValue(
+                _buildRepo(server, links),
+              ),
+              workoutRepositoryProvider.overrideWith(
+                (ref) => _RecordingWorkoutRepository(
+                  ref.watch(localWorkoutRepositoryProvider),
+                  [],
+                ),
+              ),
+            ],
+            child: MaterialApp(
+              theme: buildGymTheme(Brightness.light),
+              home: CoachChatScreen(
+                purpose: CoachPurpose.logging,
+                onReviewProgram: (_) {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      final firstDatabase = WorkoutDatabase(NativeDatabase(file));
+      await launch(firstDatabase);
+      await tester.enterText(find.byKey(const Key('chat-input')), note);
+      await tester.pump();
+      await tester.tap(sendButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('SET 1'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, '12');
+      await tester.tap(find.text('DONE'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('coach-draft-change-date')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Switch to input'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, '11/24/2025');
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.text('2025-11-24'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('coach-draft-back')));
+      await tester.pumpAndSettle();
+      await tester.tap(reviewButton);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('12 reps'), findsOneWidget);
+      expect(server.loggingDraftCalls, hasLength(1));
+      await tester.pumpWidget(const SizedBox.shrink());
+      // Simulate an existing v2 database with the unsaved draft already on disk.
+      await firstDatabase.customStatement('DROP TABLE coach_workout_receipts');
+      await firstDatabase.customStatement('PRAGMA user_version = 2');
+      await firstDatabase.close();
+
+      server.unavailable = true;
+      final restartedDatabase = WorkoutDatabase(NativeDatabase(file));
+      await launch(restartedDatabase);
+      expect(find.text('Resume review'), findsOneWidget);
+      final store = CoachLoggingDraftStore(
+        LocalWorkoutRepository(restartedDatabase),
+      );
+      expect(await store.read('user-2'), isNull);
+      final liveSessions = LocalWorkoutSessionRepository(
+        WorkoutRepository(
+          Dio(),
+          LocalWorkoutRepository(restartedDatabase),
+          getUid: () => 'user-1',
+        ),
+      );
+      expect(await liveSessions.latestDraft(), isNull);
+      await tester.tap(reviewButton);
+      await tester.pumpAndSettle();
+      expect(find.text('2025-11-24'), findsOneWidget);
+      expect(find.textContaining('12 reps'), findsOneWidget);
+      expect(server.loggingDraftCalls, hasLength(1));
+      await tester.tap(find.text('Original note'));
+      await tester.pumpAndSettle();
+      expect(find.text(note), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('coach-draft-approve')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('coach-draft-confirm-save')));
+      await tester.pumpAndSettle();
+      expect(await store.read('user-1'), isNull);
+      expect(await store.readReceipts('user-2'), isEmpty);
+      expect(
+        (await store.readReceipts('user-1'))
+            .single
+            .exercises
+            .first
+            .sets
+            .first
+            .reps,
+        12,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      await restartedDatabase.close();
+
+      final reopenedDatabase = WorkoutDatabase(NativeDatabase(file));
+      addTearDown(reopenedDatabase.close);
+      await launch(reopenedDatabase);
+      final receipt = find.byKey(const Key('coach-workout-receipt'));
+      expect(receipt, findsOneWidget);
+      for (final label in [
+        'Your workout was saved.',
+        'Barbell Bench Press',
+        '12',
+      ]) {
+        expect(
+          find.descendant(of: receipt, matching: find.text(label)),
+          findsOneWidget,
+        );
+      }
+      expect(server.loggingDraftCalls, hasLength(1));
+      expect(server.messageSendCalls, isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
     },
   );
 

@@ -6,17 +6,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../core/storage/local_workout_repository.dart';
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
+import '../../../../core/widgets/gym_mode_switch.dart';
 import '../../../profile/presentation/unit_preference.dart';
+import '../../../profile/presentation/widgets/goals_preferences_fields.dart';
 import '../../application/coach_models.dart';
 import '../../application/coach_purpose.dart';
+import '../../data/coach_logging_draft_store.dart';
 import '../../data/coach_repository.dart';
+import '../widgets/coach_action_dialog.dart';
 import '../widgets/coach_avatar.dart';
 import '../widgets/coach_composer.dart';
 import '../widgets/coach_exercise_confirmation_card.dart';
 import '../widgets/coach_message_bubble.dart';
 import '../widgets/coach_permission_banner.dart';
+import '../widgets/coach_workout_receipt_card.dart';
 import 'coach_draft_review_screen.dart';
 
 /// Shared conversational AI Coach screen tailored to a server-owned [purpose]
@@ -68,8 +74,10 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
 
   CoachPermissionState? _permission;
   DateTime _selectedWorkoutDate = DateTime.now();
-  CoachLoggingDraft? _activeDraft;
-  String? _lastParsedNote;
+  late final String? _loggingOwner;
+  CoachLoggingSession? _loggingSession;
+  bool _showExerciseConfirmation = true;
+  bool _reviewOpen = false;
 
   CoachRepository get _repo => ref.read(coachRepositoryProvider);
   CoachPurposeConfig? get _config =>
@@ -80,7 +88,10 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
   void initState() {
     super.initState();
     _catalogue = List<Map<String, dynamic>>.from(widget.catalogue);
-    _open();
+    _loggingOwner = widget.purpose == CoachPurpose.logging
+        ? _repo.currentOwnerUid
+        : null;
+    _open(restoreDraft: true);
   }
 
   @override
@@ -98,11 +109,15 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
     return '$y-$m-$d';
   }
 
-  Future<void> _open() async {
+  Future<void> _open({bool restoreDraft = false}) async {
     setState(() {
       _loading = true;
       _error = null;
     });
+    if (restoreDraft) {
+      await Future.wait([_restoreLoggingDraft(), _restoreWorkoutReceipts()]);
+    }
+    if (!mounted) return;
     try {
       final status = await _repo.getStatus();
       CoachConversationDetail detail;
@@ -143,7 +158,11 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
       setState(() {
         _conversationId = detail.id;
         _available = status.available;
-        _messages = List<CoachMessageItem>.from(detail.messages);
+        final receipts = _messages.where(
+          (message) => message.workoutReceipt != null,
+        );
+        _messages = [...detail.messages, ...receipts]
+          ..sort((a, b) => a.createdAtUtc.compareTo(b.createdAtUtc));
         _permission = permission;
         _loading = false;
       });
@@ -154,6 +173,61 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
         _loading = false;
         _error = error is CoachApiException ? error.message : 'Could not load your conversation. Check your connection and retry.';
       });
+    }
+  }
+
+  Future<void> _restoreLoggingDraft() async {
+    final owner = _loggingOwner;
+    if (owner == null) return;
+    try {
+      final cached = await ref.read(coachLoggingDraftStoreProvider).read(owner);
+      if (cached == null || !mounted || owner != _repo.currentOwnerUid) return;
+      setState(() {
+        _loggingSession = cached;
+        _selectedWorkoutDate =
+            DateTime.tryParse(cached.requestedDate) ?? _selectedWorkoutDate;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Could not restore your workout draft.');
+      }
+    }
+  }
+
+  Future<void> _restoreWorkoutReceipts() async {
+    final owner = _loggingOwner;
+    if (owner == null) return;
+    try {
+      final receipts = await ref
+          .read(coachLoggingDraftStoreProvider)
+          .readReceipts(owner);
+      if (receipts.isEmpty || !mounted || owner != _repo.currentOwnerUid) {
+        return;
+      }
+      setState(
+        () =>
+            _messages.addAll(receipts.map(CoachMessageItem.fromWorkoutReceipt)),
+      );
+      _scrollToBottom();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Could not restore saved workout receipts.');
+      }
+    }
+  }
+
+  Future<void> _keepLoggingDraft(CoachLoggingSession session) async {
+    setState(() => _loggingSession = session);
+    final owner = _loggingOwner;
+    if (owner == null || owner != _repo.currentOwnerUid) return;
+    try {
+      await ref.read(coachLoggingDraftStoreProvider).write(owner, session);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error = 'Could not keep your workout draft on this device.',
+        );
+      }
     }
   }
 
@@ -199,6 +273,57 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
             : 'Could not update permission.';
       });
     }
+  }
+
+  Future<void> _showPermissionDialog() async {
+    final config = _config;
+    final permission = _permission;
+    if (config == null || permission == null || _permissionBusy) return;
+    final colors = context.gym;
+    final granted = permission.granted;
+    final choice = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => CoachActionDialog(
+        key: const Key('coach-permission-dialog'),
+        icon: Icons.shield_outlined,
+        title: 'Data access',
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(config.permissionDescription),
+            const SizedBox(height: 12),
+            Text(
+              granted
+                  ? 'Access is on for ${config.title}. You can revoke it here at any time.'
+                  : 'Chat remains available with limited context when access is off. You can change access here at any time.',
+              style: GymTypography.body(color: colors.muted, height: 1.4),
+            ),
+          ],
+        ),
+        actions: [
+          OutlinedButton(
+            key: Key(
+              granted ? 'coach-permission-revoke' : 'coach-permission-decline',
+            ),
+            onPressed: () =>
+                Navigator.of(dialogContext)
+                    .pop(granted || permission.isUnset ? false : null),
+            child: Text(granted ? 'Revoke access' : 'Not now'),
+          ),
+          FilledButton(
+            key: Key(
+              granted ? 'coach-permission-done' : 'coach-permission-allow',
+            ),
+            style: CoachActionDialog.primaryButtonStyle(dialogContext),
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(granted ? null : true),
+            child: Text(granted ? 'Done' : 'Allow access'),
+          ),
+        ],
+      ),
+    );
+    if (mounted && choice != null) await _setPermission(granted: choice);
   }
 
   Future<void> _pickWorkoutDate() async {
@@ -280,12 +405,29 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
           bytes[3] == 0x47;
 
   Future<void> _send([String? suggestion]) async {
-    final value = (suggestion ?? _draft.text).trim();
+    final originalText = suggestion ?? _draft.text;
+    final isLogging = widget.purpose == CoachPurpose.logging;
+    final value = isLogging ? originalText : originalText.trim();
     final image = _imageBytes;
-    if ((value.isEmpty && image == null) ||
-        _conversationId == null ||
+    final conversationId = _conversationId;
+    if ((value.trim().isEmpty && image == null) ||
+        conversationId == null ||
         !_available ||
-        _sending) {
+        _sending ||
+        _reviewOpen ||
+        _exerciseConfirmBusy) {
+      return;
+    }
+    final cached = _loggingSession;
+    final requestedDate = _formatDate(_selectedWorkoutDate);
+    if (isLogging &&
+        image == null &&
+        cached != null &&
+        cached.draft.isReady &&
+        cached.note == value &&
+        cached.requestedDate == requestedDate) {
+      _draft.clear();
+      await _openDraftReview(cached);
       return;
     }
 
@@ -306,25 +448,64 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
 
     final cancel = CancelToken();
     _sendCancel = cancel;
+    CoachLoggingSession? sessionToReview;
     try {
-      final result = await _repo.sendMessage(
-        conversationId: _conversationId!,
-        purpose: widget.purpose?.apiValue ?? 'legacy',
-        text: value,
-        imageBytes: image,
-        cancelToken: cancel,
-      );
-      if (!mounted) return;
-      setState(() {
-        _messages.add(
-          CoachMessageItem(
-            role: 'assistant',
-            text: result.text,
-            program: result.program,
-            createdAtUtc: result.createdAtUtc,
-          ),
+      final CoachMessageItem reply;
+      if (isLogging) {
+        final pending =
+            cached != null &&
+                !cached.draft.isReady &&
+                cached.reviewEdits == null
+            ? cached
+            : null;
+        final result = await _repo.sendLoggingMessage(
+          conversationId: conversationId,
+          text: value,
+          workoutDate: requestedDate,
+          pendingWorkoutNote: pending?.note,
+          pendingWorkoutDate: pending?.requestedDate,
+          imageBytes: image,
+          cancelToken: cancel,
         );
-      });
+        if (!mounted) return;
+        if (!result.isReply) {
+          final continued = result.continuesDraft ? pending : null;
+          final session = CoachLoggingSession(
+            note: result.originalText,
+            requestedDate: continued?.requestedDate ?? requestedDate,
+            operationId:
+                continued?.operationId ??
+                LocalWorkoutRepository.newOperationId(),
+            draft: result,
+          );
+          setState(() => _showExerciseConfirmation = true);
+          await _keepLoggingDraft(session);
+          if (result.isReady) sessionToReview = session;
+        }
+        reply = CoachMessageItem(
+          role: 'assistant',
+          text: result.isReady
+              ? 'Your workout draft is ready to review.'
+              : result.clarificationQuestion ?? result.summary,
+          createdAtUtc: result.createdAtUtc ?? DateTime.now().toUtc(),
+        );
+      } else {
+        final result = await _repo.sendMessage(
+          conversationId: conversationId,
+          purpose: widget.purpose?.apiValue ?? 'legacy',
+          text: value,
+          imageBytes: image,
+          cancelToken: cancel,
+        );
+        reply = CoachMessageItem(
+          role: 'assistant',
+          text: result.text,
+          program: result.program,
+          createdAtUtc: result.createdAtUtc,
+        );
+      }
+      if (!mounted) return;
+      setState(() => _messages.add(reply));
       _scrollToBottom();
     } on CoachApiException catch (error) {
       if (!mounted) return;
@@ -349,64 +530,10 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
       if (identical(_sendCancel, cancel)) _sendCancel = null;
       if (mounted) setState(() => _sending = false);
     }
-  }
-
-  Future<void> _parseLoggingDraft([String? overrideText]) async {
-    final note = (overrideText ?? _draft.text).trim();
-    final effectiveNote = note.isNotEmpty ? note : (_lastParsedNote ?? '');
-    if (effectiveNote.isEmpty || !_available || _sending) {
-      setState(
-        () => _error = 'Paste or type a workout note to create a draft.',
-      );
-      return;
-    }
-
-    _lastParsedNote = effectiveNote;
-    setState(() {
-      _sending = true;
-      _error = null;
-    });
-    final cancel = CancelToken();
-    _sendCancel = cancel;
-
-    try {
-      final parsed = await _repo.generateLoggingDraft(
-        text: effectiveNote,
-        workoutDate: _formatDate(_selectedWorkoutDate),
-        conversationId: _conversationId,
-        cancelToken: cancel,
-      );
-      if (!mounted) return;
-      setState(() {
-        _activeDraft = parsed;
-        // Preserve original text so the user never loses their pasted note.
-        if (_draft.text.trim().isEmpty) {
-          _draft.text = parsed.originalText;
-        }
-      });
-      if (parsed.isReady) {
-        await _openDraftReview(parsed);
-      }
-    } on CoachApiException catch (error) {
-      if (!mounted) return;
-      setState(() {
-        if (error.isNotConfigured) _available = false;
-        if (error.originalText != null && _draft.text.trim().isEmpty) {
-          _draft.text = error.originalText!;
-        }
-        _error = error.isCancelled
-            ? 'Parsing cancelled. Your workout note is preserved.'
-            : error.message;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(
-        () => _error =
-            'Could not parse workout note. Your original note is preserved.',
-      );
-    } finally {
-      if (identical(_sendCancel, cancel)) _sendCancel = null;
-      if (mounted) setState(() => _sending = false);
+    if (mounted &&
+        sessionToReview != null &&
+        ModalRoute.of(context)?.isCurrent == true) {
+      await _openDraftReview(sessionToReview);
     }
   }
 
@@ -428,7 +555,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
       if (!mounted) return;
       _catalogue = [..._catalogue, created];
       widget.onCustomExerciseCreated?.call(created);
-      _applyExerciseResolution(
+      await _applyExerciseResolution(
         entry,
         resolvedId: created['id'] as String,
         resolvedName: created['name'] as String,
@@ -450,15 +577,16 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
     }
   }
 
-  void _applyExerciseResolution(
+  Future<void> _applyExerciseResolution(
     CoachLoggingDraftExercise targetEntry, {
     required String resolvedId,
     required String resolvedName,
     String? resolvedTargetId,
     String? resolvedTargetLabel,
-  }) {
-    final draft = _activeDraft;
-    if (draft == null) return;
+  }) async {
+    final session = _loggingSession;
+    if (session == null || _reviewOpen || _sending) return;
+    final draft = session.draft;
     final updatedExercises = draft.exercises.map((item) {
       if (identical(item, targetEntry)) {
         return item.copyWith(
@@ -492,31 +620,71 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
       exercises: updatedExercises,
       unresolvedFields: remainingUnresolved,
     );
-    setState(() => _activeDraft = updatedDraft);
-    if (nowReady) {
-      _openDraftReview(updatedDraft);
+    final updatedSession = session.copyWith(draft: updatedDraft);
+    await _keepLoggingDraft(updatedSession);
+    if (mounted && nowReady && ModalRoute.of(context)?.isCurrent == true) {
+      await _openDraftReview(updatedSession);
     }
   }
 
-  Future<void> _openDraftReview(CoachLoggingDraft draft) async {
-    final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(
+  Future<void> _openDraftReview(CoachLoggingSession session) async {
+    if (_reviewOpen || _sending) return;
+    setState(() => _reviewOpen = true);
+    final result = await Navigator.of(context).push<CoachDraftReviewResult>(
+      MaterialPageRoute<CoachDraftReviewResult>(
         builder: (_) => CoachDraftReviewScreen(
-          draft: draft,
+          draft: session.draft.copyWith(
+            proposedWorkoutDate:
+                session.draft.proposedWorkoutDate ?? session.requestedDate,
+          ),
           catalogue: _catalogue,
+          operationId: session.operationId,
+          reviewEdits: session.reviewEdits,
+          onDraftEdited: (edits) =>
+              _keepLoggingDraft(session.copyWith(reviewEdits: edits)),
           onWorkoutSaved: widget.onWorkoutSaved,
         ),
       ),
     );
     if (!mounted) return;
-    if (saved == true) {
+    final receipt = result?.receipt;
+    if (result != null && receipt == null) {
+      final owner = _loggingOwner;
+      try {
+        if (owner != null && owner == _repo.currentOwnerUid) {
+          await ref.read(coachLoggingDraftStoreProvider).remove(owner);
+        }
+        if (!mounted) return;
+        setState(() => _loggingSession = null);
+      } catch (_) {
+        if (mounted) {
+          setState(() => _error = 'Could not discard your workout draft.');
+        }
+      }
+    }
+    if (!mounted) return;
+    setState(() => _reviewOpen = false);
+    if (receipt != null) {
       setState(() {
-        _activeDraft = null;
-        _draft.clear();
-        _lastParsedNote = null;
+        _loggingSession = null;
+        if (_draft.text.trim() == session.note) _draft.clear();
+        _messages.add(CoachMessageItem.fromWorkoutReceipt(receipt));
       });
+      _scrollToBottom();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Workout log saved and queued for sync.')),
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: context.gym.card,
+          padding: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          content: const PreferencesStatusBanner(
+            key: Key('coach-workout-saved-banner'),
+            message: 'Your workout changed.',
+            isError: false,
+          ),
+        ),
       );
     }
   }
@@ -562,9 +730,18 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
   Widget build(BuildContext context) {
     final colors = context.gym;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final accent = _config?.accentColor(colors) ?? colors.accent;
-    final onAccent = _config?.onAccentColor(colors) ?? Colors.white;
-    final confirmableUnmatched = _activeDraft?.firstConfirmableUnmatched;
+    final isLogging = widget.purpose == CoachPurpose.logging;
+    final accent = isLogging
+        ? GymModeSwitch.selectedFill(context)
+        : _config?.accentColor(colors) ?? colors.accent;
+    final onAccent = isLogging
+        ? Colors.white
+        : _config?.onAccentColor(colors) ?? Colors.white;
+    final progressTrack = isLogging ? accent.withValues(alpha: .16) : null;
+    final confirmableUnmatched =
+        _showExerciseConfirmation && _loggingSession?.reviewEdits == null
+        ? _loggingSession?.draft.firstConfirmableUnmatched
+        : null;
 
     return Scaffold(
       key: Key(
@@ -603,7 +780,11 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
             child: Column(
               children: [
                 _header(context, accent),
-                if (_loading) LinearProgressIndicator(color: accent),
+                if (_loading)
+                  LinearProgressIndicator(
+                    color: accent,
+                    backgroundColor: progressTrack,
+                  ),
                 if (_error != null) _errorBanner(context, accent),
                 Expanded(
                   child: _messages.isEmpty
@@ -611,8 +792,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
                       : _feed(context, accent, onAccent),
                 ),
                 // Inline clarification / draft / exercise confirmation cards above composer
-                if (widget.purpose == CoachPurpose.logging &&
-                    confirmableUnmatched != null)
+                if (isLogging && confirmableUnmatched != null)
                   ConstrainedBox(
                     constraints: BoxConstraints(
                       maxHeight: MediaQuery.sizeOf(context).height * 0.44,
@@ -623,7 +803,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
                         entry: confirmableUnmatched,
                         accent: accent,
                         onAccent: onAccent,
-                        busy: _exerciseConfirmBusy,
+                        busy: _exerciseConfirmBusy || _sending || _reviewOpen,
                         onConfirmYes: () =>
                             _confirmCreateCustomExercise(confirmableUnmatched),
                         onChooseCandidate: (candidate) =>
@@ -634,13 +814,13 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
                               resolvedTargetId: candidate.primaryTargetId,
                               resolvedTargetLabel: candidate.primaryTargetLabel,
                             ),
-                        onEditDraft: () => _openDraftReview(_activeDraft!),
-                        onDismiss: () => setState(() => _activeDraft = null),
+                        onEditDraft: () => _openDraftReview(_loggingSession!),
+                        onDismiss: () =>
+                            setState(() => _showExerciseConfirmation = false),
                       ),
                     ),
                   )
-                else if (widget.purpose == CoachPurpose.logging &&
-                    _activeDraft != null)
+                else if (isLogging && _loggingSession != null)
                   ConstrainedBox(
                     constraints: BoxConstraints(
                       maxHeight: MediaQuery.sizeOf(context).height * 0.32,
@@ -652,7 +832,12 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
                 if (_sending)
                   Row(
                     children: [
-                      Expanded(child: LinearProgressIndicator(color: accent)),
+                      Expanded(
+                        child: LinearProgressIndicator(
+                          color: accent,
+                          backgroundColor: progressTrack,
+                        ),
+                      ),
                       TextButton(
                         key: const Key('chat-cancel-send'),
                         onPressed: () => _sendCancel?.cancel(),
@@ -665,18 +850,16 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
                   accent: accent,
                   onAccent: onAccent,
                   hintText: _config?.composerHint ?? 'Ask your coach...',
-                  enabled: _available && !_loading,
+                  enabled: _available && !_loading && !_exerciseConfirmBusy,
                   sending: _sending,
-                  maxLength: widget.purpose == CoachPurpose.logging
-                      ? 2000
-                      : 1000,
+                  maxLength: isLogging ? 2000 : 1000,
                   imageBytes: _imageBytes,
                   onPickImage: _pickImage,
                   onRemoveImage: () => setState(() => _imageBytes = null),
                   onChanged: () => setState(() {}),
                   onSend: () => _send(),
-                  topBar: widget.purpose == CoachPurpose.logging
-                      ? _loggingComposerBar(context, accent, onAccent)
+                  topBar: isLogging
+                      ? _loggingDateChip(context, accent)
                       : widget.purpose == CoachPurpose.programCreation
                       ? _programComposerBar(context, accent, onAccent)
                       : null,
@@ -749,29 +932,14 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
             ),
           ),
           if (widget.purpose != null)
-            PopupMenuButton<String>(
+            IconButton(
               key: const Key('chat-permissions-menu'),
               tooltip: 'Data access settings',
-              icon: Icon(Icons.more_vert_rounded, color: colors.text),
-              onSelected: (choice) {
-                if (choice == 'grant') {
-                  _setPermission(granted: true);
-                } else if (choice == 'revoke') {
-                  _setPermission(granted: false);
-                }
-              },
-              itemBuilder: (_) => [
-                if (_permission?.granted == true)
-                  const PopupMenuItem<String>(
-                    value: 'revoke',
-                    child: Text('Revoke history & goals access'),
-                  )
-                else
-                  const PopupMenuItem<String>(
-                    value: 'grant',
-                    child: Text('Allow history & goals access'),
-                  ),
-              ],
+              icon: const Icon(Icons.more_horiz_rounded),
+              color: colors.text,
+              onPressed: _permission != null && !_permissionBusy
+                  ? _showPermissionDialog
+                  : null,
             )
           else
             const SizedBox(width: 48),
@@ -850,46 +1018,29 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
     );
   }
 
-  Widget _loggingComposerBar(
-    BuildContext context,
-    Color accent,
-    Color onAccent,
-  ) {
+  Widget _loggingDateChip(BuildContext context, Color accent) {
     final colors = context.gym;
-    return Wrap(
-      spacing: 8,
-      runSpacing: 6,
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        ActionChip(
-          key: const Key('logging-date-picker'),
-          avatar: Icon(Icons.calendar_today_rounded, size: 15, color: accent),
-          label: Text(
-            'Date: ${_formatDate(_selectedWorkoutDate)}',
-            style: GymTypography.body(fontSize: 11, color: colors.text),
-          ),
-          backgroundColor: colors.card,
-          side: BorderSide(color: colors.hairline),
-          onPressed: _sending ? null : _pickWorkoutDate,
+    final busy = _sending || _reviewOpen || _exerciseConfirmBusy;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: ActionChip(
+        key: const Key('logging-date-picker'),
+        avatar: const Icon(Icons.calendar_today_rounded, size: 15),
+        iconTheme: IconThemeData(color: busy ? colors.muted : Colors.white),
+        label: Text('Date: ${_formatDate(_selectedWorkoutDate)}'),
+        labelStyle: GymTypography.body(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: busy ? colors.muted : Colors.white,
         ),
-        FilledButton.icon(
-          key: const Key('logging-parse-draft'),
-          onPressed:
-              _available &&
-                  !_sending &&
-                  (_draft.text.trim().isNotEmpty || _lastParsedNote != null)
-              ? () => _parseLoggingDraft()
-              : null,
-          style: FilledButton.styleFrom(
-            backgroundColor: accent,
-            foregroundColor: onAccent,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          ),
-          icon: const Icon(Icons.fact_check_outlined, size: 17),
-          label: const Text('Review as log'),
+        backgroundColor: accent,
+        disabledColor: accent.withValues(alpha: .14),
+        side: BorderSide.none,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(GymModeSwitch.optionRadius),
         ),
-      ],
+        onPressed: busy ? null : _pickWorkoutDate,
+      ),
     );
   }
 
@@ -899,7 +1050,27 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
     Color onAccent,
   ) {
     final colors = context.gym;
-    final draft = _activeDraft!;
+    final session = _loggingSession!;
+    final draft = session.draft;
+    final edits = (session.reviewEdits?['exercises'] as List?)?.cast<Map>();
+    final exerciseCount = edits?.length ?? draft.exercises.length;
+    final setCount =
+        edits?.fold<int>(
+          0,
+          (count, exercise) => count + (exercise['sets'] as List).length,
+        ) ??
+        draft.exercises.fold<int>(
+          0,
+          (count, exercise) => count + (exercise.sets ?? 0),
+        );
+    final canReview = draft.isReady || edits != null;
+    final exerciseLabel = exerciseCount == 1 ? 'exercise' : 'exercises';
+    final setLabel = setCount == 1 ? 'set' : 'sets';
+    final details = canReview
+        ? '$exerciseCount $exerciseLabel · $setCount $setLabel'
+        : draft.unresolvedFields.contains('units')
+        ? 'Which units did you use, kg or lb?'
+        : 'Reply in chat with the missing details or edit the draft.';
     return Container(
       key: const Key('coach-logging-draft-card'),
       margin: const EdgeInsets.fromLTRB(14, 0, 14, 6),
@@ -916,7 +1087,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
           Row(
             children: [
               Icon(
-                draft.isReady
+                canReview
                     ? Icons.check_circle_outline_rounded
                     : Icons.help_outline_rounded,
                 color: accent,
@@ -925,9 +1096,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  draft.isReady
-                      ? 'WORKOUT DRAFT READY'
-                      : 'CLARIFICATION NEEDED',
+                  canReview ? 'WORKOUT DRAFT READY' : 'CLARIFICATION NEEDED',
                   style: GymTypography.display(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
@@ -936,17 +1105,11 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
                   ),
                 ),
               ),
-              IconButton(
-                tooltip: 'Dismiss draft card',
-                visualDensity: VisualDensity.compact,
-                onPressed: () => setState(() => _activeDraft = null),
-                icon: Icon(Icons.close, size: 18, color: colors.muted),
-              ),
             ],
           ),
           const SizedBox(height: 4),
           Text(
-            draft.clarificationQuestion ?? draft.summary,
+            details,
             style: GymTypography.body(
               fontSize: 12,
               color: colors.text,
@@ -960,12 +1123,14 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
             children: [
               FilledButton(
                 key: const Key('coach-open-draft-review'),
-                onPressed: () => _openDraftReview(draft),
+                onPressed: _sending || _reviewOpen
+                    ? null
+                    : () => _openDraftReview(session),
                 style: FilledButton.styleFrom(
                   backgroundColor: accent,
                   foregroundColor: onAccent,
                 ),
-                child: Text(draft.isReady ? 'Review & Approve' : 'Edit draft'),
+                child: Text(canReview ? 'Resume review' : 'Edit draft'),
               ),
             ],
           ),
@@ -982,8 +1147,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
         config: _config!,
         permission: _permission!,
         busy: _permissionBusy,
-        onGrant: () => _setPermission(granted: true),
-        onDecline: () => _setPermission(granted: false),
+        onManage: _showPermissionDialog,
       ),
   ];
 
@@ -1092,17 +1256,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
     final colors = context.gym;
     return InkWell(
       key: Key('chat-prompt-$prompt'),
-      onTap: _available && !_sending
-          ? () {
-              if (widget.purpose == CoachPurpose.logging &&
-                  prompt.contains('x')) {
-                setState(() => _draft.text = prompt);
-                _parseLoggingDraft(prompt);
-              } else {
-                _send(prompt);
-              }
-            }
-          : null,
+      onTap: _available && !_sending ? () => _send(prompt) : null,
       borderRadius: BorderRadius.circular(99),
       child: Container(
         constraints: const BoxConstraints(minHeight: 48),
@@ -1144,12 +1298,18 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
             CoachDateDivider(date: _messages[index].createdAtUtc.toLocal()),
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: CoachMessageBubble(
-              message: _messages[index],
-              accent: accent,
-              onAccent: onAccent,
-              avatarAsset: _config?.avatarAsset,
-            ),
+            child: switch (_messages[index].workoutReceipt) {
+              final receipt? => CoachWorkoutReceiptCard(
+                receipt: receipt,
+                ownerUid: _loggingOwner,
+              ),
+              null => CoachMessageBubble(
+                message: _messages[index],
+                accent: accent,
+                onAccent: onAccent,
+                avatarAsset: _config?.avatarAsset,
+              ),
+            },
           ),
           if (!_messages[index].isUser && _messages[index].program != null)
             Align(

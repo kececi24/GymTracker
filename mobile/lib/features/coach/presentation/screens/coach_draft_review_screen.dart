@@ -1,10 +1,9 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
+import '../../../../core/widgets/gym_mode_switch.dart';
 import '../../../../shared/widgets/gym_hero_backdrop.dart';
 import '../../../profile/presentation/unit_preference.dart';
 import '../../../progress/presentation/progress_formatters.dart';
@@ -12,12 +11,27 @@ import '../../../workouts/presentation/widgets/exercise_picker.dart';
 import '../../../workouts/presentation/widgets/workout_move_card.dart';
 import '../../../workouts/data/workout_repository.dart';
 import '../../application/coach_models.dart';
+import '../widgets/coach_action_dialog.dart';
+
+class CoachDraftReviewResult {
+  const CoachDraftReviewResult.discarded() : receipt = null;
+  const CoachDraftReviewResult.saved(CoachWorkoutReceipt this.receipt);
+
+  final CoachWorkoutReceipt? receipt;
+}
 
 class _EditableSet {
   _EditableSet({required this.reps, required this.loadKg});
 
   int reps;
   double? loadKg;
+
+  factory _EditableSet.fromJson(Map<String, dynamic> json) => _EditableSet(
+    reps: json['reps'] as int,
+    loadKg: (json['loadKg'] as num?)?.toDouble(),
+  );
+
+  Map<String, dynamic> toJson() => {'reps': reps, 'loadKg': loadKg};
 }
 
 class _EditableExercise {
@@ -32,21 +46,45 @@ class _EditableExercise {
   String name;
   String regionLabel;
   List<_EditableSet> sets;
+
+  factory _EditableExercise.fromJson(Map<String, dynamic> json) =>
+      _EditableExercise(
+        exerciseId: json['exerciseId'] as String?,
+        name: json['name'] as String,
+        regionLabel: json['regionLabel'] as String,
+        sets: (json['sets'] as List)
+            .cast<Map<String, dynamic>>()
+            .map(_EditableSet.fromJson)
+            .toList(),
+      );
+
+  Map<String, dynamic> toJson() => {
+    'exerciseId': exerciseId,
+    'name': name,
+    'regionLabel': regionLabel,
+    'sets': sets.map((set) => set.toJson()).toList(),
+  };
 }
 
 /// Editable review screen for AI-parsed workout logs.
-/// Approve saves via the existing [WorkoutRepository.finish] path with an
+/// Approve saves via [WorkoutRepository.finishCoachWorkout] with an
 /// idempotent UUID operationId; Edit keeps the user in review; Discard saves nothing.
 class CoachDraftReviewScreen extends ConsumerStatefulWidget {
   const CoachDraftReviewScreen({
     required this.draft,
     required this.catalogue,
+    required this.operationId,
+    required this.onDraftEdited,
+    this.reviewEdits,
     this.onWorkoutSaved,
     super.key,
   });
 
   final CoachLoggingDraft draft;
   final List<Map<String, dynamic>> catalogue;
+  final String operationId;
+  final Map<String, dynamic>? reviewEdits;
+  final Future<void> Function(Map<String, dynamic>) onDraftEdited;
   final VoidCallback? onWorkoutSaved;
 
   @override
@@ -58,8 +96,7 @@ class _CoachDraftReviewScreenState
     extends ConsumerState<CoachDraftReviewScreen> {
   late DateTime _workoutDate;
   late List<_EditableExercise> _entries;
-  late final String _operationId;
-  late final String _draftId;
+  Future<void>? _pendingEdit;
   bool _saving = false;
   bool _showOriginalNote = false;
   String? _error;
@@ -67,10 +104,19 @@ class _CoachDraftReviewScreenState
   @override
   void initState() {
     super.initState();
-    _operationId = _newUuidV4();
-    _draftId = 'coach-log-${DateTime.now().microsecondsSinceEpoch}';
+    final edits = widget.reviewEdits;
     _workoutDate =
-        _parseDate(widget.draft.proposedWorkoutDate) ?? DateTime.now();
+        _parseDate(
+          edits?['workoutDate'] as String? ?? widget.draft.proposedWorkoutDate,
+        ) ??
+        DateTime.now();
+    if (edits != null) {
+      _entries = (edits['exercises'] as List)
+          .cast<Map<String, dynamic>>()
+          .map(_EditableExercise.fromJson)
+          .toList();
+      return;
+    }
     _entries = widget.draft.exercises.map((entry) {
       final count = (entry.sets ?? 1).clamp(1, 50);
       final reps = (entry.repetitions ?? 8).clamp(1, 500);
@@ -106,14 +152,15 @@ class _CoachDraftReviewScreenState
     return '$y-$m-$d';
   }
 
-  static String _newUuidV4() {
-    final random = Random.secure();
-    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    String hex(int v) => v.toRadixString(16).padLeft(2, '0');
-    final h = bytes.map(hex).join();
-    return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
+  void _editDraft(VoidCallback edit) {
+    setState(() {
+      edit();
+      _error = null;
+    });
+    _pendingEdit = widget.onDraftEdited({
+      'workoutDate': _formatDate(_workoutDate),
+      'exercises': _entries.map((entry) => entry.toJson()).toList(),
+    });
   }
 
   Future<void> _pickDate() async {
@@ -125,7 +172,7 @@ class _CoachDraftReviewScreenState
       lastDate: now,
     );
     if (picked != null && mounted) {
-      setState(
+      _editDraft(
         () =>
             _workoutDate = DateTime(picked.year, picked.month, picked.day, 12),
       );
@@ -135,21 +182,20 @@ class _CoachDraftReviewScreenState
   Future<void> _replaceExercise(int index) async {
     final selected = await pickCatalogueExercise(context, widget.catalogue);
     if (selected == null || !mounted) return;
-    setState(() {
+    _editDraft(() {
       _entries[index].exerciseId = selected['id'] as String;
       _entries[index].name = selected['name'] as String;
       _entries[index].regionLabel =
           (selected['primaryTarget'] as Map?)?['label'] as String? ??
           selected['primaryMuscleGroup'] as String? ??
           'Exercise';
-      _error = null;
     });
   }
 
   Future<void> _addExercise() async {
     final selected = await pickCatalogueExercise(context, widget.catalogue);
     if (selected == null || !mounted) return;
-    setState(() {
+    _editDraft(() {
       _entries.add(
         _EditableExercise(
           exerciseId: selected['id'] as String,
@@ -161,7 +207,6 @@ class _CoachDraftReviewScreenState
           sets: [_EditableSet(reps: 10, loadKg: null)],
         ),
       );
-      _error = null;
     });
   }
 
@@ -177,10 +222,9 @@ class _CoachDraftReviewScreenState
       allowCompletion: false,
     );
     if (result == null || !mounted) return;
-    setState(() {
+    _editDraft(() {
       set.reps = result.reps;
       set.loadKg = result.loadKg;
-      _error = null;
     });
   }
 
@@ -211,24 +255,39 @@ class _CoachDraftReviewScreenState
       return;
     }
 
+    final exerciseCount = _entries.length;
     final totalSets = _entries.fold<int>(0, (sum, e) => sum + e.sets.length);
+    final exerciseLabel = exerciseCount == 1 ? 'exercise' : 'exercises';
+    final setLabel = totalSets == 1 ? 'set' : 'sets';
+    final date = MaterialLocalizations.of(context).formatFullDate(_workoutDate);
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Save workout log?'),
-        content: Text(
-          'Save ${_entries.length} exercise(s) and $totalSets set(s) for ${_formatDate(_workoutDate)}?',
+      builder: (dialogContext) => CoachActionDialog(
+        icon: Icons.fact_check_outlined,
+        title: 'Save this workout?',
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('$exerciseCount $exerciseLabel · $totalSets $setLabel'),
+            const SizedBox(height: 6),
+            Text(
+              date,
+              style: GymTypography.body(color: dialogContext.gym.muted),
+            ),
+          ],
         ),
         actions: [
-          TextButton(
+          OutlinedButton(
             key: const Key('coach-draft-edit'),
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Edit'),
+            child: const Text('Keep editing'),
           ),
           FilledButton(
             key: const Key('coach-draft-confirm-save'),
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Approve'),
+            style: CoachActionDialog.primaryButtonStyle(dialogContext),
+            child: const Text('Save workout'),
           ),
         ],
       ),
@@ -240,6 +299,8 @@ class _CoachDraftReviewScreenState
       _error = null;
     });
     try {
+      await _pendingEdit;
+      if (!mounted) return;
       final flatSets = <Map<String, dynamic>>[];
       for (final entry in _entries) {
         for (final set in entry.sets) {
@@ -251,26 +312,40 @@ class _CoachDraftReviewScreenState
         }
       }
 
-      final performedAtUtc = DateTime(
-        _workoutDate.year,
-        _workoutDate.month,
-        _workoutDate.day,
-        12,
+      final now = DateTime.now();
+      final performedAtUtc = coachWorkoutPerformedAt(
+        _workoutDate,
+        now,
       ).toUtc().toIso8601String();
+      final receipt = CoachWorkoutReceipt(
+        operationId: widget.operationId,
+        savedAt: now.toUtc(),
+        workoutDate: _workoutDate,
+        exercises: [
+          for (final exercise in _entries)
+            (
+              name: exercise.name,
+              sets: [
+                for (final set in exercise.sets)
+                  (reps: set.reps, loadKg: set.loadKg),
+              ],
+            ),
+        ],
+      );
 
       await ref
           .read(workoutRepositoryProvider)
-          .finish(
-            draftId: _draftId,
+          .finishCoachWorkout(
             body: {
-              'operationId': _operationId,
+              'operationId': widget.operationId,
               'performedAtUtc': performedAtUtc,
               'sets': flatSets,
             },
+            receipt: receipt.toJson(),
           );
       widget.onWorkoutSaved?.call();
       if (!mounted) return;
-      Navigator.of(context).pop(true);
+      Navigator.of(context).pop(CoachDraftReviewResult.saved(receipt));
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -284,65 +359,39 @@ class _CoachDraftReviewScreenState
   Widget build(BuildContext context) {
     final imperial = ref.watch(useImperialUnitsProvider);
     final colors = context.gym;
-    final accent = colors.yellow;
-    final onAccent = accent.computeLuminance() > 0.35
-        ? const Color(0xFF14141C)
-        : Colors.white;
+    final actionFill = GymModeSwitch.selectedFill(context);
 
     return PopScope(
       canPop: !_saving,
       child: Scaffold(
         key: const Key('coach-draft-review-screen'),
         backgroundColor: colors.background,
+        appBar: AppBar(
+          backgroundColor: colors.background,
+          foregroundColor: colors.text,
+          leading: IconButton(
+            key: const Key('coach-draft-back'),
+            tooltip: 'Back to chat',
+            onPressed: _saving ? null : () => Navigator.of(context).pop(),
+            icon: const Icon(Icons.arrow_back_rounded),
+          ),
+          title: Text(
+            'Review workout log',
+            style: GymTypography.display(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
         body: Stack(
           children: [
             const Positioned.fill(
               child: GymHeroBackdrop(showAccentGlow: false),
             ),
             SafeArea(
+              top: false,
               child: Column(
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          key: const Key('coach-draft-back'),
-                          tooltip: 'Back to chat',
-                          onPressed: _saving
-                              ? null
-                              : () => Navigator.of(context).pop(false),
-                          icon: Icon(
-                            Icons.arrow_back_rounded,
-                            color: colors.text,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'REVIEW WORKOUT LOG',
-                                style: GymTypography.display(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700,
-                                  color: colors.text,
-                                ),
-                              ),
-                              Text(
-                                'Edit any exercise, set, rep, load, or date before saving.',
-                                style: GymTypography.body(
-                                  fontSize: 12,
-                                  color: colors.muted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                   if (_error != null)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -368,20 +417,37 @@ class _CoachDraftReviewScreenState
                     child: ListView(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                       children: [
-                        // Date selector card
                         Container(
-                          padding: const EdgeInsets.all(14),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
                           decoration: BoxDecoration(
-                            color: colors.card,
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: colors.hairline),
+                            color: Color.alphaBlend(
+                              actionFill.withValues(alpha: .08),
+                              colors.card,
+                            ),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: actionFill.withValues(alpha: .35),
+                            ),
                           ),
                           child: Row(
                             children: [
-                              Icon(
-                                Icons.calendar_today_rounded,
-                                size: 18,
-                                color: accent,
+                              Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  color: actionFill,
+                                  borderRadius: BorderRadius.circular(
+                                    GymModeSwitch.optionRadius,
+                                  ),
+                                ),
+                                child: const Icon(
+                                  Icons.calendar_today_rounded,
+                                  size: 18,
+                                  color: Colors.white,
+                                ),
                               ),
                               const SizedBox(width: 10),
                               Expanded(
@@ -410,6 +476,12 @@ class _CoachDraftReviewScreenState
                               OutlinedButton(
                                 key: const Key('coach-draft-change-date'),
                                 onPressed: _saving ? null : _pickDate,
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: colors.accent,
+                                  side: BorderSide(
+                                    color: actionFill.withValues(alpha: .4),
+                                  ),
+                                ),
                                 child: const Text('Change'),
                               ),
                             ],
@@ -462,15 +534,14 @@ class _CoachDraftReviewScreenState
                           _DraftExerciseCard(
                             imperial: imperial,
                             entry: _entries[i],
-                            accent: accent,
                             disabled: _saving,
                             onChangeExercise: () => _replaceExercise(i),
                             onRemoveExercise: () =>
-                                setState(() => _entries.removeAt(i)),
+                                _editDraft(() => _entries.removeAt(i)),
                             onTapSet: (setIndex) => _editSet(i, setIndex),
                             onRemoveSet: (setIndex) {
                               if (_entries[i].sets.length <= 1) return;
-                              setState(
+                              _editDraft(
                                 () => _entries[i].sets.removeAt(setIndex),
                               );
                             },
@@ -478,7 +549,7 @@ class _CoachDraftReviewScreenState
                               final last = _entries[i].sets.isNotEmpty
                                   ? _entries[i].sets.last
                                   : _EditableSet(reps: 10, loadKg: null);
-                              setState(() {
+                              _editDraft(() {
                                 _entries[i].sets.add(
                                   _EditableSet(
                                     reps: last.reps,
@@ -499,51 +570,59 @@ class _CoachDraftReviewScreenState
                       ],
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-                    decoration: BoxDecoration(
-                      color: colors.surface,
-                      border: Border(top: BorderSide(color: colors.hairline)),
-                    ),
-                    child: Wrap(
-                      spacing: 10,
-                      runSpacing: 8,
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        OutlinedButton(
-                          key: const Key('coach-draft-discard'),
-                          onPressed: _saving
-                              ? null
-                              : () => Navigator.of(context).pop(false),
-                          child: const Text('Discard'),
-                        ),
-                        FilledButton.icon(
-                          key: const Key('coach-draft-approve'),
-                          onPressed: _saving ? null : _approve,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: accent,
-                            foregroundColor: onAccent,
-                          ),
-                          icon: _saving
-                              ? SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: onAccent,
-                                  ),
-                                )
-                              : const Icon(Icons.check_rounded, size: 18),
-                          label: Text(_saving ? 'Saving...' : 'Approve & Save'),
-                        ),
-                      ],
-                    ),
-                  ),
                 ],
               ),
             ),
           ],
+        ),
+        bottomNavigationBar: DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.surface,
+            border: Border(top: BorderSide(color: colors.hairline)),
+          ),
+          child: SafeArea(
+            top: false,
+            minimum: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                OutlinedButton(
+                  key: const Key('coach-draft-discard'),
+                  onPressed: _saving
+                      ? null
+                      : () =>
+                            Navigator.of(context)
+                                .pop(const CoachDraftReviewResult.discarded()),
+                  child: const Text('Discard'),
+                ),
+                FilledButton.icon(
+                  key: const Key('coach-draft-approve'),
+                  onPressed: _saving ? null : _approve,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: actionFill,
+                    foregroundColor: Colors.white,
+                    disabledBackgroundColor: actionFill.withValues(alpha: .14),
+                    disabledForegroundColor: colors.muted,
+                    minimumSize: const Size(0, 52),
+                  ),
+                  icon: _saving
+                      ? SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: colors.accent,
+                          ),
+                        )
+                      : const Icon(Icons.check_rounded, size: 18),
+                  label: Text(_saving ? 'Saving...' : 'Approve & Save'),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -553,7 +632,6 @@ class _CoachDraftReviewScreenState
 class _DraftExerciseCard extends StatelessWidget {
   const _DraftExerciseCard({
     required this.entry,
-    required this.accent,
     required this.disabled,
     required this.onChangeExercise,
     required this.onRemoveExercise,
@@ -564,7 +642,6 @@ class _DraftExerciseCard extends StatelessWidget {
   });
 
   final _EditableExercise entry;
-  final Color accent;
   final bool disabled;
   final bool imperial;
   final VoidCallback onChangeExercise;
@@ -647,7 +724,7 @@ class _DraftExerciseCard extends StatelessWidget {
                       'SET ${i + 1}',
                       style: GymTypography.display(
                         fontSize: 11,
-                        color: accent,
+                        color: colors.accent,
                         letterSpacing: .6,
                       ),
                     ),

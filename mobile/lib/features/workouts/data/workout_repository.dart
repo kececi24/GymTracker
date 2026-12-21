@@ -124,15 +124,34 @@ class WorkoutRepository {
     required String draftId,
     required Map<String, Object?> body,
     String? workoutId,
+  }) => _finish(draftId: draftId, body: body, workoutId: workoutId);
+
+  Future<void> finishCoachWorkout({
+    required Map<String, Object?> body,
+    required Map<String, Object?> receipt,
+  }) => _finish(
+    draftId: LocalWorkoutRepository.coachLoggingDraftId,
+    body: body,
+    coachReceipt: receipt,
+  );
+
+  Future<void> _finish({
+    required String draftId,
+    required Map<String, Object?> body,
+    String? workoutId,
+    Map<String, Object?>? coachReceipt,
   }) async {
     final owner = uid;
+    final operationId = body['operationId'];
     await local.enqueueWrite(
       ownerUid: owner,
       method: workoutId == null ? 'POST' : 'PUT',
       workoutId: workoutId,
       payload: body,
+      operationId: operationId is String ? operationId : null,
+      completedDraftId: draftId,
+      coachReceipt: coachReceipt,
     );
-    await local.deleteDraft(ownerUid: owner, draftId: draftId);
     await syncService?.refreshPendingState(ownerUid: owner);
     await sync();
   }
