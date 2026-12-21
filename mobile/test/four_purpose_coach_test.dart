@@ -432,10 +432,8 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final server = _FakeCoachServer();
-    final repository = _buildRepo(
-      server,
-      CoachConversationLinkStore.inMemory(),
-    );
+    final store = CoachConversationLinkStore.inMemory();
+    final repository = _buildRepo(server, store);
     final reports = <RequestOptions>[];
     final dio = Dio()
       ..interceptors.add(
@@ -474,6 +472,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          coachLinkStoreProvider.overrideWithValue(store),
           coachRepositoryProvider.overrideWithValue(repository),
           moderationRepositoryProvider.overrideWithValue(
             ModerationRepository(
@@ -485,6 +484,11 @@ void main() {
         ],
         child: MaterialApp(
           theme: buildGymTheme(Brightness.dark),
+          // The hub's decorative shine repeats unless reduced motion is on.
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
           home: CoachHubScreen(onReviewProgram: (_) {}),
         ),
       ),
