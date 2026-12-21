@@ -77,6 +77,10 @@ public static class ProgramSharingEndpoints
                     "Programs containing owner-scoped custom exercises cannot be published publicly."));
             }
 
+            if (!await db.AcceptedCommunityTermsAsync(program.OwnerUid, cancellationToken))
+                return TypedResults.Json(new ApiErrorResponse("Accept the current community terms before publishing."),
+                    statusCode: StatusCodes.Status428PreconditionRequired);
+
             // A retry of publish must preserve the version that was intentionally shared.
             if (program.PublishedVersionId is null)
             {
@@ -99,6 +103,7 @@ public static class ProgramSharingEndpoints
     private static async Task<Results<Ok<SharedProgramPageResponse>, BadRequest<ApiErrorResponse>>> ListPublishedProgramsAsync(
         int? pageSize,
         Guid? afterId,
+        ClaimsPrincipal principal,
         GymTrackerDbContext db,
         CancellationToken cancellationToken)
     {
@@ -108,10 +113,11 @@ public static class ProgramSharingEndpoints
             return TypedResults.BadRequest(new ApiErrorResponse($"pageSize must be between 1 and {MaximumPageSize}."));
         }
 
+        var hidden = db.HiddenPeers(principal.GetFirebaseUid()!);
         var query = from program in db.TrainingPrograms.AsNoTracking()
                     join version in db.ProgramVersions.AsNoTracking()
                         on program.PublishedVersionId equals (Guid?)version.Id
-                    where !program.IsArchived && program.PublishedVersionId != null && version.ProgramId == program.Id
+                    where !hidden.Contains(program.OwnerUid) && !program.IsArchived && program.PublishedVersionId != null && version.ProgramId == program.Id
                     select new { program.Id, Title = version.Name };
 
         if (afterId is not null)
@@ -138,14 +144,16 @@ public static class ProgramSharingEndpoints
 
     private static async Task<Results<Ok<SharedProgramResponse>, NotFound<ApiErrorResponse>>> GetPublishedProgramAsync(
         Guid programId,
+        ClaimsPrincipal principal,
         GymTrackerDbContext db,
         CancellationToken cancellationToken)
     {
+        var hidden = db.HiddenPeers(principal.GetFirebaseUid()!);
         var version = await db.ProgramVersions.AsNoTracking()
             .Include(item => item.Exercises)
             .ThenInclude(item => item.Exercise)
             .SingleOrDefaultAsync(item => item.ProgramId == programId && item.Program != null &&
-                !item.Program.IsArchived && item.Program.PublishedVersionId == item.Id, cancellationToken);
+                !hidden.Contains(item.Program.OwnerUid) && !item.Program.IsArchived && item.Program.PublishedVersionId == item.Id, cancellationToken);
 
         if (version is null)
         {
@@ -190,7 +198,8 @@ public static class ProgramSharingEndpoints
         }
 
         var source = await db.LockTrainingProgramAsync(programId, cancellationToken);
-        if (source is null || source.IsArchived || source.PublishedVersionId is null)
+        if (source is null || source.IsArchived || source.PublishedVersionId is null ||
+            await db.HiddenPeers(uid).ContainsAsync(source.OwnerUid, cancellationToken))
         {
             return TypedResults.NotFound(new ApiErrorResponse("Published program not found."));
         }
