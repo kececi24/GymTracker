@@ -204,6 +204,7 @@ class DetailChartPainter extends CustomPainter {
     required this.muted,
     this.integerAxis = false,
     this.showSingleValueBaseline = false,
+    this.showEmptyZeroBaseline = false,
     this.connectAcrossGaps = false,
     this.textScaler = TextScaler.noScaling,
   });
@@ -219,6 +220,7 @@ class DetailChartPainter extends CustomPainter {
   final Color muted;
   final bool integerAxis;
   final bool showSingleValueBaseline;
+  final bool showEmptyZeroBaseline;
   final bool connectAcrossGaps;
   final TextScaler textScaler;
 
@@ -234,8 +236,9 @@ class DetailChartPainter extends CustomPainter {
 
     final recorded = values.whereType<double>().toList();
     final showBaseline = showSingleValueBaseline && recorded.length == 1;
+    final showEmptyZero = showEmptyZeroBaseline && recorded.isEmpty;
     final List<double> ticks = recorded.isEmpty
-        ? const []
+        ? (showEmptyZero ? const [0.0, 1.0] : const [])
         : computeRangeYAxisTicks(
             recorded.reduce(math.min),
             recorded.reduce(math.max),
@@ -396,6 +399,16 @@ class DetailChartPainter extends CustomPainter {
             point: points.whereType<Offset>().single,
             color: color,
           );
+        } else if (showEmptyZero) {
+          _paintZeroConstantBaseline(
+            canvas,
+            left: chart.left,
+            right: chart.right,
+            y: chart.bottom,
+            bottom: chart.bottom,
+            color: color,
+            strokeWidth: 2.5,
+          );
         }
 
         final fillPaint = Paint()..color = card;
@@ -407,6 +420,16 @@ class DetailChartPainter extends CustomPainter {
           canvas.drawCircle(point, 4, fillPaint);
           canvas.drawCircle(point, 4, strokePaint);
         }
+      } else if (showEmptyZero) {
+        _paintZeroConstantBaseline(
+          canvas,
+          left: chart.left,
+          right: chart.right,
+          y: chart.bottom,
+          bottom: chart.bottom,
+          color: color,
+          strokeWidth: 2.5,
+        );
       }
     }
 
@@ -435,6 +458,7 @@ class DetailChartPainter extends CustomPainter {
       oldDelegate.muted != muted ||
       oldDelegate.integerAxis != integerAxis ||
       oldDelegate.showSingleValueBaseline != showSingleValueBaseline ||
+      oldDelegate.showEmptyZeroBaseline != showEmptyZeroBaseline ||
       oldDelegate.connectAcrossGaps != connectAcrossGaps ||
       oldDelegate.textScaler != textScaler;
 }
@@ -449,6 +473,7 @@ class MiniChartPainter extends CustomPainter {
     this.rangeStart,
     this.rangeEnd,
     this.showSingleValueBaseline = false,
+    this.showEmptyZeroBaseline = false,
     this.connectAcrossGaps = false,
   });
 
@@ -458,13 +483,28 @@ class MiniChartPainter extends CustomPainter {
   final DateTime? rangeStart;
   final DateTime? rangeEnd;
   final bool showSingleValueBaseline;
+  final bool showEmptyZeroBaseline;
   final bool connectAcrossGaps;
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (size.width <= 0 || size.height <= 0 || values.isEmpty) return;
+    if (size.width <= 0 || size.height <= 0) return;
     final recorded = values.whereType<double>().toList();
-    if (recorded.isEmpty) return;
+    if (recorded.isEmpty) {
+      if (!showEmptyZeroBaseline) return;
+      final y = size.height * 0.78;
+      _paintZeroConstantBaseline(
+        canvas,
+        left: 2,
+        right: math.max(2.0, size.width - 2.0),
+        y: y,
+        bottom: size.height,
+        color: color,
+        strokeWidth: 2,
+      );
+      return;
+    }
+    if (values.isEmpty) return;
     final showBaseline = showSingleValueBaseline && recorded.length == 1;
 
     final minimum = recorded.reduce(math.min);
@@ -555,8 +595,49 @@ class MiniChartPainter extends CustomPainter {
       oldDelegate.rangeStart != rangeStart ||
       oldDelegate.rangeEnd != rangeEnd ||
       oldDelegate.showSingleValueBaseline != showSingleValueBaseline ||
+      oldDelegate.showEmptyZeroBaseline != showEmptyZeroBaseline ||
       oldDelegate.connectAcrossGaps != connectAcrossGaps ||
       oldDelegate.color != color;
+}
+
+void _paintZeroConstantBaseline(
+  Canvas canvas, {
+  required double left,
+  required double right,
+  required double y,
+  required double bottom,
+  required Color color,
+  required double strokeWidth,
+}) {
+  if (right <= left) return;
+  if (bottom > y) {
+    final area = Path()
+      ..moveTo(left, y)
+      ..lineTo(right, y)
+      ..lineTo(right, bottom)
+      ..lineTo(left, bottom)
+      ..close();
+    canvas.drawPath(
+      area,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [color.withValues(alpha: .16), color.withValues(alpha: 0)],
+        ).createShader(Rect.fromLTRB(left, y, right, bottom)),
+    );
+  }
+  canvas.drawLine(
+    Offset(left, y),
+    Offset(right, y),
+    Paint()
+      ..color = color.withValues(alpha: .45)
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round,
+  );
+  final dotPaint = Paint()..color = color.withValues(alpha: .55);
+  canvas.drawCircle(Offset(left, y), 2, dotPaint);
+  canvas.drawCircle(Offset(right, y), 2, dotPaint);
 }
 
 void _paintSingleValueBaseline(

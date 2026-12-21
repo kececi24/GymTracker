@@ -1473,6 +1473,7 @@ void main() {
       expect(find.text('10 reps'), findsNothing);
 
       await tester.ensureVisible(benchPrKg);
+      await tester.pumpAndSettle();
       await tester.tap(benchPrKg);
       await tester.pumpAndSettle();
       expect(

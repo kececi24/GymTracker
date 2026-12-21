@@ -18,6 +18,7 @@ import '../features/onboarding/presentation/onboarding_screen.dart';
 import '../features/profile/data/goals_preferences_repository.dart';
 import '../features/profile/data/profile_repository.dart';
 import '../features/profile/presentation/unit_preference.dart';
+import '../features/progress/presentation/exercise_record_selection.dart';
 import '../features/shell/app_shell.dart';
 import 'startup_screen.dart';
 
@@ -60,6 +61,10 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
   }) async {
     if (!mounted) return;
     ref.read(unitPreferenceProvider.notifier).resetToLocale();
+    ref.read(exerciseRecordSelectionsProvider.notifier).reset();
+    unawaited(
+      ref.read(exerciseRecordSelectionsProvider.notifier).loadForAccount(uid),
+    );
     setState(() {
       _profileUid = uid;
       _loadingProfile = true;
@@ -203,6 +208,7 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
           _requiresOnboarding ||
           _loadedProfile != null) {
         ref.read(unitPreferenceProvider.notifier).resetToLocale();
+        ref.read(exerciseRecordSelectionsProvider.notifier).reset();
         setState(() {
           _profileUid = null;
           _loadedProfile = null;

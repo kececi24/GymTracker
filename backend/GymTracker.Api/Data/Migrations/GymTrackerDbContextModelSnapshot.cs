@@ -1639,6 +1639,20 @@ namespace GymTracker.Api.Data.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("primary_goal");
 
+                    b.PrimitiveCollection<string[]>("ProfilePersonalRecordIds")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("profile_personal_record_ids")
+                        .HasDefaultValueSql("ARRAY[]::text[]");
+
+                    b.PrimitiveCollection<string[]>("ProgressExerciseRecordIds")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("progress_exercise_record_ids")
+                        .HasDefaultValueSql("ARRAY[]::text[]");
+
                     b.Property<string>("Sex")
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")

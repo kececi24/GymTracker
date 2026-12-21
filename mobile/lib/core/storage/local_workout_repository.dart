@@ -310,6 +310,7 @@ class LocalWorkoutRepository {
         _database.workoutDraftEntries,
       )..where((row) => row.ownerUid.equals(ownerUid))).go();
       await _database.clearMeasurementUnit(ownerUid);
+      await _database.clearExerciseRecordSelections(ownerUid);
       await _database.customStatement(
         'DELETE FROM coach_workout_receipts WHERE owner_uid = ?',
         [ownerUid],

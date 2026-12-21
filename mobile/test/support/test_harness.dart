@@ -561,6 +561,10 @@ class FakeHarnessGoalsPreferencesRepository extends GoalsPreferencesRepository {
       workoutSharingPromptDismissed:
           patch['workoutSharingPromptDismissed'] as bool?,
       sex: patch['sex'] as String?,
+      progressExerciseRecordIds: (patch['progressExerciseRecordIds'] as List?)
+          ?.cast<String>(),
+      profilePersonalRecordIds: (patch['profilePersonalRecordIds'] as List?)
+          ?.cast<String>(),
     );
     return preferences;
   }

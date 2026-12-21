@@ -7,11 +7,14 @@ import '../../../core/sync/workout_sync_service.dart';
 import '../../../core/theme/gym_theme.dart';
 import '../../../core/theme/gym_typography.dart';
 import '../../../shared/training/muscle_map_screen.dart';
+import '../../auth/presentation/controllers/auth_controller.dart';
 import '../../profile/presentation/unit_preference.dart';
 import '../../workouts/data/workout_repository.dart';
+import '../../workouts/presentation/widgets/exercise_picker.dart';
 import '../data/progress_repository.dart';
 import '../data/workout_history_editor.dart';
 import '../domain/progress_models.dart';
+import 'exercise_record_selection.dart';
 import 'metrics/progress_muscle_radar.dart';
 import 'metrics/progress_overview.dart';
 import 'progress_controller.dart';
@@ -38,9 +41,14 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
   WorkoutHistory? _selectedWorkout;
   bool _actionInFlight = false;
   String? _historyNotice;
+  String? _selectionError;
+  List<Map<String, dynamic>> _catalogue = const [];
   late final ProgressController _controller;
 
   Map<String, String> get _exerciseLabelsById => {
+    for (final item in _catalogue)
+      if (item['id'] case final String id when id.isNotEmpty)
+        if (item['name'] case final String name when name.isNotEmpty) id: name,
     for (final item in _controller.data?.metrics ?? const <ExerciseMetric>[])
       if (item.exerciseId != null && item.exerciseId!.isNotEmpty)
         item.exerciseId!: item.label,
@@ -54,6 +62,70 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
       ref.read(workoutRepositoryProvider),
     )..addListener(_onProgressChanged);
     unawaited(refresh());
+    unawaited(_loadCatalogue());
+    unawaited(
+      ref
+          .read(exerciseRecordSelectionsProvider.notifier)
+          .loadForAccount(_currentUid()),
+    );
+  }
+
+  String? _currentUid() {
+    try {
+      return ref.read(authControllerProvider).uid;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _loadCatalogue() async {
+    try {
+      final exercises = await ref.read(workoutRepositoryProvider).exercises();
+      if (mounted) {
+        setState(() => _catalogue = exercises);
+      }
+    } catch (_) {
+      // Catalogue load is retried when the user opens the exercise selector.
+    }
+  }
+
+  Future<void> _selectExerciseRecords() async {
+    var catalogue = _catalogue;
+    if (catalogue.isEmpty) {
+      try {
+        catalogue = await ref.read(workoutRepositoryProvider).exercises();
+        if (mounted) setState(() => _catalogue = catalogue);
+      } catch (_) {
+        // Picker renders its unavailable state cleanly if catalogue fails.
+      }
+    }
+    if (!mounted) return;
+    final currentIds = ref.read(exerciseRecordSelectionsProvider).progressIds;
+    final picked = await pickCatalogueExercises(
+      context,
+      catalogue,
+      initialSelectedIds: currentIds,
+      maxSelection: maxSelectedExerciseRecords,
+      title: 'Exercise records',
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _selectionError = null);
+    try {
+      await ref
+          .read(exerciseRecordSelectionsProvider.notifier)
+          .saveSelection(
+            uid: _currentUid(),
+            scope: ExerciseRecordSelectionScope.progress,
+            ids: picked,
+          );
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () =>
+              _selectionError = 'Could not save exercise selection. Try again.',
+        );
+      }
+    }
   }
 
   @override
@@ -188,6 +260,12 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
                       }),
                       onSelectPeriod: (weeks) => refresh(weeks: weeks),
                       onRetry: refresh,
+                      selectedExerciseIds: ref
+                          .watch(exerciseRecordSelectionsProvider)
+                          .progressIds,
+                      catalogue: _catalogue,
+                      onSelectExercises: _selectExerciseRecords,
+                      selectionError: _selectionError,
                     ),
                     SliverToBoxAdapter(
                       child: WorkoutHistoryCard(
