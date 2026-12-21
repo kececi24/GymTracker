@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
-import '../../../../core/widgets/gym_hero_backdrop.dart';
+import '../../../../shared/widgets/gym_hero_backdrop.dart';
 import '../../../profile/presentation/unit_preference.dart';
 import '../../../progress/presentation/progress_formatters.dart';
 import '../../../workouts/presentation/widgets/exercise_picker.dart';

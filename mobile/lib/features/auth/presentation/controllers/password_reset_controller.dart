@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'auth_repository.dart';
-import 'password_reset_cooldown_store.dart';
+import '../../auth_providers.dart';
+import '../../domain/auth_models.dart';
 
 @immutable
 class PasswordResetState {
@@ -65,20 +65,20 @@ class PasswordResetController extends Notifier<PasswordResetState> {
     if (initialSeconds > 0 && cachedDeadline != null) {
       Future<void>.microtask(() => _startCountdown(cachedDeadline));
     } else {
-      unawaited(_hydratePersistedDeadline(store));
+      unawaited(_hydratePersistedDeadline(store.hydrate()));
     }
 
     return PasswordResetState(cooldownSeconds: initialSeconds);
   }
 
-  Future<void> _hydratePersistedDeadline(
-    PasswordResetCooldownStore store,
-  ) async {
-    await store.hydrate();
+  Future<void> _hydratePersistedDeadline(Future<void> hydration) async {
+    await hydration;
     if (_disposed) {
       return;
     }
-    final deadline = store.deadlineFor(_email);
+    final deadline = ref
+        .read(passwordResetCooldownStoreProvider)
+        .deadlineFor(_email);
     if (deadline != null && _secondsUntil(deadline) > 0) {
       _startCountdown(deadline);
     }

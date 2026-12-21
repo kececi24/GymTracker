@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/core/theme/gym_theme.dart';
-import 'package:gymtracker/features/auth/widgets/animated_gym_tracker_brand.dart';
+import 'package:gymtracker/features/auth/presentation/widgets/animated_gym_tracker_brand.dart';
 
 import 'support/test_harness.dart';
 

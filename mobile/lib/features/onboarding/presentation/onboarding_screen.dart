@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/gym_theme.dart';
-import '../../auth/widgets/auth_widgets.dart';
+import '../../../shared/widgets/gym_hero_backdrop.dart';
 import '../../profile/data/goals_preferences_repository.dart';
 import '../../profile/data/profile_repository.dart';
 import '../data/onboarding_draft_store.dart';
@@ -203,7 +203,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
         return Scaffold(
           key: const ValueKey('onboarding-screen'),
           backgroundColor: colors.background,
-          body: AuthBackdrop(
+          body: GymHeroBackdrop.auth(
             scale: s,
             child: SafeArea(
               child: Center(

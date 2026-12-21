@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
-import '../../../../core/widgets/gym_hero_backdrop.dart';
+import '../../../../shared/widgets/gym_hero_backdrop.dart';
 import '../../application/coach_purpose.dart';
 import '../../data/coach_repository.dart';
 import '../widgets/coach_hub_card.dart';

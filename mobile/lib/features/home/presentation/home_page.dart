@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/sync/workout_sync_service.dart';
 import '../../../shared/training/muscle_map_screen.dart';
-import '../../auth/auth_controller.dart';
+import '../../auth/presentation/controllers/auth_controller.dart';
 import '../../profile/data/profile_repository.dart';
 import '../../profile/presentation/unit_preference.dart';
 import '../../progress/data/progress_repository.dart';

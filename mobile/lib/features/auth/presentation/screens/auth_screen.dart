@@ -5,12 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../core/theme/gym_theme.dart';
-import '../../core/theme/gym_typography.dart';
-import 'auth_controller.dart';
+import '../../../../core/theme/gym_theme.dart';
+import '../../../../core/theme/gym_typography.dart';
+import '../controllers/auth_controller.dart';
 import 'forgot_password_screen.dart';
-import 'widgets/animated_gym_tracker_brand.dart';
-import 'widgets/auth_widgets.dart';
+import '../widgets/animated_gym_tracker_brand.dart';
+import '../../../../shared/widgets/gym_form_field.dart';
+import '../../../../shared/widgets/gym_primary_button.dart';
+import '../../../../shared/widgets/gym_hero_backdrop.dart';
+import '../widgets/auth_widgets.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
   const AuthScreen({
@@ -154,7 +157,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     return Scaffold(
       key: const ValueKey('auth-screen'),
       backgroundColor: colors.background,
-      body: AuthBackdrop(
+      body: GymHeroBackdrop.auth(
         scale: s,
         child: SafeArea(
           child: LayoutBuilder(
@@ -207,7 +210,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                             ),
                             SizedBox(height: 20 * s),
                             if (_isRegistering) ...[
-                              AuthField(
+                              GymFormField(
                                 fieldKey: const ValueKey('auth-display-name'),
                                 label: 'Display name',
                                 hint: 'Your name',
@@ -221,7 +224,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                               ),
                               SizedBox(height: 15 * s),
                             ],
-                            AuthField(
+                            GymFormField(
                               fieldKey: const ValueKey('auth-email'),
                               label: 'Email',
                               hint: 'you@example.com',
@@ -235,7 +238,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                               scale: s,
                             ),
                             SizedBox(height: 15 * s),
-                            AuthField(
+                            GymFormField(
                               fieldKey: const ValueKey('auth-password'),
                               label: 'Password',
                               hint: _isRegistering
@@ -341,7 +344,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                               ),
                             ],
                             SizedBox(height: 20 * s),
-                            AuthPrimaryButton(
+                            GymPrimaryButton(
                               buttonKey: const ValueKey('auth-submit'),
                               label: _isRegistering
                                   ? 'Create account'

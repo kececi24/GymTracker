@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/gym_theme.dart';
+import '../../../../core/theme/gym_theme.dart';
 
 class AnimatedGymTrackerBrand extends StatefulWidget {
   const AnimatedGymTrackerBrand({

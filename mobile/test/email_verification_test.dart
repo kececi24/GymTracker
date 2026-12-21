@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gymtracker/features/auth/auth_repository.dart';
+import 'package:gymtracker/features/auth/domain/auth_models.dart';
 
 import 'support/test_harness.dart';
 

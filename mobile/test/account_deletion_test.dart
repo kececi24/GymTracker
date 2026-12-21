@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gymtracker/features/auth/password_reset_cooldown_store.dart';
-import 'package:gymtracker/features/profile/domain/account_deletion_receipt.dart';
+import 'package:gymtracker/core/sync/workout_sync_service.dart';
+import 'package:gymtracker/features/auth/data/password_reset_cooldown_store.dart';
+import 'package:gymtracker/features/auth/domain/account_deletion_receipt.dart';
 
 import 'support/test_harness.dart';
 
@@ -33,7 +35,7 @@ void main() {
   }
 
   testWidgets(
-    'email/password account deletion validates password, calls backend, clears local stores, and shows legal receipt',
+    'password deletion shows the receipt even if local collage cleanup fails',
     (tester) async {
       final authRepository = FakeAuthRepository(
         expectedReauthPassword: 'CorrectPassword1!',
@@ -46,6 +48,7 @@ void main() {
         ),
       );
       final cooldownStore = PasswordResetCooldownStore.inMemory();
+      var collageCleanupAttempted = false;
       await cooldownStore.save(
         'ahmet@example.com',
         DateTime.now().add(const Duration(minutes: 1)),
@@ -57,6 +60,10 @@ void main() {
           repository: authRepository,
           profileRepository: profileRepository,
           passwordResetCooldownStore: cooldownStore,
+          savedCollageCleaner: () async {
+            collageCleanupAttempted = true;
+            throw StateError('The collage could not be removed.');
+          },
         ),
       );
       await tester.pump(const Duration(milliseconds: 300));
@@ -107,6 +114,7 @@ void main() {
         'fresh-password-token',
       );
       expect(cooldownStore.lastEmail, isNull);
+      expect(collageCleanupAttempted, isTrue);
       expect(authRepository.currentUser, isNull);
 
       expect(
@@ -125,9 +133,9 @@ void main() {
   );
 
   testWidgets(
-    'Google-only account shows Google re-authentication button instead of password field',
+    'Google-only account can cancel reauthentication and retry after sync resumes',
     (tester) async {
-      final authRepository = FakeAuthRepository();
+      final authRepository = FakeAuthRepository(googleReauthCancelled: true);
       final profileRepository = FakeProfileRepository();
 
       await tester.pumpWidget(
@@ -152,10 +160,36 @@ void main() {
       );
       expect(find.text('VERIFY WITH GOOGLE'), findsOneWidget);
 
+      final container = ProviderScope.containerOf(
+        tester.element(
+          find.byKey(const ValueKey('delete-account-sheet-title')),
+        ),
+      );
+      final sync = container.read(workoutSyncServiceProvider);
+      final syncUsers = <String?>[];
+      final subscription = sync.stateStream.listen((state) {
+        syncUsers.add(state.activeUid);
+      });
+      addTearDown(subscription.cancel);
+
       await tester.tap(find.byKey(const ValueKey('delete-account-confirm')));
       await tester.pumpAndSettle();
 
       expect(authRepository.googleReauthCalls, 1);
+      expect(profileRepository.deletedAccounts, isEmpty);
+      expect(authRepository.currentUser?.uid, 'google-uid');
+      expect(syncUsers, containsAllInOrder([null, 'google-uid']));
+      expect(sync.state.activeUid, 'google-uid');
+      expect(
+        find.byKey(const ValueKey('account-deleted-dialog')),
+        findsNothing,
+      );
+
+      authRepository.googleReauthCancelled = false;
+      await tester.tap(find.byKey(const ValueKey('delete-account-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(authRepository.googleReauthCalls, 2);
       expect(profileRepository.deletedAccounts, hasLength(1));
       expect(profileRepository.deletedAccounts.single.$1, 'google-uid');
       expect(profileRepository.deletedAccounts.single.$2, 'fresh-google-token');

@@ -7,10 +7,12 @@ import '../core/sync/workout_sync_service.dart';
 import '../core/theme/gym_theme.dart';
 import '../core/theme/gym_typography.dart';
 import '../core/time/device_timezone.dart';
-import '../features/auth/auth_controller.dart';
-import '../features/auth/email_verification_screen.dart';
-import '../features/auth/entry_screen.dart';
-import '../features/auth/widgets/auth_widgets.dart';
+import '../features/auth/domain/account_deletion_receipt.dart';
+import '../features/auth/presentation/controllers/account_session_controller.dart';
+import '../features/auth/presentation/controllers/auth_controller.dart';
+import '../features/auth/presentation/screens/email_verification_screen.dart';
+import '../features/auth/presentation/screens/entry_screen.dart';
+import '../shared/widgets/gym_primary_button.dart';
 import '../features/onboarding/data/onboarding_options.dart';
 import '../features/onboarding/presentation/onboarding_screen.dart';
 import '../features/profile/data/goals_preferences_repository.dart';
@@ -206,14 +208,16 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
           _loadedProfile = null;
           _loadingProfile = false;
           _requiresOnboarding = false;
-          if (next.accountDeletedNotice) {
-            _themeMode = ThemeMode.dark;
-          }
         });
       }
-
-      if (next.accountDeletedNotice && !_showingAccountDeletedDialog) {
+    });
+    ref.listen<AccountDeletionReceipt?>(accountSessionControllerProvider, (
+      previous,
+      next,
+    ) {
+      if (next != null && !_showingAccountDeletedDialog) {
         _showingAccountDeletedDialog = true;
+        setState(() => _themeMode = ThemeMode.dark);
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           _showAccountDeletedDialog();
@@ -344,7 +348,7 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
                   ),
                 ),
                 const SizedBox(height: 20),
-                AuthPrimaryButton(
+                GymPrimaryButton(
                   buttonKey: const ValueKey('account-deleted-done'),
                   label: 'DONE',
                   onPressed: () => Navigator.of(ctx).pop(),
@@ -357,7 +361,7 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
     );
     _showingAccountDeletedDialog = false;
     if (mounted) {
-      ref.read(authControllerProvider.notifier).clearAccountDeletedNotice();
+      ref.read(accountSessionControllerProvider.notifier).acknowledgeDeletion();
     }
   }
 }

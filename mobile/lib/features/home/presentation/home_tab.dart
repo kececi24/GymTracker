@@ -6,7 +6,7 @@ import '../../../core/theme/gym_theme.dart';
 import '../../../core/theme/gym_typography.dart';
 import '../../../core/widgets/dashboard_components.dart';
 import '../../../core/widgets/detail_sheet.dart';
-import '../../../core/widgets/gym_hero_backdrop.dart';
+import '../../../shared/widgets/gym_hero_backdrop.dart';
 import '../../../core/widgets/muscle_map.dart';
 import '../../../shared/training/widgets/body_map_visual.dart';
 import '../../progress/domain/home_summary_models.dart';

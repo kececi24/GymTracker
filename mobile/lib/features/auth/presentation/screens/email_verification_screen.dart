@@ -4,11 +4,14 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/theme/gym_theme.dart';
-import '../../core/theme/gym_typography.dart';
-import 'auth_controller.dart';
-import 'auth_repository.dart';
-import 'widgets/auth_widgets.dart';
+import '../../../../core/theme/gym_theme.dart';
+import '../../../../core/theme/gym_typography.dart';
+import '../controllers/account_session_controller.dart';
+import '../controllers/auth_controller.dart';
+import '../../domain/auth_models.dart';
+import '../../../../shared/widgets/gym_primary_button.dart';
+import '../../../../shared/widgets/gym_hero_backdrop.dart';
+import '../widgets/auth_widgets.dart';
 
 class EmailVerificationScreen extends ConsumerStatefulWidget {
   const EmailVerificationScreen({super.key});
@@ -159,9 +162,17 @@ class _EmailVerificationScreenState
       _statusMessage = null;
       _statusTone = _StatusTone.success;
     });
-    await ref.read(authControllerProvider.notifier).signOut();
+    final error = await ref
+        .read(accountSessionControllerProvider.notifier)
+        .signOut();
     if (mounted) {
-      setState(() => _signingOut = false);
+      setState(() {
+        _signingOut = false;
+        _statusMessage = error;
+        if (error != null) {
+          _statusTone = _StatusTone.error;
+        }
+      });
     }
   }
 
@@ -184,7 +195,7 @@ class _EmailVerificationScreenState
     return Scaffold(
       key: const ValueKey('email-verification-screen'),
       backgroundColor: colors.background,
-      body: AuthBackdrop(
+      body: GymHeroBackdrop.auth(
         scale: s,
         child: SafeArea(
           child: LayoutBuilder(
@@ -293,7 +304,7 @@ class _EmailVerificationScreenState
                           ),
                         ],
                         SizedBox(height: 24 * s),
-                        AuthPrimaryButton(
+                        GymPrimaryButton(
                           buttonKey: const ValueKey('verify-check-button'),
                           label: "I've verified my email",
                           isLoading: _checking,

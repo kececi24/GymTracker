@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 /// Persists the most recent password-reset cooldown deadline so route disposal
@@ -153,7 +152,3 @@ class PasswordResetCooldownStore {
     }
   }
 }
-
-final passwordResetCooldownStoreProvider = Provider<PasswordResetCooldownStore>(
-  (ref) => PasswordResetCooldownStore(),
-);
