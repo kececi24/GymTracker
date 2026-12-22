@@ -76,17 +76,21 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
     super.dispose();
   }
 
+  bool _isCurrentLoad(int revision, String? requestUid) {
+    if (!mounted || revision != _profileRevision) return false;
+    // A session restored while loading (null -> uid) still owns this
+    // profile; only a switch away from the requesting account is stale.
+    final currentUid = ref.read(authControllerProvider).uid;
+    return requestUid == null || currentUid == requestUid;
+  }
+
   Future<void> _load() async {
     final revision = ++_profileRevision;
     final uid = ref.read(authControllerProvider).uid;
     try {
       final profile = await ref.read(profileRepositoryProvider).load();
-      // A session restored while loading (null -> uid) still owns this
-      // profile; only a switch away from the requesting account is stale.
-      final currentUid = mounted ? ref.read(authControllerProvider).uid : null;
-      if (mounted &&
-          revision == _profileRevision &&
-          (uid == null || currentUid == uid)) {
+      if (_isCurrentLoad(revision, uid)) {
+        final currentUid = ref.read(authControllerProvider).uid;
         if (profile[measurementUnitPreferenceKey] case final preference?) {
           unawaited(
             ref
@@ -118,27 +122,27 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
         }
       }
     } catch (_) {
-      if (mounted && revision == _profileRevision) {
+      if (_isCurrentLoad(revision, uid)) {
         setState(
           () => _notice = 'Account details are unavailable. Tap to retry.',
         );
       }
     }
-    if (!mounted) return;
+    if (!_isCurrentLoad(revision, uid)) return;
     ProgressData? progress;
     try {
       progress = await ref.read(progressRepositoryProvider).load();
     } catch (_) {
-      if (mounted && _profile != null) {
+      if (_isCurrentLoad(revision, uid) && _profile != null) {
         setState(
           () => _notice = 'Training stats are unavailable. Tap to retry.',
         );
       }
     }
-    if (!mounted) return;
+    if (!_isCurrentLoad(revision, uid)) return;
     try {
       final exercises = await ref.read(workoutRepositoryProvider).exercises();
-      if (mounted) {
+      if (_isCurrentLoad(revision, uid)) {
         setState(() {
           _exerciseNames = {
             for (final exercise in exercises)
@@ -156,7 +160,9 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
     } catch (_) {
       /* Record IDs remain readable without the catalogue. */
     }
-    if (mounted && progress != null) setState(() => _progress = progress);
+    if (_isCurrentLoad(revision, uid) && progress != null) {
+      setState(() => _progress = progress);
+    }
   }
 
   Future<void> refresh() => _load();

@@ -1,13 +1,32 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gymtracker/core/storage/local_workout_repository.dart';
 import 'package:gymtracker/core/theme/gym_theme.dart';
+import 'package:gymtracker/features/auth/auth_providers.dart';
+import 'package:gymtracker/features/auth/domain/auth_models.dart';
 import 'package:gymtracker/features/home/presentation/widgets/achievement_badges_card.dart';
+import 'package:gymtracker/features/profile/data/profile_repository.dart';
+import 'package:gymtracker/features/profile/presentation/screens/profile_screen.dart';
 import 'package:gymtracker/features/progress/data/home_summary_json.dart';
 import 'package:gymtracker/features/progress/data/progress_json.dart';
+import 'package:gymtracker/features/progress/data/progress_repository.dart';
 import 'package:gymtracker/features/progress/domain/home_summary_models.dart';
 import 'package:gymtracker/features/progress/domain/progress_models.dart';
+import 'package:gymtracker/features/workouts/data/workout_repository.dart';
 
 import 'support/home_fixtures.dart';
+import 'support/test_harness.dart';
+
+double _contrastRatio(Color foreground, Color background) {
+  final a = foreground.computeLuminance();
+  final b = background.computeLuminance();
+  final lighter = a > b ? a : b;
+  final darker = a > b ? b : a;
+  return (lighter + 0.05) / (darker + 0.05);
+}
 
 void main() {
   const emptyBadges = [
@@ -307,8 +326,200 @@ void main() {
               .label,
           contains('10-Set Session, in progress, 8 of 10'),
         );
+
+        final earnedPill = tester.widget<Container>(
+          find.byKey(const Key('achievement-badge-status-first-workout')),
+        );
+        final earnedBackground =
+            (earnedPill.decoration! as BoxDecoration).color!;
+        final earnedText = tester.widget<Text>(
+          find.descendant(
+            of: find.byKey(const Key('achievement-badge-status-first-workout')),
+            matching: find.byType(Text),
+          ),
+        );
+        final ratio = _contrastRatio(
+          earnedText.style!.color!,
+          earnedBackground,
+        );
+        expect(
+          ratio,
+          greaterThanOrEqualTo(4.5),
+          reason:
+              'Earned badge status label in ${brightness.name} theme has '
+              'contrast ${ratio.toStringAsFixed(2)}:1 (min 4.5:1)',
+        );
         expect(tester.takeException(), isNull);
       },
     );
   }
+
+  testWidgets(
+    'ProfileScreen keeps newer revoked badge state when an older refresh finishes later',
+    (tester) async {
+      final earnedBadges = [
+        AchievementBadge(
+          id: 'first-workout',
+          title: 'First Step',
+          description: 'Log your first completed workout.',
+          ruleSummary: '1 completed workout',
+          earned: true,
+          currentValue: 1,
+          targetValue: 1,
+          earnedAtUtc: DateTime.utc(2026, 12, 20),
+        ),
+        const AchievementBadge(
+          id: 'three-day-streak',
+          title: '3-Day Streak',
+          description: 'Train on 3 consecutive local calendar days.',
+          ruleSummary: '3 consecutive training days',
+          earned: false,
+          currentValue: 1,
+          targetValue: 3,
+        ),
+        AchievementBadge(
+          id: 'ten-set-session',
+          title: '10-Set Session',
+          description: 'Complete at least 10 sets in a single workout.',
+          ruleSummary: '10 sets in 1 workout',
+          earned: true,
+          currentValue: 10,
+          targetValue: 10,
+          earnedAtUtc: DateTime.utc(2026, 12, 20),
+        ),
+      ];
+      final revokedBadges = [
+        earnedBadges[0],
+        earnedBadges[1],
+        const AchievementBadge(
+          id: 'ten-set-session',
+          title: '10-Set Session',
+          description: 'Complete at least 10 sets in a single workout.',
+          ruleSummary: '10 sets in 1 workout',
+          earned: false,
+          currentValue: 9,
+          targetValue: 10,
+        ),
+      ];
+
+      final progressRepo = FakeProgressRepository(
+        progress: ProgressData(
+          weeks: const [],
+          muscles: const [],
+          metrics: const [],
+          history: const [],
+          badges: earnedBadges,
+        ),
+      );
+      final staleExercisesCompleter = Completer<List<Map<String, dynamic>>>();
+      var exercisesCallCount = 0;
+
+      final profileKey = GlobalKey<ProfileScreenState>();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(_SignedInBadgeUser()),
+            profileRepositoryProvider.overrideWithValue(
+              FakeProfileRepository(),
+            ),
+            progressRepositoryProvider.overrideWithValue(progressRepo),
+            inMemoryWorkoutDatabaseOverride(),
+            workoutRepositoryProvider.overrideWith(
+              (ref) => _StallFirstExercisesWorkoutRepository(
+                ref.watch(localWorkoutRepositoryProvider),
+                onExercises: () {
+                  exercisesCallCount++;
+                  if (exercisesCallCount == 1) {
+                    return staleExercisesCompleter.future;
+                  }
+                  return Future.value(const [
+                    {
+                      'id': 'barbell-bench-press',
+                      'name': 'Bench Press',
+                      'primaryMuscleGroup': 'Chest',
+                      'category': 'Resistance',
+                    },
+                  ]);
+                },
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            theme: buildGymTheme(Brightness.dark),
+            home: Scaffold(
+              body: ProfileScreen(
+                key: profileKey,
+                themeMode: ThemeMode.dark,
+                onThemeChanged: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // Refresh A has fetched earnedBadges and is now stalled on exercises().
+      await tester.pump();
+      await tester.pump();
+      expect(exercisesCallCount, 1);
+
+      // Refresh B loads the newer revoked badge snapshot and finishes first.
+      progressRepo.progress = ProgressData(
+        weeks: const [],
+        muscles: const [],
+        metrics: const [],
+        history: const [],
+        badges: revokedBadges,
+      );
+      unawaited(profileKey.currentState!.refresh());
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('profile-achievement-badges-card')),
+        250,
+        scrollable: find.byType(Scrollable),
+      );
+      expect(find.text('1/3 EARNED'), findsOneWidget);
+      expect(find.text('9/10'), findsOneWidget);
+
+      // Now complete stale refresh A; the newer revoked state must remain visible.
+      staleExercisesCompleter.complete(const [
+        {
+          'id': 'barbell-bench-press',
+          'name': 'Bench Press',
+          'primaryMuscleGroup': 'Chest',
+          'category': 'Resistance',
+        },
+      ]);
+      await tester.pumpAndSettle();
+
+      expect(find.text('1/3 EARNED'), findsOneWidget);
+      expect(find.text('9/10'), findsOneWidget);
+      expect(find.text('2/3 EARNED'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+}
+
+class _SignedInBadgeUser extends FakeAuthRepository {
+  @override
+  AuthUser get currentUser => const AuthUser(
+    uid: 'badge-profile-uid',
+    email: 'badge@example.com',
+    displayName: 'Ahmet',
+  );
+
+  @override
+  Stream<AuthUser?> authStateChanges() => Stream.value(currentUser);
+}
+
+class _StallFirstExercisesWorkoutRepository extends FakeWorkoutRepository {
+  _StallFirstExercisesWorkoutRepository(
+    super.local, {
+    required this.onExercises,
+  });
+
+  final Future<List<Map<String, dynamic>>> Function() onExercises;
+
+  @override
+  Future<List<Map<String, dynamic>>> exercises() => onExercises();
 }

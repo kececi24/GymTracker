@@ -88,9 +88,10 @@ class _AchievementBadgeRow extends StatelessWidget {
     final stackStatus = MediaQuery.textScalerOf(context).scale(1) >= 1.45;
 
     final statusPill = Container(
+      key: Key('achievement-badge-status-${badge.id}'),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: earned ? colors.accent : colors.card,
+        color: colors.card,
         borderRadius: BorderRadius.circular(99),
         border: Border.all(color: earned ? colors.accent : colors.hairline),
       ),
@@ -100,7 +101,7 @@ class _AchievementBadgeRow extends StatelessWidget {
           fontSize: 10,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.7,
-          color: earned ? Colors.white : colors.muted,
+          color: earned ? colors.accent : colors.muted,
         ),
       ),
     );
