@@ -80,6 +80,6 @@ ExecPlan: [wbs-11-9-final-defect-fixes.md](exec_plans/active/wbs-11-9-final-defe
 
 ExecPlan: [wbs-15-2-joint-workout-ui.md](exec_plans/active/wbs-15-2-joint-workout-ui.md)
 
-- Implemented invite, status, accept/decline, and cancel-for-everyone in Plan, and per-invitee reminders in the backend (issue #111).
-- Verified: 397 backend tests, migration rollback/re-apply, 253 Flutter tests, formatting and analysis clean. No live FCM or emulator run yet.
+- Implemented invite, status, accept/decline, and cancel-for-everyone in Plan, and per-invitee reminders in the backend (issue #111). After review, only one API instance dispatches reminders at a time, and cancelling warns when invitations could not be checked.
+- Verified: 422 backend tests, migration rollback/re-apply, 264 Flutter tests, formatting and analysis clean. No live FCM or emulator run yet.
 - Next: PR review from `feat/wbs-15-2-joint-workout-ui`, then a two-account run on devices with live FCM.

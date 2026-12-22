@@ -9,11 +9,16 @@ Future<bool?> showCancelSessionConfirmation(
   required DateTime localStart,
   String? programName,
   List<String> sharedWith = const [],
+  bool mayBeShared = false,
 }) {
   return showDialog<bool>(
     context: context,
-    builder: (_) =>
-        CancelSessionDialog(localStart, programName, sharedWith: sharedWith),
+    builder: (_) => CancelSessionDialog(
+      localStart,
+      programName,
+      sharedWith: sharedWith,
+      mayBeShared: mayBeShared,
+    ),
   );
 }
 
@@ -22,6 +27,7 @@ class CancelSessionDialog extends StatelessWidget {
     this.localStart,
     this.programName, {
     this.sharedWith = const [],
+    this.mayBeShared = false,
     super.key,
   });
 
@@ -31,6 +37,9 @@ class CancelSessionDialog extends StatelessWidget {
 
   /// Other participants, when cancelling affects them too.
   final List<String> sharedWith;
+
+  /// Whether other participants could not be ruled out.
+  final bool mayBeShared;
 
   String get _sharedWithText => sharedWith.length < 2
       ? sharedWith.join()
@@ -51,6 +60,9 @@ class CancelSessionDialog extends StatelessWidget {
       content: Text(
         sharedWith.isEmpty
             ? '$subject on $date at $time will be removed from your plan.'
+                  '${mayBeShared ? ' We could not check whether you invited '
+                            'anyone. If you did, it will be cancelled for '
+                            'them too.' : ''}'
             : '$subject on $date at $time will also be cancelled for '
                   '$_sharedWithText. Reminders will stop for everyone.',
       ),

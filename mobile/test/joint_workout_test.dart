@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -38,6 +39,9 @@ class _JointServer {
   bool loseNextResponse = false;
   bool offline = false;
 
+  /// Holds invitation loads until completed.
+  Completer<void>? stalled;
+
   void addSession(String id) => cancelledAt[id] = null;
 
   _Invitation invite(String session, String invitee) {
@@ -75,6 +79,7 @@ class _JointAccount implements JointWorkoutRepository {
   @override
   Future<List<JointInvitation>> invitations() async {
     _reach();
+    await server.stalled?.future;
     return [
       for (final item in server.invitations)
         if (uid == 'olivia' || item.invitee == uid)
@@ -354,8 +359,58 @@ void main() {
     await _tap(tester, find.byTooltip('Manage session'));
     await _tap(tester, find.text('Cancel session'));
     expect(find.text('Cancel workout?'), findsOneWidget);
+    expect(find.textContaining('could not check'), findsNothing);
     await _tap(tester, _key('plan-cancel-session-confirm'));
     expect(server.ordinaryCancels, ['session']);
+  });
+
+  testWidgets('cancelling warns about others when invitations are unknown', (
+    tester,
+  ) async {
+    final server = _JointServer()..addSession('session');
+    server.invite('session', 'ivan').status = JointInvitationStatus.accepted;
+    server.offline = true;
+    await _openPlan(tester, server, 'olivia');
+
+    Future<void> openCancel() async {
+      await _tap(tester, find.byTooltip('Manage session'));
+      await _tap(tester, find.text('Cancel session'));
+    }
+
+    await openCancel();
+    expect(find.text('Cancel workout?'), findsOneWidget);
+    expect(
+      find.textContaining('it will be cancelled for them too'),
+      findsOneWidget,
+    );
+    await _tap(tester, _key('plan-cancel-session-keep'));
+    expect(server.cancelledAt['session'], isNull);
+
+    // A load that never finishes gives the same warning after a short wait.
+    server
+      ..offline = false
+      ..stalled = Completer<void>();
+    await tester.tap(find.byTooltip('Manage session'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel session'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cancel workout?'), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('it will be cancelled for them too'),
+      findsOneWidget,
+    );
+    await _tap(tester, _key('plan-cancel-session-keep'));
+    server.stalled = null;
+
+    // Once the invitations load, the dialog names the people affected.
+    await openCancel();
+    expect(find.text('Cancel for everyone?'), findsOneWidget);
+    expect(find.textContaining('cancelled for Ivan.'), findsOneWidget);
+    await _tap(tester, _key('plan-cancel-session-confirm'));
+    expect(server.cancelledAt['session'], isNotNull);
+    expect(server.ordinaryCancels, isEmpty);
   });
 
   testWidgets('a stale answer shows the reason and the current state', (

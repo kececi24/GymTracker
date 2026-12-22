@@ -30,6 +30,11 @@ declined, inviting people who are not friends, and sharing workout logs.
   as cancelled.
 - `JointWorkoutsController` is separate from `PlanController`. If invitations
   fail to load, the calendar still works.
+- Cancelling reloads the invitations first. If they cannot be loaded within 5
+  seconds, the confirmation warns that other people may be affected.
+- Reminder dispatch holds a PostgreSQL session advisory lock, so overlapping API
+  instances cannot send the same reminder twice. An instance that does not get
+  the lock skips that round. This also covers the owner's reminders.
 - Accepting an invitation, from Plan or Home, registers the device for
   reminders. Before this, only scheduling a workout did.
 
@@ -39,8 +44,8 @@ declined, inviting people who are not friends, and sharing workout logs.
   against a disposable `postgres:17` container.
 - The invitation API accepts any existing account UID, not only friends. The app
   offers friends only.
-- PR #135 also edits `JointWorkoutEndpoints.cs` and adds a migration. Whichever
-  merges second must recheck the EF model snapshot.
+- PR #135 merged first and added a migration. This branch's migration still runs
+  after it, and its designer model now includes the tables from #135.
 
 ## Validation Plan & Evidence
 
@@ -51,6 +56,9 @@ declined, inviting people who are not friends, and sharing workout logs.
   re-applied, rolled back to `0`, and re-applied.
 - `dart format` 0 changed, `flutter analyze` clean, `flutter test` 253/253
   (four shards), 12 of them new.
+- After review and merging `main` (`b70ba0d`): `dotnet test` 422/422, `flutter
+  test` 264/264 (two shards), formatting and analysis clean, no pending model
+  changes. Migration rolled back one step and to `0`, and re-applied.
 - Not run: live FCM delivery, emulator or device, live API with the app.
 
 ## Remaining Work

@@ -217,6 +217,49 @@ public sealed class FcmReminderDispatchTests(PostgresApiFactory factory)
         Assert.Equal([inviteeUid, inviteeUid], handler.Recipients);
     }
 
+    [Fact]
+    public async Task Dispatch_OverlappingInstancesSendEachReminderOnce()
+    {
+        var (ownerUid, sessionId) = await SeedDueSessionAsync();
+        var inviteeUid = await SeedInviteeAsync(sessionId, JointWorkoutInvitationStatus.Accepted);
+        var sending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finishSending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var firstHandler = new FcmTestHandler(async (request, token) =>
+        {
+            var isTokenRequest = request.RequestUri?.AbsoluteUri == TokenUri;
+            if (!isTokenRequest)
+            {
+                sending.TrySetResult();
+                await finishSending.Task.WaitAsync(token);
+            }
+            return FcmTestHandler.SuccessResponse(isTokenRequest);
+        });
+        var secondHandler = new FcmTestHandler();
+        var second = CreateService(secondHandler);
+
+        // The second instance runs while the first has sent a reminder but not recorded it yet.
+        var first = CreateService(firstHandler).DispatchAsync(CancellationToken.None);
+        try
+        {
+            await sending.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            await second.DispatchAsync(CancellationToken.None);
+        }
+        finally
+        {
+            finishSending.TrySetResult();
+            await first;
+        }
+
+        // The lock is released afterwards, and the second instance sees what was already sent.
+        await second.DispatchAsync(CancellationToken.None);
+        Assert.Empty(secondHandler.Recipients);
+        Assert.Equal(new[] { inviteeUid, ownerUid }.Order(), firstHandler.Recipients.Order());
+
+        var (laterOwnerUid, _) = await SeedDueSessionAsync();
+        await second.DispatchAsync(CancellationToken.None);
+        Assert.Equal([laterOwnerUid], secondHandler.Recipients);
+    }
+
     private async Task<string> SeedInviteeAsync(
         Guid sessionId, string status, int leadMinutes = 30, bool remindersEnabled = true)
     {

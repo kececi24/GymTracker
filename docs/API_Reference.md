@@ -513,7 +513,7 @@ Respond with `{"decision":"accepted"}` or `{"decision":"declined"}`. Only the ad
 
 The joint cancellation endpoint is available only for sessions with at least one invitation. The session owner and accepted invitees can cancel it; a pending or declined invitee and unrelated users cannot. Cancellation writes the existing `scheduled_sessions.cancelled_at_utc` field, so the shared cancellation state is available to scheduled-session reminder processing. Repeated cancellation preserves the original timestamp. Cancelling a completed session returns `409`. Use `DELETE /api/scheduled-sessions/{sessionId}` for an ordinary session without invitations.
 
-The owner and every accepted invitee are reminded separately, once per start time. The owner's reminder uses the session's `reminderLeadMinutes`; an invitee's uses their own `defaultReminderLeadMinutes`. Turning off `workoutRemindersEnabled` stops only that person's reminder. Moving the session to a new time reminds invitees again. Cancelling or completing the session stops all unsent reminders.
+The owner and every accepted invitee are reminded separately, once per start time. The owner's reminder uses the session's `reminderLeadMinutes`; an invitee's uses their own `defaultReminderLeadMinutes`. Turning off `workoutRemindersEnabled` stops only that person's reminder. Moving the session to a new time reminds invitees again. Cancelling or completing the session stops all unsent reminders. Only one API instance dispatches reminders at a time, so running several instances does not send duplicates.
 
 ### Developer coach provider test
 

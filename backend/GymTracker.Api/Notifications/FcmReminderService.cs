@@ -27,6 +27,9 @@ public sealed class FcmReminderService(
     public static readonly TimeSpan StaleTokenTtl = TimeSpan.FromDays(60);
     private static readonly TimeSpan StaleTokenPruneInterval = TimeSpan.FromHours(6);
 
+    /// <summary>Arbitrary database-wide advisory lock key, used only for reminder dispatch.</summary>
+    private const long DispatchLockKey = 0x47_56_52_45_4D_49_4E_44;
+
     private string? _accessToken;
     private DateTimeOffset _tokenExpires;
     private DateTimeOffset? _lastStalePruneAtUtc;
@@ -143,6 +146,38 @@ public sealed class FcmReminderService(
 
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<GymTrackerDbContext>();
+
+        // Only one API instance may dispatch at a time; otherwise two can send the same reminder before either
+        // records it. The lock belongs to the database connection, so it must stay open and a crash releases it.
+        await db.Database.OpenConnectionAsync(token);
+        try
+        {
+            var acquired = await db.Database
+                .SqlQuery<bool>($"SELECT pg_try_advisory_lock({DispatchLockKey}) AS \"Value\"")
+                .ToListAsync(token);
+            if (!acquired[0])
+            {
+                return;
+            }
+
+            try
+            {
+                await DispatchDueRemindersAsync(db, token);
+            }
+            finally
+            {
+                await db.Database.ExecuteSqlAsync(
+                    $"SELECT pg_advisory_unlock({DispatchLockKey})", CancellationToken.None);
+            }
+        }
+        finally
+        {
+            await db.Database.CloseConnectionAsync();
+        }
+    }
+
+    private async Task DispatchDueRemindersAsync(GymTrackerDbContext db, CancellationToken token)
+    {
         var now = clock.GetUtcNow();
         var due = await OwnerReminders(db)
             .Concat(InviteeReminders(db))

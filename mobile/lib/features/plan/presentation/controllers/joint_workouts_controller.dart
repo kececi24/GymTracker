@@ -44,19 +44,21 @@ class JointWorkoutsController extends ChangeNotifier {
           )
           .length;
 
-  Future<void> refresh() async {
-    if (_disposed) return;
+  /// Returns whether the invitations are now known to be up to date.
+  Future<bool> refresh() async {
+    if (_disposed) return false;
     final generation = ++_generation;
     try {
       final invitations = await _repository.invitations();
-      if (_disposed || generation != _generation) return;
+      if (_disposed || generation != _generation) return false;
       _invitations = invitations;
       _loadFailed = false;
     } catch (_) {
-      if (_disposed || generation != _generation) return;
+      if (_disposed || generation != _generation) return false;
       _loadFailed = true;
     }
     notifyListeners();
+    return !_loadFailed;
   }
 
   /// Each action returns `null` on success or a message to show.

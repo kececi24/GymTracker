@@ -195,6 +195,12 @@ class PlanPageState extends ConsumerState<PlanPage> {
     if (_confirmingCancel) return;
     _confirmingCancel = true;
     try {
+      // An empty invitation list only means "not shared" if it is up to date.
+      final upToDate = await _joint.refresh().timeout(
+        const Duration(seconds: 5),
+        onTimeout: () => false,
+      );
+      if (!mounted) return;
       final confirmed = await showCancelSessionConfirmation(
         context,
         localStart: session.localStart,
@@ -206,6 +212,7 @@ class PlanPageState extends ConsumerState<PlanPage> {
             if (invitation.status != JointInvitationStatus.declined)
               invitation.participantName,
         ],
+        mayBeShared: !upToDate,
       );
       if (confirmed != true || !mounted) return;
     } finally {
