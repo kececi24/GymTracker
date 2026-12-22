@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:gymtracker/core/storage/local_workout_repository.dart';
+import 'package:gymtracker/features/profile/data/community_safety_repository.dart';
 import 'package:gymtracker/features/workouts/data/workout_repository.dart';
 
 const _exerciseNames = {
@@ -29,6 +30,8 @@ class ServerProgram {
 
   /// The pinned public title and exercises.
   ({String title, List<Map<String, dynamic>> exercises})? public;
+
+  String get versionId => '$id-v$version';
 }
 
 /// In-memory stand-in for the program, publication, and import endpoints in
@@ -39,6 +42,9 @@ class PublicPlanServer implements HttpClientAdapter {
   final List<RequestOptions> requests = [];
   final List<Object?> bodies = [];
   int pageSize = 20;
+
+  /// Accounts that accepted the community terms.
+  final Set<String> acceptedTerms = {'alice'};
 
   /// Runs before a request is handled. Returning a body replaces the response;
   /// throwing drops the request before it reaches the server.
@@ -171,8 +177,13 @@ class PublicPlanServer implements HttpClientAdapter {
           'published publicly.',
         );
       }
-      // Publishing again keeps the version that is already pinned.
-      program.public ??= (title: program.name, exercises: program.exercises);
+      if (!acceptedTerms.contains(uid)) {
+        return error(428, 'Accept the current community terms.');
+      }
+      if (body['versionId'] != program.versionId) {
+        return error(409, 'This program changed after you previewed it.');
+      }
+      program.public = (title: program.name, exercises: program.exercises);
     } else {
       program.public = null;
     }
@@ -210,10 +221,10 @@ class PublicPlanServer implements HttpClientAdapter {
     'ownerUid': program.owner,
     'name': program.name,
     'description': program.description,
-    'currentVersionId': '${program.id}-v${program.version}',
+    'currentVersionId': program.versionId,
     'createdAtUtc': '2026-12-20T10:00:00Z',
     'currentVersion': {
-      'versionId': '${program.id}-v${program.version}',
+      'versionId': program.versionId,
       'programId': program.id,
       'name': program.name,
       'description': program.description,
@@ -239,6 +250,21 @@ class PublicPlanServer implements HttpClientAdapter {
 
   @override
   void close({bool force = false}) {}
+}
+
+/// Community terms as [PublicPlanServer] enforces them.
+class PublicPlanTerms extends CommunitySafetyRepository {
+  PublicPlanTerms(this.server) : super(Dio());
+
+  final PublicPlanServer server;
+
+  @override
+  Future<({String version, bool accepted})> terms(String uid) async =>
+      (version: 'v1', accepted: server.acceptedTerms.contains(uid));
+
+  @override
+  Future<void> accept(String uid, String version) async =>
+      server.acceptedTerms.add(uid);
 }
 
 /// A signed-in account that talks to a [PublicPlanServer].

@@ -1,16 +1,19 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../profile/presentation/widgets/community_safety.dart';
 import '../../domain/shared_programs.dart';
 import '../controllers/program_publication_controller.dart';
 import '../widgets/shared_program_widgets.dart';
 import '../widgets/workout_library_button.dart';
 
 /// Lets an owner preview, publish, update, and unpublish one program.
-class ProgramPublicationScreen extends StatefulWidget {
+class ProgramPublicationScreen extends ConsumerStatefulWidget {
   const ProgramPublicationScreen({
     required this.repository,
     required this.programId,
@@ -27,13 +30,15 @@ class ProgramPublicationScreen extends StatefulWidget {
   final bool imperial;
 
   @override
-  State<ProgramPublicationScreen> createState() =>
+  ConsumerState<ProgramPublicationScreen> createState() =>
       _ProgramPublicationScreenState();
 }
 
-class _ProgramPublicationScreenState extends State<ProgramPublicationScreen> {
+class _ProgramPublicationScreenState
+    extends ConsumerState<ProgramPublicationScreen> {
   late final ProgramPublicationController _controller =
       ProgramPublicationController(widget.repository, widget.programId);
+  bool _checkingTerms = false;
 
   @override
   void initState() {
@@ -45,6 +50,17 @@ class _ProgramPublicationScreenState extends State<ProgramPublicationScreen> {
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  /// The server only publishes for accounts that accepted the current terms.
+  Future<void> _publish() async {
+    final uid = ref.read(authControllerProvider).uid;
+    if (_checkingTerms || uid == null) return;
+    setState(() => _checkingTerms = true);
+    final accepted = await ensureCommunityTerms(context, ref, uid);
+    if (!mounted) return;
+    setState(() => _checkingTerms = false);
+    if (accepted) await _controller.publish();
   }
 
   @override
@@ -200,7 +216,7 @@ class _ProgramPublicationScreenState extends State<ProgramPublicationScreen> {
   );
 
   Widget _actions(BuildContext context, bool hasCustomExercise) {
-    final saving = _controller.saving;
+    final saving = _controller.saving || _checkingTerms;
     final public = _controller.isPublished;
     final canUpdate = _controller.hasPrivateEdits && !hasCustomExercise;
     return Column(
@@ -225,14 +241,14 @@ class _ProgramPublicationScreenState extends State<ProgramPublicationScreen> {
           WorkoutLibraryButton(
             key: const Key('program-publish'),
             text: saving ? 'Saving…' : 'Publish plan',
-            onTap: saving || hasCustomExercise ? null : _controller.publish,
+            onTap: saving || hasCustomExercise ? null : _publish,
           )
         else ...[
           if (canUpdate) ...[
             WorkoutLibraryButton(
               key: const Key('program-republish'),
               text: saving ? 'Saving…' : 'Update public version',
-              onTap: saving ? null : _controller.republish,
+              onTap: saving ? null : _publish,
             ),
             const SizedBox(height: 8),
           ],

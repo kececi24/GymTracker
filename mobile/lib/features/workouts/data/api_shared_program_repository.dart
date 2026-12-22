@@ -1,21 +1,12 @@
 import 'package:dio/dio.dart';
 
-import '../../../core/storage/local_workout_repository.dart';
 import '../domain/shared_programs.dart';
 import 'workout_repository.dart';
 
 class ApiSharedProgramRepository implements SharedProgramRepository {
-  ApiSharedProgramRepository(
-    this._workouts, {
-    String Function()? newIdempotencyKey,
-  }) : _newIdempotencyKey =
-           newIdempotencyKey ?? LocalWorkoutRepository.newOperationId;
+  const ApiSharedProgramRepository(this._workouts);
 
   final WorkoutRepository _workouts;
-  final String Function() _newIdempotencyKey;
-
-  /// Keys of imports without a confirmed result, by account and source plan.
-  final Map<(String, String), String> _pendingImportKeys = {};
 
   @override
   Future<SharedProgramPage> browse({String? afterId}) => _guard(() async {
@@ -59,23 +50,32 @@ class ApiSharedProgramRepository implements SharedProgramRepository {
       id: programId,
       title: version['name'] as String,
       exercises: _exercises(version),
+      versionId: version['versionId'] as String,
     );
   });
 
   @override
-  Future<void> setPublished(String programId, {required bool published}) =>
+  Future<void> publish(String programId, {required String versionId}) =>
+      _setPublication(programId, {'published': true, 'versionId': versionId});
+
+  @override
+  Future<void> unpublish(String programId) =>
+      _setPublication(programId, {'published': false});
+
+  Future<void> _setPublication(String programId, Map<String, Object> body) =>
       _guard(() async {
         await _workouts.client.put<void>(
           '/api/programs/${Uri.encodeComponent(programId)}/publication',
-          data: {'published': published},
+          data: body,
           options: await _workouts.authOptions(),
         );
       });
 
   @override
   Future<String> importProgram(String programId) => _guard(() async {
-    final import = (_workouts.uid, programId);
-    final key = _pendingImportKeys.putIfAbsent(import, _newIdempotencyKey);
+    final uid = _workouts.uid;
+    // Stored before sending, so a retry after a restart replays this import.
+    final key = await _workouts.local.pendingImportKey(uid, programId);
     final auth = await _workouts.authOptions();
     final response = await _workouts.client.post<Map<String, dynamic>>(
       '/api/shared-programs/${Uri.encodeComponent(programId)}/imports',
@@ -84,7 +84,7 @@ class ApiSharedProgramRepository implements SharedProgramRepository {
       ),
     );
     final importedId = response.data!['programId'] as String;
-    _pendingImportKeys.remove(import);
+    await _workouts.local.clearPendingImport(uid, programId);
     return importedId;
   });
 

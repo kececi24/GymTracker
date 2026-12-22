@@ -49,36 +49,28 @@ class ProgramPublicationController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> publish() => _change(
-    () => _repository.setPublished(programId, published: true),
-    applied: () => isPublished,
-  );
+  /// Makes the version on screen public, replacing any older public version.
+  ///
+  /// If the program was changed elsewhere after it was loaded, the server
+  /// refuses and the newer version is shown for review instead.
+  Future<void> publish() async {
+    final previewed = _current;
+    final versionId = previewed?.versionId;
+    if (previewed == null || versionId == null) return;
+    await _change(
+      () => _repository.publish(programId, versionId: versionId),
+      applied: () => _published?.hasSameContent(previewed) ?? false,
+    );
+  }
 
   Future<void> unpublish() => _change(
-    () => _repository.setPublished(programId, published: false),
+    () => _repository.unpublish(programId),
     applied: () => !isPublished,
-  );
-
-  /// Replaces the public version with the latest saved one.
-  ///
-  /// Publishing keeps the version that is already public, so the old one has
-  /// to be unpublished first.
-  Future<void> republish() => _change(
-    () async {
-      await _repository.setPublished(programId, published: false);
-      await _repository.setPublished(programId, published: true);
-    },
-    applied: () => isPublished && !hasPrivateEdits,
-    failure: () => isPublished
-        ? null
-        : 'The old public version was removed, but the new one was not '
-              'published. Your plan is private for now.',
   );
 
   Future<void> _change(
     Future<void> Function() request, {
     required bool Function() applied,
-    String? Function()? failure,
   }) async {
     if (_disposed || _saving || _loading) return;
     _saving = true;
@@ -99,10 +91,7 @@ class ProgramPublicationController extends ChangeNotifier {
     if (_disposed) return;
     // A request can reach the server even when its response is lost.
     if (!_loadFailed && !applied()) {
-      _error = [
-        failure?.call() ?? 'Could not update sharing.',
-        ?reason,
-      ].join(' ');
+      _error = ['Could not update sharing.', ?reason].join(' ');
     }
     _saving = false;
     notifyListeners();

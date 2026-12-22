@@ -6,9 +6,9 @@ Read [AGENTS.md](AGENTS.md) and [PLANS.md](PLANS.md) before starting or resuming
 
 ExecPlan: [wbs-16-2-public-plan-sharing.md](exec_plans/active/wbs-16-2-public-plan-sharing.md)
 
-- Implemented publish, update, unpublish, browse, preview, and retry-safe import in the Workout Library (issue #112). No backend changes.
-- Verified: `dart format` 0 changed, `flutter analyze` clean, `flutter test` 252/252 passed. No emulator or live API run yet.
-- Next: PR review from `feat/wbs-16-2-public-plan-sharing`, then a two-account emulator run against a live API. Add the community terms prompt once PR #135 merges.
+- Implemented publish, update, unpublish, browse, preview, and retry-safe import in the Workout Library (issue #112). After review, publishing sends the previewed version and asks for community terms, and pending import keys survive a restart.
+- Verified: `dart format` 0 changed, `flutter analyze` clean, `flutter test` 265/265 passed, `dotnet test` 415/415 passed. No emulator or live API run yet.
+- Next: PR review from `feat/wbs-16-2-public-plan-sharing`, then a two-account emulator run against a live API.
 
 ## Four-purpose AI Coach
 

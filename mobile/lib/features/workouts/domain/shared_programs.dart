@@ -43,11 +43,15 @@ class SharedProgram {
     required this.id,
     required this.title,
     required this.exercises,
+    this.versionId,
   });
 
   final String id;
   final String title;
   final List<SharedProgramExercise> exercises;
+
+  /// The saved version shown, known only for the caller's own program.
+  final String? versionId;
 
   bool hasSameContent(SharedProgram other) {
     if (title != other.title || exercises.length != other.exercises.length) {
@@ -81,11 +85,18 @@ abstract interface class SharedProgramRepository {
   /// The latest saved version of the caller's own program, public fields only.
   Future<SharedProgram> ownedProgram(String programId);
 
-  Future<void> setPublished(String programId, {required bool published});
+  /// Makes [versionId] the public version, replacing any older one.
+  ///
+  /// Throws [SharedProgramRejected] and changes nothing when the program has a
+  /// newer version than the one the owner previewed.
+  Future<void> publish(String programId, {required String versionId});
+
+  Future<void> unpublish(String programId);
 
   /// Copies a public plan into the caller's programs and returns the new ID.
   ///
-  /// Calling this again after a failure retries the same import, so an import
-  /// that reached the server before the connection dropped is not duplicated.
+  /// Calling this again after a failure retries the same import, even after an
+  /// app restart, so an import that reached the server before the connection
+  /// dropped is not duplicated.
   Future<String> importProgram(String programId);
 }

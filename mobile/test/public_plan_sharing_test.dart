@@ -1,9 +1,15 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/core/storage/local_workout_repository.dart';
+import 'package:gymtracker/core/storage/workout_database.dart';
 import 'package:gymtracker/core/theme/gym_theme.dart';
+import 'package:gymtracker/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:gymtracker/features/profile/data/community_safety_repository.dart';
 import 'package:gymtracker/features/workouts/data/api_shared_program_repository.dart';
 import 'package:gymtracker/features/workouts/data/workout_repository.dart';
 import 'package:gymtracker/features/workouts/domain/shared_programs.dart';
@@ -14,6 +20,15 @@ import 'support/public_plan_server.dart';
 import 'support/test_harness.dart';
 
 const _privateNote = 'Private rehab notes';
+
+class _SignedIn extends AuthController {
+  _SignedIn(this.uid);
+
+  final String uid;
+
+  @override
+  AuthState build() => AuthState(status: AuthStatus.signedIn, uid: uid);
+}
 
 ServerProgram _pushDay({String exerciseId = 'barbell-bench-press'}) =>
     ServerProgram(
@@ -56,6 +71,8 @@ Future<void> _openLibrary(
       key: UniqueKey(),
       overrides: [
         inMemoryWorkoutDatabaseOverride(),
+        authControllerProvider.overrideWith(() => _SignedIn(uid)),
+        communitySafetyProvider.overrideWithValue(PublicPlanTerms(server)),
         workoutRepositoryProvider.overrideWith(
           (ref) => PublicPlanAccount(
             server,
@@ -293,25 +310,78 @@ void main() {
     expect(find.byKey(const Key('program-publication-error')), findsNothing);
   });
 
-  testWidgets('an update that stops halfway says the plan is now private', (
+  testWidgets('publishing asks for the community terms first', (tester) async {
+    final plan = _pushDay();
+    plan.public = (title: 'Old Push Day', exercises: plan.exercises);
+    final server = PublicPlanServer()
+      ..add(plan)
+      ..acceptedTerms.clear();
+    await _openLibrary(tester, server, 'alice');
+    await _openSharing(tester, 'Push Day');
+
+    await _tapKey(tester, 'program-republish');
+    await _tap(tester, find.text('Not now'));
+    expect(server.sent('PUT', '/publication'), isEmpty);
+    expect(plan.public!.title, 'Old Push Day');
+
+    await _tapKey(tester, 'program-republish');
+    await _tap(tester, find.text('Agree and continue'));
+    expect(plan.public!.title, 'Push Day');
+    expect(_status(tester), 'Public');
+  });
+
+  testWidgets('an edit on another device must be reviewed before publishing', (
     tester,
   ) async {
+    final plan = _pushDay();
+    final server = PublicPlanServer()..add(plan);
+    await _openLibrary(tester, server, 'alice');
+    await _openSharing(tester, 'Push Day');
+    plan
+      ..name = 'Edited elsewhere'
+      ..version = 2;
+
+    await _tapKey(tester, 'program-publish');
+    expect(plan.public, isNull);
+    expect(_status(tester), 'Private');
+    expect(find.textContaining('changed after you previewed'), findsOneWidget);
+    expect(find.text('Edited elsewhere'), findsOneWidget);
+    await _tapKey(tester, 'program-publish');
+    expect(plan.public!.title, 'Edited elsewhere');
+
+    // The same applies to an update, which keeps the old public version.
+    plan
+      ..name = 'Third version'
+      ..version = 3;
+    await _openLibrary(tester, server, 'alice');
+    await _openSharing(tester, 'Third version');
+    plan
+      ..name = 'Fourth version'
+      ..version = 4;
+    await _tapKey(tester, 'program-republish');
+    expect(plan.public!.title, 'Edited elsewhere');
+    expect(_status(tester), 'Public');
+    expect(find.textContaining('changed after you previewed'), findsOneWidget);
+    await _tapKey(tester, 'program-republish');
+    expect(plan.public!.title, 'Fourth version');
+  });
+
+  testWidgets('a failed update keeps the old version public', (tester) async {
     final plan = _pushDay();
     plan.public = (title: 'Old Push Day', exercises: plan.exercises);
     final server = PublicPlanServer()..add(plan);
     await _openLibrary(tester, server, 'alice');
     await _openSharing(tester, 'Push Day');
-    server.before = (request) =>
-        request.path.endsWith('/publication') &&
-            (request.data as Map)['published'] == true
+    server.before = (request) => request.path.endsWith('/publication')
         ? throw PublicPlanServer.offline(request)
         : null;
     await _tapKey(tester, 'program-republish');
-    expect(_status(tester), 'Private');
-    expect(find.textContaining('private for now'), findsOneWidget);
+    expect(_status(tester), 'Public');
+    expect(plan.public!.title, 'Old Push Day');
+    expect(find.byKey(const Key('program-publication-error')), findsOneWidget);
 
     server.before = null;
-    await _tapKey(tester, 'program-publish');
+    await _tapKey(tester, 'program-republish');
     expect(plan.public!.title, 'Push Day');
   });
 
@@ -391,6 +461,72 @@ void main() {
         expect(second, isNot(first));
       },
     );
+
+    test('an unconfirmed import is replayed after an app restart', () async {
+      final directory = await Directory.systemTemp.createTemp('imports');
+      addTearDown(() => directory.delete(recursive: true));
+      final file = File('${directory.path}/app.sqlite');
+      final server = PublicPlanServer()..add(_publicPlan(1));
+
+      // Each run opens the stored database with a new repository.
+      Future<T> run<T>(
+        String uid,
+        Future<T> Function(ApiSharedProgramRepository, LocalWorkoutRepository)
+        body, {
+        int? downgradeTo,
+      }) async {
+        final database = WorkoutDatabase(NativeDatabase(file));
+        final local = LocalWorkoutRepository(database);
+        try {
+          return await body(
+            ApiSharedProgramRepository(PublicPlanAccount(server, uid, local)),
+            local,
+          );
+        } finally {
+          if (downgradeTo != null) {
+            await database.customStatement(
+              'DROP TABLE pending_program_imports',
+            );
+            await database.customStatement(
+              'PRAGMA user_version = $downgradeTo',
+            );
+          }
+          await database.close();
+        }
+      }
+
+      // Start from the schema of the previous app version.
+      await run('bob', (_, local) => local.draftsFor('bob'), downgradeTo: 3);
+
+      server.loseResponse = (request) => request.path.endsWith('/imports');
+      await expectLater(
+        run('bob', (repository, _) => repository.importProgram('plan-1')),
+        throwsA(isA<DioException>()),
+      );
+      expect(server.ownedBy('bob'), hasLength(1));
+      server.loseResponse = null;
+
+      // Another account on this phone does not reuse the key.
+      await run('carol', (repository, _) => repository.importProgram('plan-1'));
+      final replayed = await run(
+        'bob',
+        (repository, _) => repository.importProgram('plan-1'),
+      );
+      expect(server.ownedBy('bob').single.id, replayed);
+      final keys = [
+        for (final request in server.sent('POST', '/imports'))
+          request.headers['Idempotency-Key'],
+      ];
+      expect(keys[2], keys[0]);
+      expect(keys[1], isNot(keys[0]));
+
+      // Clearing the account's local data forgets its pending imports.
+      await run('bob', (_, local) async {
+        final key = await local.pendingImportKey('bob', 'plan-1');
+        await local.clearAccountData('bob');
+        expect(await local.pendingImportKey('bob', 'plan-1'), isNot(key));
+      });
+    });
 
     test('server errors are not reported as a refusal', () async {
       final (repository, server) = build();

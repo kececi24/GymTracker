@@ -10,11 +10,12 @@ preview, and import public plans from the Workout Library.
 
 ## Scope & Non-goals
 
-In scope: `mobile/` only, on the existing contract in
-`docs/API_Reference.md` ("Published programs and imports").
+In scope: `mobile/`, on the contract in `docs/API_Reference.md` ("Published
+programs and imports"), plus an optional `versionId` on the publication
+endpoint, added after review.
 
-Non-goals: backend or schema changes, private workout-summary sharing, built-in
-templates, and the community terms and blocking work in PR #135.
+Non-goals: server schema changes, private workout-summary sharing, built-in
+templates, and the blocking work in PR #135.
 
 ## Architecture & Key Decisions
 
@@ -25,23 +26,25 @@ templates, and the community terms and blocking work in PR #135.
   `404` is private. It reads this back after every change, so a lost response
   does not leave a wrong status on screen.
 - Private edits are detected by comparing the public copy with the latest saved
-  version. "Update public version" unpublishes and publishes again because the
-  API keeps the pinned version on a repeated publish. If the second step fails,
-  the screen says the plan is now private.
+  version.
+- Publishing and updating send the previewed `versionId`. The server pins it in
+  one transaction, or returns `409` and keeps the existing publication if the
+  program changed since the preview. The app then shows the newer version for
+  review. Requests without `versionId` behave as before.
+- `ensureCommunityTerms` runs before publishing, because the server returns
+  `428` until the owner accepts the terms.
 - One import keeps its idempotency key per account and source plan until it
-  succeeds, including after leaving the preview. Keys are in memory only, so
-  restarting the app between a lost response and a retry can create a second
-  copy.
+  succeeds. The key is stored in `pending_program_imports` (local schema 4)
+  before the request is sent, so a retry after an app restart is replayed.
 - Custom exercises are named and block publishing. The server's reason is shown
   for any other refusal.
 
 ## Discoveries & Blockers
 
-- No .NET SDK on this host. No backend files changed, and CI runs the backend
-  suite.
-- PR #135 will return `428` on publish until community terms are accepted. This
-  branch shows the server message. After #135 merges, call its
-  `ensureCommunityTerms` before publishing.
+- No .NET SDK on this host. Backend checks ran in the `dotnet/sdk:10.0` container
+  against a disposable `postgres:17` container.
+- PR #131 also raises the local database to schema 4. Whichever merges second
+  must move its table to schema 5.
 - `device_push_service_test.dart` failed once in a full run on the untouched
   baseline and passed when run alone.
 
@@ -50,13 +53,16 @@ templates, and the community terms and blocking work in PR #135.
 - `mobile/test/public_plan_sharing_test.dart` runs the real repository against an
   in-memory server that follows the documented contract. It covers two accounts,
   paging, retry-safe import, plans unpublished mid-flow, custom exercises, lost
-  responses, a half-finished update, and 200% text on a 320 dp screen.
+  responses, a failed update, an edit on another device, community terms, an app
+  restart, and 200% text on a 320 dp screen.
 - 2026-12-22: `dart format` 0 changed, `flutter analyze` clean, `flutter test`
   252/252 passed (three shards), 11 of them new.
-- Not run: backend tests, emulator or device, live API.
+- After review and merging `main` (`b70ba0d`): `flutter test` 265/265 (two
+  shards), `dotnet test` 415/415, formatting and analysis clean, no pending
+  model changes.
+- Not run: emulator or device, live API.
 
 ## Remaining Work
 
 - [ ] Team review of the PR against `main`.
 - [ ] Walk through the flow with two accounts on an emulator against a live API.
-- [ ] Add the community terms prompt after PR #135 merges.
