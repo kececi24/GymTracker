@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/gym_theme.dart';
 import '../../../workouts/domain/training_programs.dart';
 import '../../domain/plan_models.dart';
+import '../widgets/joint_workout_cards.dart';
 import '../widgets/plan_month_calendar.dart';
 import '../widgets/plan_monthly_recovery_card.dart';
 import '../widgets/plan_schedule_button.dart';
@@ -33,6 +34,9 @@ class PlanCalendarScreen extends StatelessWidget {
     required this.onStart,
     required this.onMove,
     required this.onCancel,
+    this.jointPanelFor,
+    this.jointInvitations = const [],
+    this.jointLoadFailed = false,
     super.key,
   });
 
@@ -56,6 +60,13 @@ class PlanCalendarScreen extends StatelessWidget {
   final ValueChanged<ScheduledSession> onStart;
   final ValueChanged<ScheduledSession> onMove;
   final ValueChanged<ScheduledSession> onCancel;
+
+  /// Shows who is invited below each of the user's sessions.
+  final Widget Function(ScheduledSession)? jointPanelFor;
+
+  /// Sessions other people invited the user to on this day.
+  final List<Widget> jointInvitations;
+  final bool jointLoadFailed;
 
   @override
   Widget build(BuildContext context) {
@@ -119,10 +130,11 @@ class PlanCalendarScreen extends StatelessWidget {
         else if (loadFailed)
           const PlanLoadError()
         else ...[
-          if (sessions.isEmpty && workouts.isEmpty)
+          ...jointInvitations,
+          if (sessions.isEmpty && workouts.isEmpty && jointInvitations.isEmpty)
             const PlanMonthlyRecoveryCard()
           else
-            for (final session in sessions)
+            for (final session in sessions) ...[
               PlanSessionCard(
                 session: session,
                 name:
@@ -134,6 +146,8 @@ class PlanCalendarScreen extends StatelessWidget {
                 onMove: onMove,
                 onCancel: onCancel,
               ),
+              ?jointPanelFor?.call(session),
+            ],
           for (final workout in workouts)
             PlanWorkoutHistoryCard(
               workout: workout,
@@ -154,6 +168,7 @@ class PlanCalendarScreen extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 14),
+        if (jointLoadFailed && !loadFailed) const JointLoadError(),
         PlanScheduleButton(onSchedule: onSchedule),
       ],
     );

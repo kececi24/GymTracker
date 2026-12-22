@@ -39,6 +39,9 @@ void main() {
       ProviderScope(
         overrides: [
           planRepositoryProvider.overrideWithValue(repository),
+          jointWorkoutRepositoryProvider.overrideWithValue(
+            FakeJointWorkoutRepository(),
+          ),
           planLocalNowProvider.overrideWithValue(
             (_) => DateTime.utc(2026, 12, 20, 9),
           ),
@@ -131,6 +134,8 @@ void main() {
         170,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(schedule);
+      await tester.pumpAndSettle();
       await tester.tap(schedule);
       await tester.pumpAndSettle();
       expect(find.text('15 minutes'), findsOneWidget);
@@ -156,6 +161,9 @@ void main() {
         ProviderScope(
           overrides: [
             planRepositoryProvider.overrideWithValue(repository),
+            jointWorkoutRepositoryProvider.overrideWithValue(
+              FakeJointWorkoutRepository(),
+            ),
             planLocalNowProvider.overrideWithValue(
               (zone) => planLocalNow(zone, instant: selectedInstant),
             ),

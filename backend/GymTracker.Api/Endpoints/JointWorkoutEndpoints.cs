@@ -75,7 +75,11 @@ public static class JointWorkoutEndpoints
         }
         if (session.CancelledAtUtc is not null)
         {
-            return SessionCancelledConflict();
+            return SessionConflict("A cancelled scheduled session cannot be shared.");
+        }
+        if (session.CompletedWorkoutId is not null)
+        {
+            return SessionConflict("A completed scheduled session cannot be shared.");
         }
         await db.LockCommunityPairAsync(ownerUid, inviteeUid, cancellationToken);
         if (await db.HiddenPeers(ownerUid).ContainsAsync(inviteeUid, cancellationToken) ||
@@ -89,8 +93,9 @@ public static class JointWorkoutEndpoints
             cancellationToken);
         if (existing is not null)
         {
+            var current = await Responses(db, ownerUid, existing.Id).SingleAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
-            return TypedResults.Ok(ToInvitationResponse(existing, session, ownerUid));
+            return TypedResults.Ok(current);
         }
 
         var invitation = new JointWorkoutInvitation
@@ -103,34 +108,16 @@ public static class JointWorkoutEndpoints
         };
         db.JointWorkoutInvitations.Add(invitation);
         await db.SaveChangesAsync(cancellationToken);
+        var created = await Responses(db, ownerUid, invitation.Id).SingleAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return TypedResults.Created($"{InvitationsPath}/{invitation.Id}",
-            ToInvitationResponse(invitation, session, ownerUid));
+        return TypedResults.Created($"{InvitationsPath}/{invitation.Id}", created);
     }
 
     private static async Task<Ok<IReadOnlyList<JointWorkoutInvitationResponse>>> ListAsync(
         ClaimsPrincipal principal, GymTrackerDbContext db, CancellationToken cancellationToken)
     {
         var uid = principal.GetFirebaseUid()!;
-        var invitations = await (
-            from invitation in db.JointWorkoutInvitations.AsNoTracking()
-            join session in db.ScheduledSessions.AsNoTracking()
-                on invitation.ScheduledSessionId equals session.Id
-            where session.OwnerUid == uid || invitation.InviteeUid == uid
-            orderby session.StartAtUtc, invitation.CreatedAtUtc
-            select new JointWorkoutInvitationResponse(
-                invitation.Id,
-                invitation.ScheduledSessionId,
-                session.OwnerUid == uid ? invitation.InviteeUid : session.OwnerUid,
-                session.OwnerUid == uid ? "owner" : "invitee",
-                invitation.Status,
-                session.StartAtUtc,
-                session.DisplayTimezone,
-                session.CancelledAtUtc,
-                invitation.CreatedAtUtc,
-                invitation.RespondedAtUtc))
-            .ToListAsync(cancellationToken);
-
+        var invitations = await Responses(db, uid).ToListAsync(cancellationToken);
         return TypedResults.Ok<IReadOnlyList<JointWorkoutInvitationResponse>>(invitations);
     }
 
@@ -139,28 +126,15 @@ public static class JointWorkoutEndpoints
             Guid invitationId, ClaimsPrincipal principal, GymTrackerDbContext db,
             CancellationToken cancellationToken)
     {
-        var invitation = await (
-            from item in db.JointWorkoutInvitations.AsNoTracking()
-            join session in db.ScheduledSessions.AsNoTracking()
-                on item.ScheduledSessionId equals session.Id
-            where item.Id == invitationId
-            select new
-            {
-                Item = item,
-                Session = session
-            })
+        var invitation = await Responses(db, principal.GetFirebaseUid()!, invitationId)
             .SingleOrDefaultAsync(cancellationToken);
-        if (invitation is null)
+        if (invitation is not null)
         {
-            return InvitationNotFound();
+            return TypedResults.Ok(invitation);
         }
-
-        var uid = principal.GetFirebaseUid()!;
-        if (!principal.IsOwner(invitation.Session.OwnerUid) && !principal.IsOwner(invitation.Item.InviteeUid))
-        {
-            return TypedResults.Forbid();
-        }
-        return TypedResults.Ok(ToInvitationResponse(invitation.Item, invitation.Session, uid));
+        return await db.JointWorkoutInvitations.AnyAsync(item => item.Id == invitationId, cancellationToken)
+            ? TypedResults.Forbid()
+            : InvitationNotFound();
     }
 
     private static async Task<Results<Ok<JointWorkoutInvitationResponse>, BadRequest<ApiErrorResponse>,
@@ -210,8 +184,9 @@ public static class JointWorkoutEndpoints
 
         if (invitation.Status == targetStatus)
         {
+            var current = await Responses(db, uid, invitationId).SingleAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
-            return TypedResults.Ok(ToInvitationResponse(invitation, session, uid));
+            return TypedResults.Ok(current);
         }
         if (invitation.Status != JointWorkoutInvitationStatus.Pending)
         {
@@ -221,16 +196,21 @@ public static class JointWorkoutEndpoints
         {
             return InvitationStateConflict("A cancelled shared session cannot accept a new response.");
         }
+        if (session.CompletedWorkoutId is not null)
+        {
+            return InvitationStateConflict("A completed shared session cannot accept a new response.");
+        }
 
         invitation.Status = targetStatus;
         invitation.RespondedAtUtc = GetDatabaseTimestamp(timeProvider);
         await db.SaveChangesAsync(cancellationToken);
+        var saved = await Responses(db, uid, invitationId).SingleAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return TypedResults.Ok(ToInvitationResponse(invitation, session, uid));
+        return TypedResults.Ok(saved);
     }
 
     private static async Task<Results<Ok<JointWorkoutCancellationResponse>, NotFound<ApiErrorResponse>,
-        ForbidHttpResult>> CancelAsync(
+        Conflict<ApiErrorResponse>, ForbidHttpResult>> CancelAsync(
         Guid sessionId, ClaimsPrincipal principal, GymTrackerDbContext db,
         TimeProvider timeProvider, CancellationToken cancellationToken)
     {
@@ -262,6 +242,10 @@ public static class JointWorkoutEndpoints
 
         if (session.CancelledAtUtc is null)
         {
+            if (session.CompletedWorkoutId is not null)
+            {
+                return SessionConflict("A completed shared session cannot be cancelled.");
+            }
             session.CancelledAtUtc = GetDatabaseTimestamp(timeProvider);
             await db.SaveChangesAsync(cancellationToken);
         }
@@ -283,19 +267,37 @@ public static class JointWorkoutEndpoints
         return new DateTimeOffset(ticks - ticks % TimeSpan.TicksPerMicrosecond, TimeSpan.Zero);
     }
 
-    private static JointWorkoutInvitationResponse ToInvitationResponse(
-        JointWorkoutInvitation invitation, ScheduledSession session, string callerUid) =>
-        new(
+    /// <summary>Invitations the caller owns or received, described from the caller's side.</summary>
+    private static IQueryable<JointWorkoutInvitationResponse> Responses(
+        GymTrackerDbContext db, string callerUid, Guid? invitationId = null) =>
+        from invitation in db.JointWorkoutInvitations.AsNoTracking()
+        join session in db.ScheduledSessions.AsNoTracking()
+            on invitation.ScheduledSessionId equals session.Id
+        join participant in db.UserAccounts.AsNoTracking()
+            on session.OwnerUid == callerUid ? invitation.InviteeUid : session.OwnerUid
+            equals participant.FirebaseUid
+        join version in db.ProgramVersions.AsNoTracking()
+            on session.ProgramVersionId equals (Guid?)version.Id into versions
+        from version in versions.DefaultIfEmpty()
+        where (session.OwnerUid == callerUid || invitation.InviteeUid == callerUid)
+            && (invitationId == null || invitation.Id == invitationId)
+        orderby session.StartAtUtc, invitation.CreatedAtUtc, invitation.Id
+        select new JointWorkoutInvitationResponse(
             invitation.Id,
             invitation.ScheduledSessionId,
-            session.OwnerUid == callerUid ? invitation.InviteeUid : session.OwnerUid,
+            participant.FirebaseUid,
             session.OwnerUid == callerUid ? "owner" : "invitee",
             invitation.Status,
             session.StartAtUtc,
             session.DisplayTimezone,
             session.CancelledAtUtc,
             invitation.CreatedAtUtc,
-            invitation.RespondedAtUtc);
+            invitation.RespondedAtUtc,
+            participant.DisplayName == null || participant.DisplayName.Trim() == ""
+                ? "Training partner"
+                : participant.DisplayName.Trim(),
+            version == null ? null : version.Name,
+            session.CompletedWorkoutId != null);
 
     private static JointWorkoutCancellationResponse ToCancellationResponse(ScheduledSession session) =>
         new(session.Id, session.StartAtUtc, session.DisplayTimezone, session.CancelledAtUtc);
@@ -306,8 +308,8 @@ public static class JointWorkoutEndpoints
     private static NotFound<ApiErrorResponse> InvitationNotFound() =>
         TypedResults.NotFound(new ApiErrorResponse("Joint workout invitation not found."));
 
-    private static Conflict<ApiErrorResponse> SessionCancelledConflict() =>
-        TypedResults.Conflict(new ApiErrorResponse("A cancelled scheduled session cannot be shared."));
+    private static Conflict<ApiErrorResponse> SessionConflict(string message) =>
+        TypedResults.Conflict(new ApiErrorResponse(message));
 
     private static Conflict<ApiErrorResponse> InvitationStateConflict(string message) =>
         TypedResults.Conflict(new ApiErrorResponse(message));
@@ -325,7 +327,10 @@ public sealed record JointWorkoutInvitationResponse(
     string DisplayTimezone,
     DateTimeOffset? CancelledAtUtc,
     DateTimeOffset CreatedAtUtc,
-    DateTimeOffset? RespondedAtUtc);
+    DateTimeOffset? RespondedAtUtc,
+    string ParticipantDisplayName,
+    string? ProgramName,
+    bool IsCompleted);
 public sealed record JointWorkoutCancellationResponse(
     Guid SessionId,
     DateTimeOffset StartAtUtc,
