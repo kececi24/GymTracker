@@ -561,6 +561,9 @@ public sealed class FourPurposeCoachTests(PostgresApiFactory factory)
         var messages = conversation.GetProperty("messages").EnumerateArray().ToArray();
         Assert.Equal(6, messages.Length);
         Assert.Equal("Three sets can fit your plan.", messages[1].GetProperty("text").GetString());
+        Assert.Equal(answer.AssistantMessageId, messages[1].GetProperty("id").GetGuid());
+        Assert.Equal(unclear.AssistantMessageId, messages[3].GetProperty("id").GetGuid());
+        Assert.Equal(ready.AssistantMessageId, messages[5].GetProperty("id").GetGuid());
         Assert.Empty((await client.GetFromJsonAsync<JsonElement[]>("/api/workouts"))!);
     }
 

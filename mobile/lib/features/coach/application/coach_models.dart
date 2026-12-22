@@ -214,6 +214,7 @@ class CoachSendResult {
     required this.purpose,
     required this.limitedContext,
     required this.permissionStatus,
+    this.assistantMessageId,
     this.program,
   });
 
@@ -222,6 +223,7 @@ class CoachSendResult {
   final String purpose;
   final bool limitedContext;
   final String permissionStatus;
+  final String? assistantMessageId;
   final Map<String, dynamic>? program;
 
   factory CoachSendResult.fromJson(Map<String, dynamic> json) =>
@@ -233,6 +235,7 @@ class CoachSendResult {
         purpose: json['purpose'] as String? ?? 'legacy',
         limitedContext: json['limitedContext'] == true,
         permissionStatus: json['permissionStatus'] as String? ?? 'unset',
+        assistantMessageId: json['assistantMessageId'] as String?,
         program: json['program'] as Map<String, dynamic>?,
       );
 }
@@ -394,6 +397,7 @@ class CoachLoggingDraft {
     required this.requiresUserConfirmation,
     required this.persisted,
     this.createdAtUtc,
+    this.assistantMessageId,
     this.continuesDraft = false,
   });
 
@@ -407,6 +411,7 @@ class CoachLoggingDraft {
   final bool requiresUserConfirmation;
   final bool persisted;
   final DateTime? createdAtUtc;
+  final String? assistantMessageId;
   final bool continuesDraft;
 
   Map<String, dynamic> toJson() => {
@@ -419,6 +424,7 @@ class CoachLoggingDraft {
     'unresolvedFields': unresolvedFields,
     'requiresUserConfirmation': requiresUserConfirmation,
     'persisted': persisted,
+    'assistantMessageId': ?assistantMessageId,
   };
 
   bool get isReady => status == 'ready';
@@ -453,6 +459,7 @@ class CoachLoggingDraft {
     requiresUserConfirmation: requiresUserConfirmation,
     persisted: persisted,
     createdAtUtc: createdAtUtc,
+    assistantMessageId: assistantMessageId,
     continuesDraft: continuesDraft,
   );
 
@@ -475,6 +482,7 @@ class CoachLoggingDraft {
             .toList(),
         requiresUserConfirmation: json['requiresUserConfirmation'] != false,
         persisted: json['persisted'] == true,
+        assistantMessageId: json['assistantMessageId'] as String?,
         createdAtUtc: DateTime.tryParse(json['createdAtUtc'] as String? ?? '')
             ?.toUtc(),
         continuesDraft: json['continuesDraft'] == true,

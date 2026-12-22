@@ -7,6 +7,7 @@ class ProgressData {
     this.currentWeightKg,
     this.weightPoints = const [],
     this.previousMuscles = const [],
+    this.badges = const [],
   });
   final List<ProgressWeek> weeks;
   final List<MuscleCount> muscles;
@@ -15,6 +16,32 @@ class ProgressData {
   final double? currentWeightKg;
   final List<WeightPoint> weightPoints;
   final List<MuscleCount> previousMuscles;
+  final List<AchievementBadge> badges;
+}
+
+class AchievementBadge {
+  const AchievementBadge({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.ruleSummary,
+    required this.earned,
+    required this.currentValue,
+    required this.targetValue,
+    this.earnedAtUtc,
+  });
+
+  final String id;
+  final String title;
+  final String description;
+  final String ruleSummary;
+  final bool earned;
+  final int currentValue;
+  final int targetValue;
+  final DateTime? earnedAtUtc;
+
+  double get progress =>
+      targetValue <= 0 ? 0 : (currentValue / targetValue).clamp(0.0, 1.0);
 }
 
 class WeightPoint {

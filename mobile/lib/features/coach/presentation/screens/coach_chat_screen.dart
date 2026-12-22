@@ -10,6 +10,8 @@ import '../../../../core/storage/local_workout_repository.dart';
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
 import '../../../../core/widgets/gym_mode_switch.dart';
+import '../../../moderation/data/moderation_repository.dart';
+import '../../../moderation/presentation/report_dialog.dart';
 import '../../../profile/presentation/unit_preference.dart';
 import '../../../profile/presentation/widgets/goals_preferences_fields.dart';
 import '../../application/coach_models.dart';
@@ -74,7 +76,9 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
 
   CoachPermissionState? _permission;
   DateTime _selectedWorkoutDate = DateTime.now();
-  late final String? _loggingOwner;
+  late final String? _conversationOwner;
+  String? get _loggingOwner =>
+      widget.purpose == CoachPurpose.logging ? _conversationOwner : null;
   CoachLoggingSession? _loggingSession;
   bool _showExerciseConfirmation = true;
   bool _reviewOpen = false;
@@ -88,9 +92,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
   void initState() {
     super.initState();
     _catalogue = List<Map<String, dynamic>>.from(widget.catalogue);
-    _loggingOwner = widget.purpose == CoachPurpose.logging
-        ? _repo.currentOwnerUid
-        : null;
+    _conversationOwner = _repo.currentOwnerUid;
     _open(restoreDraft: true);
   }
 
@@ -484,6 +486,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
           if (result.isReady) sessionToReview = session;
         }
         reply = CoachMessageItem(
+          id: result.assistantMessageId,
           role: 'assistant',
           text: result.isReady
               ? 'Your workout draft is ready to review.'
@@ -499,6 +502,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
           cancelToken: cancel,
         );
         reply = CoachMessageItem(
+          id: result.assistantMessageId,
           role: 'assistant',
           text: result.text,
           program: result.program,
@@ -640,6 +644,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
           ),
           catalogue: _catalogue,
           operationId: session.operationId,
+          reportOwnerUid: _conversationOwner,
           reviewEdits: session.reviewEdits,
           onDraftEdited: (edits) =>
               _keepLoggingDraft(session.copyWith(reviewEdits: edits)),
@@ -1282,6 +1287,22 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
     );
   }
 
+  VoidCallback? _reportAction(CoachMessageItem message) {
+    final owner = _conversationOwner;
+    final id = message.id;
+    if (message.role != 'assistant' ||
+        owner == null ||
+        id == null ||
+        id.isEmpty) {
+      return null;
+    }
+    return () => showModerationReportDialog(
+      context,
+      reporterUid: owner,
+      target: ReportTarget.coachResponse(id: id),
+    );
+  }
+
   Widget _feed(BuildContext context, Color accent, Color onAccent) {
     final children = <Widget>[
       ..._topContextBanners(context, accent),
@@ -1305,6 +1326,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
               accent: accent,
               onAccent: onAccent,
               avatarAsset: _config?.avatarAsset,
+              onReport: _reportAction(_messages[index]),
             ),
           },
         ),

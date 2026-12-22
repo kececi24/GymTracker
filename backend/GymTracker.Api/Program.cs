@@ -3,6 +3,7 @@ using GymTracker.Api.Ai;
 using GymTracker.Api.Auth;
 using GymTracker.Api.Data;
 using GymTracker.Api.Endpoints;
+using GymTracker.Api.Moderation;
 using GymTracker.Api.Notifications;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -53,6 +54,7 @@ builder.Services.AddAuthentication(FirebaseAuthConstants.SchemeName)
         FirebaseAuthConstants.SchemeName,
         _ => { });
 builder.Services.AddAuthorization();
+builder.Services.AddGymTrackerModeration(builder.Configuration);
 
 builder.Services.AddOptions<AiProviderOptions>()
     .BindConfiguration(AiProviderOptions.SectionName)
@@ -128,6 +130,9 @@ app.MapSchedulingEndpoints();
 app.MapJointWorkoutEndpoints();
 app.MapFriendEndpoints();
 app.MapGroupChatEndpoints();
+app.MapCommunitySafetyEndpoints();
+app.MapGymTrackerModeration();
+app.MapGymTrackerModerationPanel();
 app.MapWorkoutShareEndpoints();
 app.MapAiAdapterEndpoints();
 app.MapCoachEndpoints();
