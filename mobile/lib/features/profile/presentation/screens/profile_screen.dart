@@ -12,6 +12,7 @@ import '../../../../core/widgets/gym_action_card.dart';
 import '../../../auth/presentation/controllers/account_session_controller.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../../core/formatters/compact_volume.dart';
+import '../../../home/presentation/widgets/achievement_badges_card.dart';
 import '../../../onboarding/data/onboarding_options.dart';
 import '../../../progress/data/progress_repository.dart';
 import '../../../progress/domain/progress_models.dart';
@@ -405,6 +406,14 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
               unweightedExerciseIds: _unweightedExerciseIds,
               imperial: imperial,
             ),
+            if (_progress?.badges.isNotEmpty == true)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: AchievementBadgesCard(
+                  key: const Key('profile-achievement-badges-card'),
+                  badges: _progress!.badges,
+                ),
+              ),
             ProfileAppearance(
               themeMode: widget.themeMode,
               onThemeSelected: _selectTheme,

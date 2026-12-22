@@ -16,6 +16,7 @@ import 'details/muscle_focus_detail_screen.dart';
 import 'details/this_week_sets_detail_screen.dart';
 import 'details/training_output_detail_screen.dart';
 import 'details/volume_detail_screen.dart';
+import 'widgets/achievement_badges_card.dart';
 import 'widgets/consistency_card.dart';
 import 'widgets/daily_motivation_card.dart';
 import 'widgets/home_smart_banners.dart';
@@ -261,6 +262,15 @@ class HomeTab extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               DailyMotivationCard(quote: summary?.dailyMotivation),
+              if (summaryUnavailable ||
+                  (summary?.badges.isNotEmpty ?? false)) ...[
+                const SizedBox(height: 12),
+                AchievementBadgesCard(
+                  key: const Key('home-achievement-badges-card'),
+                  badges: summary?.badges ?? const [],
+                  unavailable: summaryUnavailable,
+                ),
+              ],
             ],
           ),
         ),
