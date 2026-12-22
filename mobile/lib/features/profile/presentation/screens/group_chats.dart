@@ -5,8 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../moderation/data/moderation_repository.dart';
+import '../../../moderation/presentation/report_dialog.dart';
 import '../../data/friend_sharing_repository.dart';
 import '../../domain/friend_sharing_models.dart';
+import '../widgets/community_safety.dart';
+
+enum _ModerationAction { reportMessage, reportUser, blockUser }
 
 class GroupChats extends ConsumerStatefulWidget {
   const GroupChats({required this.uid, super.key});
@@ -57,6 +62,12 @@ class _GroupChatsState extends ConsumerState<GroupChats> {
     );
     if (result == null || !mounted) return;
     try {
+      final accepted = await ensureCommunityTerms(context, ref, widget.uid);
+      if (!mounted ||
+          !accepted ||
+          ref.read(authControllerProvider).uid != widget.uid) {
+        return;
+      }
       await repository.createGroup(widget.uid, result);
       if (mounted) reload();
     } catch (_) {
@@ -169,6 +180,7 @@ class _ConversationState extends ConsumerState<_Conversation> {
   bool unavailable = false;
   bool hasOlder = false;
   bool initial = true;
+  int readGeneration = 0;
   String? readError;
   String? sendError;
 
@@ -215,6 +227,7 @@ class _ConversationState extends ConsumerState<_Conversation> {
       return;
     }
     final after = !older && items.isNotEmpty ? items.first.id : null;
+    final generation = readGeneration;
     reading = true;
     try {
       final page = await repository.messages(
@@ -223,7 +236,7 @@ class _ConversationState extends ConsumerState<_Conversation> {
         before: older ? items.last.id : null,
         after: after,
       );
-      if (!mounted || unavailable) return;
+      if (!mounted || unavailable || generation != readGeneration) return;
       if (after == null) {
         items.addAll(page);
         hasOlder = page.length == 30;
@@ -232,10 +245,12 @@ class _ConversationState extends ConsumerState<_Conversation> {
       }
       readError = null;
     } catch (error) {
-      if (mounted) handleError(error);
+      if (mounted && generation == readGeneration) handleError(error);
     } finally {
-      reading = false;
-      if (mounted) setState(() => initial = false);
+      if (generation == readGeneration) {
+        reading = false;
+        if (mounted) setState(() => initial = false);
+      }
     }
   }
 
@@ -247,6 +262,12 @@ class _ConversationState extends ConsumerState<_Conversation> {
       sendError = null;
     });
     try {
+      final accepted = await ensureCommunityTerms(context, ref, widget.uid);
+      if (!mounted ||
+          !accepted ||
+          ref.read(authControllerProvider).uid != widget.uid) {
+        return;
+      }
       await repository.sendMessage(widget.uid, widget.group.id, text);
       if (!mounted) return;
       draft.clear();
@@ -256,6 +277,49 @@ class _ConversationState extends ConsumerState<_Conversation> {
     } finally {
       if (mounted) setState(() => sending = false);
     }
+  }
+
+  void clearMessagesAfterBlock() {
+    // Discard in-flight responses from before the block, including polling
+    // fetches that finish while the block confirmation dialog is open.
+    setState(() {
+      readGeneration++;
+      reading = false;
+      initial = true;
+      hasOlder = false;
+      items.clear();
+    });
+  }
+
+  Future<void> moderateMessage(
+    ChatMessage message,
+    _ModerationAction action,
+  ) async {
+    if (action == _ModerationAction.blockUser) {
+      final blocked = await confirmBlockUser(
+        context,
+        ref,
+        uid: widget.uid,
+        targetUid: message.senderUid,
+        displayName: friendDisplayName(message.displayName),
+      );
+      if (mounted && blocked) {
+        clearMessagesAfterBlock();
+        await read();
+      }
+      return;
+    }
+    final target = action == _ModerationAction.reportMessage
+        ? ReportTarget.groupMessage(
+            id: message.id.toString(),
+            groupId: widget.group.id,
+          )
+        : ReportTarget.user(id: message.senderUid, groupId: widget.group.id);
+    await showModerationReportDialog(
+      context,
+      reporterUid: widget.uid,
+      target: target,
+    );
   }
 
   @override
@@ -275,8 +339,11 @@ class _ConversationState extends ConsumerState<_Conversation> {
               await Navigator.push(
                 context,
                 MaterialPageRoute<void>(
-                  builder: (_) =>
-                      _Members(uid: widget.uid, groupId: widget.group.id),
+                  builder: (_) => _Members(
+                    uid: widget.uid,
+                    groupId: widget.group.id,
+                    onBlocked: clearMessagesAfterBlock,
+                  ),
                 ),
               );
               if (mounted) await read();
@@ -326,11 +393,43 @@ class _ConversationState extends ConsumerState<_Conversation> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  '${mine ? "You" : friendDisplayName(message.displayName)} · ${TimeOfDay.fromDateTime(message.sentAt).format(context)}',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .labelMedium,
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        '${mine ? "You" : friendDisplayName(message.displayName)} · ${TimeOfDay.fromDateTime(message.sentAt).format(context)}',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelMedium,
+                                      ),
+                                    ),
+                                    if (!mine)
+                                      PopupMenuButton<_ModerationAction>(
+                                        key: ValueKey(
+                                          'group-message-actions-${message.id}',
+                                        ),
+                                        tooltip:
+                                            'Actions for message from ${friendDisplayName(message.displayName)}',
+                                        onSelected: (action) =>
+                                            moderateMessage(message, action),
+                                        itemBuilder: (_) => const [
+                                          PopupMenuItem(
+                                            value:
+                                                _ModerationAction.reportMessage,
+                                            child: Text('Report message'),
+                                          ),
+                                          PopupMenuItem(
+                                            value: _ModerationAction.reportUser,
+                                            child: Text('Report user'),
+                                          ),
+                                          PopupMenuItem(
+                                            value: _ModerationAction.blockUser,
+                                            child: Text('Block user'),
+                                          ),
+                                        ],
+                                      ),
+                                  ],
                                 ),
                                 Text(message.text),
                               ],
@@ -374,9 +473,14 @@ class _ConversationState extends ConsumerState<_Conversation> {
 }
 
 class _Members extends ConsumerStatefulWidget {
-  const _Members({required this.uid, required this.groupId});
+  const _Members({
+    required this.uid,
+    required this.groupId,
+    required this.onBlocked,
+  });
   final String uid;
   final String groupId;
+  final VoidCallback onBlocked;
   @override
   ConsumerState<_Members> createState() => _MembersState();
 }
@@ -430,6 +534,32 @@ class _MembersState extends ConsumerState<_Members> {
     }
   }
 
+  Future<void> moderateMember(
+    String targetUid,
+    String displayName,
+    _ModerationAction action,
+  ) async {
+    if (action == _ModerationAction.blockUser) {
+      final blocked = await confirmBlockUser(
+        context,
+        ref,
+        uid: widget.uid,
+        targetUid: targetUid,
+        displayName: displayName,
+      );
+      if (mounted && blocked) {
+        widget.onBlocked();
+        await refresh();
+      }
+      return;
+    }
+    await showModerationReportDialog(
+      context,
+      reporterUid: widget.uid,
+      target: ReportTarget.user(id: targetUid, groupId: widget.groupId),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (ref.watch(authControllerProvider).uid != widget.uid) {
@@ -454,15 +584,44 @@ class _MembersState extends ConsumerState<_Members> {
                 for (final member in current!.members.entries)
                   ListTile(
                     title: Text(friendDisplayName(member.value)),
-                    trailing: member.key == current.creatorUid
+                    subtitle: member.key == current.creatorUid
                         ? const Text('Creator')
-                        : creator
-                        ? IconButton(
-                            tooltip: 'Remove ${member.value}',
-                            icon: const Icon(Icons.person_remove_outlined),
-                            onPressed: () => refresh(member: member.key),
-                          )
                         : null,
+                    trailing: member.key == widget.uid
+                        ? null
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (creator)
+                                IconButton(
+                                  tooltip:
+                                      'Remove ${friendDisplayName(member.value)}',
+                                  icon: const Icon(
+                                    Icons.person_remove_outlined,
+                                  ),
+                                  onPressed: () => refresh(member: member.key),
+                                ),
+                              PopupMenuButton<_ModerationAction>(
+                                tooltip:
+                                    'Actions for ${friendDisplayName(member.value)}',
+                                onSelected: (action) => moderateMember(
+                                  member.key,
+                                  friendDisplayName(member.value),
+                                  action,
+                                ),
+                                itemBuilder: (_) => const [
+                                  PopupMenuItem(
+                                    value: _ModerationAction.reportUser,
+                                    child: Text('Report user'),
+                                  ),
+                                  PopupMenuItem(
+                                    value: _ModerationAction.blockUser,
+                                    child: Text('Block user'),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                   ),
                 if (creator) ...[
                   const Divider(),
