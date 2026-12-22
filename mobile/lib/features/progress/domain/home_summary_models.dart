@@ -9,6 +9,7 @@ class HomeSummaryData {
     required this.pendingInvitations,
     this.dailyMotivation =
         'Small progress, repeated daily, becomes extraordinary strength.',
+    this.badges = const [],
   });
 
   final BodyMapData bodyMap;
@@ -17,6 +18,7 @@ class HomeSummaryData {
   final HomeConsistency consistency;
   final List<HomePendingInvitation> pendingInvitations;
   final String dailyMotivation;
+  final List<AchievementBadge> badges;
 }
 
 class HomePlannedExercise {

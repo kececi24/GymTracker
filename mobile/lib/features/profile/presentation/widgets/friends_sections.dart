@@ -203,6 +203,8 @@ class FriendsDirectory extends StatelessWidget {
     required this.onCancelRequest,
     required this.onRemove,
     required this.onOpenWorkout,
+    this.onReport,
+    this.onBlock,
   });
 
   final bool available;
@@ -214,6 +216,20 @@ class FriendsDirectory extends StatelessWidget {
   final ValueChanged<FriendConnection> onCancelRequest;
   final ValueChanged<FriendConnection> onRemove;
   final ValueChanged<SharedWorkout> onOpenWorkout;
+  final ValueChanged<FriendConnection>? onReport;
+  final ValueChanged<FriendConnection>? onBlock;
+
+  Widget _userActions(FriendConnection user) => PopupMenuButton<bool>(
+    enabled: available,
+    tooltip: 'Actions for ${friendDisplayName(user.displayName)}',
+    onSelected: (report) => (report ? onReport : onBlock)?.call(user),
+    itemBuilder: (_) => [
+      if (onReport != null)
+        const PopupMenuItem(value: true, child: Text('Report user')),
+      if (onBlock != null)
+        const PopupMenuItem(value: false, child: Text('Block user')),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -231,7 +247,15 @@ class FriendsDirectory extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _FriendsPerson(name: request.displayName),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _FriendsPerson(name: request.displayName),
+                      ),
+                      if (onReport != null || onBlock != null)
+                        _userActions(request),
+                    ],
+                  ),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -268,6 +292,8 @@ class FriendsDirectory extends StatelessWidget {
                 child: Row(
                   children: [
                     Expanded(child: _FriendsPerson(name: request.displayName)),
+                    if (onReport != null || onBlock != null)
+                      _userActions(request),
                     IconButton(
                       tooltip: 'Cancel request to ${request.displayName}',
                       onPressed: available
@@ -291,6 +317,7 @@ class FriendsDirectory extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(child: _FriendsPerson(name: friend.displayName)),
+                  if (onReport != null || onBlock != null) _userActions(friend),
                   IconButton(
                     tooltip: 'Remove ${friend.displayName}',
                     onPressed: available ? () => onRemove(friend) : null,

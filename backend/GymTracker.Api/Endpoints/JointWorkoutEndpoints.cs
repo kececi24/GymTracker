@@ -81,7 +81,9 @@ public static class JointWorkoutEndpoints
         {
             return SessionConflict("A completed scheduled session cannot be shared.");
         }
-        if (!await db.UserAccounts.AnyAsync(user => user.FirebaseUid == inviteeUid, cancellationToken))
+        await db.LockCommunityPairAsync(ownerUid, inviteeUid, cancellationToken);
+        if (await db.HiddenPeers(ownerUid).ContainsAsync(inviteeUid, cancellationToken) ||
+            !await db.UserAccounts.AnyAsync(user => user.FirebaseUid == inviteeUid, cancellationToken))
         {
             return TypedResults.NotFound(new ApiErrorResponse("Invitee account not found."));
         }

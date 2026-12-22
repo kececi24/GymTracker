@@ -4,11 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../moderation/data/moderation_repository.dart';
+import '../../../moderation/presentation/report_dialog.dart';
 import '../../domain/goals_preferences_models.dart';
 import '../../data/goals_preferences_repository.dart';
 import '../../data/friend_sharing_repository.dart';
 
 import '../../domain/friend_sharing_models.dart';
+import '../widgets/community_safety.dart';
 import '../widgets/friends_dialogs.dart';
 import '../widgets/friends_sections.dart';
 import 'group_chats.dart';
@@ -419,6 +422,13 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
               icon: const Icon(Icons.forum_outlined),
               label: const Text('Group chats'),
             ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: BlockedUsersButton(
+                uid: widget.friendCode,
+                onChanged: _load,
+              ),
+            ),
             const SizedBox(height: 12),
             FriendCodeCard(
               friendCode: widget.friendCode,
@@ -461,6 +471,8 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
                 onCancelRequest: (request) =>
                     _change(() => _repository.removeConnection(request.id)),
                 onRemove: _remove,
+                onReport: _report,
+                onBlock: _block,
                 onOpenWorkout: _openSharedWorkout,
               ),
             ],
@@ -468,6 +480,30 @@ class _FriendsScreenState extends ConsumerState<FriendsScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _report(FriendConnection user) => showModerationReportDialog(
+    context,
+    reporterUid: widget.friendCode,
+    target: ReportTarget.user(id: user.userUid),
+  );
+
+  Future<void> _block(FriendConnection user) async {
+    final blocked = await confirmBlockUser(
+      context,
+      ref,
+      uid: widget.friendCode,
+      targetUid: user.userUid,
+      displayName: friendDisplayName(user.displayName),
+    );
+    if (mounted && blocked && _isSameAccount()) {
+      // Clear prior social data before refreshing from the server.
+      setState(() {
+        _connections = const [];
+        _received = const [];
+      });
+      await _load();
+    }
   }
 
   bool _isSameAccount() =>

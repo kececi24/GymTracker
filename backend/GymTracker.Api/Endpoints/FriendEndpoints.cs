@@ -26,8 +26,10 @@ public static class FriendEndpoints
         ClaimsPrincipal principal, GymTrackerDbContext db, CancellationToken cancellationToken)
     {
         var uid = principal.GetFirebaseUid()!;
+        var hidden = db.HiddenPeers(uid);
         var items = await db.FriendConnections
             .Where(x => x.Status != FriendConnectionStatus.Rejected && (x.FirstUid == uid || x.SecondUid == uid))
+            .Where(x => !hidden.Contains(x.FirstUid == uid ? x.SecondUid : x.FirstUid))
             .OrderByDescending(x => x.RequestedAtUtc).ThenBy(x => x.Id)
             .Select(x => new FriendConnectionResponse(
                 x.Id,
@@ -55,7 +57,10 @@ public static class FriendEndpoints
         {
             return TypedResults.BadRequest(new ApiErrorResponse("You cannot send a friend request to yourself."));
         }
-        if (!await db.UserAccounts.AnyAsync(x => x.FirebaseUid == recipientUid && x.AllowFriendRequests, cancellationToken))
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await db.LockCommunityPairAsync(uid, recipientUid, cancellationToken);
+        if (await db.HiddenPeers(uid).ContainsAsync(recipientUid, cancellationToken) ||
+            !await db.UserAccounts.AnyAsync(x => x.FirebaseUid == recipientUid && x.AllowFriendRequests, cancellationToken))
         {
             return RecipientUnavailable();
         }
@@ -76,6 +81,7 @@ public static class FriendEndpoints
             """, cancellationToken);
         if (inserted != 0)
         {
+            await transaction.CommitAsync(cancellationToken);
             return TypedResults.Ok();
         }
 

@@ -69,6 +69,7 @@ class CoachMessageBubble extends StatelessWidget {
     required this.accent,
     required this.onAccent,
     this.avatarAsset,
+    this.onReport,
     super.key,
   });
 
@@ -76,6 +77,7 @@ class CoachMessageBubble extends StatelessWidget {
   final Color accent;
   final Color onAccent;
   final String? avatarAsset;
+  final VoidCallback? onReport;
 
   @override
   Widget build(BuildContext context) {
@@ -143,7 +145,20 @@ class CoachMessageBubble extends StatelessWidget {
       children: [
         CoachAvatar(accent: accent, size: 30, avatarAsset: avatarAsset),
         const SizedBox(width: 8),
-        Flexible(child: bubble),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              bubble,
+              if (onReport != null)
+                IconButton(
+                  tooltip: 'Report Coach response',
+                  icon: const Icon(Icons.flag_outlined, size: 18),
+                  onPressed: onReport,
+                ),
+            ],
+          ),
+        ),
       ],
     );
   }

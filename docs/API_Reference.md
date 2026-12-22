@@ -259,10 +259,10 @@ All routes below require the caller's Firebase bearer token and return only that
 
 | Method and path | Purpose |
 | --- | --- |
-| `GET /api/progress?weeks=8` | Server-computed progress for the latest 4, 8, or 12 Monday-based calendar weeks in the caller's profile timezone (default 8), including session count, resistance volume in kg-reps, bodyweight repetitions, primary-muscle set counts, per-exercise weekly and period-best load/repetition records, current profile weight, and complete workout history. |
+| `GET /api/progress?weeks=8` | Server-computed progress for the latest 4, 8, or 12 Monday-based calendar weeks in the caller's profile timezone (default 8), including session count, resistance volume in kg-reps, bodyweight repetitions, primary-muscle set counts, per-exercise weekly and period-best load/repetition records, current profile weight, complete workout history, and deterministic achievement badges. |
 | `GET /api/progress/muscles/current-week` | Six primary-muscle set counts for the caller's current Monday–Sunday week in their profile display timezone. |
 | `GET /api/progress/body-map/current-week` | Owner-scoped body-map statuses derived from saved workouts and primary-muscle set counts for the current Monday–Sunday week in the profile display timezone. |
-| `GET /api/progress/home-summary` | Combined owner-scoped Home dashboard payload: current-week body map, today's scheduled/completed session (or latest active program), weekly KPIs + Mon–Sun daily activity + 8-week volume trend, 30-day consistency + streaks, and pending joint workout invitations. |
+| `GET /api/progress/home-summary` | Combined owner-scoped Home dashboard payload: current-week body map, today's scheduled/completed session (or latest active program), weekly KPIs + Mon–Sun daily activity + 8-week volume trend, 30-day consistency + streaks, pending joint workout invitations, curated daily motivation quote, and deterministic achievement badges. |
 | `GET /api/progress/photos` | List the caller's transformation photo pairs, including base64 image data. |
 | `PUT /api/progress/photos/{pose}/{slot}` | Upsert one photo and its metadata; `slot` is `0` or `1`. |
 | `DELETE /api/progress/photos/{pose}/{slot}` | Remove one photo. |
@@ -360,6 +360,20 @@ The [exercise target contract and review](evidence/exercise-target-contract.md) 
 - `weeklySummary`: current vs. previous Monday–Sunday `sessions`, `totalSets`, `totalReps`, resistance `volumeKg` (kg-reps), `bodyweightReps`, seven `dailyActivity` entries (`M`–`S`, with `sets`, `reps`, `sessions`, `isToday`), `weeklyVolumeTrend` (eight Monday-based resistance volumes, oldest to current), `weeklyBodyweightTrend` (eight Monday-based bodyweight rep totals, oldest to current), and `weeklyTrend` (eight structured weekly points with `startDate`, `volumeKg`, `bodyweightReps`, `sessions`, and `sets`).
 - `consistency`: `currentStreakDays`, `bestStreakDays`, `sessionsLast30Days`, `sessionsThisWeek`, `sessionsLastWeek`, `last30Days` (30 booleans ending on today), and `daysSinceStart` (1-indexed local calendar days since the earlier of account creation or first logged workout, enabling cold-start Day 1-to-today progression before Day 30).
 - `pendingInvitations`: up to three pending, non-cancelled, uncompleted joint workout invitations starting today or later addressed to the caller (`invitationId`, `sessionId`, `ownerUid`, `ownerDisplayName`, `programName`, `startAtUtc`, `displayTimezone`). Clients accept or decline via `PUT /api/joint-workout-invitations/{invitationId}/response`.
+- `dailyMotivation`: deterministic curated daily quote selected from the 50-quote catalog in `DailyMotivationQuotes.cs` based on the caller's local calendar day and account creation date.
+- `badges`: array of three deterministic achievement badges evaluated on read over the caller's completed workouts (`performedAtUtc <= nowUtc`).
+
+### Achievement badges and daily motivation (WBS-13.1)
+
+Both `GET /api/progress` and `GET /api/progress/home-summary` return `badges`, recomputed deterministically on every request from the caller's saved workout records with `performedAtUtc <= nowUtc` in their profile `displayTimezone` (default `UTC`). Because badges are derived rather than cached, editing or deleting workouts immediately updates progress and revokes any badge that no longer qualifies.
+
+| Badge ID | Title | Deterministic rule | Progress metric (`currentValue` / `targetValue`) | `earnedAtUtc` |
+| --- | --- | --- | --- | --- |
+| `first-workout` | First Step | At least 1 completed workout | Total completed workouts / `1` | Earliest completed workout timestamp, or `null` |
+| `three-day-streak` | 3-Day Streak | Best streak of at least 3 consecutive local calendar days with a completed workout | Best consecutive-day streak / `3` | Earliest workout timestamp on the day the first 3-day streak was completed, or `null` |
+| `ten-set-session` | 10-Set Session | At least 10 logged sets in a single completed workout | Maximum set count in a single workout / `10` | Earliest qualifying 10+ set workout timestamp, or `null` |
+
+Each item contains `id`, `title`, `description`, `ruleSummary`, `earned`, `currentValue`, `targetValue`, and `earnedAtUtc`.
 
 ## Workout records
 
@@ -689,11 +703,7 @@ Inaccessible groups return 404. The open conversation polls every four seconds a
 
 ## Planned APIs
 
-The following project-plan areas do not currently have registered endpoints. Route names, request bodies, and response contracts are deferred until implementation:
-
-- Optional badges/quotes.
-
-This list describes planned scope, not working API capabilities. See the [project plan](Project_Plan.md) and [requirements specification](Requirements_Specification.md) for ownership and acceptance criteria.
+All planned core and optional API capabilities currently tracked in the repository are registered above (including WBS-13.1 deterministic achievement badges and daily quotes on `/api/progress` and `/api/progress/home-summary`). See the [project plan](Project_Plan.md) and [requirements specification](Requirements_Specification.md) for ownership and acceptance criteria.
 
 ## Source and verification
 
