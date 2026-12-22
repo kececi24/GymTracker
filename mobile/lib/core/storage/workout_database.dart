@@ -47,7 +47,7 @@ class WorkoutDatabase extends _$WorkoutDatabase {
       );
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -55,10 +55,12 @@ class WorkoutDatabase extends _$WorkoutDatabase {
       await migrator.createAll();
       await _createMeasurementUnitCache();
       await _createCoachWorkoutReceipts();
+      await _createPendingProgramImports();
     },
     onUpgrade: (migrator, from, to) async {
       if (from < 2) await _createMeasurementUnitCache();
       if (from < 3) await _createCoachWorkoutReceipts();
+      if (from < 4) await _createPendingProgramImports();
     },
   );
 
@@ -75,6 +77,15 @@ class WorkoutDatabase extends _$WorkoutDatabase {
       operation_id TEXT NOT NULL,
       payload_json TEXT NOT NULL,
       PRIMARY KEY (owner_uid, operation_id)
+    )
+  ''');
+
+  Future<void> _createPendingProgramImports() => customStatement('''
+    CREATE TABLE IF NOT EXISTS pending_program_imports (
+      owner_uid TEXT NOT NULL,
+      source_program_id TEXT NOT NULL,
+      idempotency_key TEXT NOT NULL,
+      PRIMARY KEY (owner_uid, source_program_id)
     )
   ''');
 

@@ -15,7 +15,9 @@ import '../controllers/workout_providers.dart';
 import '../controllers/workout_session_controller.dart';
 import 'live_workout_screen.dart';
 import 'manual_workout_screen.dart';
+import 'program_publication_screen.dart';
 import 'program_editor_screen.dart';
+import 'shared_programs_screen.dart';
 import 'workout_hub_screen.dart';
 import 'workout_library_screen.dart';
 
@@ -200,6 +202,54 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     unawaited(_editProgram(template, asNew: true, templateId: template.id));
   }
 
+  void _sharePublicly(TrainingProgram program) {
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ProgramPublicationScreen(
+            repository: ref.read(sharedProgramRepositoryProvider),
+            programId: program.id,
+            customExerciseIds: {
+              for (final exercise in _library.catalogue)
+                if (exercise['isCustom'] == true) exercise['id'] as String,
+            },
+            imperial: ref.read(useImperialUnitsProvider),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _browsePublicPlans() async {
+    final importedId = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(
+        builder: (_) => SharedProgramsScreen(
+          repository: ref.read(sharedProgramRepositoryProvider),
+          ownProgramIds: {
+            for (final program in _library.programs)
+              if (program.versionId != null) program.id,
+          },
+          imperial: ref.read(useImperialUnitsProvider),
+        ),
+      ),
+    );
+    if (importedId == null || !mounted) return;
+    _openLibrary(resetToMyPrograms: true);
+    await _load();
+    if (!mounted) return;
+    final shown = _library.programs.any((program) => program.id == importedId);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          shown
+              ? 'Plan imported to My Programs.'
+              : 'Plan imported. It will appear in My Programs when your '
+                    'library reloads.',
+        ),
+      ),
+    );
+  }
+
   Future<void> _loadProgram(
     TrainingProgram program, {
     String? scheduledSessionId,
@@ -348,6 +398,8 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
               onCreate: () => _editProgram(null),
               onEdit: (program) => _editProgram(program),
               onSaveAsProgram: _saveTemplateAsProgram,
+              onSharePublicly: _sharePublicly,
+              onBrowsePublicPlans: _browsePublicPlans,
             )
           : _view == _WorkoutView.hub
           ? WorkoutHubScreen(

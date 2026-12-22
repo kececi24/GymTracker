@@ -39,7 +39,7 @@ public static class ProgramSharingEndpoints
     }
 
     private static async Task<Results<Ok<ProgramPublicationResponse>, BadRequest<ApiErrorResponse>,
-        NotFound<ApiErrorResponse>, JsonHttpResult<ApiErrorResponse>>> SetProgramPublicationAsync(
+        NotFound<ApiErrorResponse>, Conflict<ApiErrorResponse>, JsonHttpResult<ApiErrorResponse>>> SetProgramPublicationAsync(
         Guid programId,
         ProgramPublicationRequest request,
         ClaimsPrincipal principal,
@@ -66,9 +66,18 @@ public static class ProgramSharingEndpoints
 
         if (request.Published.Value)
         {
+            // The already published version stays accepted so a retry after a lost response succeeds.
+            if (request.VersionId is Guid previewed && previewed != program.CurrentVersionId &&
+                previewed != program.PublishedVersionId)
+            {
+                return TypedResults.Conflict(new ApiErrorResponse(
+                    "This program changed after you previewed it. Review the latest version, then try again."));
+            }
+
+            var versionId = request.VersionId ?? program.CurrentVersionId;
             var containsCustomExercise = await db.ProgramVersionExercises
                 .AsNoTracking()
-                .Where(item => item.ProgramVersionId == program.CurrentVersionId)
+                .Where(item => item.ProgramVersionId == versionId)
                 .Join(db.Exercises.AsNoTracking(), item => item.ExerciseId, ex => ex.Id, (_, ex) => ex.OwnerUid)
                 .AnyAsync(ownerUid => ownerUid != null, cancellationToken);
             if (containsCustomExercise)
@@ -81,10 +90,10 @@ public static class ProgramSharingEndpoints
                 return TypedResults.Json(new ApiErrorResponse("Accept the current community terms before publishing."),
                     statusCode: StatusCodes.Status428PreconditionRequired);
 
-            // A retry of publish must preserve the version that was intentionally shared.
-            if (program.PublishedVersionId is null)
+            // Without an explicit version, a retry of publish must preserve the version that was intentionally shared.
+            if (program.PublishedVersionId is null || (request.VersionId is not null && program.PublishedVersionId != versionId))
             {
-                program.PublishedVersionId = program.CurrentVersionId;
+                program.PublishedVersionId = versionId;
                 program.UpdatedAtUtc = timeProvider.GetUtcNow();
                 await db.SaveChangesAsync(cancellationToken);
             }
@@ -320,7 +329,7 @@ public static class ProgramSharingEndpoints
             statusCode: StatusCodes.Status403Forbidden);
 }
 
-public sealed record ProgramPublicationRequest(bool? Published);
+public sealed record ProgramPublicationRequest(bool? Published, Guid? VersionId = null);
 
 public sealed record ProgramPublicationResponse(Guid ProgramId, bool Published);
 
