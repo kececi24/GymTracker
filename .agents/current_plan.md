@@ -2,6 +2,14 @@
 
 Read [AGENTS.md](AGENTS.md) and [PLANS.md](PLANS.md) before starting or resuming substantial work.
 
+## WBS-16.2 public workout-plan sharing UI
+
+ExecPlan: [wbs-16-2-public-plan-sharing.md](exec_plans/active/wbs-16-2-public-plan-sharing.md)
+
+- Implemented publish, update, unpublish, browse, preview, and retry-safe import in the Workout Library (issue #112). No backend changes.
+- Verified: `dart format` 0 changed, `flutter analyze` clean, `flutter test` 252/252 passed. No emulator or live API run yet.
+- Next: PR review from `feat/wbs-16-2-public-plan-sharing`, then a two-account emulator run against a live API. Add the community terms prompt once PR #135 merges.
+
 ## Four-purpose AI Coach
 
 ExecPlan: [four-purpose-ai-coach.md](exec_plans/active/four-purpose-ai-coach.md)
