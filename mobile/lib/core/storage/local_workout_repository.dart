@@ -201,6 +201,35 @@ class LocalWorkoutRepository {
     ];
   }
 
+  /// The idempotency key of an unconfirmed import of a public plan, created
+  /// and stored on first use.
+  Future<String> pendingImportKey(String ownerUid, String programId) async {
+    _validateOwner(ownerUid);
+    await _database.customStatement(
+      'INSERT INTO pending_program_imports '
+      '(owner_uid, source_program_id, idempotency_key) VALUES (?, ?, ?) '
+      'ON CONFLICT(owner_uid, source_program_id) DO NOTHING',
+      [ownerUid, programId, newOperationId()],
+    );
+    final row = await _database
+        .customSelect(
+          'SELECT idempotency_key FROM pending_program_imports '
+          'WHERE owner_uid = ? AND source_program_id = ?',
+          variables: [Variable(ownerUid), Variable(programId)],
+        )
+        .getSingle();
+    return row.read<String>('idempotency_key');
+  }
+
+  Future<void> clearPendingImport(String ownerUid, String programId) {
+    _validateOwner(ownerUid);
+    return _database.customStatement(
+      'DELETE FROM pending_program_imports '
+      'WHERE owner_uid = ? AND source_program_id = ?',
+      [ownerUid, programId],
+    );
+  }
+
   Future<List<QueuedWorkoutOperation>> pendingWritesFor(String ownerUid) async {
     _validateOwner(ownerUid);
     final rows =
@@ -297,6 +326,10 @@ class LocalWorkoutRepository {
       await _database.clearMeasurementUnit(ownerUid);
       await _database.customStatement(
         'DELETE FROM coach_workout_receipts WHERE owner_uid = ?',
+        [ownerUid],
+      );
+      await _database.customStatement(
+        'DELETE FROM pending_program_imports WHERE owner_uid = ?',
         [ownerUid],
       );
     });

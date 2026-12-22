@@ -6,6 +6,7 @@ import '../../../../core/widgets/gym_mode_switch.dart';
 import '../../../progress/presentation/progress_formatters.dart';
 import '../../domain/training_programs.dart';
 import '../../domain/workout_library_rules.dart';
+import '../widgets/shared_program_widgets.dart';
 import '../widgets/workout_library_button.dart';
 import '../widgets/workout_library_header.dart';
 import '../widgets/workout_program_row.dart';
@@ -20,6 +21,8 @@ class WorkoutLibraryScreen extends StatefulWidget {
     required this.onEdit,
     required this.onCreate,
     this.onSaveAsProgram,
+    this.onSharePublicly,
+    this.onBrowsePublicPlans,
     this.catalogue = const [],
     this.imperial = false,
     super.key,
@@ -33,6 +36,8 @@ class WorkoutLibraryScreen extends StatefulWidget {
   final ValueChanged<TrainingProgram> onEdit;
   final VoidCallback onCreate;
   final ValueChanged<TrainingProgram>? onSaveAsProgram;
+  final ValueChanged<TrainingProgram>? onSharePublicly;
+  final VoidCallback? onBrowsePublicPlans;
   final bool imperial;
 
   @override
@@ -108,6 +113,9 @@ class _WorkoutLibraryScreenState extends State<WorkoutLibraryScreen> {
               onStart: () => widget.onStart(selected),
               onEdit: () => widget.onEdit(selected),
               onSaveAsProgram: _saveAsProgramFor(selected),
+              onSharePublicly: widget.onSharePublicly == null
+                  ? null
+                  : () => widget.onSharePublicly!(selected),
               onExercise: (move) => _showFromTop(() => _movement = move),
             )
           : ListView(
@@ -192,6 +200,14 @@ class _WorkoutLibraryScreenState extends State<WorkoutLibraryScreen> {
           onChanged: (showTemplates) =>
               setState(() => _showTemplates = showTemplates),
         ),
+        if (widget.onBrowsePublicPlans != null) ...[
+          const SizedBox(height: 8),
+          SharedProgramSecondaryButton(
+            key: const Key('workout-library-public-plans'),
+            text: 'Browse public plans',
+            onTap: widget.onBrowsePublicPlans,
+          ),
+        ],
         if (!_showTemplates && programs.length > 1)
           Align(
             alignment: AlignmentDirectional.centerEnd,

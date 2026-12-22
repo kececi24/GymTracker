@@ -124,7 +124,7 @@ Both template GET routes share one in-memory snapshot per API instance. The firs
 | `GET /api/programs/{programId}/versions/{versionNumber}` | Read an owned snapshot by version number. | `200`: version snapshot. |
 | `GET /api/program-versions/{versionId}` | Read an owned snapshot directly by UUID. | `200`: version snapshot. |
 | `DELETE /api/programs/{programId}` | Archive the program while retaining its snapshots. | `204`: no body. |
-| `PUT /api/programs/{programId}/publication` | Publish or unpublish an owned active program version. | `200`: `{ "programId": "…", "published": true }`. |
+| `PUT /api/programs/{programId}/publication` | Publish, update, or unpublish an owned active program version. | `200`: `{ "programId": "…", "published": true }`. |
 
 ### Create and update requests
 
@@ -205,10 +205,12 @@ PUT /api/programs/616aef50-680d-468b-8052-715ed3f4954a/publication
 Authorization: Bearer <firebase-id-token>
 Content-Type: application/json
 
-{ "published": true }
+{ "published": true, "versionId": "0b0c5b0e-6f0a-4a53-9f0e-0f6f3c1f7a52" }
 ```
 
-The first `published: true` request pins the program's current version. Repeating it is safe and keeps the same pinned version. If the owner edits the program while it is published, the new version stays private; the published snapshot changes only after the owner unpublishes it and publishes again. `published: false` clears the pin and removes the plan from public browsing and future imports. Archiving also clears publication. An archived or missing plan returns `404`; a different owner receives `403`.
+Send the `versionId` that the owner previewed. If it is the program's current version, it becomes the public version, replacing any older one in the same transaction. If the program has changed since the preview, the request returns `409` and the existing publication stays as it was. Repeating a request for the version that is already public is safe. Publishing returns `428` until the owner accepts the current community terms.
+
+`versionId` is optional. Without it, the first `published: true` request pins the current version and repeating it keeps the same pinned version. If the owner edits the program while it is published, the new version stays private until the owner publishes it. `published: false` clears the pin and removes the plan from public browsing and future imports. Archiving also clears publication. An archived or missing plan returns `404`; a different owner receives `403`.
 
 Browse public titles in stable UUID order using keyset pagination:
 
