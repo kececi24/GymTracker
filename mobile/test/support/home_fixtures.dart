@@ -151,6 +151,37 @@ final sampleHomeSummary = HomeSummaryData(
       displayTimezone: 'UTC',
     ),
   ],
+  badges: [
+    AchievementBadge(
+      id: 'first-workout',
+      title: 'First Step',
+      description: 'Log your first completed workout.',
+      ruleSummary: '1 completed workout',
+      earned: true,
+      currentValue: 14,
+      targetValue: 1,
+      earnedAtUtc: DateTime.utc(2026, 11, 10, 18, 0),
+    ),
+    AchievementBadge(
+      id: 'three-day-streak',
+      title: '3-Day Streak',
+      description: 'Train on 3 consecutive local calendar days.',
+      ruleSummary: '3 consecutive training days',
+      earned: true,
+      currentValue: 9,
+      targetValue: 3,
+      earnedAtUtc: DateTime.utc(2026, 11, 14, 18, 0),
+    ),
+    const AchievementBadge(
+      id: 'ten-set-session',
+      title: '10-Set Session',
+      description: 'Complete at least 10 sets in a single workout.',
+      ruleSummary: '10 sets in 1 workout',
+      earned: false,
+      currentValue: 8,
+      targetValue: 10,
+    ),
+  ],
 );
 
 Future<void> pumpHome(

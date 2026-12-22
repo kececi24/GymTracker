@@ -417,6 +417,8 @@ public static class ProgressEndpoints
             StartAtUtc: row.StartAtUtc,
             DisplayTimezone: row.DisplayTimezone)).ToList();
 
+        var badges = AchievementBadges.Evaluate(workouts, timezone, nowUtc);
+
         return Results.Ok(new HomeSummaryResponse(
             bodyMap,
             todaySession,
@@ -425,7 +427,8 @@ public static class ProgressEndpoints
             pendingInvitations,
             DailyMotivationQuotes.ForDay(todayDate,
                 account is null ? null : DateOnly.FromDateTime(
-                    TimeZoneInfo.ConvertTime(account.CreatedAtUtc, timezone).Date))));
+                    TimeZoneInfo.ConvertTime(account.CreatedAtUtc, timezone).Date)),
+            badges));
     }
 
     private static async Task<IResult> GetProgressAsync(ClaimsPrincipal principal, int? weeks,
@@ -551,8 +554,9 @@ public static class ProgressEndpoints
             x.ProgramVersionId.HasValue && programNamesByVersion.TryGetValue(x.ProgramVersionId.Value, out var name)
                 ? name
                 : null)).ToList();
+        var badges = AchievementBadges.Evaluate(historyRecords, timezone, nowUtc);
         return Results.Ok(new ProgressResponse(progressWeeks, muscle, metrics, history, account?.WeightKg,
-            previousMuscles, weightPoints));
+            previousMuscles, weightPoints, badges));
     }
 
     private static Task<Dictionary<string, ExerciseActivity>> ReadUsedExercisesAsync(
@@ -653,7 +657,8 @@ public sealed record HomePendingInvitation(Guid InvitationId, Guid SessionId, st
     string OwnerDisplayName, string? ProgramName, DateTimeOffset StartAtUtc, string DisplayTimezone);
 public sealed record HomeSummaryResponse(BodyMapResponse BodyMap, HomeTodaySession? TodaySession,
     HomeWeeklySummary WeeklySummary, HomeConsistency Consistency,
-    IReadOnlyList<HomePendingInvitation> PendingInvitations, string DailyMotivation);
+    IReadOnlyList<HomePendingInvitation> PendingInvitations, string DailyMotivation,
+    IReadOnlyList<AchievementBadge>? Badges = null);
 public sealed record ExerciseMetric(string Label, string ExerciseId, IReadOnlyList<decimal?> WeeklyBestKg,
     IReadOnlyList<int?> WeeklyBestRepetitions, decimal? BestLoadKg, int? BestRepetitions);
 public sealed record HistorySet(string ExerciseId, int Repetitions, decimal? LoadKg,
@@ -662,7 +667,8 @@ public sealed record WorkoutHistory(Guid Id, DateTimeOffset PerformedAtUtc, Guid
     IReadOnlyList<HistorySet> Sets, string? ProgramName = null);
 public sealed record ProgressResponse(IReadOnlyList<ProgressWeek> Weeks, IReadOnlyList<MuscleCount> Muscles,
     IReadOnlyList<ExerciseMetric> Metrics, IReadOnlyList<WorkoutHistory> History, decimal? CurrentWeightKg,
-    IReadOnlyList<MuscleCount>? PreviousMuscles = null, IReadOnlyList<WeightPoint>? WeightPoints = null);
+    IReadOnlyList<MuscleCount>? PreviousMuscles = null, IReadOnlyList<WeightPoint>? WeightPoints = null,
+    IReadOnlyList<AchievementBadge>? Badges = null);
 public sealed record WeightPoint(string Date, decimal WeightKg);
 public sealed record PhotoInput(DateTimeOffset TakenAtUtc, decimal? WeightKg, decimal? FatPercent,
     int? Score, string? ImageData);

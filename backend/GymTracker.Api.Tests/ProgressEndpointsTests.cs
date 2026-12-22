@@ -351,4 +351,105 @@ public sealed class ProgressEndpointsTests(PostgresApiFactory factory)
         Assert.NotNull(day35);
         Assert.Equal(35, day35.Consistency.DaysSinceStart);
     }
+
+    [Fact]
+    public async Task HomeSummaryAndProgressEvaluateAndRecalculateBadgesAfterEditAndDelete()
+    {
+        using var owner = factory.CreateAuthenticatedClient($"badges-owner-{Guid.NewGuid():N}");
+        using var other = factory.CreateAuthenticatedClient($"badges-other-{Guid.NewGuid():N}");
+
+        // 1. Empty history: all three badges unearned while DailyMotivation stays populated.
+        var emptyHome = await owner.GetFromJsonAsync<HomeSummaryResponse>("/api/progress/home-summary");
+        var emptyProgress = await owner.GetFromJsonAsync<ProgressResponse>("/api/progress");
+        Assert.NotNull(emptyHome?.Badges);
+        Assert.NotNull(emptyProgress?.Badges);
+        Assert.False(string.IsNullOrWhiteSpace(emptyHome!.DailyMotivation));
+        Assert.Equal(3, emptyHome.Badges!.Count);
+        Assert.All(emptyHome.Badges, badge => Assert.False(badge.Earned));
+        Assert.All(emptyProgress!.Badges!, badge => Assert.False(badge.Earned));
+
+        // 2. Log 3 consecutive workout days with 10 sets on day 3 -> all 3 badges earned.
+        var baseUtc = DateTimeOffset.UtcNow.AddHours(-1);
+        using var day1Res = await owner.PostAsJsonAsync("/api/workouts", new
+        {
+            operationId = Guid.NewGuid(),
+            performedAtUtc = baseUtc.AddDays(-2),
+            sets = new[] { new { exerciseId = "barbell-bench-press", repetitions = 8, loadKg = 60 } }
+        });
+        using var day2Res = await owner.PostAsJsonAsync("/api/workouts", new
+        {
+            operationId = Guid.NewGuid(),
+            performedAtUtc = baseUtc.AddDays(-1),
+            sets = new[] { new { exerciseId = "barbell-bench-press", repetitions = 8, loadKg = 60 } }
+        });
+        using var day3Res = await owner.PostAsJsonAsync("/api/workouts", new
+        {
+            operationId = Guid.NewGuid(),
+            performedAtUtc = baseUtc,
+            sets = Enumerable.Range(0, 10)
+                .Select(_ => new { exerciseId = "barbell-bench-press", repetitions = 8, loadKg = 60 })
+                .ToArray()
+        });
+        Assert.Equal(HttpStatusCode.Created, day1Res.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, day2Res.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, day3Res.StatusCode);
+        var day1 = (await day1Res.Content.ReadFromJsonAsync<WorkoutHistory>())!;
+        var day2 = (await day2Res.Content.ReadFromJsonAsync<WorkoutHistory>())!;
+        var day3 = (await day3Res.Content.ReadFromJsonAsync<WorkoutHistory>())!;
+
+        var allEarnedHome = await owner.GetFromJsonAsync<HomeSummaryResponse>("/api/progress/home-summary");
+        var allEarnedProgress = await owner.GetFromJsonAsync<ProgressResponse>("/api/progress");
+        Assert.All(allEarnedHome!.Badges!, badge => Assert.True(badge.Earned));
+        Assert.All(allEarnedProgress!.Badges!, badge => Assert.True(badge.Earned));
+        Assert.False(string.IsNullOrWhiteSpace(allEarnedHome.DailyMotivation));
+
+        // Another user remains isolated with zero earned badges.
+        var otherHome = await other.GetFromJsonAsync<HomeSummaryResponse>("/api/progress/home-summary");
+        Assert.All(otherHome!.Badges!, badge => Assert.False(badge.Earned));
+
+        // 3. Edit day 3 down from 10 sets to 9 sets -> ten-set-session revokes immediately.
+        using var editSets = await owner.PutAsJsonAsync($"/api/workouts/{day3.Id}", new
+        {
+            operationId = Guid.NewGuid(),
+            performedAtUtc = baseUtc,
+            sets = Enumerable.Range(0, 9)
+                .Select(_ => new { exerciseId = "barbell-bench-press", repetitions = 8, loadKg = 60 })
+                .ToArray()
+        });
+        Assert.Equal(HttpStatusCode.OK, editSets.StatusCode);
+
+        var afterSetEdit = await owner.GetFromJsonAsync<HomeSummaryResponse>("/api/progress/home-summary");
+        Assert.True(afterSetEdit!.Badges!.Single(b => b.Id == AchievementBadges.FirstWorkoutId).Earned);
+        Assert.True(afterSetEdit.Badges!.Single(b => b.Id == AchievementBadges.ThreeDayStreakId).Earned);
+        var tenSetAfterEdit = afterSetEdit.Badges!.Single(b => b.Id == AchievementBadges.TenSetSessionId);
+        Assert.False(tenSetAfterEdit.Earned);
+        Assert.Equal(9, tenSetAfterEdit.CurrentValue);
+
+        // 4. Edit day 2 date to break the 3-day streak -> three-day-streak revokes immediately.
+        using var editDate = await owner.PutAsJsonAsync($"/api/workouts/{day2.Id}", new
+        {
+            operationId = Guid.NewGuid(),
+            performedAtUtc = baseUtc.AddDays(-6),
+            sets = new[] { new { exerciseId = "barbell-bench-press", repetitions = 8, loadKg = 60 } }
+        });
+        Assert.Equal(HttpStatusCode.OK, editDate.StatusCode);
+
+        var afterDateEdit = await owner.GetFromJsonAsync<ProgressResponse>("/api/progress");
+        Assert.True(afterDateEdit!.Badges!.Single(b => b.Id == AchievementBadges.FirstWorkoutId).Earned);
+        Assert.False(afterDateEdit.Badges!.Single(b => b.Id == AchievementBadges.ThreeDayStreakId).Earned);
+        Assert.False(afterDateEdit.Badges!.Single(b => b.Id == AchievementBadges.TenSetSessionId).Earned);
+
+        // 5. Delete all workouts -> first-workout revokes too while DailyMotivation stays intact.
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync($"/api/workouts/{day1.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync($"/api/workouts/{day2.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync($"/api/workouts/{day3.Id}")).StatusCode);
+
+        var afterDeleteAll = await owner.GetFromJsonAsync<HomeSummaryResponse>("/api/progress/home-summary");
+        Assert.All(afterDeleteAll!.Badges!, badge =>
+        {
+            Assert.False(badge.Earned);
+            Assert.Equal(0, badge.CurrentValue);
+        });
+        Assert.False(string.IsNullOrWhiteSpace(afterDeleteAll.DailyMotivation));
+    }
 }

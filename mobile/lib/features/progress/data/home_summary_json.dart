@@ -21,6 +21,9 @@ HomeSummaryData parseHomeSummaryData(Map<String, dynamic> json) =>
       dailyMotivation:
           json['dailyMotivation'] as String? ??
           'Small progress, repeated daily, becomes extraordinary strength.',
+      badges: (json['badges'] as List? ?? const [])
+          .map((item) => parseAchievementBadge(item))
+          .toList(),
     );
 
 HomePlannedExercise parseHomePlannedExercise(Map<String, dynamic> json) =>
