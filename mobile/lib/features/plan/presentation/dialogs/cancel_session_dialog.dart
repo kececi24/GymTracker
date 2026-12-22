@@ -8,19 +8,34 @@ Future<bool?> showCancelSessionConfirmation(
   BuildContext context, {
   required DateTime localStart,
   String? programName,
+  List<String> sharedWith = const [],
 }) {
   return showDialog<bool>(
     context: context,
-    builder: (_) => CancelSessionDialog(localStart, programName),
+    builder: (_) =>
+        CancelSessionDialog(localStart, programName, sharedWith: sharedWith),
   );
 }
 
 class CancelSessionDialog extends StatelessWidget {
-  const CancelSessionDialog(this.localStart, this.programName, {super.key});
+  const CancelSessionDialog(
+    this.localStart,
+    this.programName, {
+    this.sharedWith = const [],
+    super.key,
+  });
 
   /// The session's wall-clock start in the plan timezone.
   final DateTime localStart;
   final String? programName;
+
+  /// Other participants, when cancelling affects them too.
+  final List<String> sharedWith;
+
+  String get _sharedWithText => sharedWith.length < 2
+      ? sharedWith.join()
+      : '${sharedWith.take(sharedWith.length - 1).join(', ')} and '
+            '${sharedWith.last}';
 
   @override
   Widget build(BuildContext context) {
@@ -30,9 +45,14 @@ class CancelSessionDialog extends StatelessWidget {
     final subject = name == null || name.isEmpty ? 'This workout' : name;
     return AlertDialog(
       key: const ValueKey('plan-cancel-session-dialog'),
-      title: const Text('Cancel workout?'),
+      title: Text(
+        sharedWith.isEmpty ? 'Cancel workout?' : 'Cancel for everyone?',
+      ),
       content: Text(
-        '$subject on $date at $time will be removed from your plan.',
+        sharedWith.isEmpty
+            ? '$subject on $date at $time will be removed from your plan.'
+            : '$subject on $date at $time will also be cancelled for '
+                  '$_sharedWithText. Reminders will stop for everyone.',
       ),
       actions: [
         TextButton(

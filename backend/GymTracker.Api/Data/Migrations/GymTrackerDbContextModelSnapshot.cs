@@ -929,6 +929,10 @@ namespace GymTracker.Api.Data.Migrations
                         .HasColumnType("character varying(128)")
                         .HasColumnName("invitee_uid");
 
+                    b.Property<DateTimeOffset?>("RemindedForStartAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reminded_for_start_at_utc");
+
                     b.Property<DateTimeOffset?>("RespondedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("responded_at_utc");

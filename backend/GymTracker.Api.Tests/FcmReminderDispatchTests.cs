@@ -124,6 +124,137 @@ public sealed class FcmReminderDispatchTests(PostgresApiFactory factory)
         Assert.Equal(1, handler.MessageCount);
     }
 
+    [Fact]
+    public async Task Dispatch_RemindsOwnerAndAcceptedInviteesOnce_WithTheirOwnPreferences()
+    {
+        var now = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        var start = now.AddHours(2);
+        var clock = new TestClock(start.AddMinutes(-60));
+        var (ownerUid, sessionId) = await SeedDueSessionAsync(start, leadMinutes: 15);
+        var early = await SeedInviteeAsync(sessionId, JointWorkoutInvitationStatus.Accepted, leadMinutes: 60);
+        var muted = await SeedInviteeAsync(sessionId, JointWorkoutInvitationStatus.Accepted, remindersEnabled: false);
+        var noLead = await SeedInviteeAsync(sessionId, JointWorkoutInvitationStatus.Accepted, leadMinutes: 0);
+        var pending = await SeedInviteeAsync(sessionId, JointWorkoutInvitationStatus.Pending);
+        var declined = await SeedInviteeAsync(sessionId, JointWorkoutInvitationStatus.Declined);
+        var handler = new FcmTestHandler();
+        var service = CreateService(handler, clock);
+
+        await service.DispatchAsync(CancellationToken.None);
+        await service.DispatchAsync(CancellationToken.None);
+        Assert.Equal([early], handler.Recipients);
+
+        clock.Now = start.AddMinutes(-15);
+        await service.DispatchAsync(CancellationToken.None);
+        await service.DispatchAsync(CancellationToken.None);
+        Assert.Equal([early, ownerUid], handler.Recipients);
+        Assert.DoesNotContain(handler.Recipients, uid => uid == muted || uid == noLead || uid == pending || uid == declined);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Dispatch_CancellingASharedSessionSuppressesEveryReminder(bool cancelledByInvitee)
+    {
+        var (ownerUid, sessionId) = await SeedDueSessionAsync();
+        var inviteeUid = await SeedInviteeAsync(sessionId, JointWorkoutInvitationStatus.Accepted);
+        using var client = factory.CreateAuthenticatedClient(cancelledByInvitee ? inviteeUid : ownerUid);
+        using var cancellation = await client.DeleteAsync($"/api/joint-workouts/{sessionId}");
+        Assert.Equal(HttpStatusCode.OK, cancellation.StatusCode);
+        var handler = new FcmTestHandler();
+
+        await CreateService(handler).DispatchAsync(CancellationToken.None);
+
+        Assert.Empty(handler.Recipients);
+    }
+
+    [Fact]
+    public async Task Dispatch_CancellationBetweenParticipantsStopsTheRemainingReminder()
+    {
+        var (ownerUid, sessionId) = await SeedDueSessionAsync();
+        await SeedInviteeAsync(sessionId, JointWorkoutInvitationStatus.Accepted);
+        using var owner = factory.CreateAuthenticatedClient(ownerUid);
+        var handler = new FcmTestHandler(async (request, token) =>
+        {
+            var isTokenRequest = request.RequestUri?.AbsoluteUri == TokenUri;
+            if (!isTokenRequest)
+            {
+                using var cancellation = await owner.DeleteAsync($"/api/joint-workouts/{sessionId}", token);
+                Assert.Equal(HttpStatusCode.OK, cancellation.StatusCode);
+            }
+            return FcmTestHandler.SuccessResponse(isTokenRequest);
+        });
+
+        await CreateService(handler).DispatchAsync(CancellationToken.None);
+
+        Assert.Single(handler.Recipients);
+    }
+
+    [Fact]
+    public async Task Dispatch_RemindsInviteesAgainAfterTheOwnerMovesTheSession()
+    {
+        var now = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        var clock = new TestClock(now);
+        var (ownerUid, sessionId) = await SeedDueSessionAsync(now.AddMinutes(10), leadMinutes: 0);
+        var inviteeUid = await SeedInviteeAsync(sessionId, JointWorkoutInvitationStatus.Accepted);
+        var handler = new FcmTestHandler();
+        var service = CreateService(handler, clock);
+        await service.DispatchAsync(CancellationToken.None);
+        Assert.Equal([inviteeUid], handler.Recipients);
+
+        var movedStart = now.AddHours(3);
+        using var owner = factory.CreateAuthenticatedClient(ownerUid);
+        using var move = await owner.PutAsJsonAsync($"/api/scheduled-sessions/{sessionId}", new
+        {
+            localStart = movedStart.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture)
+        });
+        Assert.Equal(HttpStatusCode.OK, move.StatusCode);
+        await service.DispatchAsync(CancellationToken.None);
+        Assert.Single(handler.Recipients);
+
+        clock.Now = movedStart.AddMinutes(-30);
+        await service.DispatchAsync(CancellationToken.None);
+        await service.DispatchAsync(CancellationToken.None);
+        Assert.Equal([inviteeUid, inviteeUid], handler.Recipients);
+    }
+
+    private async Task<string> SeedInviteeAsync(
+        Guid sessionId, string status, int leadMinutes = 30, bool remindersEnabled = true)
+    {
+        var uid = $"reminder-invitee-{Guid.NewGuid():N}";
+        var now = DateTimeOffset.UtcNow;
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<GymTrackerDbContext>();
+        db.UserAccounts.Add(new UserAccount
+        {
+            FirebaseUid = uid,
+            Email = $"{uid}@example.test",
+            WorkoutRemindersEnabled = remindersEnabled,
+            DefaultReminderLeadMinutes = leadMinutes,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now
+        });
+        db.DeviceTokens.Add(new DeviceToken
+        {
+            Id = Guid.NewGuid(),
+            OwnerUid = uid,
+            Token = $"{uid}/device",
+            Platform = "android",
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now
+        });
+        db.JointWorkoutInvitations.Add(new JointWorkoutInvitation
+        {
+            Id = Guid.NewGuid(),
+            ScheduledSessionId = sessionId,
+            InviteeUid = uid,
+            Status = status,
+            CreatedAtUtc = now,
+            RespondedAtUtc = status == JointWorkoutInvitationStatus.Pending ? null : now
+        });
+        await db.SaveChangesAsync();
+        return uid;
+    }
+
     private async Task<(string OwnerUid, Guid SessionId)> SeedDueSessionAsync(
         DateTimeOffset? start = null,
         int leadMinutes = 30)
@@ -153,7 +284,7 @@ public sealed class FcmReminderDispatchTests(PostgresApiFactory factory)
         {
             Id = Guid.NewGuid(),
             OwnerUid = ownerUid,
-            Token = $"reminder-token-{Guid.NewGuid():N}",
+            Token = $"{ownerUid}/device",
             Platform = "android",
             CreatedAtUtc = now,
             UpdatedAtUtc = now
@@ -204,6 +335,9 @@ public sealed class FcmReminderDispatchTests(PostgresApiFactory factory)
     {
         public int MessageCount { get; private set; }
 
+        /// <summary>Account UIDs in send order; seeded device tokens are "{uid}/device".</summary>
+        public List<string> Recipients { get; } = [];
+
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
@@ -211,6 +345,8 @@ public sealed class FcmReminderDispatchTests(PostgresApiFactory factory)
             if (request.RequestUri?.AbsolutePath.EndsWith("messages:send", StringComparison.Ordinal) == true)
             {
                 MessageCount++;
+                var body = await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken);
+                Recipients.Add(body.GetProperty("message").GetProperty("token").GetString()!.Split('/')[0]);
             }
 
             return onRequest is null

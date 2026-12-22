@@ -3,13 +3,19 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../profile/data/friend_sharing_repository.dart';
 import '../../../workouts/domain/training_programs.dart';
+import '../../data/plan_timezone.dart';
+import '../../domain/joint_workouts.dart';
 import '../../domain/plan_models.dart';
 import '../../plan_providers.dart';
+import '../controllers/joint_workouts_controller.dart';
 import '../controllers/plan_controller.dart';
 import '../dialogs/cancel_session_dialog.dart';
 import '../dialogs/create_program_prompt_dialog.dart';
+import '../dialogs/invite_friend_sheet.dart';
 import '../dialogs/schedule_workout_dialog.dart';
+import '../widgets/joint_workout_cards.dart';
 import 'plan_calendar_screen.dart';
 import 'plan_overview_screen.dart';
 
@@ -25,6 +31,7 @@ class PlanPage extends ConsumerStatefulWidget {
 
 class PlanPageState extends ConsumerState<PlanPage> {
   late final PlanController _controller;
+  late final JointWorkoutsController _joint;
   bool _showCalendar = false;
   bool _promptingProgramCreation = false;
   bool _editing = false;
@@ -39,11 +46,13 @@ class PlanPageState extends ConsumerState<PlanPage> {
       DateTime.now(),
       localNow: ref.read(planLocalNowProvider),
     );
+    _joint = JointWorkoutsController(ref.read(jointWorkoutRepositoryProvider));
     refresh();
   }
 
   @override
   void dispose() {
+    _joint.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -51,7 +60,7 @@ class PlanPageState extends ConsumerState<PlanPage> {
   void refresh() => unawaited(_refresh());
 
   Future<void> _refresh() async {
-    await _controller.refresh();
+    await (_controller.refresh(), _joint.refresh()).wait;
   }
 
   Future<void> openScheduleAfterProgramCreated(DateTime selectedDate) async {
@@ -192,6 +201,11 @@ class PlanPageState extends ConsumerState<PlanPage> {
         programName:
             _controller.previewFor(session)?.name ??
             _currentProgramNameFor(session),
+        sharedWith: [
+          for (final invitation in _joint.sentFor(session.id))
+            if (invitation.status != JointInvitationStatus.declined)
+              invitation.participantName,
+        ],
       );
       if (confirmed != true || !mounted) return;
     } finally {
@@ -201,6 +215,10 @@ class PlanPageState extends ConsumerState<PlanPage> {
   }
 
   Future<void> _performCancel(ScheduledSession session) async {
+    if (_joint.sentFor(session.id).isNotEmpty) {
+      await _performJointCancel(session.id);
+      return;
+    }
     final cancelled = await _controller.cancel(session);
     if (!mounted || cancelled != false) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -213,6 +231,89 @@ class PlanPageState extends ConsumerState<PlanPage> {
       ),
     );
   }
+
+  Future<void> _performJointCancel(String sessionId) async {
+    final error = await _joint.cancelForEveryone(sessionId);
+    if (!mounted) return;
+    unawaited(_controller.refresh());
+    _showMessage(error ?? 'Workout cancelled for everyone.');
+  }
+
+  Future<void> _cancelReceived(JointInvitation invitation) async {
+    if (_confirmingCancel) return;
+    _confirmingCancel = true;
+    try {
+      final confirmed = await showCancelSessionConfirmation(
+        context,
+        localStart: planLocalNow(
+          _controller.timezone,
+          instant: invitation.startAtUtc,
+        ),
+        programName: invitation.programName,
+        sharedWith: [invitation.participantName, 'anyone else invited'],
+      );
+      if (confirmed != true || !mounted) return;
+    } finally {
+      _confirmingCancel = false;
+    }
+    await _performJointCancel(invitation.sessionId);
+  }
+
+  Future<void> _respond(
+    JointInvitation invitation, {
+    required bool accept,
+  }) async {
+    final error = await _joint.respond(invitation, accept: accept);
+    if (!mounted) return;
+    if (error == null && accept) {
+      unawaited(ref.read(acceptedInvitationRemindersProvider)());
+    }
+    _showMessage(
+      error ??
+          (accept
+              ? 'Joint workout invitation accepted.'
+              : 'Joint workout invitation declined.'),
+    );
+  }
+
+  Future<void> _invite(ScheduledSession session) async {
+    final name = await showInviteFriendSheet(
+      context,
+      loadFriends: ref.read(friendSharingRepositoryProvider).friends,
+      invited: _joint.sentFor(session.id),
+      onInvite: (uid) => _joint.invite(session.id, uid),
+    );
+    if (mounted && name != null) _showMessage('Invitation sent to $name.');
+  }
+
+  Widget _jointPanelFor(ScheduledSession session) => JointSessionPanel(
+    sessionId: session.id,
+    invitations: _joint.sentFor(session.id),
+    onInvite:
+        session.isCancelled ||
+            session.isCompleted ||
+            !session.localStart.isAfter(_controller.localNow)
+        ? null
+        : () => _invite(session),
+  );
+
+  List<Widget> _jointInvitations() => [
+    for (final invitation in _joint.receivedOn(
+      _controller.selectedDate,
+      _controller.timezone,
+    ))
+      JointInvitationCard(
+        invitation: invitation,
+        timezone: _controller.timezone,
+        saving: _joint.saving,
+        onRespond: _respond,
+        onCancel: _cancelReceived,
+      ),
+  ];
+
+  int _plannedCountOn(DateTime date) =>
+      _controller.trainingCountOn(date) +
+      _joint.plannedCountOn(date, _controller.timezone);
 
   Future<void> _start(ScheduledSession session) async {
     try {
@@ -229,7 +330,7 @@ class PlanPageState extends ConsumerState<PlanPage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _controller,
+    listenable: Listenable.merge([_controller, _joint]),
     builder: (context, _) {
       final selectedDate = _controller.selectedDate;
       final sessions = _controller.sessionsOn(selectedDate);
@@ -245,7 +346,7 @@ class PlanPageState extends ConsumerState<PlanPage> {
           workoutName: _controller.workoutName,
           loading: _controller.loading,
           loadFailed: _controller.loadFailed,
-          plannedCountOn: _controller.trainingCountOn,
+          plannedCountOn: _plannedCountOn,
           previewFor: _controller.previewFor,
           currentProgramNameFor: _currentProgramNameFor,
           onSelectDay: _controller.selectDate,
@@ -257,6 +358,9 @@ class PlanPageState extends ConsumerState<PlanPage> {
           onStart: _start,
           onMove: _edit,
           onCancel: _cancel,
+          jointPanelFor: _jointPanelFor,
+          jointLoadFailed: _joint.loadFailed,
+          jointInvitations: _jointInvitations(),
         );
       }
       return PlanOverviewScreen(
@@ -268,7 +372,7 @@ class PlanPageState extends ConsumerState<PlanPage> {
         workoutName: _controller.workoutName,
         loading: _controller.loading,
         loadFailed: _controller.loadFailed,
-        plannedCountOn: _controller.trainingCountOn,
+        plannedCountOn: _plannedCountOn,
         previewFor: _controller.previewFor,
         currentProgramNameFor: _currentProgramNameFor,
         onSelectDay: _controller.selectDate,
@@ -278,6 +382,9 @@ class PlanPageState extends ConsumerState<PlanPage> {
         onStart: _start,
         onMove: _edit,
         onCancel: _cancel,
+        jointPanelFor: _jointPanelFor,
+        jointLoadFailed: _joint.loadFailed,
+        jointInvitations: _jointInvitations(),
       );
     },
   );

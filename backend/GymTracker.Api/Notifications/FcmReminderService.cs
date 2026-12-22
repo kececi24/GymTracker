@@ -144,46 +144,29 @@ public sealed class FcmReminderService(
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<GymTrackerDbContext>();
         var now = clock.GetUtcNow();
-        var candidates = await db.ScheduledSessions.AsNoTracking()
-            .Where(x => x.CancelledAtUtc == null && x.CompletedWorkoutId == null && x.ReminderSentAtUtc == null
-                && x.ReminderLeadMinutes > 0 && x.StartAtUtc >= now && x.StartAtUtc <= now.AddDays(1))
+        var due = await OwnerReminders(db)
+            .Concat(InviteeReminders(db))
+            .Where(x => x.StartAtUtc >= now && x.StartAtUtc <= now.AddDays(1))
             .ToListAsync(token);
 
-        foreach (var candidate in candidates.Where(x => x.StartAtUtc.AddMinutes(-x.ReminderLeadMinutes) <= now))
+        foreach (var reminder in due.Where(x => x.StartAtUtc.AddMinutes(-x.LeadMinutes) <= now)
+            .OrderBy(x => x.StartAtUtc))
         {
-            // Reload immediately before dispatch so a cancellation, completion, or disabled reminder preference suppresses the send.
-            var session = await db.ScheduledSessions.AsNoTracking()
-                .SingleOrDefaultAsync(x => x.Id == candidate.Id, token);
-            if (session is null || session.CancelledAtUtc is not null || session.CompletedWorkoutId is not null
-                || session.ReminderSentAtUtc is not null || session.StartAtUtc != candidate.StartAtUtc
-                || session.ReminderLeadMinutes != candidate.ReminderLeadMinutes)
-            {
-                continue;
-            }
-
-            var remindersEnabled = await db.UserAccounts.AsNoTracking()
-                .Where(x => x.FirebaseUid == session.OwnerUid)
-                .Select(x => (bool?)x.WorkoutRemindersEnabled)
-                .SingleOrDefaultAsync(token) ?? true;
-            if (!remindersEnabled)
-            {
-                continue;
-            }
-
             var devices = await db.DeviceTokens.AsNoTracking()
-                .Where(x => x.OwnerUid == session.OwnerUid)
+                .Where(x => x.OwnerUid == reminder.RecipientUid)
                 .Select(x => new { x.Id, x.Token })
                 .ToListAsync(token);
 
             var sent = false;
             foreach (var device in devices)
             {
-                if (!await PendingSchedule(db, session).AnyAsync(token))
+                // Re-check before each device so a cancellation, completion, move, or disabled preference suppresses the send.
+                if (!await IsStillDueAsync(db, reminder, token))
                 {
                     break;
                 }
 
-                var outcome = await SendAsync(device.Token, session, db, token);
+                var outcome = await SendAsync(device.Token, reminder, db, token);
                 if (outcome == FcmSendOutcome.Sent)
                 {
                     sent = true;
@@ -197,15 +180,14 @@ public sealed class FcmReminderService(
 
             if (sent)
             {
-                await PendingSchedule(db, session)
-                    .ExecuteUpdateAsync(x => x.SetProperty(s => s.ReminderSentAtUtc, clock.GetUtcNow()), token);
+                await RecordSentAsync(db, reminder, token);
             }
         }
     }
 
     private async Task<FcmSendOutcome> SendAsync(
         string deviceToken,
-        ScheduledSession session,
+        DueReminder reminder,
         GymTrackerDbContext db,
         CancellationToken token)
     {
@@ -216,14 +198,7 @@ public sealed class FcmReminderService(
         // Fetching an OAuth token can take time. Re-check after that network call,
         // immediately before sending, so a cancellation or disabled preference during token refresh wins.
         var now = clock.GetUtcNow();
-        var isStillEligible = session.StartAtUtc >= now
-            && session.StartAtUtc.AddMinutes(-session.ReminderLeadMinutes) <= now
-            && await PendingSchedule(db, session).AnyAsync(token);
-        var ownerAllowsReminders = await db.UserAccounts.AsNoTracking()
-            .Where(x => x.FirebaseUid == session.OwnerUid)
-            .Select(x => (bool?)x.WorkoutRemindersEnabled)
-            .SingleOrDefaultAsync(token) ?? true;
-        if (!isStillEligible || !ownerAllowsReminders)
+        if (reminder.StartAtUtc < now || !await IsStillDueAsync(db, reminder, token))
         {
             return FcmSendOutcome.SessionNoLongerEligible;
         }
@@ -241,11 +216,13 @@ public sealed class FcmReminderService(
                 notification = new
                 {
                     title = "Workout reminder",
-                    body = "Your planned workout starts soon."
+                    body = reminder.InvitationId is null
+                        ? "Your planned workout starts soon."
+                        : "Your joint workout starts soon."
                 },
                 data = new
                 {
-                    scheduledSessionId = session.Id.ToString()
+                    scheduledSessionId = reminder.SessionId.ToString()
                 }
             }
         });
@@ -261,22 +238,83 @@ public sealed class FcmReminderService(
         {
             logger.LogWarning(
                 "FCM permanently rejected device token for session {SessionId} with {Status}.",
-                session.Id,
+                reminder.SessionId,
                 response.StatusCode);
             return FcmSendOutcome.PermanentTokenFailure;
         }
 
         logger.LogWarning(
             "FCM rejected reminder for session {SessionId}: {Status}",
-            session.Id,
+            reminder.SessionId,
             response.StatusCode);
         return FcmSendOutcome.TransientFailure;
     }
 
-    private static IQueryable<ScheduledSession> PendingSchedule(GymTrackerDbContext db, ScheduledSession session) =>
-        db.ScheduledSessions.Where(x => x.Id == session.Id
-            && x.StartAtUtc == session.StartAtUtc && x.ReminderLeadMinutes == session.ReminderLeadMinutes
-            && x.CancelledAtUtc == null && x.CompletedWorkoutId == null && x.ReminderSentAtUtc == null);
+    /// <summary>One unsent reminder for one participant of a session.</summary>
+    private sealed record DueReminder
+    {
+        public required Guid SessionId { get; init; }
+        public required DateTimeOffset StartAtUtc { get; init; }
+        public required string RecipientUid { get; init; }
+        public required int LeadMinutes { get; init; }
+
+        /// <summary>Set for an accepted invitee, null for the session owner.</summary>
+        public required Guid? InvitationId { get; init; }
+    }
+
+    private static IQueryable<ScheduledSession> ActiveSessions(GymTrackerDbContext db) =>
+        db.ScheduledSessions.AsNoTracking().Where(x => x.CancelledAtUtc == null && x.CompletedWorkoutId == null);
+
+    private static IQueryable<DueReminder> OwnerReminders(GymTrackerDbContext db) =>
+        from session in ActiveSessions(db)
+        join owner in db.UserAccounts on session.OwnerUid equals owner.FirebaseUid
+        where session.ReminderSentAtUtc == null && session.ReminderLeadMinutes > 0 && owner.WorkoutRemindersEnabled
+        select new DueReminder
+        {
+            SessionId = session.Id,
+            StartAtUtc = session.StartAtUtc,
+            RecipientUid = session.OwnerUid,
+            LeadMinutes = session.ReminderLeadMinutes,
+            InvitationId = null
+        };
+
+    // The session's lead time is the owner's choice, so an invitee is reminded at their own default lead time.
+    private static IQueryable<DueReminder> InviteeReminders(GymTrackerDbContext db) =>
+        from invitation in db.JointWorkoutInvitations
+        join session in ActiveSessions(db) on invitation.ScheduledSessionId equals session.Id
+        join invitee in db.UserAccounts on invitation.InviteeUid equals invitee.FirebaseUid
+        where invitation.Status == JointWorkoutInvitationStatus.Accepted
+            && (invitation.RemindedForStartAtUtc == null || invitation.RemindedForStartAtUtc != session.StartAtUtc)
+            && invitee.WorkoutRemindersEnabled && invitee.DefaultReminderLeadMinutes > 0
+        select new DueReminder
+        {
+            SessionId = session.Id,
+            StartAtUtc = session.StartAtUtc,
+            RecipientUid = invitation.InviteeUid,
+            LeadMinutes = invitee.DefaultReminderLeadMinutes,
+            InvitationId = invitation.Id
+        };
+
+    private static Task<bool> IsStillDueAsync(GymTrackerDbContext db, DueReminder reminder, CancellationToken token) =>
+        (reminder.InvitationId is null ? OwnerReminders(db) : InviteeReminders(db))
+            .AnyAsync(x => x.SessionId == reminder.SessionId && x.RecipientUid == reminder.RecipientUid
+                && x.StartAtUtc == reminder.StartAtUtc && x.LeadMinutes == reminder.LeadMinutes, token);
+
+    private async Task RecordSentAsync(GymTrackerDbContext db, DueReminder reminder, CancellationToken token)
+    {
+        if (reminder.InvitationId is { } invitationId)
+        {
+            await db.JointWorkoutInvitations.Where(x => x.Id == invitationId)
+                .ExecuteUpdateAsync(x => x.SetProperty(i => i.RemindedForStartAtUtc, reminder.StartAtUtc), token);
+            return;
+        }
+
+        // Skip a session that moved while sending; its new time still needs a reminder.
+        await ActiveSessions(db)
+            .Where(x => x.Id == reminder.SessionId && x.StartAtUtc == reminder.StartAtUtc
+                && x.ReminderLeadMinutes == reminder.LeadMinutes && x.ReminderSentAtUtc == null)
+            .ExecuteUpdateAsync(x => x.SetProperty(s => s.ReminderSentAtUtc, clock.GetUtcNow()), token);
+    }
 
     private async Task<string> GetAccessTokenAsync(JsonElement credential, CancellationToken token)
     {

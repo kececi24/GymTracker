@@ -75,3 +75,11 @@ ExecPlan: [wbs-11-9-final-defect-fixes.md](exec_plans/active/wbs-11-9-final-defe
 - Blockers: no running emulator/phone for a live IME pass and no .NET SDK on this host, so backend regression stays with CI.
 - Pushed as `5217de5` on `feat/WBS-11.9` (force-with-lease; the pre-rebase stack `04018a5` was replaced) and rebased onto `main`, so the PR merges without conflicts.
 - Next: open the WBS-11.9 PR against `main`; then move the ExecPlan to `exec_plans/closed/` after merge.
+
+## WBS-15.2 joint-workout UI and reminders
+
+ExecPlan: [wbs-15-2-joint-workout-ui.md](exec_plans/active/wbs-15-2-joint-workout-ui.md)
+
+- Implemented invite, status, accept/decline, and cancel-for-everyone in Plan, and per-invitee reminders in the backend (issue #111).
+- Verified: 397 backend tests, migration rollback/re-apply, 253 Flutter tests, formatting and analysis clean. No live FCM or emulator run yet.
+- Next: PR review from `feat/wbs-15-2-joint-workout-ui`, then a two-account run on devices with live FCM.
