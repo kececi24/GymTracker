@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#161b26">
+  <title>Moderation desk · GymVia</title>
+  <link rel="stylesheet" href="./moderation.css">
+  <script type="module" src="./entry.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top"><div class="wrap bar">
+    <div class="brand"><span class="mark" aria-hidden="true">GV</span><span>GymVia</span><span class="divider">/</span><span class="section-name">Trust &amp; safety</span></div>
+    <button id="sign-out" class="subtle" hidden>Sign out</button>
+  </div></header>
+  <main id="main" class="wrap">
+    <p class="eyebrow">Staff workspace</p>
+    <h1>Moderation desk</h1>
+    <p class="intro">Review member and AI Coach reports, assign cases, and record decisions.</p>
+    <p id="notice" role="status" aria-live="polite" aria-atomic="true"></p>
+    <section id="gate" class="card gate" aria-labelledby="gate-title">
+      <p class="eyebrow">Restricted access</p>
+      <h2 id="gate-title">Sign in to review reports</h2>
+      <p>Use your designated staff account. Access is checked by the server. This session is not saved on this device.</p>
+      <button class="primary" id="sign-in" disabled>Sign in with Google</button>
+      <noscript>This workspace requires JavaScript.</noscript>
+    </section>
+    <div id="desk" hidden>
+      <form id="filters" class="card filters" aria-label="Filter report queue">
+        <label>Source<select id="source"></select></label>
+        <label>Status<select id="filter-status"></select></label>
+        <label>Assignee<input id="filter-assignee" maxlength="128" placeholder="Staff ID" autocomplete="off"></label>
+        <button class="primary" type="submit">Apply filters</button>
+        <button type="reset" class="subtle">Clear</button>
+      </form>
+      <div class="layout">
+        <section class="card pane" aria-labelledby="queue-title">
+          <div class="section-head"><h2 id="queue-title">Report queue</h2><button id="reload" class="subtle">Refresh</button></div>
+          <p class="help" id="range"></p>
+          <ul id="cases" class="cases" aria-label="Reports"></ul>
+          <nav class="pager" aria-label="Queue pages">
+            <button id="prev" disabled>Previous</button>
+            <button id="next" disabled>Next</button>
+          </nav>
+        </section>
+        <section id="detail" class="card pane" aria-labelledby="detail-title">
+          <p class="eyebrow">Case file</p>
+          <h2 id="detail-title" tabindex="-1">Report details</h2>
+          <p id="detail-hint" class="help">Select a report to review its limited case context.</p>
+          <div id="case-content" hidden>
+            <dl id="facts"></dl>
+            <div id="preview-box" hidden>
+              <button id="preview-button" type="button" class="subtle" aria-controls="excerpt" aria-expanded="false">View limited message excerpt</button>
+              <p class="help">This access is audited. Do not copy member content into decision notes.</p>
+              <p id="excerpt" hidden></p>
+            </div>
+            <form id="action-form" hidden>
+              <h3>Update case</h3>
+              <label>Assignee<select id="assignee"></select></label>
+              <label>Status<select id="action-status"></select></label>
+              <label>Disposition<select id="disposition"></select></label>
+              <label>Decision reason<select id="decision-reason" required></select></label>
+              <p id="action-hint" class="help"></p>
+              <button id="save" class="primary" type="submit">Save update</button>
+            </form>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

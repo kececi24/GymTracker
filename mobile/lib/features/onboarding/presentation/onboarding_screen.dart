@@ -1,0 +1,274 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/theme/gym_theme.dart';
+import '../../../shared/widgets/gym_hero_backdrop.dart';
+import '../../profile/data/goals_preferences_repository.dart';
+import '../../profile/data/profile_repository.dart';
+import '../data/onboarding_draft_store.dart';
+import '../data/onboarding_options.dart';
+import '../domain/onboarding_state.dart';
+import 'onboarding_controller.dart';
+import 'screens/age_step_screen.dart';
+import 'screens/body_details_step_screen.dart';
+import 'screens/equipment_step_screen.dart';
+import 'screens/experience_level_step_screen.dart';
+import 'screens/goal_step_screen.dart';
+import 'screens/gym_story_step_screen.dart';
+import 'screens/summary_step_screen.dart';
+import 'screens/training_styles_step_screen.dart';
+import 'widgets/gym_story_editor.dart';
+import 'widgets/onboarding_footer.dart';
+import 'widgets/onboarding_top_bar.dart';
+
+class OnboardingScreen extends ConsumerStatefulWidget {
+  const OnboardingScreen({
+    required this.initialProfile,
+    required this.fallbackDisplayName,
+    required this.currentTheme,
+    required this.onThemePreview,
+    required this.onComplete,
+    this.uid = '',
+    super.key,
+  });
+
+  final String uid;
+  final Map<String, dynamic> initialProfile;
+  final String fallbackDisplayName;
+  final ThemeMode currentTheme;
+  final ValueChanged<ThemeMode> onThemePreview;
+  final ValueChanged<Map<String, dynamic>> onComplete;
+
+  @override
+  ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
+}
+
+class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
+    with WidgetsBindingObserver {
+  late final OnboardingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    final countryCode =
+        WidgetsBinding.instance.platformDispatcher.locale.countryCode;
+    final initialState = OnboardingState.fromInitialProfile(
+      uid: widget.uid,
+      initialProfile: widget.initialProfile,
+      fallbackDisplayName: widget.fallbackDisplayName,
+      currentTheme: widget.currentTheme,
+      localeCountryCode: countryCode,
+    );
+    _controller = OnboardingController(
+      initialState: initialState,
+      draftStore: ref.read(onboardingDraftStoreProvider),
+      profileRepository: ref.read(profileRepositoryProvider),
+      goalsPreferencesRepository: ref.read(goalsPreferencesRepositoryProvider),
+      onThemePreview: (mode) {
+        if (mounted) widget.onThemePreview(mode);
+      },
+    );
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_controller.restoreDraft());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached ||
+        state == AppLifecycleState.hidden) {
+      unawaited(_controller.persistDraft());
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openGymStoryEditor() async {
+    final story = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => GymStoryEditor(initialText: _controller.state.gymStory),
+      ),
+    );
+    if (!mounted || story == null) return;
+    _controller.setGymStory(story);
+  }
+
+  void _handlePromptSelected(String sentence) {
+    final added = _controller.toggleStoryPrompt(sentence);
+    if (added) unawaited(_openGymStoryEditor());
+  }
+
+  void _handlePrimaryPressed() {
+    unawaited(
+      _controller.next(
+        onComplete: (finalProfile) {
+          if (mounted) widget.onComplete(finalProfile);
+        },
+      ),
+    );
+  }
+
+  Widget _buildStepScreen(OnboardingState state, double s) =>
+      switch (state.step) {
+        OnboardingStep.goal => GoalStepScreen(
+          firstName: state.firstName,
+          selectedGoalType: state.goalType,
+          scale: s,
+          onSelectGoal: _controller.selectGoal,
+        ),
+        OnboardingStep.body => BodyDetailsStepScreen(
+          sex: state.sex,
+          heightUnit: state.heightUnit,
+          heightCm: state.heightCm,
+          heightFeet: state.heightFeet,
+          heightInches: state.heightInches,
+          totalHeightInches: state.totalHeightInches,
+          weightUnit: state.weightUnit,
+          bodyWeight: state.bodyWeight,
+          weightMin: state.weightMin,
+          weightMax: state.weightMax,
+          scale: s,
+          onSelectSex: _controller.selectSex,
+          onSelectHeightUnit: _controller.selectHeightUnit,
+          onHeightCmChanged: _controller.setHeightCm,
+          onHeightCmStep: (cm) => _controller.setHeightCm(cm, persist: true),
+          onImperialInchesChanged: _controller.setImperialTotalInches,
+          onImperialInchesStep: (inches) =>
+              _controller.setImperialTotalInches(inches, persist: true),
+          onSelectWeightUnit: _controller.selectWeightUnit,
+          onBodyWeightChanged: _controller.setBodyWeight,
+          onBodyWeightStep: (weight) =>
+              _controller.setBodyWeight(weight, persist: true),
+          onMeasurementChangeEnd: () => unawaited(_controller.persistDraft()),
+        ),
+        OnboardingStep.experienceLevel => ExperienceLevelStepScreen(
+          selectedLevel: state.experienceLevel,
+          scale: s,
+          onSelectLevel: _controller.selectExperienceLevel,
+        ),
+        OnboardingStep.gymStory => GymStoryStepScreen(
+          firstName: state.firstName,
+          story: state.gymStory,
+          scale: s,
+          onPromptSelected: _handlePromptSelected,
+          onOpenEditor: _openGymStoryEditor,
+        ),
+        OnboardingStep.age => AgeStepScreen(
+          age: state.age,
+          scale: s,
+          onAgeChanged: _controller.setAge,
+        ),
+        OnboardingStep.equipment => EquipmentStepScreen(
+          selectedEquipment: state.equipment,
+          scale: s,
+          onToggleEquipment: _controller.toggleEquipment,
+        ),
+        OnboardingStep.trainingStyles => TrainingStylesStepScreen(
+          selectedStyles: state.exercisePreferences,
+          scale: s,
+          onToggleStyle: _controller.toggleTrainingStyle,
+        ),
+        OnboardingStep.summary => SummaryStepScreen(
+          state: state,
+          scale: s,
+          onBeginEdit: _controller.beginEdit,
+          onSelectReminderLead: _controller.setReminderLead,
+          onSelectTheme: _controller.setThemePreference,
+        ),
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.gym;
+    final hostSize = MediaQuery.sizeOf(context);
+    final frameWidth = math.min(hostSize.width, 520.0);
+    final frameHeight = math.min(hostSize.height, 980.0);
+    final s = math
+        .min(frameWidth / 390.0, frameHeight / 844.0)
+        .clamp(0.75, 1.15);
+
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) {
+        final state = _controller.state;
+        return Scaffold(
+          key: const ValueKey('onboarding-screen'),
+          backgroundColor: colors.background,
+          body: GymHeroBackdrop.auth(
+            scale: s,
+            child: SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: Column(
+                    children: [
+                      OnboardingTopBar(
+                        stepIndex: state.stepIndex,
+                        totalSteps: OnboardingStep.values.length,
+                        canGoBack: state.canGoBack,
+                        saving: state.saving,
+                        themePreference: state.themePreference,
+                        scale: s,
+                        onBack: _controller.back,
+                        onToggleTheme: _controller.toggleThemeFromTopBar,
+                      ),
+                      Expanded(
+                        child: ClipRect(
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 180),
+                            switchInCurve: Curves.easeOutCubic,
+                            switchOutCurve: Curves.easeInCubic,
+                            layoutBuilder: (currentChild, previousChildren) =>
+                                Stack(
+                                  fit: StackFit.expand,
+                                  alignment: Alignment.topCenter,
+                                  children: [
+                                    ...previousChildren,
+                                    ?currentChild,
+                                  ],
+                                ),
+                            transitionBuilder: (child, animation) =>
+                                FadeTransition(
+                                  opacity: animation,
+                                  child: child,
+                                ),
+                            child: SingleChildScrollView(
+                              key: ValueKey(state.step),
+                              keyboardDismissBehavior:
+                                  ScrollViewKeyboardDismissBehavior.onDrag,
+                              padding: EdgeInsets.fromLTRB(
+                                24 * s,
+                                12 * s,
+                                24 * s,
+                                22 * s,
+                              ),
+                              child: _buildStepScreen(state, s),
+                            ),
+                          ),
+                        ),
+                      ),
+                      OnboardingFooter(
+                        state: state,
+                        scale: s,
+                        onPrimaryPressed: _handlePrimaryPressed,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

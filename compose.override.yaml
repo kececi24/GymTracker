@@ -1,0 +1,14 @@
+services:
+  api:
+    environment:
+      Ai__Provider: "${AI_PROVIDER:-Gemini}"
+      Ai__Gemini__ApiKey: "${GEMINI_API_KEY:-}"
+      Ai__ModelId: "${GEMINI_MODEL_ID:-gemini-3.5-flash-lite}"
+      Ai__OpenAI__ApiKey: "${OPENAI_API_KEY:-}"
+      Ai__OpenAI__ModelId: "${OPENAI_MODEL_ID:-gpt-5.4-mini}"
+      Ai__DeveloperTest__Enabled: "${AI_DEVELOPER_TEST_ENABLED:-false}"
+      Ai__DeveloperTest__Credential: "${AI_DEVELOPER_TEST_CREDENTIAL:-}"
+      Ai__Enabled: "${AI_ENABLED:-true}"
+      Ai__UseStub: "${AI_USE_STUB:-false}"
+      FirebaseAuth__ProjectId: "gymtracker-dd0d6"
+      FirebaseAuth__AllowDevelopmentTokens: "false"

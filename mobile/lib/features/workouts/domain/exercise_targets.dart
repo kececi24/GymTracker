@@ -1,0 +1,17 @@
+const exerciseTargetLabels = <String, String>{
+  'neck': 'Neck',
+  'trapezius': 'Trapezius',
+  'shoulder': 'Shoulder',
+  'chest': 'Chest',
+  'back-wing': 'Back / Wing',
+  'erector-spinae': 'Erector Spinae',
+  'biceps': 'Biceps',
+  'triceps': 'Triceps',
+  'forearm': 'Forearm',
+  'abs-core': 'Abs / Core',
+  'leg': 'Leg',
+  'calf': 'Calf',
+  'hips': 'Hips',
+  'cardio': 'Cardio',
+  'full-body': 'Full Body',
+};

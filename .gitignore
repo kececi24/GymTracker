@@ -1,0 +1,40 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+**/google-services.json
+**/firebase_options.dart
+**/firebase-admin*.json
+**/*service-account*.json
+**/key.properties
+*.jks
+*.keystore
+**/firebase-messaging-sw.js
+
+# .NET
+[Bb]in/
+[Oo]bj/
+TestResults/
+
+# Flutter and Android
+.dart_tool/
+.flutter-plugins-dependencies
+mobile/devtools_options.yaml
+mobile/build/
+mobile/android/.gradle/
+mobile/android/.kotlin/
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/local.properties
+mobile/android/gradlew
+mobile/android/gradlew.bat
+mobile/android/gradle/wrapper/gradle-wrapper.jar
+mobile/android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
+
+# Generated verification artifacts
+artifacts/
+/graphify-out/
+
+# Editors
+.idea/
+.vs/
