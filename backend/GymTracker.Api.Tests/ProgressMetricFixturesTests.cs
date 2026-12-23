@@ -342,6 +342,36 @@ public sealed class ProgressMetricFixturesTests(PostgresApiFactory factory)
         Assert.True(homeMixed.Consistency.Last30Days[^1]);
     }
 
+    [Fact]
+    public async Task HomeSummaryStreakAllowsUpToFourRestDaysAndResetsAfterFive()
+    {
+        using var app = WithFixtureClock();
+        var uid = $"streak-window-{Guid.NewGuid():N}";
+        using var client = CreateAuthenticatedClient(app, uid);
+
+        // FixtureNow is 2026-12-09 18:00 UTC.
+        // Run 1 (4 active days, gaps of 2 and 4 days -> max 3 rest days): Nov 20, 22, 24, 28
+        // 5 consecutive rest days: Nov 29, Nov 30, Dec 1, Dec 2, Dec 3 -> resets!
+        // Run 2 (2 active days, 4 rest days between Dec 4 and Dec 9): Dec 4, Dec 9
+        foreach (var day in new[]
+                 {
+                     new DateTimeOffset(2026, 11, 20, 10, 0, 0, TimeSpan.Zero),
+                     new DateTimeOffset(2026, 11, 22, 10, 0, 0, TimeSpan.Zero),
+                     new DateTimeOffset(2026, 11, 24, 10, 0, 0, TimeSpan.Zero),
+                     new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.Zero),
+                     new DateTimeOffset(2026, 12, 4, 10, 0, 0, TimeSpan.Zero),
+                     new DateTimeOffset(2026, 12, 9, 10, 0, 0, TimeSpan.Zero),
+                 })
+        {
+            _ = await CreateWorkoutAsync(client, day, new FixtureSet("barbell-bench-press", 8, 70m));
+        }
+
+        var summary = await client.GetFromJsonAsync<HomeSummaryResponse>("/api/progress/home-summary");
+        Assert.NotNull(summary);
+        Assert.Equal(2, summary.Consistency.CurrentStreakDays);
+        Assert.Equal(4, summary.Consistency.BestStreakDays);
+    }
+
     private WebApplicationFactory<Program> WithFixtureClock() => factory.WithWebHostBuilder(builder =>
         builder.ConfigureServices(services => services.AddSingleton<TimeProvider>(new FixtureClock(FixtureNow))));
 

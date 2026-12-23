@@ -354,6 +354,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
       MaterialPageRoute<void>(
         builder: (_) => CoachHubScreen(
           onReviewProgram: _reviewProgramProposal,
+          onProgramSaved: () => unawaited(_load()),
           catalogue: _library.catalogue,
           onWorkoutSaved: () {
             unawaited(_refreshAfterSync());

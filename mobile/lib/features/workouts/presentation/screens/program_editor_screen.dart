@@ -19,6 +19,8 @@ class ProgramEditorScreen extends StatefulWidget {
     required this.imperial,
     this.ownerName,
     this.templateId,
+    this.onDraftChanged,
+    this.onDiscard,
     super.key,
   });
 
@@ -31,6 +33,8 @@ class ProgramEditorScreen extends StatefulWidget {
   final String? templateId;
   final List<Map<String, dynamic>> catalogue;
   final Future<void> Function(ProgramSaveRequest request) onSave;
+  final ValueChanged<ProgramSaveRequest>? onDraftChanged;
+  final Future<void> Function()? onDiscard;
 
   @override
   State<ProgramEditorScreen> createState() => _ProgramEditorScreenState();
@@ -102,6 +106,37 @@ class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
     return [?region, if (rest != null) 'Rest $rest sec'].join(' · ');
   }
 
+  ProgramSaveRequest _request() => ProgramSaveRequest(
+    name: _name.text.trim(),
+    description: _description.text.trim(),
+    exercises: [for (final exercise in _exercises) Map.of(exercise)],
+    templateId: widget.templateId,
+  );
+
+  void _notifyDraftChanged() => widget.onDraftChanged?.call(_request());
+
+  Future<void> _discard() async {
+    if (_saving) return;
+    if (widget.onDiscard != null) {
+      setState(() {
+        _saving = true;
+        _error = null;
+      });
+      try {
+        await widget.onDiscard!();
+      } catch (_) {
+        if (mounted) {
+          setState(() {
+            _saving = false;
+            _error = 'Could not confirm discard. Check your connection and try again.';
+          });
+        }
+        return;
+      }
+    }
+    if (mounted) Navigator.pop(context, false);
+  }
+
   Future<void> _save() async {
     if (_saving) return;
     FocusManager.instance.primaryFocus?.unfocus();
@@ -114,14 +149,7 @@ class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
       _error = null;
     });
     try {
-      await widget.onSave(
-        ProgramSaveRequest(
-          name: _name.text.trim(),
-          description: _description.text.trim(),
-          exercises: _exercises,
-          templateId: widget.templateId,
-        ),
-      );
+      await widget.onSave(_request());
       if (!mounted) return;
       Navigator.pop(context, true);
     } catch (error) {
@@ -151,7 +179,12 @@ class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
           leading: IconButton(
             key: const Key('program-editor-back'),
             tooltip: 'Back',
-            onPressed: _saving ? null : () => Navigator.pop(context, false),
+            onPressed: _saving
+                ? null
+                : () => Navigator.pop(
+                    context,
+                    widget.onDraftChanged == null ? false : null,
+                  ),
             icon: const Icon(Icons.arrow_back_rounded),
           ),
           title: Text(
@@ -180,6 +213,7 @@ class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
                       children: [
                         TextField(
                           controller: _name,
+                          onChanged: (_) => _notifyDraftChanged(),
                           enabled: !_saving,
                           style: GymTypography.display(
                             fontSize: 15,
@@ -195,6 +229,7 @@ class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
                         ),
                         TextField(
                           controller: _description,
+                          onChanged: (_) => _notifyDraftChanged(),
                           enabled: !_saving,
                           style: GymTypography.display(
                             fontSize: 15,
@@ -247,6 +282,7 @@ class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
                                   item['targetReps'] = result.reps;
                                   item['targetLoadKg'] = result.loadKg;
                                 });
+                                _notifyDraftChanged();
                               }
                             },
                             onAddSet: () {
@@ -256,6 +292,7 @@ class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
                                   () => item['targetSets'] =
                                       (item['targetSets'] as int) + 1,
                                 );
+                                _notifyDraftChanged();
                               }
                             },
                             onRemoveSet: () {
@@ -264,11 +301,13 @@ class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
                                   () => item['targetSets'] =
                                       (item['targetSets'] as int) - 1,
                                 );
+                                _notifyDraftChanged();
                               }
                             },
                             onRemove: () {
                               if (!_saving) {
                                 setState(() => _exercises.remove(item));
+                                _notifyDraftChanged();
                               }
                             },
                           ),
@@ -287,6 +326,8 @@ class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
                               setState(
                                 () => _exercises.add({
                                   'exerciseId': picked['id'],
+                                  if (widget.onDraftChanged != null)
+                                    'exerciseName': picked['name'],
                                   'targetSets': 3,
                                   'targetReps': 10,
                                   'targetLoadKg': defaultExerciseLoadKg(
@@ -295,6 +336,7 @@ class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
                                   'restSeconds': null,
                                 }),
                               );
+                              _notifyDraftChanged();
                             }
                           },
                         ),
@@ -330,9 +372,7 @@ class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
                           ),
                           if (widget.asNew)
                             TextButton(
-                              onPressed: _saving
-                                  ? null
-                                  : () => Navigator.pop(context, false),
+                              onPressed: _saving ? null : _discard,
                               child: const Text('Discard'),
                             ),
                         ],

@@ -15,6 +15,7 @@ import 'package:gymtracker/features/coach/application/coach_models.dart';
 import 'package:gymtracker/features/coach/application/coach_purpose.dart';
 import 'package:gymtracker/features/coach/data/coach_conversation_link_store.dart';
 import 'package:gymtracker/features/coach/data/coach_logging_draft_store.dart';
+import 'package:gymtracker/features/coach/data/coach_program_draft_store.dart';
 import 'package:gymtracker/features/coach/data/coach_repository.dart';
 import 'package:gymtracker/features/coach/presentation/screens/coach_chat_screen.dart';
 import 'package:gymtracker/features/coach/presentation/screens/coach_hub_screen.dart';
@@ -60,10 +61,15 @@ class _FakeCoachServer implements HttpClientAdapter {
 
   final List<Map<String, dynamic>> customExercisesCreated = [];
   final List<Map<String, dynamic>> programProposalCalls = [];
+  final List<String> coachProgramRequests = [];
+  final List<Map<String, dynamic>> programSaves = [];
+  bool failNextProgramSave = false;
+  bool loseNextDraftResponse = false;
   final List<Map<String, dynamic>> messageSendCalls = [];
   bool returnUnmatchedKnownRegion = false;
   bool unavailable = false;
   final List<Map<String, dynamic>> loggingDraftCalls = [];
+  final List<String> historyImportCalls = [];
   Completer<void>? loggingResponseGate;
   bool failLogging = false;
   String loggingReply = 'Three sets can fit your plan.';
@@ -150,6 +156,67 @@ class _FakeCoachServer implements HttpClientAdapter {
       return _json(conv);
     }
 
+    if (method == 'POST' && path.endsWith('/program-draft')) {
+      final message = (options.data as Map)['text'] as String;
+      coachProgramRequests.add(message);
+      final names = switch (message) {
+        'Build a Push / Pull / Legs split' => ['Push', 'Pull', 'Legs'],
+        'Chest and Back, then Legs and Core' => ['Chest & Back', 'Legs & Core'],
+        'Make a quick workout' => ['Quick workout'],
+        _ => <String>[],
+      };
+      final conv = conversations[path.split('/')[4]]!;
+      final pending = conv.putIfAbsent(
+        'pendingProgramDrafts',
+        () => <Map<String, dynamic>>[],
+      ) as List<Map<String, dynamic>>;
+      final drafts = [
+        for (var i = 0; i < names.length; i++)
+          {
+            'draftId': 'draft-${coachProgramRequests.length}-$i',
+            'name': names[i],
+            'exercises': [
+              {'exerciseId': 'push-up', 'targetSets': 3, 'targetReps': 8},
+            ],
+          },
+      ];
+      pending.addAll(drafts);
+      if (loseNextDraftResponse) {
+        loseNextDraftResponse = false;
+        return _json({'error': 'Response interrupted'}, statusCode: 503);
+      }
+      return _json({
+        'text': names.isEmpty
+            ? 'How much time do you have?'
+            : 'Your workouts are ready to review.',
+        'programs': drafts,
+      });
+    }
+
+    if (method == 'DELETE' && path.contains('/program-drafts/')) {
+      final pieces = path.split('/');
+      final pending =
+          conversations[pieces[4]]?['pendingProgramDrafts'] as List?;
+      pending?.removeWhere((d) => d['draftId'] == pieces.last);
+      return ResponseBody.fromString('', 204);
+    }
+
+    if (method == 'POST' && path == '/api/programs') {
+      final data = Map<String, dynamic>.from(options.data as Map);
+      programSaves.add(data);
+      if (failNextProgramSave) {
+        failNextProgramSave = false;
+        return _json({
+          'error': 'Program save failed. Try again.',
+        }, statusCode: 503);
+      }
+      final pending =
+          conversations[data['coachConversationId']]?['pendingProgramDrafts']
+              as List?;
+      pending?.removeWhere((d) => d['draftId'] == data['clientProgramId']);
+      return _json({'id': data['clientProgramId']}, statusCode: 201);
+    }
+
     if (method == 'POST' && path.endsWith('/messages')) {
       final segments = path.split('/');
       final id = segments[segments.length - 2];
@@ -226,6 +293,38 @@ class _FakeCoachServer implements HttpClientAdapter {
         'status': 'revoked',
         'granted': false,
         'updatedAtUtc': '2026-12-18T00:03:00Z',
+      });
+    }
+
+    if (method == 'POST' && path == '/api/coach/logging-history-import') {
+      historyImportCalls.add((options.data as Map)['text'] as String);
+      return _json({
+        'workouts': [
+          for (final (date, name, region, id, sets) in [
+            ('2025-12-20', 'Curl workout', 'Arms', 'dumbbell-curl', 2),
+            ('2025-12-21', 'Bench workout', 'Chest', 'barbell-bench-press', 3),
+          ])
+            {
+              'name': name,
+              'draft': {
+                'originalText': '$date\n$name, $sets sets of 12 at 12 kg',
+                'proposedWorkoutDate': date,
+                'summary': name,
+                'exercises': [
+                  {
+                    'exerciseId': id,
+                    'exerciseName': name,
+                    'matched': true,
+                    'sets': sets,
+                    'repetitions': 12,
+                    'loadKg': 12,
+                    'primaryTargetLabel': region,
+                    'category': 'Resistance',
+                  },
+                ],
+              },
+            },
+        ],
       });
     }
 
@@ -399,12 +498,17 @@ class _RecordingWorkoutRepository extends FakeWorkoutRepository {
   Future<void> finishCoachWorkout({
     required Map<String, Object?> body,
     required Map<String, Object?> receipt,
+    String draftId = LocalWorkoutRepository.coachLoggingDraftId,
   }) async {
     if (failNextSave) {
       failNextSave = false;
       throw StateError('Local save failed');
     }
-    await super.finishCoachWorkout(body: body, receipt: receipt);
+    await super.finishCoachWorkout(
+      body: body,
+      receipt: receipt,
+      draftId: draftId,
+    );
     savedWorkouts.add(Map<String, dynamic>.from(body));
   }
 }
@@ -618,16 +722,15 @@ void main() {
 
           if (size.width >= 390) {
             // 2x2 grid positions:
-            // Upper left: logging, Upper right: insights
-            // Lower left: nutrition, Lower right: program_creation
-            expect(logPos.dy, equals(insightsPos.dy));
-            expect(logPos.dx, lessThan(insightsPos.dx));
-            expect(nutritionPos.dy, equals(programPos.dy));
-            expect(nutritionPos.dx, lessThan(programPos.dx));
+            expect(logPos.dy, equals(programPos.dy));
+            expect(logPos.dx, lessThan(programPos.dx));
+            expect(nutritionPos.dy, equals(insightsPos.dy));
+            expect(nutritionPos.dx, lessThan(insightsPos.dx));
             expect(nutritionPos.dy, greaterThan(logPos.dy));
           } else {
             // Ultra-narrow screen stacks cleanly in 1 column.
-            expect(insightsPos.dy, greaterThan(logPos.dy));
+            expect(programPos.dy, greaterThan(logPos.dy));
+            expect(insightsPos.dy, greaterThan(nutritionPos.dy));
           }
 
           expect(find.byKey(const Key('coach-hub-legacy')), findsNothing);
@@ -1058,10 +1161,94 @@ void main() {
   );
 
   testWidgets(
+    'History import keeps dated drafts and saves one workout at a time',
+    (tester) async {
+      final server = _FakeCoachServer();
+      final links = CoachConversationLinkStore.inMemory();
+      final saved = <Map<String, dynamic>>[];
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            inMemoryWorkoutDatabaseOverride(),
+            coachRepositoryProvider.overrideWithValue(
+              _buildRepo(server, links),
+            ),
+            workoutRepositoryProvider.overrideWith(
+              (ref) => _RecordingWorkoutRepository(
+                ref.watch(localWorkoutRepositoryProvider),
+                saved,
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            theme: buildGymTheme(Brightness.light),
+            home: CoachChatScreen(
+              purpose: CoachPurpose.logging,
+              onReviewProgram: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final import = find.byKey(const Key('coach-history-import'));
+      await tester.tap(import);
+      await tester.pumpAndSettle();
+      const note =
+          '20.12.2025\nCurl 2x12 at 12 kg\n21.12.2025\nBench 3x12 at 12 kg';
+      await tester.enterText(
+        find.byKey(const Key('coach-history-import-note')),
+        note,
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('coach-history-import-prepare')));
+      await tester.pumpAndSettle();
+      expect(server.historyImportCalls, [note]);
+      expect(server.loggingDraftCalls, isEmpty);
+      expect(saved, isEmpty);
+      expect(find.textContaining('3 sets · Chest'), findsOneWidget);
+      expect(find.textContaining('2 sets · Arms'), findsOneWidget);
+
+      await tester.tap(find.text('Bench workout'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('SET 1'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, '14');
+      await tester.tap(find.text('DONE'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('coach-draft-back')));
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(import);
+      await tester.pumpAndSettle();
+      expect(server.historyImportCalls, [note]);
+      await tester.tap(find.text('Bench workout'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('14 reps'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('coach-draft-approve')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('coach-draft-confirm-save')));
+      await tester.pumpAndSettle();
+      final workout = saved.single;
+      expect(
+        DateTime.parse(workout['performedAtUtc'] as String).toLocal().day,
+        21,
+      );
+      expect((workout['sets'] as List), hasLength(3));
+      expect((workout['sets'] as List).first['repetitions'], 14);
+      expect(find.text('Bench workout'), findsNothing);
+      expect(find.text('Curl workout'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('coach-workout-receipt')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'Send answers questions and continues an unclear workout in chat',
     (tester) async {
       final server = _FakeCoachServer()
-        ..loggingReply = 'Alex, three sets can fit your plan.';
+        ..loggingReply = 'Alex, **three sets** can fit your plan.';
       final links = CoachConversationLinkStore.inMemory();
       await tester.pumpWidget(
         ProviderScope(
@@ -1091,8 +1278,17 @@ void main() {
       }
 
       expect(find.text('Review as log'), findsNothing);
-      await send('Is 3x8 enough for bench press?');
-      expect(find.text('Alex, three sets can fit your plan.'), findsOneWidget);
+      await send('Is **3x8** enough for bench press?');
+      expect(find.text('Is **3x8** enough for bench press?'), findsOneWidget);
+      final reply = find.text('Alex, three sets can fit your plan.');
+      expect(reply, findsOneWidget);
+      expect(find.textContaining('**three sets**'), findsNothing);
+      final spans =
+          (tester.widget<Text>(reply).textSpan! as TextSpan).children!;
+      final highlighted = spans.whereType<TextSpan>().singleWhere(
+        (span) => span.text == 'three sets',
+      );
+      expect(highlighted.style?.fontWeight, FontWeight.w700);
       expect(server.loggingDraftCalls, hasLength(1));
       expect(server.loggingDraftCalls.single.containsKey('firstName'), isFalse);
       expect(review, findsNothing);
@@ -1365,18 +1561,34 @@ void main() {
   );
 
   testWidgets(
-    'Program creation forwards instructions to program-proposal and opens review callback without auto-saving',
+    'Program chat drafts custom workouts, restores edits and saves one workout at a time',
     (tester) async {
+      tester.view.physicalSize = const Size(430, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final server = _FakeCoachServer();
       final store = CoachConversationLinkStore.inMemory();
       final repo = _buildRepo(server, store);
-      Map<String, dynamic>? reviewedProposal;
+      final database = WorkoutDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final workoutApi = Dio(BaseOptions(baseUrl: 'http://localhost:8080'))
+        ..httpClientAdapter = server;
 
-      await tester.pumpWidget(
+      Future<void> launch() => tester.pumpWidget(
         ProviderScope(
           overrides: [
+            workoutDatabaseProvider.overrideWithValue(database),
             coachLinkStoreProvider.overrideWithValue(store),
             coachRepositoryProvider.overrideWithValue(repo),
+            workoutRepositoryProvider.overrideWithValue(
+              WorkoutRepository(
+                workoutApi,
+                LocalWorkoutRepository(database),
+                getAuthToken: ({bool forceRefresh = false}) async =>
+                    'test-token',
+              ),
+            ),
           ],
           child: MaterialApp(
             theme: buildGymTheme(Brightness.dark),
@@ -1384,40 +1596,162 @@ void main() {
               data: MediaQuery.of(context).copyWith(disableAnimations: true),
               child: child!,
             ),
-            home: CoachHubScreen(
-              onReviewProgram: (proposal) => reviewedProposal = proposal,
+            home: CoachChatScreen(
+              purpose: CoachPurpose.programCreation,
+              onReviewProgram: (_) => fail('Used the legacy review flow'),
+              catalogue: const [
+                {'id': 'push-up', 'name': 'Push-up'},
+              ],
             ),
           ),
         ),
       );
+      await launch();
       await tester.pumpAndSettle();
 
-      // Open Create a program -> enter instructions -> Generate editable program.
-      await tester.ensureVisible(
-        find.byKey(const Key('coach-hub-program_creation')),
-      );
-      await tester.tap(find.byKey(const Key('coach-hub-program_creation')));
+      final input = find.byKey(const Key('chat-input'));
+      final send = find.byKey(const Key('chat-send'));
+      await tester.tap(find.byKey(const Key('chat-suggestions')));
       await tester.pumpAndSettle();
-
-      await tester.enterText(
-        find.byKey(const Key('chat-input')),
-        '3 days per week, shoulder friendly',
-      );
-      await tester.pump();
-      await tester.tap(find.byKey(const Key('coach-generate-program')));
-      await tester.pumpAndSettle();
-
-      expect(server.programProposalCalls.length, 1);
+      final suggestions = find.byKey(const Key('coach-suggestions-dialog'));
       expect(
-        server.programProposalCalls.first['instructions'],
-        '3 days per week, shoulder friendly',
+        find.descendant(of: suggestions, matching: find.byType(OutlinedButton)),
+        findsNWidgets(3),
+      );
+      final starter = find.byKey(const Key('coach-suggested-message-2'));
+      final label = find.descendant(of: starter, matching: find.byType(Text));
+      expect(tester.widget<Text>(label).overflow, TextOverflow.ellipsis);
+      await tester.tap(starter);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(input).controller!.text,
+        'Build a Push / Pull / Legs split',
+      );
+      expect(server.coachProgramRequests, isEmpty);
+
+      Future<void> sendMessage(String text) async {
+        await tester.enterText(input, text);
+        await tester.pump();
+        await tester.tap(send);
+        await tester.pumpAndSettle();
+      }
+
+      await sendMessage('Can you help me plan?');
+      expect(find.text('How much time do you have?'), findsOneWidget);
+      expect(find.text('Review workout'), findsNothing);
+      // The server committed the turn, but the client never cached its response.
+      server.loseNextDraftResponse = true;
+      await sendMessage('Chest and Back, then Legs and Core');
+      expect(find.text('Review workout'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      await launch();
+      await tester.pumpAndSettle();
+      expect(server.coachProgramRequests, hasLength(2));
+      expect(find.text('Chest & Back'), findsOneWidget);
+      expect(find.text('Legs & Core'), findsOneWidget);
+      expect(find.text('Review workout'), findsNWidgets(2));
+      expect(server.programProposalCalls, isEmpty);
+      expect(server.programSaves, isEmpty);
+
+      Finder reviewAction(String name) {
+        final card = find.ancestor(
+          of: find.text(name),
+          matching: find.byType(Card),
+        );
+        return find.descendant(of: card, matching: find.text('Review workout'));
+      }
+
+      await tester.tap(reviewAction('Chest & Back'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'My Upper Workout');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      server.unavailable = true;
+      await launch();
+      await tester.pumpAndSettle();
+      expect(find.text('My Upper Workout'), findsOneWidget);
+      expect(find.text('Legs & Core'), findsOneWidget);
+      expect(server.coachProgramRequests, hasLength(2));
+
+      await tester.tap(reviewAction('My Upper Workout'));
+      await tester.pumpAndSettle();
+      final save = find.text('SAVE PROGRAM');
+      server.failNextProgramSave = true;
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(find.text('Program save failed. Try again.'), findsOneWidget);
+      final banner = find.byKey(const Key('coach-program-saved-banner'));
+      expect(banner, findsNothing);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(server.programSaves, hasLength(2));
+      expect(server.programSaves.first['clientProgramId'], isNotEmpty);
+      expect(
+        server.programSaves.first['clientProgramId'],
+        server.programSaves.last['clientProgramId'],
+      );
+      expect(server.programSaves.last['name'], 'My Upper Workout');
+      expect(find.text('Legs & Core'), findsOneWidget);
+      final receipt = find.byKey(
+        Key(
+          'coach-program-receipt-${server.programSaves.last['clientProgramId']}',
+        ),
       );
       expect(
-        server.programProposalCalls.first['conversationId'],
+        find.descendant(of: receipt, matching: find.text('My Upper Workout')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: receipt, matching: find.text('Push-up')),
+        findsOneWidget,
+      );
+      final success = find.descendant(
+        of: banner,
+        matching: find.byIcon(Icons.check_circle_outline),
+      );
+      expect(
+        tester.widget<Icon>(success).color,
+        tester.element(banner).gym.green,
+      );
+      expect(server.coachProgramRequests, hasLength(2));
+
+      await tester.tap(reviewAction('Legs & Core'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(find.text('Legs & Core'), findsNothing);
+      expect(server.programSaves, hasLength(2));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      server.unavailable = false;
+      await launch();
+      await tester.pumpAndSettle();
+      expect(receipt, findsOneWidget);
+      expect(find.text('Review workout'), findsNothing);
+      expect(find.text('Legs & Core'), findsNothing);
+      expect(
+        server.programSaves.last['coachConversationId'],
         'conv-program_creation',
       );
-      expect(reviewedProposal, isNotNull);
-      expect(reviewedProposal!['name'], '3-Day Upper Focus');
+      await sendMessage('Make a quick workout');
+      await tester.tap(find.byKey(const Key('chat-suggestions')));
+      await tester.pumpAndSettle();
+      await tester.tap(starter);
+      await tester.pumpAndSettle();
+      expect(server.coachProgramRequests, hasLength(3));
+      await tester.tap(send);
+      await tester.pumpAndSettle();
+      final drafts = CoachProgramDraftStore(LocalWorkoutRepository(database));
+      expect(
+        (await drafts.read('user-1')).map((draft) => draft.proposal['name']),
+        ['Quick workout', 'Push', 'Pull', 'Legs'],
+      );
+      expect(await drafts.read('user-2'), isEmpty);
+      expect(server.coachProgramRequests, hasLength(4));
     },
   );
 }

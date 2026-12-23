@@ -96,6 +96,40 @@ public static class GoalsAndPreferencesEndpoints
             return TypedResults.BadRequest(new ApiErrorResponse(validationError));
         }
 
+        var (progressIdsError, normalizedProgressIds) = GoalsAndPreferencesValidator.ValidateExerciseRecordIds(
+            request.ProgressExerciseRecordIds,
+            "Progress exercise records");
+        if (progressIdsError is not null)
+        {
+            return TypedResults.BadRequest(new ApiErrorResponse(progressIdsError));
+        }
+
+        var (profileIdsError, normalizedProfileIds) = GoalsAndPreferencesValidator.ValidateExerciseRecordIds(
+            request.ProfilePersonalRecordIds,
+            "Profile personal records");
+        if (profileIdsError is not null)
+        {
+            return TypedResults.BadRequest(new ApiErrorResponse(profileIdsError));
+        }
+
+        var requestedExerciseIds = new HashSet<string>(StringComparer.Ordinal);
+        if (normalizedProgressIds is not null) requestedExerciseIds.UnionWith(normalizedProgressIds);
+        if (normalizedProfileIds is not null) requestedExerciseIds.UnionWith(normalizedProfileIds);
+        if (requestedExerciseIds.Count > 0)
+        {
+            var validCount = await db.Exercises.AsNoTracking()
+                .CountAsync(
+                    exercise => requestedExerciseIds.Contains(exercise.Id)
+                        && exercise.IsSelectable
+                        && (exercise.OwnerUid == null || exercise.OwnerUid == uid),
+                    cancellationToken);
+            if (validCount != requestedExerciseIds.Count)
+            {
+                return TypedResults.BadRequest(
+                    new ApiErrorResponse("One or more selected exercises could not be found."));
+            }
+        }
+
         var account = await GetOrCreateOwnerAccountAsync(uid, principal, db, timeProvider, cancellationToken);
 
         if (request.ExperienceLevel is not null)
@@ -159,6 +193,16 @@ public static class GoalsAndPreferencesEndpoints
         if (request.Sex is not null)
         {
             account.Sex = GoalsAndPreferencesValidator.NormalizeSex(request.Sex);
+        }
+
+        if (normalizedProgressIds is not null)
+        {
+            account.ProgressExerciseRecordIds = normalizedProgressIds;
+        }
+
+        if (normalizedProfileIds is not null)
+        {
+            account.ProfilePersonalRecordIds = normalizedProfileIds;
         }
 
         account.UpdatedAtUtc = timeProvider.GetUtcNow();
@@ -552,7 +596,9 @@ public static class GoalsAndPreferencesEndpoints
             account.UpdatedAtUtc,
             account.Sex,
             account.FriendRequestsPromptAnswered,
-            account.WorkoutSharingPromptDismissed);
+            account.WorkoutSharingPromptDismissed,
+            account.ProgressExerciseRecordIds,
+            account.ProfilePersonalRecordIds);
 
     private static UserGoalResponse ToGoalResponse(UserGoal goal) =>
         new(
@@ -579,7 +625,9 @@ public sealed record UpdatePreferencesRequest(
     bool? AllowWorkoutSharing = null,
     string? Sex = null,
     bool? FriendRequestsPromptAnswered = null,
-    bool? WorkoutSharingPromptDismissed = null);
+    bool? WorkoutSharingPromptDismissed = null,
+    string[]? ProgressExerciseRecordIds = null,
+    string[]? ProfilePersonalRecordIds = null);
 
 public sealed record UserPreferencesResponse(
     string FirebaseUid,
@@ -595,7 +643,9 @@ public sealed record UserPreferencesResponse(
     DateTimeOffset UpdatedAtUtc,
     string? Sex = null,
     bool FriendRequestsPromptAnswered = false,
-    bool WorkoutSharingPromptDismissed = false);
+    bool WorkoutSharingPromptDismissed = false,
+    IReadOnlyList<string>? ProgressExerciseRecordIds = null,
+    IReadOnlyList<string>? ProfilePersonalRecordIds = null);
 
 public sealed record UpsertGoalRequest(
     string GoalType,

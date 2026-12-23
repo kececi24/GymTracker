@@ -67,6 +67,10 @@ class ApiWorkoutLibraryRepository implements WorkoutLibraryRepository {
         ],
         if (id == null && request.templateId != null)
           'templateId': request.templateId,
+        if (id == null && request.clientProgramId != null)
+          'clientProgramId': request.clientProgramId,
+        if (id == null && request.coachConversationId != null)
+          'coachConversationId': request.coachConversationId,
       }, id: id);
       if (detail['currentVersion'] is! Map ||
           detail['currentVersionId'] is! String) {
@@ -100,7 +104,10 @@ class ApiWorkoutLibraryRepository implements WorkoutLibraryRepository {
       'exercises': [
         for (final item
             in (proposal['exercises'] as List).cast<Map<String, dynamic>>())
-          {...item, 'exerciseName': names[item['exerciseId']]},
+          {
+            ...item,
+            'exerciseName': names[item['exerciseId']] ?? item['exerciseName'],
+          },
       ],
     });
   }

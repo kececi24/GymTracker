@@ -27,10 +27,54 @@ Future<Map<String, dynamic>?> pickCatalogueExercise(
   ),
 );
 
+Future<List<String>?> pickCatalogueExercises(
+  BuildContext context,
+  List<Map<String, dynamic>> catalogue, {
+  required List<String> initialSelectedIds,
+  int maxSelection = 5,
+  String title = 'Select exercises',
+}) => showModalBottomSheet<List<String>>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  backgroundColor: context.gym.background,
+  shape: const RoundedRectangleBorder(
+    borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+  ),
+  builder: (context) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: FractionallySizedBox(
+      heightFactor: .9,
+      child: SafeArea(
+        child: _ExercisePicker(
+          catalogue: [
+            for (final exercise in catalogue)
+              if (exercise['isSelectable'] != false) exercise,
+          ],
+          multiSelect: true,
+          initialSelectedIds: initialSelectedIds,
+          maxSelection: maxSelection,
+          title: title,
+        ),
+      ),
+    ),
+  ),
+);
+
 class _ExercisePicker extends StatefulWidget {
-  const _ExercisePicker({required this.catalogue});
+  const _ExercisePicker({
+    required this.catalogue,
+    this.multiSelect = false,
+    this.initialSelectedIds = const [],
+    this.maxSelection = 5,
+    this.title = 'Choose exercise',
+  });
 
   final List<Map<String, dynamic>> catalogue;
+  final bool multiSelect;
+  final List<String> initialSelectedIds;
+  final int maxSelection;
+  final String title;
 
   @override
   State<_ExercisePicker> createState() => _ExercisePickerState();
@@ -44,6 +88,8 @@ class _ExercisePickerState extends State<_ExercisePicker> {
   String _muscle = '';
   String _equipment = '';
   String _difficulty = '';
+  late List<String> _selectedIds;
+  String? _limitMessage;
 
   @override
   void initState() {
@@ -57,6 +103,15 @@ class _ExercisePickerState extends State<_ExercisePicker> {
     _difficultyOptions = _options(
       widget.catalogue.map((exercise) => exercise['difficulty'] as String?),
     );
+    final available = widget.catalogue
+        .map((exercise) => exercise['id'])
+        .toSet();
+    _selectedIds = widget.initialSelectedIds
+        .map((id) => id.trim())
+        .where(available.contains)
+        .toSet()
+        .take(widget.maxSelection)
+        .toList();
   }
 
   static List<String> _options(Iterable<String?> labels) =>
@@ -90,13 +145,34 @@ class _ExercisePickerState extends State<_ExercisePicker> {
     super.dispose();
   }
 
+  void _toggleExercise(Map<String, dynamic> exercise) {
+    final id = exercise['id'] as String?;
+    if (id == null || id.isEmpty) return;
+    setState(() {
+      if (_selectedIds.contains(id)) {
+        _selectedIds.remove(id);
+        _limitMessage = null;
+      } else if (_selectedIds.length >= widget.maxSelection) {
+        _limitMessage =
+            'You can select up to ${widget.maxSelection} exercises.';
+      } else {
+        _selectedIds.add(id);
+        _limitMessage = null;
+      }
+    });
+  }
+
   Future<void> _openDetails(Map<String, dynamic> exercise) async {
     final addExercise = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
-        builder: (_) => ExerciseDetailsScreen(exercise: exercise, canAdd: true),
+        builder: (_) => ExerciseDetailsScreen(
+          exercise: exercise,
+          canAdd: !widget.multiSelect,
+        ),
       ),
     );
-    if (mounted &&
+    if (!widget.multiSelect &&
+        mounted &&
         addExercise == true &&
         ModalRoute.of(context)?.isCurrent == true) {
       Navigator.pop(context, exercise);
@@ -131,32 +207,49 @@ class _ExercisePickerState extends State<_ExercisePicker> {
       return terms.every(searchable.contains);
     }).toList();
 
-    return CustomScrollView(
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(18, 10, 10, 0),
-          sliver: SliverToBoxAdapter(
-            child: Row(
+    final header = Padding(
+      padding: const EdgeInsets.fromLTRB(18, 10, 10, 0),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Text(
-                    'Choose exercise',
-                    style: GymTypography.display(
-                      fontSize: 22,
-                      color: colors.text,
-                    ),
+                Text(
+                  widget.title,
+                  style: GymTypography.display(
+                    fontSize: 22,
+                    color: colors.text,
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Close',
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close),
-                ),
+                if (widget.multiSelect) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    '${_selectedIds.length} / ${widget.maxSelection} selected',
+                    key: const Key('exercise-picker-count'),
+                    style: GymTypography.body(
+                      fontSize: 12,
+                      color: colors.muted,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
-        ),
+          IconButton(
+            tooltip: 'Close',
+            onPressed: () => Navigator.pop(context),
+            icon: const Icon(Icons.close),
+          ),
+        ],
+      ),
+    );
+
+    final scrollView = CustomScrollView(
+      key: const Key('exercise-picker-list'),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      slivers: [
+        if (!widget.multiSelect) SliverToBoxAdapter(child: header),
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(18, 4, 18, 4),
           sliver: SliverToBoxAdapter(
@@ -231,17 +324,84 @@ class _ExercisePickerState extends State<_ExercisePicker> {
               itemCount: results.length,
               itemBuilder: (context, index) {
                 final exercise = results[index];
+                final id = exercise['id'] as String?;
+                final isSelected =
+                    widget.multiSelect &&
+                    id != null &&
+                    _selectedIds.contains(id);
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: ExerciseCatalogueTile(
+                    key: id == null ? null : ValueKey('exercise-option-$id'),
                     exercise: exercise,
-                    onTap: () => Navigator.pop(context, exercise),
+                    selected: isSelected,
+                    onTap: () => widget.multiSelect
+                        ? _toggleExercise(exercise)
+                        : Navigator.pop(context, exercise),
                     onDetails: () => _openDetails(exercise),
                   ),
                 );
               },
             ),
           ),
+      ],
+    );
+
+    if (!widget.multiSelect) return scrollView;
+
+    return Column(
+      key: const Key('exercise-multi-picker'),
+      children: [
+        header,
+        Expanded(child: scrollView),
+        Material(
+          color: colors.background,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_limitMessage != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      _limitMessage!,
+                      key: const Key('exercise-picker-limit-notice'),
+                      style: GymTypography.body(color: colors.accent),
+                    ),
+                  ),
+                FilledButton(
+                  key: const Key('exercise-picker-save'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: GymModeSwitch.selectedFill(context),
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(0, 52),
+                  ),
+                  onPressed: () =>
+                      Navigator.pop(context, List<String>.of(_selectedIds)),
+                  child: Text(
+                    'SAVE SELECTION',
+                    style: GymTypography.display(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                if (_selectedIds.isNotEmpty)
+                  TextButton(
+                    key: const Key('exercise-picker-clear'),
+                    onPressed: () => setState(() {
+                      _selectedIds.clear();
+                      _limitMessage = null;
+                    }),
+                    child: const Text('Clear selection'),
+                  ),
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }

@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using GymTracker.Api.Ai;
 using GymTracker.Api.Auth;
 using GymTracker.Api.Data;
@@ -28,6 +29,8 @@ public static partial class CoachEndpoints
         conversations.MapPost("", CreateAsync);
         conversations.MapGet("/{id:guid}", GetAsync);
         conversations.MapPost("/{id:guid}/messages", SendAsync);
+        conversations.MapPost("/{id:guid}/program-draft", SendProgramDraftAsync);
+        conversations.MapDelete("/{id:guid}/program-drafts/{draftId:guid}", DiscardProgramDraftAsync);
 
         coach.MapPost("/provider-test", TestProviderAsync)
             .WithName("TestCoachProvider")
@@ -41,6 +44,10 @@ public static partial class CoachEndpoints
         coach.MapPost("/logging-draft", CoachLoggingDraftEndpoints.GenerateLoggingDraftAsync)
             .WithName("GenerateCoachLoggingDraft")
             .WithSummary("Parse workout notes into an unpersisted logging draft with clarification and custom exercise matching");
+
+        coach.MapPost("/logging-history-import", CoachLoggingDraftEndpoints.GenerateHistoryImportAsync)
+            .WithName("GenerateCoachLoggingHistoryImport")
+            .WithSummary("Parse dated workout notes into individually reviewable workout drafts");
 
         return app;
     }
@@ -176,25 +183,45 @@ public static partial class CoachEndpoints
         var uid = principal.GetFirebaseUid()!;
         var conversation = await db.CoachConversations.AsNoTracking().Include(x => x.Messages)
             .SingleOrDefaultAsync(x => x.Id == id && x.OwnerUid == uid, token);
-        return conversation is null
-            ? Results.NotFound()
-            : Results.Ok(new
+        if (conversation is null) return Results.NotFound();
+        var drafts = conversation.Purpose == CoachPurposes.ProgramCreation
+            ? await db.CoachProgramDrafts.AsNoTracking().Where(x => x.ConversationId == id)
+                .OrderBy(x => x.CreatedAtUtc).ThenBy(x => x.Position).ThenBy(x => x.Id)
+                .ToListAsync(token)
+            : [];
+        return Results.Ok(new
+        {
+            conversation.Id,
+            conversation.Purpose,
+            conversation.CreatedAtUtc,
+            conversation.UpdatedAtUtc,
+            PendingProgramDrafts = drafts.Select(x =>
+                DraftResponse(x.Id, JsonSerializer.Deserialize<ProgramProposal>(x.ProposalJson)!)),
+            Messages = conversation.Messages.OrderBy(x => x.CreatedAtUtc).Select(x => new
             {
-                conversation.Id,
-                conversation.Purpose,
-                conversation.CreatedAtUtc,
-                conversation.UpdatedAtUtc,
-                Messages = conversation.Messages.OrderBy(x => x.CreatedAtUtc).Select(x => new
-                {
-                    x.Id,
-                    x.Role,
-                    x.Text,
-                    Program = x.ProgramProposalJson is null ? null : JsonSerializer.Deserialize<ProgramProposal>(x.ProgramProposalJson),
-                    x.CreatedAtUtc,
-                    ImageData = x.ImageBytes == null ? null : Convert.ToBase64String(x.ImageBytes),
-                    x.ImageMimeType
-                })
-            });
+                x.Id,
+                x.Role,
+                x.Text,
+                Program = x.ProgramProposalJson is null ? null : JsonSerializer.Deserialize<ProgramProposal>(x.ProgramProposalJson),
+                x.CreatedAtUtc,
+                ImageData = x.ImageBytes == null ? null : Convert.ToBase64String(x.ImageBytes),
+                x.ImageMimeType
+            })
+        });
+    }
+
+    private static object DraftResponse(Guid draftId, ProgramProposal proposal) =>
+        new { draftId, proposal.Name, proposal.Description, proposal.Exercises };
+
+    private static async Task<IResult> DiscardProgramDraftAsync(Guid id, Guid draftId,
+        ClaimsPrincipal principal, GymTrackerDbContext db, CancellationToken token)
+    {
+        var uid = principal.GetFirebaseUid()!;
+        // A repeated discard (including after a lost response) succeeds without
+        // disclosing another account's cards or mutating any training program.
+        await db.CoachProgramDrafts.Where(x => x.Id == draftId && x.ConversationId == id &&
+            x.Conversation.OwnerUid == uid).ExecuteDeleteAsync(token);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> ListPermissionsAsync(ClaimsPrincipal principal, GymTrackerDbContext db,
@@ -318,9 +345,17 @@ public static partial class CoachEndpoints
             existing.UpdatedAtUtc));
     }
 
-    private static async Task<IResult> SendAsync(Guid id, CoachSendRequest input, ClaimsPrincipal principal,
+    private static Task<IResult> SendAsync(Guid id, CoachSendRequest input, ClaimsPrincipal principal,
+        GymTrackerDbContext db, IAiProviderAdapter ai, TimeProvider clock, CancellationToken token) =>
+        SendMessageAsync(id, input, principal, db, ai, clock, programDraft: false, token);
+
+    private static Task<IResult> SendProgramDraftAsync(Guid id, CoachSendRequest input, ClaimsPrincipal principal,
+        GymTrackerDbContext db, IAiProviderAdapter ai, TimeProvider clock, CancellationToken token) =>
+        SendMessageAsync(id, input with { Purpose = CoachPurposes.ProgramCreation }, principal, db, ai, clock, programDraft: true, token);
+
+    private static async Task<IResult> SendMessageAsync(Guid id, CoachSendRequest input, ClaimsPrincipal principal,
         GymTrackerDbContext db, IAiProviderAdapter ai,
-        TimeProvider clock, CancellationToken token)
+        TimeProvider clock, bool programDraft, CancellationToken token)
     {
         var uid = principal.GetFirebaseUid()!;
         var text = input.Text?.Trim();
@@ -374,8 +409,9 @@ public static partial class CoachEndpoints
             }, statusCode: StatusCodes.Status403Forbidden);
         }
 
-        var reply = await GenerateReplyAsync(conversation, uid, hasDataPermission, text ?? string.Empty,
-            image, ai, db, clock, testInstruction: null, token);
+        var reply = programDraft
+            ? await GenerateProgramDraftReplyAsync(conversation, uid, hasDataPermission, text ?? string.Empty, image, ai, db, clock, token)
+            : await GenerateReplyAsync(conversation, uid, hasDataPermission, text ?? string.Empty, image, ai, db, clock, testInstruction: null, token);
         if (!reply.IsSuccess || reply.Proposal is null)
         {
             var statusCode = AiAdapterEndpoints.GetAiFailureStatus(reply.FailureReason);
@@ -410,6 +446,20 @@ public static partial class CoachEndpoints
             // PostgreSQL stores timestamps to microsecond precision.
             CreatedAtUtc = now.AddTicks(TimeSpan.TicksPerMicrosecond)
         });
+        var programs = new List<object>();
+        foreach (var proposal in reply.Proposal.Programs ?? [])
+        {
+            var draftId = Guid.NewGuid();
+            db.CoachProgramDrafts.Add(new CoachProgramDraft
+            {
+                Id = draftId,
+                ConversationId = id,
+                ProposalJson = JsonSerializer.Serialize(proposal),
+                CreatedAtUtc = now,
+                Position = programs.Count
+            });
+            programs.Add(DraftResponse(draftId, proposal));
+        }
         conversation.UpdatedAtUtc = now;
         await db.SaveChangesAsync(token);
 
@@ -417,12 +467,55 @@ public static partial class CoachEndpoints
         {
             text = reply.Proposal.Text,
             program = reply.Proposal.Program,
+            programs = reply.Proposal.Programs is null ? null : programs,
             assistantMessageId,
             createdAtUtc = now,
             purpose = conversation.Purpose,
             limitedContext = isActivePurpose && !hasDataPermission,
             permissionStatus
         });
+    }
+
+    private static async Task<AiAdapterResult<CoachReply>> GenerateProgramDraftReplyAsync(
+        CoachConversation conversation, string uid, bool hasDataPermission, string text, CoachImage image,
+        IAiProviderAdapter ai, GymTrackerDbContext db, TimeProvider clock, CancellationToken token)
+    {
+        var (instructions, payload) = await BuildPurposePromptAsync(conversation, uid, hasDataPermission,
+            text, image.Bytes is not null, db, clock, ai.GetMetadata().MaxInputCharacters, token);
+        AiAdapterEndpoints.ProgramRules? rules = null;
+        if (hasDataPermission)
+        {
+            var equipment = await db.UserAccounts.AsNoTracking().Where(x => x.FirebaseUid == uid)
+                .Select(x => x.AvailableEquipment).SingleOrDefaultAsync(token);
+            rules = await AiAdapterEndpoints.ReadProgramRulesAsync(db, uid, equipment, token);
+        }
+
+        instructions += "\n\n" + CoachPrompts.ProgramDraft;
+        instructions += rules is null
+            ? "\nData access is off. Answer questions normally. For a workout request, return access_required and explain how to allow access in the three-dot menu."
+            : $"\nApply these rules to each workout:\n{rules.Instructions}";
+
+        var request = new AiStructuredRequest("CoachProgramDraft", uid, instructions, payload,
+            ImageData: image.Bytes is null ? null : Convert.ToBase64String(image.Bytes), ImageMimeType: image.MimeType);
+        var result = await ai.GenerateStructuredAsync<CoachProgramDraftReply>(request, proposal =>
+        {
+            if (string.IsNullOrWhiteSpace(proposal.Text) || proposal.Text.Length > 4000 ||
+                proposal.Status is not ("draft" or "reply" or "clarification" or "access_required") ||
+                proposal.Programs is null || proposal.Programs.Count > 7 || proposal.Programs.Any(program => program is null))
+                return "Invalid program draft reply.";
+            if ((proposal.Status == "draft") != (proposal.Programs.Count > 0))
+                return "A draft reply must include workouts, and other replies must have an empty programs array.";
+            if (proposal.Status == "access_required" && hasDataPermission)
+                return "Data access is already allowed.";
+            if (proposal.Status != "draft") return null;
+            if (rules is null) return "Program drafts require data access permission.";
+            return proposal.Programs.Select(rules.Validate).FirstOrDefault(error => error is not null);
+        }, token);
+
+        return new AiAdapterResult<CoachReply>(result.IsSuccess,
+            result.Proposal is { } reply ? new CoachReply(reply.Text, Programs: reply.Programs) : null,
+            result.RequiresUserConfirmation, result.ManualFallbackAvailable, result.Provider,
+            result.ModelId, result.LatencyMs, result.FailureReason, result.ErrorMessage);
     }
 
     private static async Task<AiAdapterResult<CoachReply>> GenerateReplyAsync(
@@ -473,6 +566,18 @@ public static partial class CoachEndpoints
             ImageData: image.Bytes is null ? null : Convert.ToBase64String(image.Bytes),
             ImageMimeType: image.MimeType,
             AdditionalInputCharacters: testInstruction?.Length ?? 0);
+
+        if (conversation.Purpose == CoachPurposes.Insights)
+        {
+            var insight = await ai.GenerateStructuredAsync<CoachInsightsReply>(
+                request with { OperationName = "CoachInsights" },
+                reply => string.IsNullOrWhiteSpace(reply.Text) || reply.Text.Length > 4000 ? "Invalid coach reply." : null,
+                token);
+            return new AiAdapterResult<CoachReply>(insight.IsSuccess,
+                insight.Proposal is { } reply ? new CoachReply(reply.Text) : null,
+                insight.RequiresUserConfirmation, insight.ManualFallbackAvailable, insight.Provider,
+                insight.ModelId, insight.LatencyMs, insight.FailureReason, insight.ErrorMessage);
+        }
 
         return await ai.GenerateStructuredAsync<CoachReply>(
             request,
@@ -530,7 +635,7 @@ public static partial class CoachEndpoints
             {
                 purpose,
                 limitedContext = true,
-                history,
+                history = purpose == CoachPurposes.Insights ? null : history,
                 message = userMessage,
                 imageAttached
             };
@@ -538,15 +643,50 @@ public static partial class CoachEndpoints
         else if (purpose == CoachPurposes.Insights)
         {
             var insightsContext = await BuildInsightsContextAsync(uid, db, clock, token);
-            payload = new
+            var context = JsonSerializer.SerializeToNode(insightsContext, PromptJson)!.AsObject();
+            string SerializeInsights() => JsonSerializer.Serialize(new
             {
                 purpose,
                 limitedContext = false,
-                insights = insightsContext,
+                insights = context,
                 history,
                 message = userMessage,
                 imageAttached
-            };
+            }, PromptJson);
+            var insightsPrompt = SerializeInsights();
+            while (insightsPrompt.Length > maxInputCharacters && history.Count > 0)
+            {
+                history.RemoveAt(0);
+                insightsPrompt = SerializeInsights();
+            }
+            foreach (var field in new[] { "aiInternalReview", "recent" })
+            {
+                if (insightsPrompt.Length <= maxInputCharacters) break;
+                context.Remove(field);
+                insightsPrompt = SerializeInsights();
+            }
+            var story = context["gymStory"]?.GetValue<string>();
+            while (insightsPrompt.Length > maxInputCharacters && story is { Length: > 160 })
+            {
+                story = Truncate(story, Math.Max(160, story.Length / 2));
+                context["gymStory"] = story;
+                insightsPrompt = SerializeInsights();
+            }
+            foreach (var field in new[] { "exerciseComparisons", "primaryMuscleSets", "gymStory" })
+            {
+                if (insightsPrompt.Length <= maxInputCharacters) break;
+                context.Remove(field);
+                insightsPrompt = SerializeInsights();
+            }
+            if (insightsPrompt.Length > maxInputCharacters && context["goals"] is JsonArray goals)
+            {
+                while (insightsPrompt.Length > maxInputCharacters && goals.Count > 0)
+                {
+                    goals.RemoveAt(goals.Count - 1);
+                    insightsPrompt = SerializeInsights();
+                }
+            }
+            return (systemInstruction, insightsPrompt);
         }
         else if (purpose == CoachPurposes.Nutrition)
         {
@@ -677,8 +817,7 @@ public static partial class CoachEndpoints
                 x.PrimaryGoal,
                 x.ExperienceLevel,
                 x.GymStory,
-                x.AiInternalReview,
-                x.DisplayTimezone
+                x.AiInternalReview
             })
             .SingleOrDefaultAsync(token);
 
@@ -697,14 +836,26 @@ public static partial class CoachEndpoints
         var totalWorkouts = await db.WorkoutRecords.AsNoTracking()
             .CountAsync(w => w.OwnerUid == uid && w.PerformedAtUtc <= now, token);
 
+        var periodSets = from workout in db.WorkoutRecords.AsNoTracking()
+                         where workout.OwnerUid == uid && workout.PerformedAtUtc >= previousStart && workout.PerformedAtUtc <= now
+                         from set in workout.Sets
+                         join exercise in db.Exercises on set.ExerciseId equals exercise.Id
+                         where exercise.OwnerUid == null || exercise.OwnerUid == uid
+                         select new
+                         {
+                             workout.Id,
+                             workout.PerformedAtUtc,
+                             set.Repetitions,
+                             set.LoadKg,
+                             ExerciseId = exercise.Id,
+                             exercise.Name,
+                             exercise.Category,
+                             exercise.PrimaryTargetId
+                         };
+
         var periodMetrics = await (
-            from workout in db.WorkoutRecords.AsNoTracking()
-            where workout.OwnerUid == uid && workout.PerformedAtUtc >= previousStart && workout.PerformedAtUtc <= now
-            from set in workout.Sets
-            join exercise in db.Exercises on set.ExerciseId equals exercise.Id
-            where exercise.OwnerUid == null || exercise.OwnerUid == uid
-            group new { workout.Id, set.Repetitions, set.LoadKg, exercise.Category }
-                by workout.PerformedAtUtc >= currentStart into period
+            from set in periodSets
+            group set by set.PerformedAtUtc >= currentStart into period
             select new
             {
                 IsCurrent = period.Key,
@@ -715,6 +866,37 @@ public static partial class CoachEndpoints
 
         var current = periodMetrics.SingleOrDefault(p => p.IsCurrent);
         var previous = periodMetrics.SingleOrDefault(p => !p.IsCurrent);
+
+        var muscleSets = await periodSets.Where(x => x.PerformedAtUtc >= currentStart)
+            .GroupBy(x => x.PrimaryTargetId)
+            .Select(group => new { TargetId = group.Key, Sets = group.Count() })
+            .OrderByDescending(x => x.Sets).ThenBy(x => x.TargetId).Take(5)
+            .ToListAsync(token);
+
+        var comparableLoads = await periodSets.Where(x => x.Category == "Resistance" && x.LoadKg > 0)
+            .GroupBy(x => new { x.ExerciseId, x.Name, x.Repetitions, IsCurrent = x.PerformedAtUtc >= currentStart })
+            .Select(group => new
+            {
+                group.Key.ExerciseId,
+                group.Key.Name,
+                group.Key.Repetitions,
+                group.Key.IsCurrent,
+                BestKg = group.Max(x => x.LoadKg),
+                Sessions = group.Select(x => x.Id).Distinct().Count()
+            }).ToListAsync(token);
+        var matchedLoads = from latest in comparableLoads.Where(x => x.IsCurrent)
+                           join earlier in comparableLoads.Where(x => !x.IsCurrent)
+                               on new { latest.ExerciseId, latest.Repetitions } equals new { earlier.ExerciseId, earlier.Repetitions }
+                           orderby Math.Min(latest.Sessions, earlier.Sessions) descending, latest.ExerciseId, latest.Repetitions
+                           select new
+                           {
+                               exercise = latest.Name,
+                               reps = latest.Repetitions,
+                               last30dBestKg = latest.BestKg,
+                               prior30dBestKg = earlier.BestKg,
+                               last30dSessions = latest.Sessions,
+                               prior30dSessions = earlier.Sessions
+                           };
 
         var recent = await db.WorkoutRecords.AsNoTracking()
             .Where(w => w.OwnerUid == uid && w.PerformedAtUtc <= now)
@@ -727,8 +909,8 @@ public static partial class CoachEndpoints
         {
             primaryGoal = account?.PrimaryGoal,
             experienceLevel = account?.ExperienceLevel,
-            gymStory = Truncate(account?.GymStory, 160),
-            aiInternalReview = Truncate(account?.AiInternalReview, 160),
+            gymStory = account?.GymStory,
+            aiInternalReview = Truncate(account?.AiInternalReview, 200),
             goals,
             totalWorkouts,
             insufficientHistory = totalWorkouts < 2,
@@ -744,7 +926,9 @@ public static partial class CoachEndpoints
                 volumeKg = previous?.ResistanceVolumeKg ?? 0m,
                 bwReps = previous?.BodyweightReps ?? 0L
             },
-            recent
+            recent,
+            primaryMuscleSets = muscleSets.Select(x => new { muscle = ExerciseTargets.Find(x.TargetId)?.Label ?? x.TargetId, x.Sets }),
+            exerciseComparisons = matchedLoads.DistinctBy(x => x.exercise).Take(3)
         };
     }
 
@@ -757,6 +941,8 @@ public static partial class CoachEndpoints
 
 public sealed record CoachCreateConversationRequest(string? Purpose = null);
 public sealed record CoachSendRequest(string? Text, string? ImageData = null, string? Purpose = null, bool RequireDataAccess = false);
-public sealed record CoachReply(string Text, ProgramProposal? Program = null);
+public sealed record CoachReply(string Text, ProgramProposal? Program = null, IReadOnlyList<ProgramProposal>? Programs = null);
+internal sealed record CoachProgramDraftReply(string Status, string Text, IReadOnlyList<ProgramProposal>? Programs);
+internal sealed record CoachInsightsReply(string Text);
 public sealed record CoachPermissionUpdateRequest(bool Granted);
 public sealed record CoachPermissionResponse(string Purpose, string Status, bool Granted, DateTimeOffset? UpdatedAtUtc);

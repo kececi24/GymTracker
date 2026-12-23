@@ -4,6 +4,12 @@ import 'coach_purpose.dart';
 
 typedef CoachReceiptSet = ({int reps, double? loadKg});
 typedef CoachReceiptExercise = ({String name, List<CoachReceiptSet> sets});
+typedef CoachProgramReceipt = ({
+  String id,
+  String name,
+  List<String> exercises,
+  DateTime savedAt,
+});
 
 DateTime coachWorkoutPerformedAt(DateTime date, DateTime now) {
   if (date.year == now.year && date.month == now.month && date.day == now.day) {
@@ -116,6 +122,7 @@ class CoachMessageItem {
     this.imageMimeType,
     this.program,
     this.workoutReceipt,
+    this.programReceipt,
   });
 
   final String? id;
@@ -126,6 +133,7 @@ class CoachMessageItem {
   final String? imageMimeType;
   final Map<String, dynamic>? program;
   final CoachWorkoutReceipt? workoutReceipt;
+  final CoachProgramReceipt? programReceipt;
 
   factory CoachMessageItem.fromWorkoutReceipt(CoachWorkoutReceipt receipt) =>
       CoachMessageItem(
@@ -133,6 +141,14 @@ class CoachMessageItem {
         text: 'Your workout was saved.',
         createdAtUtc: receipt.savedAt,
         workoutReceipt: receipt,
+      );
+
+  factory CoachMessageItem.fromProgramReceipt(CoachProgramReceipt receipt) =>
+      CoachMessageItem(
+        role: 'assistant',
+        text: 'Workout saved to My Programs.',
+        createdAtUtc: receipt.savedAt,
+        programReceipt: receipt,
       );
 
   bool get isUser => role == 'user';
@@ -157,16 +173,22 @@ class CoachConversationDetail {
     required this.id,
     required this.purpose,
     required this.messages,
+    this.pendingProgramDrafts,
   });
 
   final String id;
   final String purpose;
   final List<CoachMessageItem> messages;
 
+  /// Null for servers that do not implement recoverable program drafts.
+  final List<Map<String, dynamic>>? pendingProgramDrafts;
+
   factory CoachConversationDetail.fromJson(Map<String, dynamic> json) =>
       CoachConversationDetail(
         id: json['id'] as String,
         purpose: json['purpose'] as String? ?? 'legacy',
+        pendingProgramDrafts: (json['pendingProgramDrafts'] as List?)
+            ?.cast<Map<String, dynamic>>(),
         messages: ((json['messages'] as List?) ?? const [])
             .map(
               (item) => CoachMessageItem.fromJson(
@@ -216,6 +238,7 @@ class CoachSendResult {
     required this.permissionStatus,
     this.assistantMessageId,
     this.program,
+    this.programs = const [],
   });
 
   final String text;
@@ -225,6 +248,7 @@ class CoachSendResult {
   final String permissionStatus;
   final String? assistantMessageId;
   final Map<String, dynamic>? program;
+  final List<Map<String, dynamic>> programs;
 
   factory CoachSendResult.fromJson(Map<String, dynamic> json) =>
       CoachSendResult(
@@ -237,6 +261,8 @@ class CoachSendResult {
         permissionStatus: json['permissionStatus'] as String? ?? 'unset',
         assistantMessageId: json['assistantMessageId'] as String?,
         program: json['program'] as Map<String, dynamic>?,
+        programs: (json['programs'] as List? ?? const [])
+            .cast<Map<String, dynamic>>(),
       );
 }
 

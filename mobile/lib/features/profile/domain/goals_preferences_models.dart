@@ -57,6 +57,8 @@ class UserPreferences {
     this.friendRequestsPromptAnswered = false,
     this.workoutSharingPromptDismissed = false,
     this.sex,
+    this.progressExerciseRecordIds = const [],
+    this.profilePersonalRecordIds = const [],
   });
 
   final String? experienceLevel;
@@ -71,6 +73,8 @@ class UserPreferences {
   final bool friendRequestsPromptAnswered;
   final bool workoutSharingPromptDismissed;
   final String? sex;
+  final List<String> progressExerciseRecordIds;
+  final List<String> profilePersonalRecordIds;
 
   UserPreferences copyWith({
     String? experienceLevel,
@@ -85,6 +89,8 @@ class UserPreferences {
     bool? friendRequestsPromptAnswered,
     bool? workoutSharingPromptDismissed,
     String? sex,
+    List<String>? progressExerciseRecordIds,
+    List<String>? profilePersonalRecordIds,
   }) => UserPreferences(
     experienceLevel: experienceLevel ?? this.experienceLevel,
     availableEquipment: availableEquipment ?? this.availableEquipment,
@@ -103,5 +109,9 @@ class UserPreferences {
     workoutSharingPromptDismissed:
         workoutSharingPromptDismissed ?? this.workoutSharingPromptDismissed,
     sex: sex ?? this.sex,
+    progressExerciseRecordIds:
+        progressExerciseRecordIds ?? this.progressExerciseRecordIds,
+    profilePersonalRecordIds:
+        profilePersonalRecordIds ?? this.profilePersonalRecordIds,
   );
 }

@@ -242,20 +242,32 @@ public sealed class CoachProviderTestEndpointsTests(PostgresApiFactory factory)
             AiTestHandler Handler(string provider) => new(async (message, token) =>
             {
                 var payload = await AiTestHandler.ReadRequestAsync(message, token);
+                string instruction;
                 if (provider == "gemini")
                 {
                     Assert.Equal("legacy-gemini-fixture", message.Headers.GetValues("x-goog-api-key").Single());
-                    calls.Add(new(provider, payload.GetProperty("systemInstruction").GetProperty("parts")[0].GetProperty("text").GetString()!,
+                    instruction = payload.GetProperty("systemInstruction").GetProperty("parts")[0].GetProperty("text").GetString()!;
+                    calls.Add(new(provider, instruction,
                         payload.GetProperty("contents")[0].GetProperty("parts")[0].GetProperty("text").GetString()!));
                 }
                 else
                 {
                     Assert.Equal("openai-fixture", message.Headers.Authorization?.Parameter);
-                    calls.Add(new(provider, payload.GetProperty("instructions").GetString()!,
+                    instruction = payload.GetProperty("instructions").GetString()!;
+                    calls.Add(new(provider, instruction,
                         payload.GetProperty("input")[0].GetProperty("content")[0].GetProperty("text").GetString()!));
+                    if (instruction.StartsWith("You are the GymVia Training Insights", StringComparison.Ordinal))
+                    {
+                        var properties = payload.GetProperty("text").GetProperty("format")
+                            .GetProperty("schema").GetProperty("properties").EnumerateObject();
+                        Assert.Equal("text", Assert.Single(properties).Name);
+                    }
                 }
+                var reply = instruction.StartsWith("You are the GymVia Training Insights", StringComparison.Ordinal)
+                    ? """{"text":"Synthetic coach answer."}"""
+                    : Reply;
                 return failure is { } code ? new HttpResponseMessage(code)
-                    : provider == "gemini" ? AiTestHandler.GeminiReply(Reply) : AiTestHandler.OpenAiReply(Reply);
+                    : provider == "gemini" ? AiTestHandler.GeminiReply(reply) : AiTestHandler.OpenAiReply(reply);
             });
         });
 

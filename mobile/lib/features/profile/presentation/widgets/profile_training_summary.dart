@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
+import '../../../../core/widgets/exercise_record_selector_button.dart';
 import '../../../../core/widgets/gym_mode_switch.dart';
 import '../../../progress/domain/progress_models.dart';
+import '../../../progress/presentation/exercise_record_selection.dart';
 import '../../../progress/presentation/metrics/progress_record_widgets.dart';
 import '../../domain/profile_training_metrics.dart';
 import '../../domain/weight_formatters.dart';
@@ -72,12 +74,18 @@ class ProfilePersonalRecords extends StatelessWidget {
     required this.exerciseNames,
     required this.unweightedExerciseIds,
     required this.imperial,
+    this.selectedExerciseIds = const [],
+    this.onSelectExercises,
+    this.selectionError,
   });
 
   final ProgressData? progress;
   final Map<String, String> exerciseNames;
   final Set<String> unweightedExerciseIds;
   final bool imperial;
+  final List<String> selectedExerciseIds;
+  final VoidCallback? onSelectExercises;
+  final String? selectionError;
 
   @override
   Widget build(BuildContext context) {
@@ -106,56 +114,87 @@ class ProfilePersonalRecords extends StatelessWidget {
       for (final metric in data?.metrics ?? const <ExerciseMetric>[])
         ?metric.exerciseId: metric,
     };
+    final displayedIds = resolveProfilePersonalRecordIds(
+      recordedExerciseIds: recordsByExercise.keys,
+      selectedIds: selectedExerciseIds,
+      exerciseNames: exerciseNames,
+      metricsByExercise: metricsByExercise,
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       child: ProfileCard(
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SectionHeading(
               title: 'Personal Records',
-              trailing: Container(
-                constraints: const BoxConstraints(minHeight: 28),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: badgeFill,
-                  borderRadius: BorderRadius.circular(
-                    GymModeSwitch.optionRadius,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    constraints: const BoxConstraints(minHeight: 28),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: badgeFill,
+                      borderRadius: BorderRadius.circular(
+                        GymModeSwitch.optionRadius,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: badgeFill.withValues(alpha: .24),
+                          blurRadius: 10,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: Text(
+                      'All time',
+                      style: GymTypography.display(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: .5,
+                        color: Colors.white,
+                      ),
+                    ),
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: badgeFill.withValues(alpha: .24),
-                      blurRadius: 10,
-                      offset: const Offset(0, 3),
+                  if (onSelectExercises != null) ...[
+                    const SizedBox(width: 6),
+                    ExerciseRecordSelectorButton(
+                      key: const Key('profile-personal-records-select'),
+                      tooltip: 'Select personal record exercises',
+                      onPressed: onSelectExercises,
                     ),
                   ],
-                ),
-                child: Text(
-                  'All time',
-                  style: GymTypography.display(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: .5,
-                    color: Colors.white,
-                  ),
-                ),
+                ],
               ),
             ),
+            if (selectionError != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  selectionError!,
+                  style: GymTypography.body(fontSize: 12, color: colors.accent),
+                ),
+              ),
             const SizedBox(height: 12),
-            if (records.isEmpty)
-              Text(
-                'No records yet',
-                style: GymTypography.body(color: colors.muted),
+            if (displayedIds.isEmpty)
+              Center(
+                child: Text(
+                  'No records yet',
+                  style: GymTypography.body(color: colors.muted),
+                ),
               ),
             if (data != null)
-              for (final entry in recordsByExercise.entries.take(4))
+              for (final id in displayedIds)
                 _buildRecordRow(
                   context,
                   data,
-                  entry.value,
-                  metricsByExercise[entry.key],
+                  id,
+                  recordsByExercise[id],
+                  metricsByExercise[id],
                 ),
           ],
         ),
@@ -166,14 +205,42 @@ class ProfilePersonalRecords extends StatelessWidget {
   Widget _buildRecordRow(
     BuildContext context,
     ProgressData data,
-    Map<String, ProfileRecord> records,
+    String id,
+    Map<String, ProfileRecord>? records,
     ExerciseMetric? metric,
   ) {
+    final name = exerciseNames[id] ?? metric?.label ?? id.replaceAll('-', ' ');
+    final periodWeeks = data.weeks.isEmpty ? 8 : data.weeks.length;
+    if (records == null) {
+      final isUnweighted = unweightedExerciseIds.contains(id);
+      return _RecordRow(
+        name: name,
+        value: '—',
+        date: 'No workouts yet',
+        onTap: () => showExerciseRecordSheet(
+          context,
+          title: name,
+          metrics: exerciseRecordMetrics(
+            data,
+            metric ??
+                ExerciseMetric(
+                  name,
+                  List<double?>.filled(periodWeeks, null),
+                  exerciseId: id,
+                  weeklyBestRepetitions: List<int?>.filled(periodWeeks, null),
+                ),
+            periodWeeks: periodWeeks,
+            imperial: imperial,
+          ),
+          showRepetitions: isUnweighted,
+          allowLoad: !isUnweighted,
+          allTimeBest: (load: null, reps: null),
+        ),
+      );
+    }
     final load = records['kg'];
     final reps = records['reps']!;
     final record = load ?? reps;
-    final id = record.exerciseId;
-    final name = exerciseNames[id] ?? metric?.label ?? id.replaceAll('-', ' ');
     return _RecordRow(
       name: name,
       value: load == null
@@ -186,7 +253,7 @@ class ProfilePersonalRecords extends StatelessWidget {
         metrics: exerciseRecordMetrics(
           data,
           metric ?? ExerciseMetric(name, const [], exerciseId: id),
-          periodWeeks: data.weeks.isEmpty ? 8 : data.weeks.length,
+          periodWeeks: periodWeeks,
           imperial: imperial,
         ),
         showRepetitions: load == null,

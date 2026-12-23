@@ -304,44 +304,32 @@ class _ExerciseRecordSheetContentState
                   ],
                 ),
                 const SizedBox(height: 10),
-                if (metric.recorded.isEmpty)
-                  SizedBox(
-                    height: 220,
-                    child: Center(
-                      child: Text(
-                        showRepetitions
-                            ? 'No repetition record for this exercise in this period.'
-                            : 'No weighted record for this exercise in this period.',
-                        textAlign: TextAlign.center,
-                        style: GymTypography.body(color: colors.muted),
-                      ),
-                    ),
-                  )
-                else
-                  SizedBox(
-                    height: 220,
-                    width: double.infinity,
-                    child: Semantics(
-                      image: true,
-                      label:
-                          '${metric.label} ${metric.periodWeeks}-week progress chart, latest ${display(latest)}',
-                      child: CustomPaint(
-                        key: const Key('progress-exercise-record-chart'),
-                        painter: DetailChartPainter(
-                          values: metric.values,
-                          weekLabels: metric.weekLabels,
-                          color: accent,
-                          card: colors.card,
-                          hairline: colors.hairline,
-                          muted: colors.muted,
-                          integerAxis: showRepetitions,
-                          showSingleValueBaseline: true,
-                          connectAcrossGaps: true,
-                          textScaler: MediaQuery.textScalerOf(context),
-                        ),
+                SizedBox(
+                  height: 220,
+                  width: double.infinity,
+                  child: Semantics(
+                    image: true,
+                    label: metric.recorded.isEmpty
+                        ? '${metric.label} ${metric.periodWeeks}-week progress chart, no workouts recorded'
+                        : '${metric.label} ${metric.periodWeeks}-week progress chart, latest ${display(latest)}',
+                    child: CustomPaint(
+                      key: const Key('progress-exercise-record-chart'),
+                      painter: DetailChartPainter(
+                        values: metric.values,
+                        weekLabels: metric.weekLabels,
+                        color: accent,
+                        card: colors.card,
+                        hairline: colors.hairline,
+                        muted: colors.muted,
+                        integerAxis: showRepetitions,
+                        showSingleValueBaseline: true,
+                        showEmptyZeroBaseline: true,
+                        connectAcrossGaps: true,
+                        textScaler: MediaQuery.textScalerOf(context),
                       ),
                     ),
                   ),
+                ),
               ],
             ),
           ),
@@ -494,24 +482,16 @@ class ExerciseRecordCard extends StatelessWidget {
                 child: SizedBox(
                   width: double.infinity,
                   height: 54,
-                  child: preview.recorded.isEmpty
-                      ? Center(
-                          child: Text(
-                            'No trend yet',
-                            style: GymTypography.body(color: colors.muted),
-                          ),
-                        )
-                      : CustomPaint(
-                          key: ValueKey(
-                            'progress-exercise-preview-$exerciseKey',
-                          ),
-                          painter: MiniChartPainter(
-                            preview.values,
-                            preview.color(colors),
-                            showSingleValueBaseline: true,
-                            connectAcrossGaps: true,
-                          ),
-                        ),
+                  child: CustomPaint(
+                    key: ValueKey('progress-exercise-preview-$exerciseKey'),
+                    painter: MiniChartPainter(
+                      preview.values,
+                      preview.color(colors),
+                      showSingleValueBaseline: true,
+                      showEmptyZeroBaseline: true,
+                      connectAcrossGaps: true,
+                    ),
+                  ),
                 ),
               ),
             ),

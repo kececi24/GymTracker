@@ -88,20 +88,20 @@ class _WorkoutHubScreenState extends State<WorkoutHubScreen>
         action: widget.onLogWorkout,
       ),
       (
+        key: 'workout-hub-library',
+        title: 'Workout Library',
+        subtitle: 'Find a ready-made program',
+        icon: Icons.grid_view_rounded,
+        iconAsset: null,
+        action: widget.onBrowseWorkouts,
+      ),
+      (
         key: 'workout-hub-create',
         title: 'Create a program',
         subtitle: 'Build a routine to reuse',
         icon: Icons.edit_note_rounded,
         iconAsset: 'assets/images/training.svg',
         action: widget.onCreateProgram,
-      ),
-      (
-        key: 'workout-hub-library',
-        title: 'Browse workouts',
-        subtitle: 'Find a ready-made program',
-        icon: Icons.grid_view_rounded,
-        iconAsset: null,
-        action: widget.onBrowseWorkouts,
       ),
       (
         key: 'workout-hub-coach',

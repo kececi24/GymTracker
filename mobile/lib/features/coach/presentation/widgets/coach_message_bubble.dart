@@ -79,6 +79,31 @@ class CoachMessageBubble extends StatelessWidget {
   final String? avatarAsset;
   final VoidCallback? onReport;
 
+  static final _bold = RegExp(r'(?<![\\*])\*\*([^*\r\n]+)\*\*(?!\*)');
+
+  Widget _messageText(TextStyle style) {
+    final text = message.text;
+    if (message.isUser) return Text(text, style: style);
+
+    final spans = <TextSpan>[];
+    var offset = 0;
+    for (final match in _bold.allMatches(text)) {
+      if (offset < match.start) {
+        spans.add(TextSpan(text: text.substring(offset, match.start)));
+      }
+      spans.add(
+        TextSpan(
+          text: match.group(1),
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      );
+      offset = match.end;
+    }
+    if (spans.isEmpty) return Text(text, style: style);
+    if (offset < text.length) spans.add(TextSpan(text: text.substring(offset)));
+    return Text.rich(TextSpan(children: spans), style: style);
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
@@ -123,9 +148,8 @@ class CoachMessageBubble extends StatelessWidget {
             if (message.text.isNotEmpty) ...[
               if (message.imageData != null && message.imageData!.isNotEmpty)
                 const SizedBox(height: 8),
-              Text(
-                message.text,
-                style: GymTypography.body(
+              _messageText(
+                GymTypography.body(
                   fontSize: 13,
                   height: 1.5,
                   color: isUser ? onAccent : colors.text,

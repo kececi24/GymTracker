@@ -162,6 +162,7 @@ public sealed class FourPurposeCoachTests(PostgresApiFactory factory)
         Assert.False(groundedJson.GetProperty("limitedContext").GetBoolean());
         Assert.NotNull(captured);
         Assert.Contains("SecretStrengthGoal123", captured.UserPrompt, StringComparison.Ordinal);
+        Assert.Contains("PrivateStoryMarker789", captured.UserPrompt, StringComparison.Ordinal);
         Assert.Contains("\"totalWorkouts\":1", captured.UserPrompt, StringComparison.Ordinal);
         Assert.Contains("\"insufficientHistory\":true", captured.UserPrompt, StringComparison.Ordinal);
 
@@ -179,6 +180,78 @@ public sealed class FourPurposeCoachTests(PostgresApiFactory factory)
         Assert.Equal(HttpStatusCode.OK, afterRevoke.StatusCode);
         Assert.NotNull(captured);
         Assert.DoesNotContain("SecretStrengthGoal123", captured.UserPrompt, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Insights_UsesGymStoryAndComparableTrainingDataWithinThePromptBudget()
+    {
+        AiStructuredRequest? captured = null;
+        using var app = WithStub((request, _) =>
+        {
+            captured = request;
+            return Task.FromResult(ValidReply);
+        });
+        var uid = $"coach-insights-{Guid.NewGuid():N}";
+        using var client = NewClient(app, uid);
+        await EnsureSessionAsync(client);
+        using var profile = await client.PutAsJsonAsync($"/api/users/{uid}/onboarding", new
+        {
+            displayName = "Alex Morgan",
+            primaryGoal = "Improve squat strength",
+            primaryGoalType = "Strength",
+            experienceLevel = "Intermediate",
+            availableEquipment = "Full Gym",
+            gymStory = "Started with light squat practice after a long break. " + new string('x', 690)
+        });
+        profile.EnsureSuccessStatusCode();
+
+        foreach (var entry in new[] { (DaysAgo: 38, Reps: 5, Kg: 70), (DaysAgo: 8, Reps: 5, Kg: 90), (DaysAgo: 5, Reps: 2, Kg: 110) })
+        {
+            using var workout = await client.PostAsJsonAsync("/api/workouts", new
+            {
+                operationId = Guid.NewGuid(),
+                performedAtUtc = DateTimeOffset.UtcNow.AddDays(-entry.DaysAgo),
+                sets = new[] { new { exerciseId = "barbell-back-squat", repetitions = entry.Reps, loadKg = entry.Kg } }
+            });
+            workout.EnsureSuccessStatusCode();
+        }
+
+        using var conversation = await client.PostAsJsonAsync("/api/coach/conversations", new { purpose = CoachPurposes.Insights });
+        var id = (await conversation.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        using var grant = await client.PutAsJsonAsync("/api/coach/permissions/insights", new { granted = true });
+        grant.EnsureSuccessStatusCode();
+        using var response = await client.PostAsJsonAsync($"/api/coach/conversations/{id}/messages", new
+        {
+            text = "How does my squat progress compare to when I started?"
+        });
+        response.EnsureSuccessStatusCode();
+        Assert.NotNull(captured);
+        Assert.Equal("CoachInsights", captured.OperationName);
+        Assert.Contains("same repetition count", captured.SystemInstruction);
+
+        using var prompt = JsonDocument.Parse(captured.UserPrompt);
+        var insights = prompt.RootElement.GetProperty("insights");
+        Assert.Equal("Improve squat strength", insights.GetProperty("primaryGoal").GetString());
+        Assert.Contains("Started with light squat practice", insights.GetProperty("gymStory").GetString());
+        Assert.Equal(3, insights.GetProperty("totalWorkouts").GetInt32());
+        Assert.Equal(2, insights.GetProperty("last30d").GetProperty("sessions").GetInt32());
+        var muscle = Assert.Single(insights.GetProperty("primaryMuscleSets").EnumerateArray());
+        Assert.Equal(2, muscle.GetProperty("sets").GetInt32());
+        var comparison = Assert.Single(insights.GetProperty("exerciseComparisons").EnumerateArray());
+        Assert.Equal(5, comparison.GetProperty("reps").GetInt32());
+        Assert.Equal(90m, comparison.GetProperty("last30dBestKg").GetDecimal());
+        Assert.Equal(70m, comparison.GetProperty("prior30dBestKg").GetDecimal());
+
+        using var longerQuestion = await client.PostAsJsonAsync($"/api/coach/conversations/{id}/messages", new
+        {
+            text = "How does this support my goal? " + new string('x', 900)
+        });
+        longerQuestion.EnsureSuccessStatusCode();
+        Assert.NotNull(captured);
+        Assert.True(captured.UserPrompt.Length <= 2000);
+        Assert.Contains("Improve squat strength", captured.UserPrompt);
+        Assert.Contains("Started with light squat practice", captured.UserPrompt);
+        Assert.Contains("exerciseComparisons", captured.UserPrompt);
     }
 
     [Fact]
@@ -487,6 +560,53 @@ public sealed class FourPurposeCoachTests(PostgresApiFactory factory)
     }
 
     [Fact]
+    public async Task HistoryImport_UsesOneCallAndVerifiesEachDateIndependently()
+    {
+        var requests = new List<AiStructuredRequest>();
+        using var app = WithStub((request, _) =>
+        {
+            requests.Add(request);
+            return Task.FromResult("""
+                {"workouts":[
+                  {"date":"2025-12-20","name":"Squat workout","entries":[{"exerciseId":"barbell-back-squat","sets":3,"repetitions":12,"loadKg":12}]},
+                  {"date":"2025-12-21","name":"Bench workout","entries":[{"exerciseId":"barbell-bench-press","sets":3,"repetitions":12,"loadKg":12}]}
+                ]}
+                """);
+        });
+        using var client = NewClient(app);
+        await EnsureSessionAsync(client);
+        const string path = "/api/coach/logging-history-import";
+        using var invalid = await client.PostAsJsonAsync(path, new { text = "Squat 12x3 12 kg" });
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.Empty(requests);
+
+        using var response = await client.PostAsJsonAsync(path, new
+        {
+            text = "20.12.2025\n12x3 12 kg barbell back squat\n2025-12-21\n12x3 100 kg barbell bench press"
+        });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("CoachLoggingHistoryImport", Assert.Single(requests).OperationName);
+        var payload = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var drafts = payload.GetProperty("workouts").EnumerateArray()
+            .Select(workout => workout.GetProperty("draft").Deserialize<CoachLoggingDraftResponse>(
+                new JsonSerializerOptions(JsonSerializerDefaults.Web))!).ToArray();
+        Assert.Collection(drafts, first =>
+        {
+            Assert.Equal("2025-12-20", first.ProposedWorkoutDate);
+            Assert.Equal(12m, Assert.Single(first.Exercises).LoadKg);
+            Assert.False(first.Persisted);
+        }, second =>
+        {
+            Assert.Equal("2025-12-21", second.ProposedWorkoutDate);
+            Assert.Null(Assert.Single(second.Exercises).LoadKg);
+            Assert.Contains("load", second.UnresolvedFields);
+            Assert.False(second.Persisted);
+        });
+        var saved = await client.GetFromJsonAsync<JsonElement>("/api/workouts");
+        Assert.Equal(0, saved.GetArrayLength());
+    }
+
+    [Fact]
     public async Task InteractiveLogging_AnswersQuestions_AndContinuesAWorkoutInOneCallPerMessage()
     {
         var requests = new List<AiStructuredRequest>();
@@ -565,6 +685,110 @@ public sealed class FourPurposeCoachTests(PostgresApiFactory factory)
         Assert.Equal(unclear.AssistantMessageId, messages[3].GetProperty("id").GetGuid());
         Assert.Equal(ready.AssistantMessageId, messages[5].GetProperty("id").GetGuid());
         Assert.Empty((await client.GetFromJsonAsync<JsonElement[]>("/api/workouts"))!);
+    }
+
+    [Fact]
+    public async Task ProgramDraftChat_ReturnsMultipleWorkoutsInOneCall_AndSavesOneIdempotently()
+    {
+        var requests = new List<AiStructuredRequest>();
+        var modelReply = """{"status":"clarification","text":"How many workouts do you want?","programs":[]}""";
+        using var app = WithStub((request, _) =>
+        {
+            requests.Add(request);
+            return Task.FromResult(modelReply);
+        });
+        var uid = $"coach-program-drafts-{Guid.NewGuid():N}";
+        using var client = NewClient(app, uid);
+        await EnsureSessionAsync(client);
+        using var profile = await client.PutAsJsonAsync($"/api/users/{uid}/onboarding", new
+        {
+            displayName = "Alex Morgan",
+            primaryGoal = "Build strength",
+            experienceLevel = "Intermediate",
+            availableEquipment = "Full Gym"
+        });
+        profile.EnsureSuccessStatusCode();
+        using var conversation = await client.PostAsJsonAsync("/api/coach/conversations", new { purpose = CoachPurposes.ProgramCreation });
+        var conversationId = (await conversation.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var url = $"/api/coach/conversations/{conversationId}/program-draft";
+
+        using var question = await client.PostAsJsonAsync(url, new { text = "Can you help me plan?" });
+        question.EnsureSuccessStatusCode();
+        Assert.Empty((await question.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("programs").EnumerateArray());
+        using var permission = await client.PutAsJsonAsync("/api/coach/permissions/program_creation", new { granted = true });
+        permission.EnsureSuccessStatusCode();
+        modelReply = """
+            {"status":"draft","text":"Two workouts to review.","programs":[
+              {"name":"Chest and back","description":null,"exercises":[{"exerciseId":"push-up","targetSets":3,"targetReps":8,"targetLoadKg":null,"restSeconds":60}]},
+              {"name":"Legs and core","description":null,"exercises":[{"exerciseId":"barbell-back-squat","targetSets":3,"targetReps":8,"targetLoadKg":null,"restSeconds":90}]}
+            ]}
+            """;
+        using var ready = await client.PostAsJsonAsync(url, new { text = "Chest and back, legs and core" });
+        ready.EnsureSuccessStatusCode();
+        var response = await ready.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(2, response.GetProperty("programs").GetArrayLength());
+        Assert.Equal(2, requests.Count);
+        Assert.Contains("How many workouts do you want?", requests[1].UserPrompt);
+        Assert.Contains("Treat short workout labels as creation requests", requests[1].SystemInstruction);
+        Assert.Contains("One Send must return the workout drafts", requests[1].SystemInstruction);
+        Assert.Empty((await client.GetFromJsonAsync<JsonElement[]>("/api/programs"))!);
+
+        // Reopening without a local copy recovers exactly the original cards, not a new generation.
+        var detailUrl = $"/api/coach/conversations/{conversationId}";
+        async Task<JsonElement[]> Pending() => (await client.GetFromJsonAsync<JsonElement>(detailUrl))
+            .GetProperty("pendingProgramDrafts").EnumerateArray().ToArray();
+        var pending = await Pending();
+        Assert.Equal(response.GetProperty("programs").EnumerateArray().Select(d => d.GetProperty("draftId").GetGuid()),
+            pending.Select(d => d.GetProperty("draftId").GetGuid()));
+        var draft = pending[0];
+        var saveId = draft.GetProperty("draftId").GetGuid();
+        var body = new
+        {
+            clientProgramId = saveId,
+            coachConversationId = conversationId,
+            name = draft.GetProperty("name").GetString(),
+            exercises = draft.GetProperty("exercises")
+        };
+        using var save = await client.PostAsJsonAsync("/api/programs", body);
+        using var retry = await client.PostAsJsonAsync("/api/programs", body);
+        Assert.Equal(HttpStatusCode.Created, save.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, retry.StatusCode);
+        Assert.Equal(save.Headers.Location, retry.Headers.Location);
+
+        // An edited retry cannot acknowledge changes the server never saved.
+        using var changed = await client.PostAsJsonAsync("/api/programs", new
+        {
+            body.clientProgramId,
+            body.coachConversationId,
+            body.name,
+            exercises = new[] { new { exerciseId = "push-up", targetSets = 4, targetReps = 8, restSeconds = 60 } }
+        });
+        Assert.Equal(HttpStatusCode.Conflict, changed.StatusCode);
+        var library = await client.GetFromJsonAsync<JsonElement>($"/api/programs/{saveId}");
+        Assert.Equal(3, library.GetProperty("currentVersion").GetProperty("exercises")[0].GetProperty("targetSets").GetInt32());
+        var second = Assert.Single(await Pending());
+        Assert.Equal("Legs and core", second.GetProperty("name").GetString());
+        var secondId = second.GetProperty("draftId").GetGuid();
+        using var discard = await client.DeleteAsync($"{detailUrl}/program-drafts/{secondId}");
+        using var discardAgain = await client.DeleteAsync($"{detailUrl}/program-drafts/{secondId}");
+        Assert.Equal(HttpStatusCode.NoContent, discard.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, discardAgain.StatusCode);
+        Assert.Empty(await Pending());
+        using var stale = await client.PostAsJsonAsync("/api/programs", new
+        {
+            clientProgramId = secondId,
+            coachConversationId = conversationId,
+            name = second.GetProperty("name").GetString(),
+            exercises = second.GetProperty("exercises")
+        });
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        Assert.Single((await client.GetFromJsonAsync<JsonElement[]>("/api/programs"))!);
+        Assert.Equal(2, requests.Count);
+
+        modelReply = """{"status":"draft","text":"Your workout is ready.","programs":[]}""";
+        using var malformed = await client.PostAsJsonAsync(url, new { text = "Push Pull Legs" });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, malformed.StatusCode);
+        Assert.Equal(3, requests.Count);
     }
 
     [Fact]

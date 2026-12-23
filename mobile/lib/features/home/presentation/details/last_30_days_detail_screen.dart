@@ -160,6 +160,11 @@ class Last30DaysDetailScreen extends StatelessWidget {
                 ),
             ],
           ),
+          const SizedBox(height: 10),
+          Text(
+            'Counts active workout days · resets after 5 consecutive rest days.',
+            style: GymTypography.body(fontSize: 11, color: colors.muted),
+          ),
         ],
       ),
     );

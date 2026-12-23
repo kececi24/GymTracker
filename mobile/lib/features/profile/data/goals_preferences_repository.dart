@@ -212,7 +212,18 @@ UserPreferences _readPreferences(Map<String, dynamic> json) => UserPreferences(
   workoutSharingPromptDismissed:
       json['workoutSharingPromptDismissed'] as bool? ?? false,
   sex: json['sex'] as String?,
+  progressExerciseRecordIds: _readIdList(json['progressExerciseRecordIds']),
+  profilePersonalRecordIds: _readIdList(json['profilePersonalRecordIds']),
 );
+
+List<String> _readIdList(Object? raw) {
+  if (raw is! List) return const [];
+  return raw
+      .whereType<String>()
+      .map((id) => id.trim())
+      .where((id) => id.isNotEmpty)
+      .toList(growable: false);
+}
 
 String goalsPreferencesError(Object error, String fallback) {
   if (error is DioException) {

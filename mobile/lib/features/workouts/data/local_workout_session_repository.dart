@@ -12,7 +12,11 @@ class LocalWorkoutSessionRepository implements WorkoutSessionRepository {
     final draft = (await _repository.drafts())
         .where(
           (draft) =>
-              draft.draftId != LocalWorkoutRepository.coachLoggingDraftId,
+              draft.draftId != LocalWorkoutRepository.coachLoggingDraftId &&
+              draft.draftId != LocalWorkoutRepository.coachProgramDraftId &&
+              !draft.draftId.startsWith(
+                LocalWorkoutRepository.coachHistoryImportPrefix,
+              ),
         )
         .firstOrNull;
     if (draft == null) return null;

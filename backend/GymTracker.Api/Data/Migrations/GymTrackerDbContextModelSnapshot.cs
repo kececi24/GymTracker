@@ -297,6 +297,37 @@ namespace GymTracker.Api.Data.Migrations
                     b.ToTable("coach_messages", (string)null);
                 });
 
+            modelBuilder.Entity("GymTracker.Api.Data.CoachProgramDraft", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<string>("ProposalJson")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("proposal_json");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConversationId", "CreatedAtUtc", "Position");
+
+                    b.ToTable("coach_program_drafts", (string)null);
+                });
+
             modelBuilder.Entity("GymTracker.Api.Data.CoachPurposePermission", b =>
                 {
                     b.Property<string>("OwnerUid")
@@ -1691,6 +1722,20 @@ namespace GymTracker.Api.Data.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("primary_goal");
 
+                    b.PrimitiveCollection<string[]>("ProfilePersonalRecordIds")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("profile_personal_record_ids")
+                        .HasDefaultValueSql("ARRAY[]::text[]");
+
+                    b.PrimitiveCollection<string[]>("ProgressExerciseRecordIds")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("progress_exercise_record_ids")
+                        .HasDefaultValueSql("ARRAY[]::text[]");
+
                     b.Property<string>("Sex")
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
@@ -2170,6 +2215,17 @@ namespace GymTracker.Api.Data.Migrations
                         .HasForeignKey("ConversationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("GymTracker.Api.Data.CoachProgramDraft", b =>
+                {
+                    b.HasOne("GymTracker.Api.Data.CoachConversation", "Conversation")
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Conversation");
                 });
 
             modelBuilder.Entity("GymTracker.Api.Data.CoachPurposePermission", b =>

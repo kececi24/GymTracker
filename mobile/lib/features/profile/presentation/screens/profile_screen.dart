@@ -16,7 +16,9 @@ import '../../../home/presentation/widgets/achievement_badges_card.dart';
 import '../../../onboarding/data/onboarding_options.dart';
 import '../../../progress/data/progress_repository.dart';
 import '../../../progress/domain/progress_models.dart';
+import '../../../progress/presentation/exercise_record_selection.dart';
 import '../../../workouts/data/workout_repository.dart';
+import '../../../workouts/presentation/widgets/exercise_picker.dart';
 import '../../data/goals_preferences_repository.dart';
 import '../../data/profile_repository.dart';
 import '../../domain/profile_training_metrics.dart';
@@ -53,6 +55,7 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
   Map<String, String> _exerciseNames = {};
   Set<String> _unweightedExerciseIds = {};
   String? _notice;
+  String? _personalRecordsError;
   bool _showOneTimeGymStory = false;
   bool _gymStoryAcknowledgedThisSession = false;
   bool _photoPromptDismissed = false;
@@ -76,6 +79,59 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
     super.dispose();
   }
 
+  Future<void> _selectPersonalRecords() async {
+    final uid = ref.read(authControllerProvider).uid;
+    late final List<Map<String, dynamic>> catalogue;
+    try {
+      catalogue = await ref.read(workoutRepositoryProvider).exercises();
+    } catch (_) {
+      if (mounted && ref.read(authControllerProvider).uid == uid) {
+        setState(
+          () => _personalRecordsError =
+              'Could not load the exercise catalogue. Try again.',
+        );
+      }
+      return;
+    }
+    if (!mounted || ref.read(authControllerProvider).uid != uid) return;
+    setState(() {
+      _exerciseNames = {
+        for (final exercise in catalogue)
+          exercise['id'] as String: exercise['name'] as String,
+      };
+    });
+    final currentIds = ref.read(exerciseRecordSelectionsProvider).profileIds;
+    final picked = await pickCatalogueExercises(
+      context,
+      catalogue,
+      initialSelectedIds: currentIds,
+      maxSelection: maxSelectedExerciseRecords,
+      title: 'Personal records',
+    );
+    if (picked == null ||
+        !mounted ||
+        ref.read(authControllerProvider).uid != uid) {
+      return;
+    }
+    setState(() => _personalRecordsError = null);
+    try {
+      await ref
+          .read(exerciseRecordSelectionsProvider.notifier)
+          .saveSelection(
+            uid: uid,
+            scope: ExerciseRecordSelectionScope.profile,
+            ids: picked,
+          );
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _personalRecordsError =
+              'Could not save personal record selection. Try again.',
+        );
+      }
+    }
+  }
+
   bool _isCurrentLoad(int revision, String? requestUid) {
     if (!mounted || revision != _profileRevision) return false;
     // A session restored while loading (null -> uid) still owns this
@@ -87,6 +143,9 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
   Future<void> _load() async {
     final revision = ++_profileRevision;
     final uid = ref.read(authControllerProvider).uid;
+    unawaited(
+      ref.read(exerciseRecordSelectionsProvider.notifier).loadForAccount(uid),
+    );
     try {
       final profile = await ref.read(profileRepositoryProvider).load();
       if (_isCurrentLoad(revision, uid)) {
@@ -411,6 +470,11 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
               exerciseNames: _exerciseNames,
               unweightedExerciseIds: _unweightedExerciseIds,
               imperial: imperial,
+              selectedExerciseIds: ref
+                  .watch(exerciseRecordSelectionsProvider)
+                  .profileIds,
+              onSelectExercises: _selectPersonalRecords,
+              selectionError: _personalRecordsError,
             ),
             if (_progress?.badges.isNotEmpty == true)
               Padding(

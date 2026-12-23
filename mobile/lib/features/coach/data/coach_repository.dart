@@ -226,6 +226,20 @@ class CoachRepository {
     }
   }
 
+  Future<void> discardProgramDraft(
+    String conversationId,
+    String draftId,
+  ) async {
+    try {
+      await _client.delete<void>(
+        '/api/coach/conversations/$conversationId/program-drafts/$draftId',
+        options: await _authOptions(),
+      );
+    } on DioException catch (e) {
+      throw _mapDioError(e);
+    }
+  }
+
   Future<CoachSendResult> sendMessage({
     required String conversationId,
     required String purpose,
@@ -235,8 +249,11 @@ class CoachRepository {
     bool requireDataAccess = false,
   }) async {
     try {
+      final action = purpose == CoachPurpose.programCreation.apiValue
+          ? 'program-draft'
+          : 'messages';
       final response = await _client.post<Map<String, dynamic>>(
-        '/api/coach/conversations/$conversationId/messages',
+        '/api/coach/conversations/$conversationId/$action',
         data: {
           'text': text,
           'purpose': purpose,
@@ -323,6 +340,31 @@ class CoachRepository {
         cancelToken: cancelToken,
       );
       return CoachLoggingDraft.fromJson(response.data!);
+    } on DioException catch (e) {
+      throw _mapDioError(e, fallbackOriginalText: text);
+    }
+  }
+
+  Future<List<({String name, CoachLoggingDraft draft})>> importWorkoutHistory(
+    String text,
+  ) async {
+    try {
+      final response = await _client.post<Map<String, dynamic>>(
+        '/api/coach/logging-history-import',
+        data: {'text': text},
+        options: await _authOptions(receiveTimeout: _aiTimeout),
+      );
+      return (response.data!['workouts'] as List)
+          .cast<Map<String, dynamic>>()
+          .map(
+            (workout) => (
+              name: workout['name'] as String,
+              draft: CoachLoggingDraft.fromJson(
+                workout['draft'] as Map<String, dynamic>,
+              ),
+            ),
+          )
+          .toList();
     } on DioException catch (e) {
       throw _mapDioError(e, fallbackOriginalText: text);
     }

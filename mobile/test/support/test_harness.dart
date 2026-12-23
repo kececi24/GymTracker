@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
@@ -535,7 +536,12 @@ class FakeAuthRepository implements AuthRepository {
 
 dynamic inMemoryWorkoutDatabaseOverride() =>
     workoutDatabaseProvider.overrideWith((ref) {
-      final database = WorkoutDatabase(NativeDatabase.memory());
+      final database = WorkoutDatabase(
+        DatabaseConnection(
+          NativeDatabase.memory(),
+          closeStreamsSynchronously: true,
+        ),
+      );
       ref.onDispose(database.close);
       return database;
     });
@@ -575,6 +581,10 @@ class FakeHarnessGoalsPreferencesRepository extends GoalsPreferencesRepository {
       workoutSharingPromptDismissed:
           patch['workoutSharingPromptDismissed'] as bool?,
       sex: patch['sex'] as String?,
+      progressExerciseRecordIds: (patch['progressExerciseRecordIds'] as List?)
+          ?.cast<String>(),
+      profilePersonalRecordIds: (patch['profilePersonalRecordIds'] as List?)
+          ?.cast<String>(),
     );
     return preferences;
   }

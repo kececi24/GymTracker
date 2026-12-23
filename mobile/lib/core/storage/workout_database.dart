@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
@@ -47,7 +49,7 @@ class WorkoutDatabase extends _$WorkoutDatabase {
       );
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -55,12 +57,18 @@ class WorkoutDatabase extends _$WorkoutDatabase {
       await migrator.createAll();
       await _createMeasurementUnitCache();
       await _createCoachWorkoutReceipts();
+      await _createExerciseRecordSelectionsCache();
       await _createPendingProgramImports();
     },
     onUpgrade: (migrator, from, to) async {
       if (from < 2) await _createMeasurementUnitCache();
       if (from < 3) await _createCoachWorkoutReceipts();
-      if (from < 4) await _createPendingProgramImports();
+      // Two v4 builds used different optional tables. Create whichever is
+      // missing; IF NOT EXISTS keeps selections and pending import keys intact.
+      if (from < 5) {
+        await _createExerciseRecordSelectionsCache();
+        await _createPendingProgramImports();
+      }
     },
   );
 
@@ -108,6 +116,46 @@ class WorkoutDatabase extends _$WorkoutDatabase {
 
   Future<void> clearMeasurementUnit(String uid) => customStatement(
     'DELETE FROM measurement_unit_cache WHERE owner_uid = ?',
+    [uid],
+  );
+
+  Future<void> _createExerciseRecordSelectionsCache() => customStatement('''
+    CREATE TABLE IF NOT EXISTS exercise_record_selections_cache (
+      owner_uid TEXT NOT NULL,
+      scope TEXT NOT NULL,
+      exercise_ids_json TEXT NOT NULL,
+      PRIMARY KEY (owner_uid, scope)
+    )
+  ''');
+
+  Future<List<String>?> loadExerciseRecordSelection(
+    String uid,
+    String scope,
+  ) async {
+    final row = await customSelect(
+      'SELECT exercise_ids_json FROM exercise_record_selections_cache '
+      'WHERE owner_uid = ? AND scope = ?',
+      variables: [Variable(uid), Variable(scope)],
+    ).getSingleOrNull();
+    if (row == null) return null;
+    final raw = jsonDecode(row.read<String>('exercise_ids_json'));
+    if (raw is! List) return null;
+    return raw.whereType<String>().toList(growable: false);
+  }
+
+  Future<void> cacheExerciseRecordSelection(
+    String uid,
+    String scope,
+    List<String> ids,
+  ) => customStatement(
+    'INSERT INTO exercise_record_selections_cache (owner_uid, scope, exercise_ids_json) '
+    'VALUES (?, ?, ?) '
+    'ON CONFLICT(owner_uid, scope) DO UPDATE SET exercise_ids_json = excluded.exercise_ids_json',
+    [uid, scope, jsonEncode(ids)],
+  );
+
+  Future<void> clearExerciseRecordSelections(String uid) => customStatement(
+    'DELETE FROM exercise_record_selections_cache WHERE owner_uid = ?',
     [uid],
   );
 }

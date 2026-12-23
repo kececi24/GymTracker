@@ -57,7 +57,8 @@ void main() {
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) {
-          if (options.path == '/api/ai/program-proposal') {
+          if (options.path ==
+              '/api/coach/conversations/conversation/program-draft') {
             generation = options;
             options.cancelToken!.whenCancel.then(
               (error) => handler.reject(error),
@@ -135,12 +136,13 @@ void main() {
     (tester) async {
       await openCoach(tester, []);
       await tester.enterText(find.byKey(const Key('chat-input')), 'No jumping');
-      await tester.tap(find.text('Generate an editable program'));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('chat-send')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       expect(generation.data, {
-        'conversationId': 'conversation',
-        'instructions': 'No jumping',
+        'purpose': 'program_creation',
+        'text': 'No jumping',
       });
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();

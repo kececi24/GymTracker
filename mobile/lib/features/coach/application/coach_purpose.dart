@@ -25,11 +25,6 @@ enum CoachPurpose {
 }
 
 /// Centralized configuration for each of the four AI Coach cards and chat flows.
-/// Order matches the 2x2 hub layout:
-/// 0: Upper left (Log workouts, Yellow)
-/// 1: Upper right (Training insights, Orange)
-/// 2: Lower left (Nutrition coach, Purple)
-/// 3: Lower right (Create a program, Red)
 @immutable
 class CoachPurposeConfig {
   const CoachPurposeConfig({
@@ -121,11 +116,11 @@ const List<CoachPurposeConfig> coachPurposeConfigs = [
     avatarAsset: 'assets/images/muscles.svg',
     eyebrow: 'GYMVIA COACH · TRAINING INSIGHTS',
     welcomeHeadline: 'Understand your progress\nand training consistency',
-    welcomeDescription: 'Ask follow-up questions grounded in your saved goals, gym story, and real workout history.',
+    welcomeDescription: 'See how your logged workouts relate to your goals and where you started.',
     prompts: [
       'How consistent has my training been over the last 30 days?',
       'Which muscle groups have I trained most lately?',
-      'Does my recent volume match my primary goal?',
+      'How does my recent training compare to where I started?',
     ],
     composerHint: 'Ask about your progress, consistency, or goals...',
     permissionDescription: 'Allow Training Insights to read your saved goals, gym story, and workout history metrics.',
@@ -162,11 +157,11 @@ const List<CoachPurposeConfig> coachPurposeConfigs = [
     avatarAsset: 'assets/images/dumbell.svg',
     eyebrow: 'GYMVIA COACH · CREATE A PROGRAM',
     welcomeHeadline: 'Shape a reusable program\naround your preferences',
-    welcomeDescription: 'Share your split, days per week, and focus in chat, then generate an editable program to review before saving.',
+    welcomeDescription: 'Send a workout idea or describe your own split. Review each workout before saving it to My Programs.',
     prompts: [
-      'I want a 3-day full-body program under 45 minutes',
-      'Build an upper/lower split focusing on back and shoulders',
-      'Design a beginner-friendly routine with my equipment',
+      'Build a 45-minute full-body workout',
+      'Build an Upper / Lower split',
+      'Build a Push / Pull / Legs split',
     ],
     composerHint: 'Describe your split, days/week, or focus...',
     permissionDescription: 'Allow Create a Program to read your goals, experience level, equipment, and gym story when generating proposals.',

@@ -4,9 +4,11 @@ import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
 import '../../../../core/widgets/detail_scaffold.dart';
 import '../../../../core/widgets/detail_sheet.dart';
+import '../../../../core/widgets/exercise_record_selector_button.dart';
 import '../../../../core/widgets/two_option_mode_switch.dart';
 import '../../../profile/domain/weight_formatters.dart';
 import '../../domain/progress_models.dart';
+import '../exercise_record_selection.dart';
 import '../progress_controller.dart';
 import 'progress_chart_style.dart';
 import 'progress_muscle_radar.dart';
@@ -26,6 +28,10 @@ class ProgressOverview extends StatelessWidget {
     required this.onExerciseModeChanged,
     required this.onSelectPeriod,
     required this.onRetry,
+    this.selectedExerciseIds = const [],
+    this.catalogue = const [],
+    this.onSelectExercises,
+    this.selectionError,
     super.key,
   });
 
@@ -40,6 +46,10 @@ class ProgressOverview extends StatelessWidget {
   final void Function(String, bool) onExerciseModeChanged;
   final ValueChanged<int> onSelectPeriod;
   final VoidCallback onRetry;
+  final List<String> selectedExerciseIds;
+  final List<Map<String, dynamic>> catalogue;
+  final VoidCallback? onSelectExercises;
+  final String? selectionError;
 
   int get selectedWeeks => controller.selectedWeeks;
   bool get isLoading => controller.isLoading;
@@ -430,6 +440,14 @@ class ProgressOverview extends StatelessWidget {
     final stackedTrendCards =
         MediaQuery.textScalerOf(context).scale(1) >= 1.5 ||
         MediaQuery.sizeOf(context).width < 350;
+    final displayedRecords = periodData == null
+        ? const <ExerciseMetric>[]
+        : resolveProgressExerciseRecords(
+            metrics: periodData.metrics,
+            selectedIds: selectedExerciseIds,
+            catalogue: catalogue,
+            periodWeeks: selectedWeeks,
+          );
     return SliverList.list(
       children: [
         Wrap(
@@ -538,10 +556,30 @@ class ProgressOverview extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 16),
-        Text(
-          'EXERCISE RECORDS',
-          style: GymTypography.display(fontSize: 20, color: colors.text),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'EXERCISE RECORDS',
+                style: GymTypography.display(fontSize: 20, color: colors.text),
+              ),
+            ),
+            if (onSelectExercises != null)
+              ExerciseRecordSelectorButton(
+                key: const Key('progress-exercise-records-select'),
+                tooltip: 'Select exercises for records',
+                onPressed: onSelectExercises,
+              ),
+          ],
         ),
+        if (selectionError != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              selectionError!,
+              style: GymTypography.body(fontSize: 12, color: colors.accent),
+            ),
+          ),
         const SizedBox(height: 8),
         if (periodData == null && error != null)
           Text(
@@ -549,13 +587,13 @@ class ProgressOverview extends StatelessWidget {
             style: GymTypography.body(color: colors.muted),
           )
         else if (periodData case final loadedData?)
-          if (loadedData.metrics.isEmpty)
+          if (displayedRecords.isEmpty)
             Text(
               'No exercise records for this period.',
               style: GymTypography.body(color: colors.muted),
             )
           else
-            for (final record in loadedData.metrics)
+            for (final record in displayedRecords)
               _exerciseRecordCard(context, loadedData, record),
         const SizedBox(height: 8),
       ],
