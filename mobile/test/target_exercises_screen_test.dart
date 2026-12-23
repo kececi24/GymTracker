@@ -16,7 +16,7 @@ void main() {
       if (attempts == 1) throw StateError('offline');
       return [
         {
-          'id': 'bench-press',
+          'id': 'barbell-bench-press',
           'name': 'Bench Press',
           'defaultEquipment': 'Barbell',
           'instructions': ['Press the bar upward.'],
@@ -51,14 +51,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(attempts, 2);
     expect(
-      find.byKey(const Key('target-exercise-bench-press')),
+      find.byKey(const Key('target-exercise-barbell-bench-press')),
       findsOneWidget,
     );
 
-    await tester.tap(find.byKey(const Key('target-exercise-bench-press')));
+    await tester.tap(
+      find.byKey(const Key('target-exercise-barbell-bench-press')),
+    );
     await tester.pumpAndSettle();
     expect(find.byType(ExerciseDetailsScreen), findsOneWidget);
     expect(find.text('Bench Press'), findsWidgets);
+    expect(find.byKey(const Key('exercise-illustrations')), findsOneWidget);
+    expect(
+      tester
+          .widgetList<Image>(find.byType(Image))
+          .map((image) => image.semanticLabel),
+      containsAll([
+        'Bench Press demonstration, pose 1 of 2',
+        'Bench Press demonstration, pose 2 of 2',
+      ]),
+    );
   });
 
   testWidgets('empty region screen fits 320px width at 200% text size', (

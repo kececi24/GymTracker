@@ -11,6 +11,8 @@ import '../../../progress/presentation/progress_formatters.dart';
 import '../../../workouts/presentation/widgets/exercise_picker.dart';
 import '../../../workouts/presentation/widgets/workout_move_card.dart';
 import '../../../workouts/data/workout_repository.dart';
+import '../../../moderation/data/moderation_repository.dart';
+import '../../../moderation/presentation/report_dialog.dart';
 import '../../application/coach_models.dart';
 import '../widgets/coach_action_dialog.dart';
 
@@ -90,6 +92,7 @@ class CoachDraftReviewScreen extends ConsumerStatefulWidget {
     this.onWorkoutSaved,
     this.historyDraftId,
     this.historyOwner,
+    this.reportOwnerUid,
     super.key,
   });
 
@@ -101,6 +104,7 @@ class CoachDraftReviewScreen extends ConsumerStatefulWidget {
   final Map<String, dynamic>? reviewEdits;
   final Future<void> Function(Map<String, dynamic>) onDraftEdited;
   final VoidCallback? onWorkoutSaved;
+  final String? reportOwnerUid;
 
   @override
   ConsumerState<CoachDraftReviewScreen> createState() =>
@@ -402,6 +406,8 @@ class _CoachDraftReviewScreenState
     final imperial = ref.watch(useImperialUnitsProvider);
     final colors = context.gym;
     final actionFill = GymModeSwitch.selectedFill(context);
+    final reportId = widget.draft.assistantMessageId;
+    final reportOwner = widget.reportOwnerUid;
 
     return PopScope(
       canPop: !_saving,
@@ -419,6 +425,20 @@ class _CoachDraftReviewScreenState
             onPressed: _saving ? null : () => Navigator.of(context).pop(),
             icon: const Icon(Icons.arrow_back_rounded),
           ),
+          actions: [
+            if (reportId != null && reportId.isNotEmpty && reportOwner != null)
+              IconButton(
+                tooltip: 'Report Coach response',
+                icon: const Icon(Icons.flag_outlined),
+                onPressed: _saving
+                    ? null
+                    : () => showModerationReportDialog(
+                        context,
+                        reporterUid: reportOwner,
+                        target: ReportTarget.coachResponse(id: reportId),
+                      ),
+              ),
+          ],
           title: Text(
             'Review workout log',
             style: GymTypography.display(

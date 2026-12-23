@@ -19,6 +19,7 @@ class ProgramSaveRequest {
     required this.exercises,
     this.templateId,
     this.clientProgramId,
+    this.coachConversationId,
   });
 
   final String name;
@@ -28,6 +29,7 @@ class ProgramSaveRequest {
   /// The library template this new program is copied from, if any.
   final String? templateId;
   final String? clientProgramId;
+  final String? coachConversationId;
 }
 
 class ProgramSaveFailure implements Exception {

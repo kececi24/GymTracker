@@ -123,7 +123,12 @@ public sealed class JointWorkoutEndpointsTests(PostgresApiFactory factory)
             Assert.Equal(HttpStatusCode.Conflict, acceptAfterDecline.StatusCode);
 
             var repeatedInvite = await InviteAsync(owner, session.Id, inviteeUid, HttpStatusCode.OK);
-            Assert.Equal(declined with { Role = "owner", ParticipantUid = inviteeUid }, repeatedInvite);
+            Assert.Equal(declined with
+            {
+                Role = "owner",
+                ParticipantUid = inviteeUid,
+                ParticipantDisplayName = "Joint workout tester"
+            }, repeatedInvite);
         }
     }
 
@@ -220,6 +225,77 @@ public sealed class JointWorkoutEndpointsTests(PostgresApiFactory factory)
     }
 
     [Fact]
+    public async Task CompletedSessionRejectsNewInvitesResponsesAndCancellation()
+    {
+        var (_, owner) = await NewUserAsync();
+        var (acceptedUid, accepted) = await NewUserAsync();
+        var (pendingUid, pending) = await NewUserAsync();
+        var (lateUid, late) = await NewUserAsync();
+        using (owner)
+        using (accepted)
+        using (pending)
+        using (late)
+        {
+            var session = await CreateSessionAsync(owner);
+            var invitation = await InviteAsync(owner, session.Id, acceptedUid, HttpStatusCode.Created);
+            var unanswered = await InviteAsync(owner, session.Id, pendingUid, HttpStatusCode.Created);
+            var responsePath = $"{ResponseLocation(invitation.Id)}/response";
+            using var accept = await accepted.PutAsJsonAsync(responsePath, new { decision = "accepted" });
+            Assert.False((await ReadInvitationAsync(accept, HttpStatusCode.OK)).IsCompleted);
+            await CreateWorkoutAsync(owner, session.Id);
+
+            using var invite = await owner.PostAsJsonAsync(
+                $"{SessionsPath}/{session.Id}/invitations", new { inviteeUid = lateUid });
+            using var answer = await pending.PutAsJsonAsync(
+                $"{ResponseLocation(unanswered.Id)}/response", new { decision = "accepted" });
+            using var inviteeCancel = await accepted.DeleteAsync($"{JointWorkoutsPath}/{session.Id}");
+            using var ownerCancel = await owner.DeleteAsync($"{JointWorkoutsPath}/{session.Id}");
+            using var acceptRetry = await accepted.PutAsJsonAsync(responsePath, new { decision = "accepted" });
+
+            Assert.Equal(HttpStatusCode.Conflict, invite.StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict, answer.StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict, inviteeCancel.StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict, ownerCancel.StatusCode);
+            var final = await ReadInvitationAsync(acceptRetry, HttpStatusCode.OK);
+            Assert.True(final.IsCompleted);
+            Assert.Null(final.CancelledAtUtc);
+        }
+    }
+
+    [Fact]
+    public async Task InvitationNamesTheOtherParticipantAndTheProgram()
+    {
+        var (_, owner) = await NewUserAsync("Olivia");
+        var (inviteeUid, invitee) = await NewUserAsync("Ivan");
+        using (owner)
+        using (invitee)
+        {
+            using var createProgram = await owner.PostAsJsonAsync("/api/programs", new
+            {
+                name = "Leg Day",
+                description = "Private notes",
+                exercises = new[] { new { exerciseId = "barbell-back-squat", targetSets = 3, targetReps = 5 } }
+            });
+            Assert.Equal(HttpStatusCode.Created, createProgram.StatusCode);
+            var program = await createProgram.Content.ReadFromJsonAsync<ProgramDetailResponse>();
+            using var createSession = await owner.PostAsJsonAsync(SessionsPath,
+                new { localStart = LocalStart, programVersionId = program!.CurrentVersionId });
+            var session = await createSession.Content.ReadFromJsonAsync<SessionResponse>();
+
+            var ownerView = await InviteAsync(owner, session!.Id, inviteeUid, HttpStatusCode.Created);
+            var raw = await invitee.GetStringAsync(ResponseLocation(ownerView.Id));
+            var inviteeView = await ReadInvitationAsync(
+                invitee, ResponseLocation(ownerView.Id), HttpStatusCode.OK);
+
+            Assert.Equal("Ivan", ownerView.ParticipantDisplayName);
+            Assert.Equal("Olivia", inviteeView.ParticipantDisplayName);
+            Assert.Equal("Leg Day", ownerView.ProgramName);
+            Assert.Equal("Leg Day", inviteeView.ProgramName);
+            Assert.DoesNotContain("Private notes", raw);
+        }
+    }
+
+    [Fact]
     public async Task ConcurrentInviteRetriesCreateOneResource_AndAcceptSerializesWithOwnerCancellation()
     {
         var (inviteeUid, invitee) = await NewUserAsync();
@@ -281,14 +357,15 @@ public sealed class JointWorkoutEndpointsTests(PostgresApiFactory factory)
         }
     }
 
-    private async Task<(string Uid, HttpClient Client)> NewUserAsync()
+    private async Task<(string Uid, HttpClient Client)> NewUserAsync(
+        string displayName = "Joint workout tester")
     {
         var uid = $"joint-{Guid.NewGuid():N}";
         var client = factory.CreateAuthenticatedClient(uid);
         try
         {
             using var response = await client.PutAsJsonAsync($"/api/users/{uid}/profile",
-                new UpdateProfileRequest("Joint workout tester", null, null, null, null, null, null, "UTC"));
+                new UpdateProfileRequest(displayName, null, null, null, null, null, null, "UTC"));
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             return (uid, client);
         }
@@ -355,13 +432,14 @@ public sealed class JointWorkoutEndpointsTests(PostgresApiFactory factory)
         return cancellation;
     }
 
-    private static async Task<WorkoutResponse> CreateWorkoutAsync(HttpClient client)
+    private static async Task<WorkoutResponse> CreateWorkoutAsync(HttpClient client, Guid? scheduledSessionId = null)
     {
         using var response = await client.PostAsJsonAsync("/api/workouts", new
         {
             performedAtUtc = new DateTimeOffset(2028, 3, 27, 18, 30, 0, TimeSpan.Zero),
             programVersionId = (Guid?)null,
             operationId = Guid.NewGuid(),
+            scheduledSessionId,
             sets = new[] { new { exerciseId = "barbell-back-squat", repetitions = 10, loadKg = 40m } }
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -376,7 +454,8 @@ public sealed class JointWorkoutEndpointsTests(PostgresApiFactory factory)
         DateTimeOffset? CancelledAtUtc);
     private sealed record InvitationResponse(Guid Id, Guid SessionId, string ParticipantUid, string Role,
         string Status, DateTimeOffset StartAtUtc, string DisplayTimezone,
-        DateTimeOffset? CancelledAtUtc, DateTimeOffset CreatedAtUtc, DateTimeOffset? RespondedAtUtc);
+        DateTimeOffset? CancelledAtUtc, DateTimeOffset CreatedAtUtc, DateTimeOffset? RespondedAtUtc,
+        string ParticipantDisplayName, string? ProgramName, bool IsCompleted);
     private sealed record CancellationResponse(Guid SessionId, DateTimeOffset StartAtUtc,
         string DisplayTimezone, DateTimeOffset? CancelledAtUtc);
     private sealed record WorkoutResponse(Guid Id, DateTimeOffset PerformedAtUtc, Guid? ProgramVersionId,

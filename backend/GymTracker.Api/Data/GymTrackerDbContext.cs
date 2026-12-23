@@ -1,3 +1,4 @@
+using GymTracker.Api.Moderation;
 using Microsoft.EntityFrameworkCore;
 
 namespace GymTracker.Api.Data;
@@ -24,6 +25,7 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
     public DbSet<FriendConnection> FriendConnections => Set<FriendConnection>();
     public DbSet<WorkoutShare> WorkoutShares => Set<WorkoutShare>();
     public DbSet<CoachConversation> CoachConversations => Set<CoachConversation>();
+    public DbSet<CoachProgramDraft> CoachProgramDrafts => Set<CoachProgramDraft>();
     public DbSet<CoachMessage> CoachMessages => Set<CoachMessage>();
     public DbSet<CoachPurposePermission> CoachPurposePermissions => Set<CoachPurposePermission>();
     public DbSet<DeviceToken> DeviceTokens => Set<DeviceToken>();
@@ -48,9 +50,12 @@ public sealed class GymTrackerDbContext(DbContextOptions<GymTrackerDbContext> op
         modelBuilder.ApplyConfiguration(new JointWorkoutInvitationConfiguration());
         modelBuilder.ApplyConfiguration(new FriendConnectionConfiguration());
         FriendGroup.Configure(modelBuilder);
+        CommunitySafetyModel.Configure(modelBuilder);
+        ModerationModel.Configure(modelBuilder);
         modelBuilder.ApplyConfiguration(new WorkoutShareConfiguration());
         modelBuilder.ApplyConfiguration(new CoachConversationConfiguration());
         modelBuilder.ApplyConfiguration(new CoachMessageConfiguration());
+        modelBuilder.ApplyConfiguration(new CoachProgramDraftConfiguration());
         modelBuilder.ApplyConfiguration(new CoachPurposePermissionConfiguration());
         modelBuilder.ApplyConfiguration(new DeviceTokenConfiguration());
         modelBuilder.ApplyConfiguration(new AuthEmailRateLimitConfiguration());

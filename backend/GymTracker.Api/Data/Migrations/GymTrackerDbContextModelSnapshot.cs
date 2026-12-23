@@ -147,6 +147,32 @@ namespace GymTracker.Api.Data.Migrations
                     b.ToTable("account_deletion_audit_logs", (string)null);
                 });
 
+            modelBuilder.Entity("GymTracker.Api.Data.AppUserBlock", b =>
+                {
+                    b.Property<string>("BlockerUid")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("blocker_uid");
+
+                    b.Property<string>("BlockedUid")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("blocked_uid");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.HasKey("BlockerUid", "BlockedUid");
+
+                    b.HasIndex("BlockedUid");
+
+                    b.ToTable("user_blocks", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_user_blocks_distinct", "blocker_uid <> blocked_uid");
+                        });
+                });
+
             modelBuilder.Entity("GymTracker.Api.Data.AuthEmailRateLimit", b =>
                 {
                     b.Property<string>("LimitKey")
@@ -271,6 +297,37 @@ namespace GymTracker.Api.Data.Migrations
                     b.ToTable("coach_messages", (string)null);
                 });
 
+            modelBuilder.Entity("GymTracker.Api.Data.CoachProgramDraft", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversation_id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<string>("ProposalJson")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("proposal_json");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConversationId", "CreatedAtUtc", "Position");
+
+                    b.ToTable("coach_program_drafts", (string)null);
+                });
+
             modelBuilder.Entity("GymTracker.Api.Data.CoachPurposePermission", b =>
                 {
                     b.Property<string>("OwnerUid")
@@ -301,6 +358,28 @@ namespace GymTracker.Api.Data.Migrations
 
                             t.HasCheckConstraint("ck_coach_purpose_permissions_status", "status IN ('granted', 'declined', 'revoked')");
                         });
+                });
+
+            modelBuilder.Entity("GymTracker.Api.Data.CommunityTermsAcceptance", b =>
+                {
+                    b.Property<string>("UserUid")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("user_uid");
+
+                    b.Property<DateTimeOffset>("AcceptedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("accepted_at_utc");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("version");
+
+                    b.HasKey("UserUid");
+
+                    b.ToTable("community_terms_acceptances", (string)null);
                 });
 
             modelBuilder.Entity("GymTracker.Api.Data.DeletedAccountTombstone", b =>
@@ -928,6 +1007,10 @@ namespace GymTracker.Api.Data.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)")
                         .HasColumnName("invitee_uid");
+
+                    b.Property<DateTimeOffset?>("RemindedForStartAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reminded_for_start_at_utc");
 
                     b.Property<DateTimeOffset?>("RespondedAtUtc")
                         .HasColumnType("timestamp with time zone")
@@ -1955,6 +2038,167 @@ namespace GymTracker.Api.Data.Migrations
                     b.ToTable("workout_sync_operations", (string)null);
                 });
 
+            modelBuilder.Entity("GymTracker.Api.Moderation.ModerationAudit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<string>("ActorUid")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("Assignee")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("Disposition")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset>("OccurredAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PreviousAssignee")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("PreviousStatus")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<Guid?>("ReportId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OccurredAtUtc");
+
+                    b.HasIndex("ReportId", "OccurredAtUtc");
+
+                    b.ToTable("moderation_audits", (string)null);
+                });
+
+            modelBuilder.Entity("GymTracker.Api.Moderation.ModerationReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Assignee")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("CoachPurpose")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DecisionReason")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<string>("Disposition")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid?>("GroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("ReporterUid")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("SubjectUid")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTimeOffset?>("TargetCreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TargetId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("TargetType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Assignee");
+
+                    b.HasIndex("CreatedAtUtc");
+
+                    b.HasIndex("SubjectUid");
+
+                    b.HasIndex("ReporterUid", "TargetType", "TargetId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_moderation_reports_reporter_target");
+
+                    b.HasIndex("Status", "Source", "CreatedAtUtc");
+
+                    b.ToTable("moderation_reports", (string)null);
+                });
+
+            modelBuilder.Entity("GymTracker.Api.Data.AppUserBlock", b =>
+                {
+                    b.HasOne("GymTracker.Api.Data.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("BlockedUid")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GymTracker.Api.Data.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("BlockerUid")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GymTracker.Api.Data.CoachConversation", b =>
                 {
                     b.HasOne("GymTracker.Api.Data.UserAccount", null)
@@ -1973,11 +2217,31 @@ namespace GymTracker.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("GymTracker.Api.Data.CoachProgramDraft", b =>
+                {
+                    b.HasOne("GymTracker.Api.Data.CoachConversation", "Conversation")
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Conversation");
+                });
+
             modelBuilder.Entity("GymTracker.Api.Data.CoachPurposePermission", b =>
                 {
                     b.HasOne("GymTracker.Api.Data.UserAccount", null)
                         .WithMany()
                         .HasForeignKey("OwnerUid")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GymTracker.Api.Data.CommunityTermsAcceptance", b =>
+                {
+                    b.HasOne("GymTracker.Api.Data.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("UserUid")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -2256,6 +2520,21 @@ namespace GymTracker.Api.Data.Migrations
                     b.HasOne("GymTracker.Api.Data.UserAccount", null)
                         .WithMany()
                         .HasForeignKey("OwnerUid")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GymTracker.Api.Moderation.ModerationReport", b =>
+                {
+                    b.HasOne("GymTracker.Api.Data.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("ReporterUid")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GymTracker.Api.Data.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("SubjectUid")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

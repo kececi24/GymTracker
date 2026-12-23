@@ -3,7 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/storage/local_workout_repository.dart';
 import '../application/coach_models.dart';
 
-typedef CoachProgramDraft = ({String id, Map<String, dynamic> proposal});
+typedef CoachProgramDraft = ({
+  String id,
+  String? conversationId,
+  Map<String, dynamic> proposal,
+});
 
 final coachProgramDraftStoreProvider = Provider<CoachProgramDraftStore>(
   (ref) => CoachProgramDraftStore(ref.watch(localWorkoutRepositoryProvider)),
@@ -22,6 +26,7 @@ class CoachProgramDraftStore {
       for (final entry in (payload['programs'] as List? ?? []).cast<Map>())
         (
           id: entry['id'] as String,
+          conversationId: entry['conversationId'] as String?,
           proposal: entry['proposal'] as Map<String, dynamic>,
         ),
     ];
@@ -76,7 +81,11 @@ class CoachProgramDraftStore {
           payload: {
             'programs': [
               for (final draft in drafts)
-                {'id': draft.id, 'proposal': draft.proposal},
+                {
+                  'id': draft.id,
+                  'conversationId': ?draft.conversationId,
+                  'proposal': draft.proposal,
+                },
             ],
             'receipts': receipts,
           },

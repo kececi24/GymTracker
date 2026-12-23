@@ -25,9 +25,12 @@ import 'package:gymtracker/features/progress/domain/home_summary_models.dart';
 import 'package:gymtracker/features/progress/domain/progress_models.dart';
 import 'package:gymtracker/features/progress/domain/progress_repository.dart';
 import 'package:gymtracker/features/onboarding/data/onboarding_draft_store.dart';
+import 'package:gymtracker/features/plan/domain/joint_workouts.dart';
 import 'package:gymtracker/features/plan/domain/plan_models.dart';
 import 'package:gymtracker/features/plan/domain/plan_repository.dart';
 import 'package:gymtracker/features/plan/plan_providers.dart';
+import 'package:gymtracker/features/moderation/data/moderation_repository.dart';
+import 'package:gymtracker/features/profile/data/community_safety_repository.dart';
 import 'package:gymtracker/features/profile/data/friend_sharing_repository.dart';
 import 'package:gymtracker/features/profile/data/profile_repository.dart';
 import 'package:gymtracker/features/auth/domain/account_deletion_receipt.dart';
@@ -315,6 +318,23 @@ class FakePlanRepository implements PlanRepository {
   Future<bool> registerReminders() async => false;
 }
 
+class FakeJointWorkoutRepository implements JointWorkoutRepository {
+  @override
+  Future<List<JointInvitation>> invitations() async => const [];
+
+  @override
+  Future<void> invite(String sessionId, String inviteeUid) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> respond(String invitationId, {required bool accept}) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> cancelForEveryone(String sessionId) async =>
+      throw UnimplementedError();
+}
+
 class FakeConnectivityMonitor implements ConnectivityMonitor {
   FakeConnectivityMonitor({bool initialOnline = true})
     : _online = initialOnline;
@@ -578,8 +598,11 @@ Widget buildTestApp({
   ProgressRepository? progressRepository,
   ProfileRepository? profileRepository,
   PlanRepository? planRepository,
+  JointWorkoutRepository? jointWorkoutRepository,
   DateTime Function(String)? planLocalNow,
   FriendSharingRepository? friendSharingRepository,
+  CommunitySafetyRepository? communitySafetyRepository,
+  ModerationRepository? moderationRepository,
   GoalsPreferencesRepository? goalsPreferencesRepository,
   ConnectivityMonitor? connectivityMonitor,
   Future<String?> Function()? deviceTimezoneReader,
@@ -608,8 +631,15 @@ Widget buildTestApp({
       planRepositoryProvider.overrideWithValue(
         planRepository ?? FakePlanRepository(),
       ),
+      jointWorkoutRepositoryProvider.overrideWithValue(
+        jointWorkoutRepository ?? FakeJointWorkoutRepository(),
+      ),
       if (planLocalNow != null)
         planLocalNowProvider.overrideWithValue(planLocalNow),
+      if (communitySafetyRepository != null)
+        communitySafetyProvider.overrideWithValue(communitySafetyRepository),
+      if (moderationRepository != null)
+        moderationRepositoryProvider.overrideWithValue(moderationRepository),
       if (friendSharingRepository != null)
         friendSharingRepositoryProvider.overrideWithValue(
           friendSharingRepository,

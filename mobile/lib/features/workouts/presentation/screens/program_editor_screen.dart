@@ -20,6 +20,7 @@ class ProgramEditorScreen extends StatefulWidget {
     this.ownerName,
     this.templateId,
     this.onDraftChanged,
+    this.onDiscard,
     super.key,
   });
 
@@ -33,6 +34,7 @@ class ProgramEditorScreen extends StatefulWidget {
   final List<Map<String, dynamic>> catalogue;
   final Future<void> Function(ProgramSaveRequest request) onSave;
   final ValueChanged<ProgramSaveRequest>? onDraftChanged;
+  final Future<void> Function()? onDiscard;
 
   @override
   State<ProgramEditorScreen> createState() => _ProgramEditorScreenState();
@@ -112,6 +114,28 @@ class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
   );
 
   void _notifyDraftChanged() => widget.onDraftChanged?.call(_request());
+
+  Future<void> _discard() async {
+    if (_saving) return;
+    if (widget.onDiscard != null) {
+      setState(() {
+        _saving = true;
+        _error = null;
+      });
+      try {
+        await widget.onDiscard!();
+      } catch (_) {
+        if (mounted) {
+          setState(() {
+            _saving = false;
+            _error = 'Could not confirm discard. Check your connection and try again.';
+          });
+        }
+        return;
+      }
+    }
+    if (mounted) Navigator.pop(context, false);
+  }
 
   Future<void> _save() async {
     if (_saving) return;
@@ -348,9 +372,7 @@ class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
                           ),
                           if (widget.asNew)
                             TextButton(
-                              onPressed: _saving
-                                  ? null
-                                  : () => Navigator.pop(context, false),
+                              onPressed: _saving ? null : _discard,
                               child: const Text('Discard'),
                             ),
                         ],

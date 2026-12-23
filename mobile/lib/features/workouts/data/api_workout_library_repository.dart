@@ -69,6 +69,8 @@ class ApiWorkoutLibraryRepository implements WorkoutLibraryRepository {
           'templateId': request.templateId,
         if (id == null && request.clientProgramId != null)
           'clientProgramId': request.clientProgramId,
+        if (id == null && request.coachConversationId != null)
+          'coachConversationId': request.coachConversationId,
       }, id: id);
       if (detail['currentVersion'] is! Map ||
           detail['currentVersionId'] is! String) {

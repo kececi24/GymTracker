@@ -173,16 +173,22 @@ class CoachConversationDetail {
     required this.id,
     required this.purpose,
     required this.messages,
+    this.pendingProgramDrafts,
   });
 
   final String id;
   final String purpose;
   final List<CoachMessageItem> messages;
 
+  /// Null for servers that do not implement recoverable program drafts.
+  final List<Map<String, dynamic>>? pendingProgramDrafts;
+
   factory CoachConversationDetail.fromJson(Map<String, dynamic> json) =>
       CoachConversationDetail(
         id: json['id'] as String,
         purpose: json['purpose'] as String? ?? 'legacy',
+        pendingProgramDrafts: (json['pendingProgramDrafts'] as List?)
+            ?.cast<Map<String, dynamic>>(),
         messages: ((json['messages'] as List?) ?? const [])
             .map(
               (item) => CoachMessageItem.fromJson(
@@ -230,6 +236,7 @@ class CoachSendResult {
     required this.purpose,
     required this.limitedContext,
     required this.permissionStatus,
+    this.assistantMessageId,
     this.program,
     this.programs = const [],
   });
@@ -239,6 +246,7 @@ class CoachSendResult {
   final String purpose;
   final bool limitedContext;
   final String permissionStatus;
+  final String? assistantMessageId;
   final Map<String, dynamic>? program;
   final List<Map<String, dynamic>> programs;
 
@@ -251,6 +259,7 @@ class CoachSendResult {
         purpose: json['purpose'] as String? ?? 'legacy',
         limitedContext: json['limitedContext'] == true,
         permissionStatus: json['permissionStatus'] as String? ?? 'unset',
+        assistantMessageId: json['assistantMessageId'] as String?,
         program: json['program'] as Map<String, dynamic>?,
         programs: (json['programs'] as List? ?? const [])
             .cast<Map<String, dynamic>>(),
@@ -414,6 +423,7 @@ class CoachLoggingDraft {
     required this.requiresUserConfirmation,
     required this.persisted,
     this.createdAtUtc,
+    this.assistantMessageId,
     this.continuesDraft = false,
   });
 
@@ -427,6 +437,7 @@ class CoachLoggingDraft {
   final bool requiresUserConfirmation;
   final bool persisted;
   final DateTime? createdAtUtc;
+  final String? assistantMessageId;
   final bool continuesDraft;
 
   Map<String, dynamic> toJson() => {
@@ -439,6 +450,7 @@ class CoachLoggingDraft {
     'unresolvedFields': unresolvedFields,
     'requiresUserConfirmation': requiresUserConfirmation,
     'persisted': persisted,
+    'assistantMessageId': ?assistantMessageId,
   };
 
   bool get isReady => status == 'ready';
@@ -473,6 +485,7 @@ class CoachLoggingDraft {
     requiresUserConfirmation: requiresUserConfirmation,
     persisted: persisted,
     createdAtUtc: createdAtUtc,
+    assistantMessageId: assistantMessageId,
     continuesDraft: continuesDraft,
   );
 
@@ -495,6 +508,7 @@ class CoachLoggingDraft {
             .toList(),
         requiresUserConfirmation: json['requiresUserConfirmation'] != false,
         persisted: json['persisted'] == true,
+        assistantMessageId: json['assistantMessageId'] as String?,
         createdAtUtc: DateTime.tryParse(json['createdAtUtc'] as String? ?? '')
             ?.toUtc(),
         continuesDraft: json['continuesDraft'] == true,

@@ -12,6 +12,8 @@ import '../../../../core/storage/local_workout_repository.dart';
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
 import '../../../../core/widgets/gym_mode_switch.dart';
+import '../../../moderation/data/moderation_repository.dart';
+import '../../../moderation/presentation/report_dialog.dart';
 import '../../../profile/presentation/unit_preference.dart';
 import '../../../profile/presentation/widgets/goals_preferences_fields.dart';
 import '../../../workouts/domain/workout_library_repository.dart';
@@ -83,8 +85,12 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
 
   CoachPermissionState? _permission;
   DateTime _selectedWorkoutDate = DateTime.now();
-  late final String? _loggingOwner;
-  late final String? _programOwner;
+  late final String? _conversationOwner;
+  String? get _loggingOwner =>
+      widget.purpose == CoachPurpose.logging ? _conversationOwner : null;
+  String? get _programOwner => widget.purpose == CoachPurpose.programCreation
+      ? _conversationOwner
+      : null;
   List<CoachProgramDraft> _programDrafts = [];
   CoachLoggingSession? _loggingSession;
   bool _showExerciseConfirmation = true;
@@ -102,12 +108,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
   void initState() {
     super.initState();
     _catalogue = List<Map<String, dynamic>>.from(widget.catalogue);
-    _loggingOwner = widget.purpose == CoachPurpose.logging
-        ? _repo.currentOwnerUid
-        : null;
-    _programOwner = widget.purpose == CoachPurpose.programCreation
-        ? _repo.currentOwnerUid
-        : null;
+    _conversationOwner = _repo.currentOwnerUid;
     _open(restoreDraft: true);
   }
 
@@ -175,7 +176,23 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
         }
       }
 
-      if (!mounted) return;
+      if (!mounted || _conversationOwner != _repo.currentOwnerUid) return;
+      final pending = detail.pendingProgramDrafts;
+      if (widget.purpose == CoachPurpose.programCreation && pending != null) {
+        // The server owns membership; the local copy owns unsaved editor changes.
+        // Retain pre-upgrade, local-only drafts, but never resurrect resolved ones.
+        final edits = {
+          for (final d in _programDrafts)
+            if (d.conversationId == detail.id) d.id: d,
+        };
+        await _keepProgramDrafts([
+          for (final d in _programDrafts)
+            if (d.conversationId == null) d,
+          for (final proposal in pending)
+            edits[proposal['draftId']] ?? _newProgramDraft(proposal, detail.id),
+        ]);
+      }
+      if (!mounted || _conversationOwner != _repo.currentOwnerUid) return;
       setState(() {
         _conversationId = detail.id;
         _available = status.available;
@@ -318,6 +335,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
                 if (existing.id == draft.id)
                   (
                     id: draft.id,
+                    conversationId: draft.conversationId,
                     proposal: {
                       'name': request.name,
                       'description': request.description,
@@ -328,13 +346,30 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
                   existing,
             ]),
           ),
+          onDiscard: draft.conversationId == null
+              ? null
+              : () async {
+                  if (_programOwner != _repo.currentOwnerUid) {
+                    throw StateError('Account changed.');
+                  }
+                  await _repo.discardProgramDraft(
+                    draft.conversationId!,
+                    draft.id,
+                  );
+                },
           onSave: (request) async {
+            if (_programOwner != _repo.currentOwnerUid) {
+              throw const ProgramSaveFailure(
+                'Account changed. Reopen the conversation.',
+              );
+            }
             final program = await library.saveProgram(
               ProgramSaveRequest(
                 name: request.name,
                 description: request.description,
                 exercises: request.exercises,
                 clientProgramId: draft.id,
+                coachConversationId: draft.conversationId,
               ),
             );
             final names = {
@@ -394,10 +429,16 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
     );
   }
 
-  CoachProgramDraft _newProgramDraft(Map<String, dynamic> proposal) {
+  CoachProgramDraft _newProgramDraft(
+    Map<String, dynamic> proposal,
+    String conversationId,
+  ) {
     final names = {for (final item in _catalogue) item['id']: item['name']};
     return (
-      id: LocalWorkoutRepository.newOperationId(),
+      id:
+          proposal['draftId'] as String? ??
+          LocalWorkoutRepository.newOperationId(),
+      conversationId: proposal['draftId'] == null ? null : conversationId,
       proposal: {
         ...proposal,
         'exercises': [
@@ -742,6 +783,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
           if (result.isReady) sessionToReview = session;
         }
         reply = CoachMessageItem(
+          id: result.assistantMessageId,
           role: 'assistant',
           text: result.isReady
               ? 'Your workout draft is ready to review.'
@@ -760,10 +802,12 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
         if (result.programs.isNotEmpty) {
           await _keepProgramDrafts([
             ..._programDrafts,
-            ...result.programs.map(_newProgramDraft),
+            for (final proposal in result.programs)
+              _newProgramDraft(proposal, conversationId),
           ]);
         }
         reply = CoachMessageItem(
+          id: result.assistantMessageId,
           role: 'assistant',
           text: result.text,
           program: result.program,
@@ -928,6 +972,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
           ),
           catalogue: _catalogue,
           operationId: session.operationId,
+          reportOwnerUid: _conversationOwner,
           reviewEdits: session.reviewEdits,
           onDraftEdited: (edits) =>
               _keepLoggingDraft(session.copyWith(reviewEdits: edits)),
@@ -1547,6 +1592,22 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
     );
   }
 
+  VoidCallback? _reportAction(CoachMessageItem message) {
+    final owner = _conversationOwner;
+    final id = message.id;
+    if (message.role != 'assistant' ||
+        owner == null ||
+        id == null ||
+        id.isEmpty) {
+      return null;
+    }
+    return () => showModerationReportDialog(
+      context,
+      reporterUid: owner,
+      target: ReportTarget.coachResponse(id: id),
+    );
+  }
+
   Widget _feed(BuildContext context, Color accent, Color onAccent) {
     final newestIsProgramReceipt = _messages.lastOrNull?.programReceipt != null;
     final draftCards = _programDrafts.map(
@@ -1580,6 +1641,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
               accent: accent,
               onAccent: onAccent,
               avatarAsset: _config?.avatarAsset,
+              onReport: _reportAction(_messages[index]),
             ),
           },
         ),

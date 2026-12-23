@@ -12,6 +12,7 @@ import '../../../../core/widgets/gym_action_card.dart';
 import '../../../auth/presentation/controllers/account_session_controller.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../../core/formatters/compact_volume.dart';
+import '../../../home/presentation/widgets/achievement_badges_card.dart';
 import '../../../onboarding/data/onboarding_options.dart';
 import '../../../progress/data/progress_repository.dart';
 import '../../../progress/domain/progress_models.dart';
@@ -51,7 +52,6 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
     with WidgetsBindingObserver {
   Map<String, dynamic>? _profile;
   ProgressData? _progress;
-  List<Map<String, dynamic>> _catalogue = const [];
   Map<String, String> _exerciseNames = {};
   Set<String> _unweightedExerciseIds = {};
   String? _notice;
@@ -80,24 +80,26 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
   }
 
   Future<void> _selectPersonalRecords() async {
-    var catalogue = _catalogue;
-    if (catalogue.isEmpty) {
-      try {
-        catalogue = await ref.read(workoutRepositoryProvider).exercises();
-        if (mounted) {
-          setState(() {
-            _catalogue = catalogue;
-            _exerciseNames = {
-              for (final exercise in catalogue)
-                exercise['id'] as String: exercise['name'] as String,
-            };
-          });
-        }
-      } catch (_) {
-        // Picker shows its unavailable state cleanly if catalogue fails.
+    final uid = ref.read(authControllerProvider).uid;
+    late final List<Map<String, dynamic>> catalogue;
+    try {
+      catalogue = await ref.read(workoutRepositoryProvider).exercises();
+    } catch (_) {
+      if (mounted && ref.read(authControllerProvider).uid == uid) {
+        setState(
+          () => _personalRecordsError =
+              'Could not load the exercise catalogue. Try again.',
+        );
       }
+      return;
     }
-    if (!mounted) return;
+    if (!mounted || ref.read(authControllerProvider).uid != uid) return;
+    setState(() {
+      _exerciseNames = {
+        for (final exercise in catalogue)
+          exercise['id'] as String: exercise['name'] as String,
+      };
+    });
     final currentIds = ref.read(exerciseRecordSelectionsProvider).profileIds;
     final picked = await pickCatalogueExercises(
       context,
@@ -106,13 +108,16 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
       maxSelection: maxSelectedExerciseRecords,
       title: 'Personal records',
     );
-    if (picked == null || !mounted) return;
+    if (picked == null ||
+        !mounted ||
+        ref.read(authControllerProvider).uid != uid)
+      return;
     setState(() => _personalRecordsError = null);
     try {
       await ref
           .read(exerciseRecordSelectionsProvider.notifier)
           .saveSelection(
-            uid: ref.read(authControllerProvider).uid,
+            uid: uid,
             scope: ExerciseRecordSelectionScope.profile,
             ids: picked,
           );
@@ -126,6 +131,14 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
     }
   }
 
+  bool _isCurrentLoad(int revision, String? requestUid) {
+    if (!mounted || revision != _profileRevision) return false;
+    // A session restored while loading (null -> uid) still owns this
+    // profile; only a switch away from the requesting account is stale.
+    final currentUid = ref.read(authControllerProvider).uid;
+    return requestUid == null || currentUid == requestUid;
+  }
+
   Future<void> _load() async {
     final revision = ++_profileRevision;
     final uid = ref.read(authControllerProvider).uid;
@@ -134,12 +147,8 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
     );
     try {
       final profile = await ref.read(profileRepositoryProvider).load();
-      // A session restored while loading (null -> uid) still owns this
-      // profile; only a switch away from the requesting account is stale.
-      final currentUid = mounted ? ref.read(authControllerProvider).uid : null;
-      if (mounted &&
-          revision == _profileRevision &&
-          (uid == null || currentUid == uid)) {
+      if (_isCurrentLoad(revision, uid)) {
+        final currentUid = ref.read(authControllerProvider).uid;
         if (profile[measurementUnitPreferenceKey] case final preference?) {
           unawaited(
             ref
@@ -171,29 +180,28 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
         }
       }
     } catch (_) {
-      if (mounted && revision == _profileRevision) {
+      if (_isCurrentLoad(revision, uid)) {
         setState(
           () => _notice = 'Account details are unavailable. Tap to retry.',
         );
       }
     }
-    if (!mounted) return;
+    if (!_isCurrentLoad(revision, uid)) return;
     ProgressData? progress;
     try {
       progress = await ref.read(progressRepositoryProvider).load();
     } catch (_) {
-      if (mounted && _profile != null) {
+      if (_isCurrentLoad(revision, uid) && _profile != null) {
         setState(
           () => _notice = 'Training stats are unavailable. Tap to retry.',
         );
       }
     }
-    if (!mounted) return;
+    if (!_isCurrentLoad(revision, uid)) return;
     try {
       final exercises = await ref.read(workoutRepositoryProvider).exercises();
-      if (mounted) {
+      if (_isCurrentLoad(revision, uid)) {
         setState(() {
-          _catalogue = exercises;
           _exerciseNames = {
             for (final exercise in exercises)
               exercise['id'] as String: exercise['name'] as String,
@@ -210,7 +218,9 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
     } catch (_) {
       /* Record IDs remain readable without the catalogue. */
     }
-    if (mounted && progress != null) setState(() => _progress = progress);
+    if (_isCurrentLoad(revision, uid) && progress != null) {
+      setState(() => _progress = progress);
+    }
   }
 
   Future<void> refresh() => _load();
@@ -465,6 +475,14 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
               onSelectExercises: _selectPersonalRecords,
               selectionError: _personalRecordsError,
             ),
+            if (_progress?.badges.isNotEmpty == true)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: AchievementBadgesCard(
+                  key: const Key('profile-achievement-badges-card'),
+                  badges: _progress!.badges,
+                ),
+              ),
             ProfileAppearance(
               themeMode: widget.themeMode,
               onThemeSelected: _selectTheme,

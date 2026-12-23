@@ -126,7 +126,7 @@ Both template GET routes share one in-memory snapshot per API instance. The firs
 | `GET /api/programs/{programId}/versions/{versionNumber}` | Read an owned snapshot by version number. | `200`: version snapshot. |
 | `GET /api/program-versions/{versionId}` | Read an owned snapshot directly by UUID. | `200`: version snapshot. |
 | `DELETE /api/programs/{programId}` | Archive the program while retaining its snapshots. | `204`: no body. |
-| `PUT /api/programs/{programId}/publication` | Publish or unpublish an owned active program version. | `200`: `{ "programId": "…", "published": true }`. |
+| `PUT /api/programs/{programId}/publication` | Publish, update, or unpublish an owned active program version. | `200`: `{ "programId": "…", "published": true }`. |
 
 ### Create and update requests
 
@@ -207,10 +207,12 @@ PUT /api/programs/616aef50-680d-468b-8052-715ed3f4954a/publication
 Authorization: Bearer <firebase-id-token>
 Content-Type: application/json
 
-{ "published": true }
+{ "published": true, "versionId": "0b0c5b0e-6f0a-4a53-9f0e-0f6f3c1f7a52" }
 ```
 
-The first `published: true` request pins the program's current version. Repeating it is safe and keeps the same pinned version. If the owner edits the program while it is published, the new version stays private; the published snapshot changes only after the owner unpublishes it and publishes again. `published: false` clears the pin and removes the plan from public browsing and future imports. Archiving also clears publication. An archived or missing plan returns `404`; a different owner receives `403`.
+Send the `versionId` that the owner previewed. If it is the program's current version, it becomes the public version, replacing any older one in the same transaction. If the program has changed since the preview, the request returns `409` and the existing publication stays as it was. Repeating a request for the version that is already public is safe. Publishing returns `428` until the owner accepts the current community terms.
+
+`versionId` is optional. Without it, the first `published: true` request pins the current version and repeating it keeps the same pinned version. If the owner edits the program while it is published, the new version stays private until the owner publishes it. `published: false` clears the pin and removes the plan from public browsing and future imports. Archiving also clears publication. An archived or missing plan returns `404`; a different owner receives `403`.
 
 Browse public titles in stable UUID order using keyset pagination:
 
@@ -261,10 +263,10 @@ All routes below require the caller's Firebase bearer token and return only that
 
 | Method and path | Purpose |
 | --- | --- |
-| `GET /api/progress?weeks=8` | Server-computed progress for the latest 4, 8, or 12 Monday-based calendar weeks in the caller's profile timezone (default 8), including session count, resistance volume in kg-reps, bodyweight repetitions, primary-muscle set counts, per-exercise weekly and period-best load/repetition records, current profile weight, and complete workout history. |
+| `GET /api/progress?weeks=8` | Server-computed progress for the latest 4, 8, or 12 Monday-based calendar weeks in the caller's profile timezone (default 8), including session count, resistance volume in kg-reps, bodyweight repetitions, primary-muscle set counts, per-exercise weekly and period-best load/repetition records, current profile weight, complete workout history, and deterministic achievement badges. |
 | `GET /api/progress/muscles/current-week` | Six primary-muscle set counts for the caller's current Monday–Sunday week in their profile display timezone. |
 | `GET /api/progress/body-map/current-week` | Owner-scoped body-map statuses derived from saved workouts and primary-muscle set counts for the current Monday–Sunday week in the profile display timezone. |
-| `GET /api/progress/home-summary` | Combined owner-scoped Home dashboard payload: current-week body map, today's scheduled/completed session (or latest active program), weekly KPIs + Mon–Sun daily activity + 8-week volume trend, 30-day consistency + streaks, and pending joint workout invitations. |
+| `GET /api/progress/home-summary` | Combined owner-scoped Home dashboard payload: current-week body map, today's scheduled/completed session (or latest active program), weekly KPIs + Mon–Sun daily activity + 8-week volume trend, 30-day consistency + streaks, pending joint workout invitations, curated daily motivation quote, and deterministic achievement badges. |
 | `GET /api/progress/photos` | List the caller's transformation photo pairs, including base64 image data. |
 | `PUT /api/progress/photos/{pose}/{slot}` | Upsert one photo and its metadata; `slot` is `0` or `1`. |
 | `DELETE /api/progress/photos/{pose}/{slot}` | Remove one photo. |
@@ -362,6 +364,20 @@ The [exercise target contract and review](evidence/exercise-target-contract.md) 
 - `weeklySummary`: current vs. previous Monday–Sunday `sessions`, `totalSets`, `totalReps`, resistance `volumeKg` (kg-reps), `bodyweightReps`, seven `dailyActivity` entries (`M`–`S`, with `sets`, `reps`, `sessions`, `isToday`), `weeklyVolumeTrend` (eight Monday-based resistance volumes, oldest to current), `weeklyBodyweightTrend` (eight Monday-based bodyweight rep totals, oldest to current), and `weeklyTrend` (eight structured weekly points with `startDate`, `volumeKg`, `bodyweightReps`, `sessions`, and `sets`).
 - `consistency`: `currentStreakDays`, `bestStreakDays` (both count distinct active workout days only; up to 4 consecutive rest days between workouts keep a streak alive, while 5 or more consecutive rest days reset the streak), `sessionsLast30Days`, `sessionsThisWeek`, `sessionsLastWeek`, `last30Days` (30 booleans ending on today), and `daysSinceStart` (1-indexed local calendar days since the earlier of account creation or first logged workout, enabling cold-start Day 1-to-today progression before Day 30).
 - `pendingInvitations`: up to three pending, non-cancelled, uncompleted joint workout invitations starting today or later addressed to the caller (`invitationId`, `sessionId`, `ownerUid`, `ownerDisplayName`, `programName`, `startAtUtc`, `displayTimezone`). Clients accept or decline via `PUT /api/joint-workout-invitations/{invitationId}/response`.
+- `dailyMotivation`: deterministic curated daily quote selected from the 50-quote catalog in `DailyMotivationQuotes.cs` based on the caller's local calendar day and account creation date.
+- `badges`: array of three deterministic achievement badges evaluated on read over the caller's completed workouts (`performedAtUtc <= nowUtc`).
+
+### Achievement badges and daily motivation (WBS-13.1)
+
+Both `GET /api/progress` and `GET /api/progress/home-summary` return `badges`, recomputed deterministically on every request from the caller's saved workout records with `performedAtUtc <= nowUtc` in their profile `displayTimezone` (default `UTC`). Because badges are derived rather than cached, editing or deleting workouts immediately updates progress and revokes any badge that no longer qualifies.
+
+| Badge ID | Title | Deterministic rule | Progress metric (`currentValue` / `targetValue`) | `earnedAtUtc` |
+| --- | --- | --- | --- | --- |
+| `first-workout` | First Step | At least 1 completed workout | Total completed workouts / `1` | Earliest completed workout timestamp, or `null` |
+| `three-day-streak` | 3-Day Streak | Best streak of at least 3 consecutive local calendar days with a completed workout | Best consecutive-day streak / `3` | Earliest workout timestamp on the day the first 3-day streak was completed, or `null` |
+| `ten-set-session` | 10-Set Session | At least 10 logged sets in a single completed workout | Maximum set count in a single workout / `10` | Earliest qualifying 10+ set workout timestamp, or `null` |
+
+Each item contains `id`, `title`, `description`, `ruleSummary`, `earned`, `currentValue`, `targetValue`, and `earnedAtUtc`.
 
 ## Workout records
 
@@ -460,13 +476,16 @@ The AI Coach exposes four server-owned coaching purposes — `logging` (Log work
 | `GET /api/coach/conversations/status` | Return whether live AI chat is configured (`available`) and the active `purposes` list; no API key is exposed. | `200`: `{ "available": true, "purposes": ["logging", "insights", "nutrition", "program_creation"] }`. |
 | `GET /api/coach/conversations?purpose=<optional>` | List the caller's conversations with `id`, `purpose`, `createdAtUtc`, and `updatedAtUtc`, optionally filtered by `purpose` (including `legacy`). | `200`: conversation summary array; `400` on unknown purpose. |
 | `POST /api/coach/conversations` | Create or retrieve a conversation. Passing `{ "purpose": "logging" \| "insights" \| "nutrition" \| "program_creation" }` creates (`201`) or idempotently returns (`200`) the owner's unique thread for that purpose. Omitting the body creates a `legacy` thread (`201`) for backward compatibility. | `201` or `200`: `{ id, purpose, createdAtUtc, updatedAtUtc }`. |
-| `GET /api/coach/conversations/{id}` | Read the caller's conversation `purpose` and messages in order, including timestamps, any saved image, and any validated program draft attached to an assistant message. | `200`: `{ id, purpose, createdAtUtc, updatedAtUtc, messages }`; `404` if missing or not owned. |
+| `GET /api/coach/conversations/{id}` | Read the caller's conversation `purpose` and messages in order, including timestamps, any saved image, and any validated program draft attached to an assistant message. | `200`: `{ id, purpose, createdAtUtc, updatedAtUtc, messages, pendingProgramDrafts }`; pending program-creation cards include their stable `draftId` and are returned in generation order. `404` if missing or not owned. |
+| `DELETE /api/coach/conversations/{id}/program-drafts/{draftId}` | Discard one pending card without touching library programs. Safe to retry; only matching owner-scoped cards are removed. | `204`, including an already discarded card. |
 | `POST /api/coach/conversations/{id}/messages` | Submit `{ "text": "...", "imageData"?: "<base64 JPEG/PNG>", "purpose"?: "...", "requireDataAccess"?: false }`. The server always routes using the stored `conversation.Purpose` and server-owned system instructions (never accepting client system prompts) and rejects a mismatched optional `purpose` with `400 PurposeMismatch`. Does not modify workouts, programs, exercises, or nutrition tables. | `200`: `{ text, program, createdAtUtc, purpose, limitedContext, permissionStatus }`. |
 | `GET /api/coach/permissions` | Return per-purpose data-access consent state (`unset`, `granted`, `declined`, `revoked`) for workout history and goals across all four active purposes. | `200`: permission state array. |
 | `PUT /api/coach/permissions/{purpose}` | Store `{ "granted": true \| false }` for an active purpose (`granted`, `declined`, or `revoked`). | `200`: updated permission state. |
 | `DELETE /api/coach/permissions/{purpose}` | Revoke workout history and goals access (`status: "revoked"`) for an active purpose. | `200`: updated permission state. |
 | `POST /api/coach/logging-draft` | Parse a workout note with `text`, optional `workoutDate` (`YYYY-MM-DD`), and optional `conversationId`. With `interactive: true`, a logging conversation is required, and the request can include `pendingWorkoutNote`, `pendingWorkoutDate`, or `imageData`. | `200` with `status` of `ready`, `needs_clarification`, or `reply` (interactive only). Draft responses include `originalText`, `proposedWorkoutDate`, `exercises`, `unresolvedFields`, and `clarificationQuestion`. Interactive responses include `continuesDraft` and `createdAtUtc` and record the chat turn. Workouts still require separate approval. |
 | `POST /api/coach/logging-history-import` | Submit multiline `text` with up to seven dated workout blocks. Each block starts with `DD.MM.YYYY` or `YYYY-MM-DD` followed by the exercises and sets for that date. | `200` with `workouts`, each containing `name` and a logging `draft`. One AI request parses the paste. Each workout is edited and approved separately through the usual workout save flow. |
+
+For program-creation chat, each proposed workout has a stable `draftId`. To save a reviewed card, send its ID as `clientProgramId` plus its `coachConversationId` to `POST /api/programs`. Successful creation consumes that card atomically. An identical retry returns the existing program; different creation details or a previously discarded card return `409`, not a successful save. Reopening a conversation does not regenerate workouts or revive consumed cards.
 
 Purpose-specific data access and safety rules:
 - **Per-purpose consent**: Before assembling workout history, goals, gym story, or progress metrics into model context, the gateway checks `coach_purpose_permissions` for `(owner_uid, purpose)`. When permission is `unset`, `declined`, or `revoked`, chat remains available with limited context (`limitedContext: true`) and never injects personal history/goals into the prompt; requests requiring personal data access (`requireDataAccess: true` or `POST /api/ai/program-proposal` with a `program_creation` `conversationId`) return `403` with `failureReason: "MissingPermission"`.
@@ -496,11 +515,13 @@ Joint workouts reuse an existing scheduled session. Each invitee gets a separate
 | `PUT /api/joint-workout-invitations/{invitationId}/response` | Accept or decline an invitation addressed to the caller. | `200` with the saved invitation state. |
 | `DELETE /api/joint-workouts/{sessionId}` | Cancel a shared session as its owner or an accepted invitee. | `200` with the saved session cancellation state. |
 
-An invite request contains `{"inviteeUid":"firebase-user-uid"}`. The invitee must already have a local account, and the owner cannot invite themselves. The invitation response contains `id`, `sessionId`, `participantUid` (the other participant), `role` (`owner` or `invitee`), `status` (`pending`, `accepted`, or `declined`), `startAtUtc`, `displayTimezone`, `cancelledAtUtc`, `createdAtUtc`, and `respondedAtUtc`. Owners see their invitees; invitees see the session owner. Other users cannot read an invitation.
+An invite request contains `{"inviteeUid":"firebase-user-uid"}`. The invitee must already have a local account, and the owner cannot invite themselves. The invitation response contains `id`, `sessionId`, `participantUid` (the other participant), `role` (`owner` or `invitee`), `status` (`pending`, `accepted`, or `declined`), `startAtUtc`, `displayTimezone`, `cancelledAtUtc`, `createdAtUtc`, `respondedAtUtc`, `participantDisplayName` (`Training partner` when the account has no name), `programName` (or `null`), and `isCompleted` (the owner has logged the session). Owners see their invitees; invitees see the session owner. Other users cannot read an invitation.
 
-Respond with `{"decision":"accepted"}` or `{"decision":"declined"}`. Only the addressed invitee can respond. An invitation can move from `pending` to either response once. Repeating the same response returns the original response timestamp. Trying to change an accepted or declined response returns `409`. A cancelled session rejects new invitations and responses. For an active session, repeating an invite for the same UID returns the existing invitation, including any prior response.
+Respond with `{"decision":"accepted"}` or `{"decision":"declined"}`. Only the addressed invitee can respond. An invitation can move from `pending` to either response once. Repeating the same response returns the original response timestamp. Trying to change an accepted or declined response returns `409`. A cancelled or completed session rejects new invitations and responses with `409`. For an active session, repeating an invite for the same UID returns the existing invitation, including any prior response.
 
-The joint cancellation endpoint is available only for sessions with at least one invitation. The session owner and accepted invitees can cancel it; a pending or declined invitee and unrelated users cannot. Cancellation writes the existing `scheduled_sessions.cancelled_at_utc` field, so the shared cancellation state is available to scheduled-session reminder processing. Repeated cancellation preserves the original timestamp. Use `DELETE /api/scheduled-sessions/{sessionId}` for an ordinary session without invitations.
+The joint cancellation endpoint is available only for sessions with at least one invitation. The session owner and accepted invitees can cancel it; a pending or declined invitee and unrelated users cannot. Cancellation writes the existing `scheduled_sessions.cancelled_at_utc` field, so the shared cancellation state is available to scheduled-session reminder processing. Repeated cancellation preserves the original timestamp. Cancelling a completed session returns `409`. Use `DELETE /api/scheduled-sessions/{sessionId}` for an ordinary session without invitations.
+
+The owner and every accepted invitee are reminded separately, once per start time. The owner's reminder uses the session's `reminderLeadMinutes`; an invitee's uses their own `defaultReminderLeadMinutes`. Turning off `workoutRemindersEnabled` stops only that person's reminder. Moving the session to a new time reminds invitees again. Cancelling or completing the session stops all unsent reminders. Only one API instance dispatches reminders at a time, so running several instances does not send duplicates.
 
 ### Developer coach provider test
 
@@ -690,11 +711,7 @@ Inaccessible groups return 404. The open conversation polls every four seconds a
 
 ## Planned APIs
 
-The following project-plan areas do not currently have registered endpoints. Route names, request bodies, and response contracts are deferred until implementation:
-
-- Optional badges/quotes.
-
-This list describes planned scope, not working API capabilities. See the [project plan](Project_Plan.md) and [requirements specification](Requirements_Specification.md) for ownership and acceptance criteria.
+All planned core and optional API capabilities currently tracked in the repository are registered above (including WBS-13.1 deterministic achievement badges and daily quotes on `/api/progress` and `/api/progress/home-summary`). See the [project plan](Project_Plan.md) and [requirements specification](Requirements_Specification.md) for ownership and acceptance criteria.
 
 ## Source and verification
 

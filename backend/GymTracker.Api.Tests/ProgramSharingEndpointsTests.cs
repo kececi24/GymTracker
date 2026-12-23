@@ -154,6 +154,56 @@ public sealed class ProgramSharingEndpointsTests(PostgresApiFactory factory)
     }
 
     [Fact]
+    public async Task PublishingAPreviewedVersion_RejectsStalePreviews_AndReplacesThePublicVersionInOneRequest()
+    {
+        using var owner = factory.CreateAuthenticatedClient($"sharing-preview-owner-{Guid.NewGuid():N}");
+        using var reader = factory.CreateAuthenticatedClient($"sharing-preview-reader-{Guid.NewGuid():N}");
+        var first = await CreateProgramAsync(owner, "Previewed Version", null, "barbell-back-squat", 3, 10);
+        var path = $"/api/shared-programs/{first.Id}";
+
+        async Task<Guid> SaveOnAnotherDeviceAsync(string name)
+        {
+            using var edit = await owner.PutAsJsonAsync($"/api/programs/{first.Id}", new UpsertProgramRequest(
+                name, null, null, [new ProgramExerciseInput("push-up", 4, 12, null, 45)]));
+            Assert.Equal(HttpStatusCode.OK, edit.StatusCode);
+            return (await edit.Content.ReadFromJsonAsync<ProgramDetailResponse>())!.CurrentVersionId;
+        }
+
+        try
+        {
+            var secondVersionId = await SaveOnAnotherDeviceAsync("Second Version");
+
+            // The first device still shows the original version, so nothing may become public.
+            using var stale = await SetPublicationAsync(owner, first.Id, published: true, first.CurrentVersionId);
+            Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+            using var stillPrivate = await reader.GetAsync(path);
+            Assert.Equal(HttpStatusCode.NotFound, stillPrivate.StatusCode);
+
+            using var publish = await SetPublicationAsync(owner, first.Id, published: true, secondVersionId);
+            Assert.Equal(HttpStatusCode.OK, publish.StatusCode);
+            Assert.Equal("Second Version", (await reader.GetFromJsonAsync<SharedProgramResponse>(path))!.Title);
+
+            var thirdVersionId = await SaveOnAnotherDeviceAsync("Third Version");
+            var fourthVersionId = await SaveOnAnotherDeviceAsync("Fourth Version");
+            using var staleUpdate = await SetPublicationAsync(owner, first.Id, published: true, thirdVersionId);
+            Assert.Equal(HttpStatusCode.Conflict, staleUpdate.StatusCode);
+            Assert.Equal("Second Version", (await reader.GetFromJsonAsync<SharedProgramResponse>(path))!.Title);
+
+            using var retry = await SetPublicationAsync(owner, first.Id, published: true, secondVersionId);
+            Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
+            Assert.Equal("Second Version", (await reader.GetFromJsonAsync<SharedProgramResponse>(path))!.Title);
+
+            using var update = await SetPublicationAsync(owner, first.Id, published: true, fourthVersionId);
+            Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+            Assert.Equal("Fourth Version", (await reader.GetFromJsonAsync<SharedProgramResponse>(path))!.Title);
+        }
+        finally
+        {
+            using var cleanup = await owner.DeleteAsync($"/api/programs/{first.Id}");
+        }
+    }
+
+    [Fact]
     public async Task ImportCreatesIndependentCopy_AndRetriesReplayWithoutSourceAccess()
     {
         var ownerUid = $"sharing-source-{Guid.NewGuid():N}";
@@ -479,8 +529,17 @@ public sealed class ProgramSharingEndpointsTests(PostgresApiFactory factory)
         return program;
     }
 
-    private static Task<HttpResponseMessage> SetPublicationAsync(HttpClient client, Guid programId, bool published) =>
-        client.PutAsJsonAsync($"/api/programs/{programId}/publication", new ProgramPublicationRequest(published));
+    private static async Task<HttpResponseMessage> SetPublicationAsync(
+        HttpClient client, Guid programId, bool published, Guid? versionId = null)
+    {
+        if (published)
+        {
+            var terms = await client.GetFromJsonAsync<JsonElement>("/api/community/terms");
+            using var accepted = await client.PutAsJsonAsync("/api/community/terms", new { version = terms.GetProperty("version").GetString() });
+            accepted.EnsureSuccessStatusCode();
+        }
+        return await client.PutAsJsonAsync($"/api/programs/{programId}/publication", new ProgramPublicationRequest(published, versionId));
+    }
 
     private static async Task<HttpResponseMessage> ImportAsync(HttpClient client, Guid programId, Guid idempotencyKey)
     {

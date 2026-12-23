@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
 import '../../../../core/widgets/gym_mode_switch.dart';
+import '../../domain/exercise_illustrations.dart';
+import '../widgets/exercise_illustration_panel.dart';
 
 class ExerciseDetailsScreen extends StatelessWidget {
   const ExerciseDetailsScreen({
@@ -17,6 +19,8 @@ class ExerciseDetailsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
+    final name = exercise['name'] as String;
+    final illustration = exerciseIllustrations[exercise['id']];
     final target = exercise['primaryTarget'] as Map?;
     final steps = (exercise['instructions'] as List? ?? const [])
         .whereType<String>()
@@ -40,7 +44,7 @@ class ExerciseDetailsScreen extends StatelessWidget {
         foregroundColor: colors.text,
         surfaceTintColor: Colors.transparent,
         title: Text(
-          exercise['name'] as String,
+          name,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: GymTypography.display(fontSize: 22, color: colors.text),
@@ -67,6 +71,13 @@ class ExerciseDetailsScreen extends StatelessWidget {
                       ),
                     ),
                 ],
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (illustration != null) ...[
+              ExerciseIllustrationPanel(
+                exerciseName: name,
+                illustration: illustration,
               ),
               const SizedBox(height: 12),
             ],

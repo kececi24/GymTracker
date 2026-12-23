@@ -20,6 +20,7 @@ import 'package:gymtracker/features/coach/data/coach_repository.dart';
 import 'package:gymtracker/features/coach/presentation/screens/coach_chat_screen.dart';
 import 'package:gymtracker/features/coach/presentation/screens/coach_hub_screen.dart';
 import 'package:gymtracker/features/coach/presentation/screens/legacy_coach_chats_screen.dart';
+import 'package:gymtracker/features/moderation/data/moderation_repository.dart';
 import 'package:gymtracker/features/profile/presentation/unit_preference.dart';
 import 'package:gymtracker/features/workouts/data/local_workout_session_repository.dart';
 import 'package:gymtracker/features/workouts/data/workout_repository.dart';
@@ -63,6 +64,7 @@ class _FakeCoachServer implements HttpClientAdapter {
   final List<String> coachProgramRequests = [];
   final List<Map<String, dynamic>> programSaves = [];
   bool failNextProgramSave = false;
+  bool loseNextDraftResponse = false;
   final List<Map<String, dynamic>> messageSendCalls = [];
   bool returnUnmatchedKnownRegion = false;
   bool unavailable = false;
@@ -163,20 +165,40 @@ class _FakeCoachServer implements HttpClientAdapter {
         'Make a quick workout' => ['Quick workout'],
         _ => <String>[],
       };
+      final conv = conversations[path.split('/')[4]]!;
+      final pending = conv.putIfAbsent(
+        'pendingProgramDrafts',
+        () => <Map<String, dynamic>>[],
+      ) as List<Map<String, dynamic>>;
+      final drafts = [
+        for (var i = 0; i < names.length; i++)
+          {
+            'draftId': 'draft-${coachProgramRequests.length}-$i',
+            'name': names[i],
+            'exercises': [
+              {'exerciseId': 'push-up', 'targetSets': 3, 'targetReps': 8},
+            ],
+          },
+      ];
+      pending.addAll(drafts);
+      if (loseNextDraftResponse) {
+        loseNextDraftResponse = false;
+        return _json({'error': 'Response interrupted'}, statusCode: 503);
+      }
       return _json({
         'text': names.isEmpty
             ? 'How much time do you have?'
             : 'Your workouts are ready to review.',
-        'programs': [
-          for (final name in names)
-            {
-              'name': name,
-              'exercises': [
-                {'exerciseId': 'push-up', 'targetSets': 3, 'targetReps': 8},
-              ],
-            },
-        ],
+        'programs': drafts,
       });
+    }
+
+    if (method == 'DELETE' && path.contains('/program-drafts/')) {
+      final pieces = path.split('/');
+      final pending =
+          conversations[pieces[4]]?['pendingProgramDrafts'] as List?;
+      pending?.removeWhere((d) => d['draftId'] == pieces.last);
+      return ResponseBody.fromString('', 204);
     }
 
     if (method == 'POST' && path == '/api/programs') {
@@ -188,6 +210,10 @@ class _FakeCoachServer implements HttpClientAdapter {
           'error': 'Program save failed. Try again.',
         }, statusCode: 503);
       }
+      final pending =
+          conversations[data['coachConversationId']]?['pendingProgramDrafts']
+              as List?;
+      pending?.removeWhere((d) => d['draftId'] == data['clientProgramId']);
       return _json({'id': data['clientProgramId']}, statusCode: 201);
     }
 
@@ -216,13 +242,15 @@ class _FakeCoachServer implements HttpClientAdapter {
         'text': text,
         'createdAtUtc': '2026-12-18T00:01:00Z',
       });
+      final assistantMessageId = 'a-${messages.length}';
       messages.add({
-        'id': 'a-${messages.length}',
+        'id': assistantMessageId,
         'role': 'assistant',
         'text': replyText,
         'createdAtUtc': '2026-12-18T00:01:01Z',
       });
       return _json({
+        'assistantMessageId': assistantMessageId,
         'text': replyText,
         'createdAtUtc': '2026-12-18T00:01:01Z',
         'purpose': purpose,
@@ -500,6 +528,131 @@ CoachRepository _buildRepo(
 }
 
 void main() {
+  testWidgets('Reports the same Coach turn before and after reopening', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(430, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final server = _FakeCoachServer();
+    final store = CoachConversationLinkStore.inMemory();
+    final repository = _buildRepo(server, store);
+    final reports = <RequestOptions>[];
+    final dio = Dio()
+      ..interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (request, handler) {
+            reports.add(request);
+            final status = switch (reports.length) {
+              1 => 503,
+              2 => 201,
+              _ => 200,
+            };
+            if (status == 503) {
+              handler.reject(
+                DioException(
+                  requestOptions: request,
+                  response: Response(
+                    requestOptions: request,
+                    statusCode: status,
+                  ),
+                  type: DioExceptionType.badResponse,
+                ),
+              );
+              return;
+            }
+            handler.resolve(
+              Response(
+                requestOptions: request,
+                statusCode: status,
+                data: {'id': 'r1'},
+              ),
+            );
+          },
+        ),
+      );
+    addTearDown(dio.close);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          coachLinkStoreProvider.overrideWithValue(store),
+          coachRepositoryProvider.overrideWithValue(repository),
+          moderationRepositoryProvider.overrideWithValue(
+            ModerationRepository(
+              dio,
+              tokenProvider: (uid) async =>
+                  uid == 'user-1' ? 'test-token' : null,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          theme: buildGymTheme(Brightness.dark),
+          // The hub's decorative shine repeats unless reduced motion is on.
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: CoachHubScreen(onReviewProgram: (_) {}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final openChat = find.byKey(const Key('coach-hub-nutrition'));
+    final report = find.byTooltip('Report Coach response');
+    final submit = find.byKey(const Key('submit-moderation-report'));
+    Future<void> selectReason() async {
+      await tester.ensureVisible(report);
+      await tester.tap(report);
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+      await tester.tap(find.byKey(const Key('moderation-report-reason')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Unsafe advice or behavior').last);
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(openChat);
+    await tester.pumpAndSettle();
+    expect(report, findsNothing);
+    await tester.enterText(
+      find.byKey(const Key('chat-input')),
+      'Pre-workout snack?',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('chat-send')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Greek yogurt'), findsOneWidget);
+    expect(report, findsOneWidget);
+    await selectReason();
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(find.text('Could not send your report. Try again.'), findsOneWidget);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(find.text('Report submitted for review.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('chat-back')));
+    await tester.pumpAndSettle();
+    await tester.tap(openChat);
+    await tester.pumpAndSettle();
+    expect(report, findsOneWidget);
+    await selectReason();
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+
+    expect(reports, hasLength(3));
+    for (final request in reports) {
+      expect(request.path, '/api/moderation/reports');
+      expect(request.headers['Authorization'], 'Bearer test-token');
+      expect(request.data, {
+        'targetType': 'coachResponse',
+        'targetId': 'a-1',
+        'reason': 'unsafe',
+      });
+    }
+  });
+
   test(
     'Coach uses the current time for completed workouts logged before noon',
     () {
@@ -1486,7 +1639,15 @@ void main() {
       await sendMessage('Can you help me plan?');
       expect(find.text('How much time do you have?'), findsOneWidget);
       expect(find.text('Review workout'), findsNothing);
+      // The server committed the turn, but the client never cached its response.
+      server.loseNextDraftResponse = true;
       await sendMessage('Chest and Back, then Legs and Core');
+      expect(find.text('Review workout'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      await launch();
+      await tester.pumpAndSettle();
+      expect(server.coachProgramRequests, hasLength(2));
       expect(find.text('Chest & Back'), findsOneWidget);
       expect(find.text('Legs & Core'), findsOneWidget);
       expect(find.text('Review workout'), findsNWidgets(2));
@@ -1570,6 +1731,12 @@ void main() {
       await launch();
       await tester.pumpAndSettle();
       expect(receipt, findsOneWidget);
+      expect(find.text('Review workout'), findsNothing);
+      expect(find.text('Legs & Core'), findsNothing);
+      expect(
+        server.programSaves.last['coachConversationId'],
+        'conv-program_creation',
+      );
       await sendMessage('Make a quick workout');
       await tester.tap(find.byKey(const Key('chat-suggestions')));
       await tester.pumpAndSettle();

@@ -88,7 +88,12 @@ class _CatalogueWorkoutRepository extends FakeWorkoutRepository {
   _CatalogueWorkoutRepository(super.local);
 
   @override
-  Future<List<Map<String, dynamic>>> exercises() async => _catalogue;
+  Future<List<Map<String, dynamic>>> exercises() async {
+    if (failCatalogue) throw StateError('catalogue unavailable');
+    return _catalogue;
+  }
+
+  bool failCatalogue = false;
 }
 
 ProgressData _sevenExerciseProgress() => ProgressData(
@@ -461,7 +466,9 @@ void main() {
       final prefsRepo = FakeHarnessGoalsPreferencesRepository();
       prefsRepo.preferences = prefsRepo.preferences.copyWith(
         progressExerciseRecordIds: const ['barbell-bench-press'],
+        profilePersonalRecordIds: const ['retired-id'],
       );
+      late _CatalogueWorkoutRepository workoutRepo;
       final authRepo = FakeAuthRepository();
       await authRepo.signInWithEmail(
         email: 'athlete@example.com',
@@ -482,7 +489,7 @@ void main() {
             ),
             goalsPreferencesRepositoryProvider.overrideWithValue(prefsRepo),
             workoutRepositoryProvider.overrideWith(
-              (ref) => _CatalogueWorkoutRepository(
+              (ref) => workoutRepo = _CatalogueWorkoutRepository(
                 ref.watch(localWorkoutRepositoryProvider),
               ),
             ),
@@ -512,7 +519,18 @@ void main() {
       expect(buttonSize.width, greaterThanOrEqualTo(48));
       expect(buttonSize.height, greaterThanOrEqualTo(48));
 
-      // Tap Profile 3-dot selector -> should start at 0/5 (independent of Progress!).
+      // A failed catalogue fetch must not erase even an unresolvable saved ID.
+      workoutRepo.failCatalogue = true;
+      await tester.tap(profileSelect);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Could not load the exercise catalogue. Try again.'),
+        findsOneWidget,
+      );
+      expect(prefsRepo.preferences.profilePersonalRecordIds, ['retired-id']);
+      expect(prefsRepo.updates, isEmpty);
+      workoutRepo.failCatalogue = false;
+      // After a successful fetch, the missing ID no longer uses one of five slots.
       await tester.tap(profileSelect);
       await tester.pumpAndSettle();
       expect(find.text('0 / 5 selected'), findsOneWidget);

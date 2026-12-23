@@ -218,6 +218,7 @@ public static partial class CoachLoggingDraftEndpoints
         {
             var now = clock.GetUtcNow();
             var assistantAt = now.AddTicks(TimeSpan.TicksPerMicrosecond);
+            var assistantMessageId = Guid.NewGuid();
             db.CoachMessages.AddRange(
                 new CoachMessage
                 {
@@ -231,7 +232,7 @@ public static partial class CoachLoggingDraftEndpoints
                 },
                 new CoachMessage
                 {
-                    Id = Guid.NewGuid(),
+                    Id = assistantMessageId,
                     ConversationId = conversation.Id,
                     Role = "assistant",
                     Text = response.Status == "ready" ? "Your workout draft is ready to review." : response.ClarificationQuestion ?? response.Summary,
@@ -239,7 +240,12 @@ public static partial class CoachLoggingDraftEndpoints
                 });
             conversation.UpdatedAtUtc = assistantAt;
             await db.SaveChangesAsync(token);
-            response = response with { CreatedAtUtc = assistantAt, ContinuesDraft = continuesDraft };
+            response = response with
+            {
+                CreatedAtUtc = assistantAt,
+                ContinuesDraft = continuesDraft,
+                AssistantMessageId = assistantMessageId
+            };
         }
 
         return TypedResults.Ok(response);
@@ -602,7 +608,8 @@ public sealed record CoachLoggingDraftResponse(
     string ModelId,
     long LatencyMs,
     DateTimeOffset? CreatedAtUtc = null,
-    bool ContinuesDraft = false);
+    bool ContinuesDraft = false,
+    Guid? AssistantMessageId = null);
 
 public sealed record CoachLoggingDraftErrorResponse(
     string Error,

@@ -39,7 +39,7 @@ public static class ProgramSharingEndpoints
     }
 
     private static async Task<Results<Ok<ProgramPublicationResponse>, BadRequest<ApiErrorResponse>,
-        NotFound<ApiErrorResponse>, JsonHttpResult<ApiErrorResponse>>> SetProgramPublicationAsync(
+        NotFound<ApiErrorResponse>, Conflict<ApiErrorResponse>, JsonHttpResult<ApiErrorResponse>>> SetProgramPublicationAsync(
         Guid programId,
         ProgramPublicationRequest request,
         ClaimsPrincipal principal,
@@ -66,9 +66,18 @@ public static class ProgramSharingEndpoints
 
         if (request.Published.Value)
         {
+            // The already published version stays accepted so a retry after a lost response succeeds.
+            if (request.VersionId is Guid previewed && previewed != program.CurrentVersionId &&
+                previewed != program.PublishedVersionId)
+            {
+                return TypedResults.Conflict(new ApiErrorResponse(
+                    "This program changed after you previewed it. Review the latest version, then try again."));
+            }
+
+            var versionId = request.VersionId ?? program.CurrentVersionId;
             var containsCustomExercise = await db.ProgramVersionExercises
                 .AsNoTracking()
-                .Where(item => item.ProgramVersionId == program.CurrentVersionId)
+                .Where(item => item.ProgramVersionId == versionId)
                 .Join(db.Exercises.AsNoTracking(), item => item.ExerciseId, ex => ex.Id, (_, ex) => ex.OwnerUid)
                 .AnyAsync(ownerUid => ownerUid != null, cancellationToken);
             if (containsCustomExercise)
@@ -77,10 +86,14 @@ public static class ProgramSharingEndpoints
                     "Programs containing owner-scoped custom exercises cannot be published publicly."));
             }
 
-            // A retry of publish must preserve the version that was intentionally shared.
-            if (program.PublishedVersionId is null)
+            if (!await db.AcceptedCommunityTermsAsync(program.OwnerUid, cancellationToken))
+                return TypedResults.Json(new ApiErrorResponse("Accept the current community terms before publishing."),
+                    statusCode: StatusCodes.Status428PreconditionRequired);
+
+            // Without an explicit version, a retry of publish must preserve the version that was intentionally shared.
+            if (program.PublishedVersionId is null || (request.VersionId is not null && program.PublishedVersionId != versionId))
             {
-                program.PublishedVersionId = program.CurrentVersionId;
+                program.PublishedVersionId = versionId;
                 program.UpdatedAtUtc = timeProvider.GetUtcNow();
                 await db.SaveChangesAsync(cancellationToken);
             }
@@ -99,6 +112,7 @@ public static class ProgramSharingEndpoints
     private static async Task<Results<Ok<SharedProgramPageResponse>, BadRequest<ApiErrorResponse>>> ListPublishedProgramsAsync(
         int? pageSize,
         Guid? afterId,
+        ClaimsPrincipal principal,
         GymTrackerDbContext db,
         CancellationToken cancellationToken)
     {
@@ -108,10 +122,11 @@ public static class ProgramSharingEndpoints
             return TypedResults.BadRequest(new ApiErrorResponse($"pageSize must be between 1 and {MaximumPageSize}."));
         }
 
+        var hidden = db.HiddenPeers(principal.GetFirebaseUid()!);
         var query = from program in db.TrainingPrograms.AsNoTracking()
                     join version in db.ProgramVersions.AsNoTracking()
                         on program.PublishedVersionId equals (Guid?)version.Id
-                    where !program.IsArchived && program.PublishedVersionId != null && version.ProgramId == program.Id
+                    where !hidden.Contains(program.OwnerUid) && !program.IsArchived && program.PublishedVersionId != null && version.ProgramId == program.Id
                     select new { program.Id, Title = version.Name };
 
         if (afterId is not null)
@@ -138,14 +153,16 @@ public static class ProgramSharingEndpoints
 
     private static async Task<Results<Ok<SharedProgramResponse>, NotFound<ApiErrorResponse>>> GetPublishedProgramAsync(
         Guid programId,
+        ClaimsPrincipal principal,
         GymTrackerDbContext db,
         CancellationToken cancellationToken)
     {
+        var hidden = db.HiddenPeers(principal.GetFirebaseUid()!);
         var version = await db.ProgramVersions.AsNoTracking()
             .Include(item => item.Exercises)
             .ThenInclude(item => item.Exercise)
             .SingleOrDefaultAsync(item => item.ProgramId == programId && item.Program != null &&
-                !item.Program.IsArchived && item.Program.PublishedVersionId == item.Id, cancellationToken);
+                !hidden.Contains(item.Program.OwnerUid) && !item.Program.IsArchived && item.Program.PublishedVersionId == item.Id, cancellationToken);
 
         if (version is null)
         {
@@ -191,6 +208,12 @@ public static class ProgramSharingEndpoints
 
         var source = await db.LockTrainingProgramAsync(programId, cancellationToken);
         if (source is null || source.IsArchived || source.PublishedVersionId is null)
+        {
+            return TypedResults.NotFound(new ApiErrorResponse("Published program not found."));
+        }
+        // Serialize the final visibility check and the grant of an independent copy with blocks.
+        await db.LockCommunityPairAsync(uid, source.OwnerUid, cancellationToken);
+        if (await db.HiddenPeers(uid).ContainsAsync(source.OwnerUid, cancellationToken))
         {
             return TypedResults.NotFound(new ApiErrorResponse("Published program not found."));
         }
@@ -306,7 +329,7 @@ public static class ProgramSharingEndpoints
             statusCode: StatusCodes.Status403Forbidden);
 }
 
-public sealed record ProgramPublicationRequest(bool? Published);
+public sealed record ProgramPublicationRequest(bool? Published, Guid? VersionId = null);
 
 public sealed record ProgramPublicationResponse(Guid ProgramId, bool Published);
 

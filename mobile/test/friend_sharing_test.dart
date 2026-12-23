@@ -2,6 +2,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/features/auth/domain/auth_models.dart';
+import 'package:gymtracker/features/moderation/data/moderation_repository.dart';
+import 'package:gymtracker/features/profile/data/community_safety_repository.dart';
 import 'package:gymtracker/features/profile/domain/goals_preferences_models.dart';
 import 'package:gymtracker/features/profile/data/goals_preferences_repository.dart';
 import 'package:gymtracker/features/progress/domain/progress_models.dart';
@@ -16,12 +18,15 @@ void main() {
     _FriendSharingServer server,
     String uid, {
     List<WorkoutHistory>? history,
+    ModerationRepository? moderationRepository,
   }) async {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
     await tester.pumpWidget(
       buildTestApp(
         repository: _SignedInAccount(uid),
+        communitySafetyRepository: _AcceptedCommunitySafetyRepository(),
+        moderationRepository: moderationRepository,
         friendSharingRepository: _AccountFriendSharingRepository(server, uid),
         goalsPreferencesRepository: _AccountPreferencesRepository(server, uid),
         progressRepository: FakeProgressRepository(
@@ -71,6 +76,83 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Ready?'), findsNothing);
     expect(find.text('This group is no longer available.'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Group chat reports one message or its author by ID', (
+    tester,
+  ) async {
+    final requests = <RequestOptions>[];
+    final dio = Dio()
+      ..interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (request, handler) {
+            requests.add(request);
+            handler.resolve(
+              Response(
+                requestOptions: request,
+                statusCode: 201,
+                data: {'id': 'r1'},
+              ),
+            );
+          },
+        ),
+      );
+    addTearDown(dio.close);
+    final server = _FriendSharingServer()
+      ..setPrefs(
+        'bob',
+        const UserPreferences(friendRequestsPromptAnswered: true),
+      );
+    await pumpAccount(
+      tester,
+      server,
+      'bob',
+      moderationRepository: ModerationRepository(
+        dio,
+        tokenProvider: (uid) async => uid == 'bob' ? 'test-token' : null,
+      ),
+    );
+    for (final label in ['Friends', 'Group chats', 'Runners']) {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.text('Ready?'), findsOneWidget);
+    for (final label in ['Report message', 'Report user']) {
+      await tester.tap(find.byKey(const ValueKey('group-message-actions-1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('moderation-report-reason')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Spam or scam').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('submit-moderation-report')));
+      await tester.pumpAndSettle();
+      expect(find.text('Report submitted for review.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+    }
+
+    expect(requests.map((request) => request.path), [
+      '/api/moderation/reports',
+      '/api/moderation/reports',
+    ]);
+    expect(requests.map((request) => request.data), [
+      {
+        'targetType': 'groupMessage',
+        'targetId': '1',
+        'groupId': 'one',
+        'reason': 'spam',
+      },
+      {
+        'targetType': 'user',
+        'targetId': 'alice',
+        'groupId': 'one',
+        'reason': 'spam',
+      },
+    ]);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -669,6 +751,14 @@ class _AccountPreferencesRepository extends GoalsPreferencesRepository {
     server.setPrefs(uid, next);
     return next;
   }
+}
+
+class _AcceptedCommunitySafetyRepository extends CommunitySafetyRepository {
+  _AcceptedCommunitySafetyRepository() : super(Dio());
+
+  @override
+  Future<({String version, bool accepted})> terms(String uid) async =>
+      (version: '2026-12-22', accepted: true);
 }
 
 class _AccountFriendSharingRepository extends FriendSharingRepository {

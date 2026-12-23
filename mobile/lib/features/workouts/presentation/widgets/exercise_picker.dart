@@ -47,7 +47,10 @@ Future<List<String>?> pickCatalogueExercises(
       heightFactor: .9,
       child: SafeArea(
         child: _ExercisePicker(
-          catalogue: catalogue,
+          catalogue: [
+            for (final exercise in catalogue)
+              if (exercise['isSelectable'] != false) exercise,
+          ],
           multiSelect: true,
           initialSelectedIds: initialSelectedIds,
           maxSelection: maxSelection,
@@ -100,10 +103,15 @@ class _ExercisePickerState extends State<_ExercisePicker> {
     _difficultyOptions = _options(
       widget.catalogue.map((exercise) => exercise['difficulty'] as String?),
     );
-    _selectedIds = [
-      for (final id in widget.initialSelectedIds)
-        if (id.trim().isNotEmpty) id.trim(),
-    ].take(widget.maxSelection).toList();
+    final available = widget.catalogue
+        .map((exercise) => exercise['id'])
+        .toSet();
+    _selectedIds = widget.initialSelectedIds
+        .map((id) => id.trim())
+        .where(available.contains)
+        .toSet()
+        .take(widget.maxSelection)
+        .toList();
   }
 
   static List<String> _options(Iterable<String?> labels) =>

@@ -226,6 +226,20 @@ class CoachRepository {
     }
   }
 
+  Future<void> discardProgramDraft(
+    String conversationId,
+    String draftId,
+  ) async {
+    try {
+      await _client.delete<void>(
+        '/api/coach/conversations/$conversationId/program-drafts/$draftId',
+        options: await _authOptions(),
+      );
+    } on DioException catch (e) {
+      throw _mapDioError(e);
+    }
+  }
+
   Future<CoachSendResult> sendMessage({
     required String conversationId,
     required String purpose,

@@ -424,7 +424,7 @@ public static class ProgramEndpoints
         return TypedResults.Ok<IReadOnlyList<ProgramSummaryResponse>>(programs);
     }
 
-    private static async Task<Results<Created<ProgramDetailResponse>, BadRequest<ApiErrorResponse>>> CreateProgramAsync(
+    private static async Task<Results<Created<ProgramDetailResponse>, BadRequest<ApiErrorResponse>, Conflict<ApiErrorResponse>>> CreateProgramAsync(
         UpsertProgramRequest request,
         ClaimsPrincipal principal,
         GymTrackerDbContext db,
@@ -439,24 +439,6 @@ public static class ProgramEndpoints
 
         var programId = request.ClientProgramId ?? Guid.NewGuid();
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        if (request.ClientProgramId is not null)
-        {
-            var lockKey = $"program-create:{programId}";
-            await db.Database.ExecuteSqlInterpolatedAsync(
-                $"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0))", cancellationToken);
-            var existing = await db.TrainingPrograms.AsNoTracking()
-                .Include(p => p.Versions).ThenInclude(v => v.Exercises).ThenInclude(e => e.Exercise)
-                .SingleOrDefaultAsync(p => p.Id == programId, cancellationToken);
-            if (existing is not null)
-            {
-                if (existing.OwnerUid != uid || existing.IsArchived)
-                    return TypedResults.BadRequest(new ApiErrorResponse("This program ID is unavailable."));
-
-                var current = existing.Versions.Single(v => v.Id == existing.CurrentVersionId);
-                return TypedResults.Created($"/api/programs/{programId}", ToProgramDetailResponse(existing, current));
-            }
-        }
-
         string? resolvedName = request.Name?.Trim();
         string? resolvedDescription = request.Description?.Trim();
         List<ProgramExerciseInput>? resolvedExercises = request.Exercises?.ToList();
@@ -498,10 +480,57 @@ public static class ProgramEndpoints
             }
         }
 
+        if (request.CoachConversationId is not null && request.ClientProgramId is null)
+            return TypedResults.BadRequest(new ApiErrorResponse("A coach draft ID is required."));
+
+        if (request.ClientProgramId is not null)
+        {
+            var lockKey = $"program-create:{programId}";
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0))", cancellationToken);
+            var existing = await db.TrainingPrograms.AsNoTracking()
+                .Include(p => p.Versions).ThenInclude(v => v.Exercises).ThenInclude(e => e.Exercise)
+                .SingleOrDefaultAsync(p => p.Id == programId, cancellationToken);
+            if (existing is not null)
+            {
+                if (existing.OwnerUid != uid || existing.IsArchived)
+                    return TypedResults.BadRequest(new ApiErrorResponse("This program ID is unavailable."));
+
+                // Compare against the immutable creation snapshot, not the latest edit.
+                var first = existing.Versions.Single(v => v.VersionNumber == 1);
+                var original = first.Exercises.OrderBy(e => e.DisplayOrder).Select(e =>
+                    new ProgramExerciseInput(e.ExerciseId, e.TargetSets, e.TargetReps, e.TargetLoadKg, e.RestSeconds));
+                if (first.Name != resolvedName || first.Description != resolvedDescription ||
+                    existing.SourceTemplateId != request.TemplateId?.Trim() || resolvedExercises is null ||
+                    !original.SequenceEqual(resolvedExercises.Select(e => e with
+                    {
+                        ExerciseId = e.ExerciseId?.Trim() ?? "",
+                        // PostgreSQL numeric(6,2) uses this rounding for the creation snapshot.
+                        TargetLoadKg = e.TargetLoadKg is decimal load ? Math.Round(load, 2, MidpointRounding.AwayFromZero) : null
+                    })))
+                {
+                    return TypedResults.Conflict(new ApiErrorResponse(
+                        "This draft was already saved with different details. Open My Programs to edit the saved workout."));
+                }
+
+                var current = existing.Versions.Single(v => v.Id == existing.CurrentVersionId);
+                return TypedResults.Created($"/api/programs/{programId}", ToProgramDetailResponse(existing, current));
+            }
+        }
+
         var (validationError, exerciseMap) = await ValidateProgramInputAsync(resolvedName, resolvedExercises, uid, db, cancellationToken);
         if (validationError is not null)
         {
             return TypedResults.BadRequest(new ApiErrorResponse(validationError));
+        }
+
+        if (request.CoachConversationId is Guid conversationId)
+        {
+            var consumed = await db.CoachProgramDrafts.Where(d => d.Id == programId &&
+                d.ConversationId == conversationId && d.Conversation.OwnerUid == uid)
+                .ExecuteDeleteAsync(cancellationToken);
+            if (consumed == 0)
+                return TypedResults.Conflict(new ApiErrorResponse("This coach draft is no longer pending. Reopen the conversation."));
         }
 
         var versionId = Guid.NewGuid();
@@ -980,7 +1009,8 @@ public sealed record UpsertProgramRequest(
     string? Description,
     string? TemplateId,
     IReadOnlyList<ProgramExerciseInput>? Exercises,
-    Guid? ClientProgramId = null);
+    Guid? ClientProgramId = null,
+    Guid? CoachConversationId = null);
 
 public sealed record ProgramExerciseSnapshotDto(
     string ExerciseId,

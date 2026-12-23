@@ -12,6 +12,11 @@ public sealed class FriendSharingEndpointsTests(PostgresApiFactory factory)
     private const string SampleId = "00000000-0000-0000-0000-000000000001";
 
     [Theory]
+    [InlineData("GET", "/api/community/terms")]
+    [InlineData("PUT", "/api/community/terms")]
+    [InlineData("GET", "/api/community/blocks")]
+    [InlineData("POST", "/api/community/blocks")]
+    [InlineData("DELETE", "/api/community/blocks/someone")]
     [InlineData("GET", "/api/friends")]
     [InlineData("POST", "/api/friend-requests")]
     [InlineData("PUT", $"/api/friend-requests/{SampleId}/response")]
@@ -263,6 +268,8 @@ public sealed class FriendSharingEndpointsTests(PostgresApiFactory factory)
         using var alice = await AccountAsync(NewUid(), "Alice");
         using var bob = await AccountAsync(bobUid, "Bob");
         using var outsider = await AccountAsync(NewUid(), "Other");
+        await AcceptTermsAsync(alice);
+        await AcceptTermsAsync(bob);
         using var created = await alice.PostAsJsonAsync(groups, new { name = "Runners" });
         var id = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
         var members = $"{groups}/{id}/members";
@@ -291,6 +298,102 @@ public sealed class FriendSharingEndpointsTests(PostgresApiFactory factory)
             Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(messages)).StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, (await denied.PostAsJsonAsync(messages, new { text = "Hi" })).StatusCode);
         }
+    }
+
+    [Theory]
+    [InlineData("password")]
+    [InlineData("google.com")]
+    public async Task CommunityTermsAreExplicitCurrentAndBoundToTheSignedInAccount(string provider)
+    {
+        using var client = factory.CreateAuthenticatedClient(NewUid(), signInProvider: provider);
+        var terms = await client.GetFromJsonAsync<JsonElement>("/api/community/terms");
+        Assert.False(terms.GetProperty("accepted").GetBoolean());
+        Assert.Equal((HttpStatusCode)428, (await client.PostAsJsonAsync("/api/friend-groups", new { name = "Training" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync("/api/community/terms", new { version = "old" })).StatusCode);
+        await AcceptTermsAsync(client);
+        await AcceptTermsAsync(client); // repeated acceptance is harmless
+        Assert.True((await client.GetFromJsonAsync<JsonElement>("/api/community/terms")).GetProperty("accepted").GetBoolean());
+        (await client.PostAsJsonAsync("/api/friend-groups", new { name = "Training" })).EnsureSuccessStatusCode();
+        using var other = factory.CreateAuthenticatedClient(NewUid(), signInProvider: provider);
+        Assert.False((await other.GetFromJsonAsync<JsonElement>("/api/community/terms")).GetProperty("accepted").GetBoolean());
+    }
+
+    [Fact]
+    public async Task BlockHidesChatBetweenTwoMembersAndPreventsDirectContactUntilExplicitUnblock()
+    {
+        const string groups = "/api/friend-groups";
+        var aliceUid = NewUid();
+        var bobUid = NewUid();
+        var hostUid = NewUid();
+        using var host = await AccountAsync(hostUid, "Host");
+        using var alice = await AccountAsync(aliceUid, "Alice");
+        using var bob = await AccountAsync(bobUid, "Bob");
+        await SetPreferencesAsync(alice, aliceUid, new { allowFriendRequests = true, allowWorkoutSharing = true });
+        await SetPreferencesAsync(bob, bobUid, new { allowFriendRequests = true });
+        await ConnectAsync(host, alice, aliceUid);
+        await ConnectAsync(host, bob, bobUid);
+        await ConnectAsync(alice, bob, bobUid);
+        await AcceptTermsAsync(host);
+        await AcceptTermsAsync(alice);
+        var workout = await WorkoutAsync(alice, DateTimeOffset.UtcNow.AddHours(-2));
+        var share = await ReadShareAsync(await ShareAsync(alice, $"/api/workouts/{workout.Id}/shares", bobUid));
+
+        using var group = await host.PostAsJsonAsync(groups, new { name = "Club" });
+        var id = (await group.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var members = $"{groups}/{id}/members";
+        var messages = $"{groups}/{id}/messages";
+        foreach (var uid in new[] { aliceUid, bobUid })
+            (await host.PutAsJsonAsync(members, new { userUid = uid, include = true })).EnsureSuccessStatusCode();
+        Assert.Equal((HttpStatusCode)428, (await bob.PostAsJsonAsync(messages, new { text = "Hi" })).StatusCode);
+        await AcceptTermsAsync(bob);
+        (await bob.PostAsJsonAsync(messages, new { text = "Hello" })).EnsureSuccessStatusCode();
+        (await host.PostAsJsonAsync(messages, new { text = "Hello from Host" })).EnsureSuccessStatusCode();
+
+        (await alice.PostAsJsonAsync("/api/community/blocks", new { userUid = bobUid })).EnsureSuccessStatusCode();
+        (await alice.PostAsJsonAsync("/api/community/blocks", new { userUid = bobUid })).EnsureSuccessStatusCode();
+        Assert.Equal(bobUid, Assert.Single((await alice.GetFromJsonAsync<JsonElement[]>("/api/community/blocks"))!).GetProperty("userUid").GetString());
+        Assert.Empty((await bob.GetFromJsonAsync<JsonElement[]>("/api/community/blocks"))!);
+        Assert.DoesNotContain(await FriendsAsync(alice), x => x.UserUid == bobUid);
+        Assert.Equal(HttpStatusCode.NotFound, await SendAsync(bob, aliceUid));
+        Assert.Equal(HttpStatusCode.NotFound, await SendAsync(alice, bobUid));
+        Assert.Equal(HttpStatusCode.NotFound, (await bob.GetAsync($"/api/shared-workouts/{share.Id}")).StatusCode);
+        var visible = (await alice.GetFromJsonAsync<JsonElement[]>(messages))!;
+        Assert.Equal("Hello from Host", Assert.Single(visible).GetProperty("text").GetString());
+        (await alice.PostAsJsonAsync(messages, new { text = "Another" })).EnsureSuccessStatusCode();
+        Assert.DoesNotContain((await bob.GetFromJsonAsync<JsonElement[]>(messages))!, m => m.GetProperty("senderUid").GetString() == aliceUid);
+        Assert.Equal(3, (await host.GetFromJsonAsync<JsonElement[]>(messages))!.Length);
+
+        // Blocked users cannot remove someone else's block.
+        (await bob.DeleteAsync($"/api/community/blocks/{aliceUid}")).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, await SendAsync(bob, aliceUid));
+        (await alice.DeleteAsync($"/api/community/blocks/{bobUid}")).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.OK, await SendAsync(bob, aliceUid));
+        Assert.Equal(HttpStatusCode.NotFound, (await bob.GetAsync($"/api/shared-workouts/{share.Id}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task ReciprocalBlocksCanBeMaintainedAfterTheFriendshipWasRemoved()
+    {
+        var firstUid = NewUid();
+        var secondUid = NewUid();
+        using var first = await AccountAsync(firstUid, "First");
+        using var second = await AccountAsync(secondUid, "Second");
+        await SetPreferencesAsync(first, firstUid, new { allowFriendRequests = true });
+        await SetPreferencesAsync(second, secondUid, new { allowFriendRequests = true });
+        await ConnectAsync(first, second, secondUid);
+        (await first.PostAsJsonAsync("/api/community/blocks", new { userUid = secondUid })).EnsureSuccessStatusCode();
+        (await second.PostAsJsonAsync("/api/community/blocks", new { userUid = firstUid })).EnsureSuccessStatusCode();
+        (await first.DeleteAsync($"/api/community/blocks/{secondUid}")).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, await SendAsync(first, secondUid));
+        (await second.DeleteAsync($"/api/community/blocks/{firstUid}")).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.OK, await SendAsync(first, secondUid));
+    }
+
+    private static async Task AcceptTermsAsync(HttpClient client)
+    {
+        var terms = await client.GetFromJsonAsync<JsonElement>("/api/community/terms");
+        using var response = await client.PutAsJsonAsync("/api/community/terms", new { version = terms.GetProperty("version").GetString() });
+        response.EnsureSuccessStatusCode();
     }
 
     private static string NewUid() => $"friend-{Guid.NewGuid():N}";

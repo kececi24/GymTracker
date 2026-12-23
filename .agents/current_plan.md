@@ -2,6 +2,14 @@
 
 Read [AGENTS.md](AGENTS.md) and [PLANS.md](PLANS.md) before starting or resuming substantial work.
 
+## WBS-16.2 public workout-plan sharing UI
+
+ExecPlan: [wbs-16-2-public-plan-sharing.md](exec_plans/active/wbs-16-2-public-plan-sharing.md)
+
+- Implemented publish, update, unpublish, browse, preview, and retry-safe import in the Workout Library (issue #112). After review, publishing sends the previewed version and asks for community terms, and pending import keys survive a restart.
+- Verified: `dart format` 0 changed, `flutter analyze` clean, `flutter test` 265/265 passed, `dotnet test` 415/415 passed. No emulator or live API run yet.
+- Next: PR review from `feat/wbs-16-2-public-plan-sharing`, then a two-account emulator run against a live API.
+
 ## Four-purpose AI Coach
 
 ExecPlan: [four-purpose-ai-coach.md](exec_plans/active/four-purpose-ai-coach.md)
@@ -75,3 +83,11 @@ ExecPlan: [wbs-11-9-final-defect-fixes.md](exec_plans/active/wbs-11-9-final-defe
 - Blockers: no running emulator/phone for a live IME pass and no .NET SDK on this host, so backend regression stays with CI.
 - Pushed as `5217de5` on `feat/WBS-11.9` (force-with-lease; the pre-rebase stack `04018a5` was replaced) and rebased onto `main`, so the PR merges without conflicts.
 - Next: open the WBS-11.9 PR against `main`; then move the ExecPlan to `exec_plans/closed/` after merge.
+
+## WBS-15.2 joint-workout UI and reminders
+
+ExecPlan: [wbs-15-2-joint-workout-ui.md](exec_plans/active/wbs-15-2-joint-workout-ui.md)
+
+- Implemented invite, status, accept/decline, and cancel-for-everyone in Plan, and per-invitee reminders in the backend (issue #111). After review, only one API instance dispatches reminders at a time, and cancelling warns when invitations could not be checked.
+- Verified: 422 backend tests, migration rollback/re-apply, 264 Flutter tests, formatting and analysis clean. No live FCM or emulator run yet.
+- Next: PR review from `feat/wbs-15-2-joint-workout-ui`, then a two-account run on devices with live FCM.

@@ -163,70 +163,79 @@ List<String> resolveProfilePersonalRecordIds({
 
 class ExerciseRecordSelectionsController
     extends Notifier<ExerciseRecordSelections> {
+  String? _uid;
   int _generation = 0;
+  int _loadRevision = 0;
+  final _revisions = <ExerciseRecordSelectionScope, int>{};
+  final _writes = <ExerciseRecordSelectionScope, Future<void>>{};
 
   @override
   ExerciseRecordSelections build() => const ExerciseRecordSelections();
 
   void reset() {
     _generation++;
+    _uid = null;
+    _writes.clear();
+    _revisions.clear();
     state = const ExerciseRecordSelections();
   }
 
-  Future<void> loadForAccount(String? uid) async {
-    final generation = ++_generation;
-    final repo = ref.read(goalsPreferencesRepositoryProvider);
+  void _selectAccount(String? uid) {
+    if (_uid == uid) return;
+    reset();
+    _uid = uid;
+  }
 
+  Future<void> loadForAccount(String? uid) async {
+    _selectAccount(uid);
+    final generation = _generation;
+    final load = ++_loadRevision;
+    final revisions = Map.of(_revisions);
+    final busy = _writes.keys.toSet();
+    bool accepts(ExerciseRecordSelectionScope scope) =>
+        generation == _generation &&
+        load == _loadRevision &&
+        !busy.contains(scope) &&
+        revisions[scope] == _revisions[scope];
+
+    final repo = ref.read(goalsPreferencesRepositoryProvider);
     if (uid != null && uid.isNotEmpty) {
       try {
         final db = ref.read(workoutDatabaseProvider);
-        final cachedProgress = await db.loadExerciseRecordSelection(
-          uid,
-          ExerciseRecordSelectionScope.progress.cacheKey,
-        );
-        final cachedProfile = await db.loadExerciseRecordSelection(
-          uid,
-          ExerciseRecordSelectionScope.profile.cacheKey,
-        );
-        if (generation != _generation) return;
-        if (cachedProgress != null || cachedProfile != null) {
-          state = ExerciseRecordSelections(
-            progressIds: normalizeExerciseRecordSelection(
-              cachedProgress ?? state.progressIds,
-            ),
-            profileIds: normalizeExerciseRecordSelection(
-              cachedProfile ?? state.profileIds,
-            ),
+        for (final scope in ExerciseRecordSelectionScope.values) {
+          if (!accepts(scope)) continue;
+          final cached = await db.loadExerciseRecordSelection(
+            uid,
+            scope.cacheKey,
           );
+          if (cached != null && accepts(scope)) {
+            state = state.withScope(
+              scope,
+              normalizeExerciseRecordSelection(cached),
+            );
+          }
         }
       } catch (_) {
         // Local cache is best-effort.
       }
     }
 
+    if (generation != _generation || load != _loadRevision) return;
     try {
       final prefs = await repo.loadPreferences();
-      if (generation != _generation) return;
-      final progressIds = normalizeExerciseRecordSelection(
-        prefs.progressExerciseRecordIds,
-      );
-      final profileIds = normalizeExerciseRecordSelection(
-        prefs.profilePersonalRecordIds,
-      );
-      state = ExerciseRecordSelections(
-        progressIds: progressIds,
-        profileIds: profileIds,
-      );
-      if (uid != null && uid.isNotEmpty) {
-        await _cacheBoth(
-          ref.read(workoutDatabaseProvider),
-          uid,
-          progressIds,
-          profileIds,
-        );
+      for (final scope in ExerciseRecordSelectionScope.values) {
+        if (!accepts(scope)) continue;
+        final ids = normalizeExerciseRecordSelection(switch (scope) {
+          ExerciseRecordSelectionScope.progress =>
+            prefs.progressExerciseRecordIds,
+          ExerciseRecordSelectionScope.profile =>
+            prefs.profilePersonalRecordIds,
+        });
+        state = state.withScope(scope, ids);
+        await _cache(uid, scope, ids);
       }
     } catch (_) {
-      // Keep cached/current state when offline or when preferences endpoint is unavailable.
+      // Keep cached/current state when the server is unavailable.
     }
   }
 
@@ -235,45 +244,60 @@ class ExerciseRecordSelectionsController
     required ExerciseRecordSelectionScope scope,
     required List<String> ids,
   }) async {
+    _selectAccount(uid);
+    final generation = _generation;
+    final revision = (_revisions[scope] ?? 0) + 1;
+    _revisions[scope] = revision;
+    final previous = _writes[scope];
     final normalized = normalizeExerciseRecordSelection(ids);
-    final repo = ref.read(goalsPreferencesRepositoryProvider);
-    final updated = await repo.updatePreferences({scope.apiField: normalized});
-    final persisted = normalizeExerciseRecordSelection(switch (scope) {
-      ExerciseRecordSelectionScope.progress =>
-        updated.progressExerciseRecordIds,
-      ExerciseRecordSelectionScope.profile => updated.profilePersonalRecordIds,
-    });
-    state = state.withScope(scope, persisted);
-    if (uid != null && uid.isNotEmpty) {
-      try {
-        await ref
-            .read(workoutDatabaseProvider)
-            .cacheExerciseRecordSelection(uid, scope.cacheKey, persisted);
-      } catch (_) {
-        // Saved remote state still applies if local cache write fails.
+    bool current() =>
+        generation == _generation && _revisions[scope] == revision;
+    Future<void> apply() async {
+      // Serialize edits to one scope so their server-side order also matches
+      // the user's intent. Other scopes and other accounts are independent.
+      if (previous != null) {
+        try {
+          await previous;
+        } catch (_) {
+          /* The newer edit can still succeed. */
+        }
       }
+      if (!current()) return;
+      final updated = await ref
+          .read(goalsPreferencesRepositoryProvider)
+          .updatePreferences({scope.apiField: normalized});
+      if (!current()) return;
+      final persisted = normalizeExerciseRecordSelection(switch (scope) {
+        ExerciseRecordSelectionScope.progress =>
+          updated.progressExerciseRecordIds,
+        ExerciseRecordSelectionScope.profile =>
+          updated.profilePersonalRecordIds,
+      });
+      state = state.withScope(scope, persisted);
+      await _cache(uid, scope, persisted);
+    }
+
+    final write = apply();
+    _writes[scope] = write;
+    try {
+      await write;
+    } finally {
+      if (identical(_writes[scope], write)) _writes.remove(scope);
     }
   }
 
-  Future<void> _cacheBoth(
-    dynamic db,
-    String uid,
-    List<String> progressIds,
-    List<String> profileIds,
+  Future<void> _cache(
+    String? uid,
+    ExerciseRecordSelectionScope scope,
+    List<String> ids,
   ) async {
+    if (uid == null || uid.isEmpty) return;
     try {
-      await db.cacheExerciseRecordSelection(
-        uid,
-        ExerciseRecordSelectionScope.progress.cacheKey,
-        progressIds,
-      );
-      await db.cacheExerciseRecordSelection(
-        uid,
-        ExerciseRecordSelectionScope.profile.cacheKey,
-        profileIds,
-      );
+      await ref
+          .read(workoutDatabaseProvider)
+          .cacheExerciseRecordSelection(uid, scope.cacheKey, ids);
     } catch (_) {
-      // Best-effort cache write.
+      // Saved remote state still applies if the local cache write fails.
     }
   }
 }

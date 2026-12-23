@@ -30,6 +30,7 @@ public static partial class CoachEndpoints
         conversations.MapGet("/{id:guid}", GetAsync);
         conversations.MapPost("/{id:guid}/messages", SendAsync);
         conversations.MapPost("/{id:guid}/program-draft", SendProgramDraftAsync);
+        conversations.MapDelete("/{id:guid}/program-drafts/{draftId:guid}", DiscardProgramDraftAsync);
 
         coach.MapPost("/provider-test", TestProviderAsync)
             .WithName("TestCoachProvider")
@@ -182,25 +183,45 @@ public static partial class CoachEndpoints
         var uid = principal.GetFirebaseUid()!;
         var conversation = await db.CoachConversations.AsNoTracking().Include(x => x.Messages)
             .SingleOrDefaultAsync(x => x.Id == id && x.OwnerUid == uid, token);
-        return conversation is null
-            ? Results.NotFound()
-            : Results.Ok(new
+        if (conversation is null) return Results.NotFound();
+        var drafts = conversation.Purpose == CoachPurposes.ProgramCreation
+            ? await db.CoachProgramDrafts.AsNoTracking().Where(x => x.ConversationId == id)
+                .OrderBy(x => x.CreatedAtUtc).ThenBy(x => x.Position).ThenBy(x => x.Id)
+                .ToListAsync(token)
+            : [];
+        return Results.Ok(new
+        {
+            conversation.Id,
+            conversation.Purpose,
+            conversation.CreatedAtUtc,
+            conversation.UpdatedAtUtc,
+            PendingProgramDrafts = drafts.Select(x =>
+                DraftResponse(x.Id, JsonSerializer.Deserialize<ProgramProposal>(x.ProposalJson)!)),
+            Messages = conversation.Messages.OrderBy(x => x.CreatedAtUtc).Select(x => new
             {
-                conversation.Id,
-                conversation.Purpose,
-                conversation.CreatedAtUtc,
-                conversation.UpdatedAtUtc,
-                Messages = conversation.Messages.OrderBy(x => x.CreatedAtUtc).Select(x => new
-                {
-                    x.Id,
-                    x.Role,
-                    x.Text,
-                    Program = x.ProgramProposalJson is null ? null : JsonSerializer.Deserialize<ProgramProposal>(x.ProgramProposalJson),
-                    x.CreatedAtUtc,
-                    ImageData = x.ImageBytes == null ? null : Convert.ToBase64String(x.ImageBytes),
-                    x.ImageMimeType
-                })
-            });
+                x.Id,
+                x.Role,
+                x.Text,
+                Program = x.ProgramProposalJson is null ? null : JsonSerializer.Deserialize<ProgramProposal>(x.ProgramProposalJson),
+                x.CreatedAtUtc,
+                ImageData = x.ImageBytes == null ? null : Convert.ToBase64String(x.ImageBytes),
+                x.ImageMimeType
+            })
+        });
+    }
+
+    private static object DraftResponse(Guid draftId, ProgramProposal proposal) =>
+        new { draftId, proposal.Name, proposal.Description, proposal.Exercises };
+
+    private static async Task<IResult> DiscardProgramDraftAsync(Guid id, Guid draftId,
+        ClaimsPrincipal principal, GymTrackerDbContext db, CancellationToken token)
+    {
+        var uid = principal.GetFirebaseUid()!;
+        // A repeated discard (including after a lost response) succeeds without
+        // disclosing another account's cards or mutating any training program.
+        await db.CoachProgramDrafts.Where(x => x.Id == draftId && x.ConversationId == id &&
+            x.Conversation.OwnerUid == uid).ExecuteDeleteAsync(token);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> ListPermissionsAsync(ClaimsPrincipal principal, GymTrackerDbContext db,
@@ -414,9 +435,10 @@ public static partial class CoachEndpoints
             ImageMimeType = imageMimeType,
             CreatedAtUtc = now
         });
+        var assistantMessageId = Guid.NewGuid();
         db.CoachMessages.Add(new CoachMessage
         {
-            Id = Guid.NewGuid(),
+            Id = assistantMessageId,
             ConversationId = id,
             Role = "assistant",
             Text = reply.Proposal.Text,
@@ -424,6 +446,20 @@ public static partial class CoachEndpoints
             // PostgreSQL stores timestamps to microsecond precision.
             CreatedAtUtc = now.AddTicks(TimeSpan.TicksPerMicrosecond)
         });
+        var programs = new List<object>();
+        foreach (var proposal in reply.Proposal.Programs ?? [])
+        {
+            var draftId = Guid.NewGuid();
+            db.CoachProgramDrafts.Add(new CoachProgramDraft
+            {
+                Id = draftId,
+                ConversationId = id,
+                ProposalJson = JsonSerializer.Serialize(proposal),
+                CreatedAtUtc = now,
+                Position = programs.Count
+            });
+            programs.Add(DraftResponse(draftId, proposal));
+        }
         conversation.UpdatedAtUtc = now;
         await db.SaveChangesAsync(token);
 
@@ -431,7 +467,8 @@ public static partial class CoachEndpoints
         {
             text = reply.Proposal.Text,
             program = reply.Proposal.Program,
-            programs = reply.Proposal.Programs,
+            programs = reply.Proposal.Programs is null ? null : programs,
+            assistantMessageId,
             createdAtUtc = now,
             purpose = conversation.Purpose,
             limitedContext = isActivePurpose && !hasDataPermission,

@@ -39,6 +39,7 @@ flutter:
   assets:
     - assets/images/
     - assets/images/growth.svg
+    - assets/exercise_illustrations/
     - assets/fonts/OFL-Oswald.txt
     - assets/fonts/OFL-Inter.txt
   fonts:

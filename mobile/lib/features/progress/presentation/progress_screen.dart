@@ -90,16 +90,21 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
   }
 
   Future<void> _selectExerciseRecords() async {
-    var catalogue = _catalogue;
-    if (catalogue.isEmpty) {
-      try {
-        catalogue = await ref.read(workoutRepositoryProvider).exercises();
-        if (mounted) setState(() => _catalogue = catalogue);
-      } catch (_) {
-        // Picker renders its unavailable state cleanly if catalogue fails.
+    final uid = _currentUid();
+    late final List<Map<String, dynamic>> catalogue;
+    try {
+      catalogue = await ref.read(workoutRepositoryProvider).exercises();
+    } catch (_) {
+      if (mounted && _currentUid() == uid) {
+        setState(
+          () => _selectionError =
+              'Could not load the exercise catalogue. Try again.',
+        );
       }
+      return;
     }
-    if (!mounted) return;
+    if (!mounted || _currentUid() != uid) return;
+    setState(() => _catalogue = catalogue);
     final currentIds = ref.read(exerciseRecordSelectionsProvider).progressIds;
     final picked = await pickCatalogueExercises(
       context,
@@ -108,13 +113,13 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
       maxSelection: maxSelectedExerciseRecords,
       title: 'Exercise records',
     );
-    if (picked == null || !mounted) return;
+    if (picked == null || !mounted || _currentUid() != uid) return;
     setState(() => _selectionError = null);
     try {
       await ref
           .read(exerciseRecordSelectionsProvider.notifier)
           .saveSelection(
-            uid: _currentUid(),
+            uid: uid,
             scope: ExerciseRecordSelectionScope.progress,
             ids: picked,
           );

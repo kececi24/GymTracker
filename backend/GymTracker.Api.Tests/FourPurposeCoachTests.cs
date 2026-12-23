@@ -681,6 +681,9 @@ public sealed class FourPurposeCoachTests(PostgresApiFactory factory)
         var messages = conversation.GetProperty("messages").EnumerateArray().ToArray();
         Assert.Equal(6, messages.Length);
         Assert.Equal("Three sets can fit your plan.", messages[1].GetProperty("text").GetString());
+        Assert.Equal(answer.AssistantMessageId, messages[1].GetProperty("id").GetGuid());
+        Assert.Equal(unclear.AssistantMessageId, messages[3].GetProperty("id").GetGuid());
+        Assert.Equal(ready.AssistantMessageId, messages[5].GetProperty("id").GetGuid());
         Assert.Empty((await client.GetFromJsonAsync<JsonElement[]>("/api/workouts"))!);
     }
 
@@ -730,11 +733,19 @@ public sealed class FourPurposeCoachTests(PostgresApiFactory factory)
         Assert.Contains("One Send must return the workout drafts", requests[1].SystemInstruction);
         Assert.Empty((await client.GetFromJsonAsync<JsonElement[]>("/api/programs"))!);
 
-        var draft = response.GetProperty("programs")[0];
-        var saveId = Guid.NewGuid();
+        // Reopening without a local copy recovers exactly the original cards, not a new generation.
+        var detailUrl = $"/api/coach/conversations/{conversationId}";
+        async Task<JsonElement[]> Pending() => (await client.GetFromJsonAsync<JsonElement>(detailUrl))
+            .GetProperty("pendingProgramDrafts").EnumerateArray().ToArray();
+        var pending = await Pending();
+        Assert.Equal(response.GetProperty("programs").EnumerateArray().Select(d => d.GetProperty("draftId").GetGuid()),
+            pending.Select(d => d.GetProperty("draftId").GetGuid()));
+        var draft = pending[0];
+        var saveId = draft.GetProperty("draftId").GetGuid();
         var body = new
         {
             clientProgramId = saveId,
+            coachConversationId = conversationId,
             name = draft.GetProperty("name").GetString(),
             exercises = draft.GetProperty("exercises")
         };
@@ -743,6 +754,34 @@ public sealed class FourPurposeCoachTests(PostgresApiFactory factory)
         Assert.Equal(HttpStatusCode.Created, save.StatusCode);
         Assert.Equal(HttpStatusCode.Created, retry.StatusCode);
         Assert.Equal(save.Headers.Location, retry.Headers.Location);
+
+        // An edited retry cannot acknowledge changes the server never saved.
+        using var changed = await client.PostAsJsonAsync("/api/programs", new
+        {
+            body.clientProgramId,
+            body.coachConversationId,
+            body.name,
+            exercises = new[] { new { exerciseId = "push-up", targetSets = 4, targetReps = 8, restSeconds = 60 } }
+        });
+        Assert.Equal(HttpStatusCode.Conflict, changed.StatusCode);
+        var library = await client.GetFromJsonAsync<JsonElement>($"/api/programs/{saveId}");
+        Assert.Equal(3, library.GetProperty("currentVersion").GetProperty("exercises")[0].GetProperty("targetSets").GetInt32());
+        var second = Assert.Single(await Pending());
+        Assert.Equal("Legs and core", second.GetProperty("name").GetString());
+        var secondId = second.GetProperty("draftId").GetGuid();
+        using var discard = await client.DeleteAsync($"{detailUrl}/program-drafts/{secondId}");
+        using var discardAgain = await client.DeleteAsync($"{detailUrl}/program-drafts/{secondId}");
+        Assert.Equal(HttpStatusCode.NoContent, discard.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, discardAgain.StatusCode);
+        Assert.Empty(await Pending());
+        using var stale = await client.PostAsJsonAsync("/api/programs", new
+        {
+            clientProgramId = secondId,
+            coachConversationId = conversationId,
+            name = second.GetProperty("name").GetString(),
+            exercises = second.GetProperty("exercises")
+        });
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
         Assert.Single((await client.GetFromJsonAsync<JsonElement[]>("/api/programs"))!);
         Assert.Equal(2, requests.Count);
 

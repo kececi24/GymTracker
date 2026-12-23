@@ -16,7 +16,25 @@ ProgressData parseProgressData(Map<String, dynamic> json) => ProgressData(
   previousMuscles: (json['previousMuscles'] as List? ?? const [])
       .map((x) => parseMuscleCount(x))
       .toList(),
+  badges: (json['badges'] as List? ?? const [])
+      .map((x) => parseAchievementBadge(x))
+      .toList(),
 );
+
+AchievementBadge parseAchievementBadge(dynamic value) {
+  final json = value as Map<String, dynamic>;
+  final earnedAtRaw = json['earnedAtUtc'] as String?;
+  return AchievementBadge(
+    id: json['id'] as String,
+    title: json['title'] as String,
+    description: json['description'] as String,
+    ruleSummary: json['ruleSummary'] as String? ?? '',
+    earned: json['earned'] as bool? ?? false,
+    currentValue: (json['currentValue'] as num?)?.toInt() ?? 0,
+    targetValue: (json['targetValue'] as num?)?.toInt() ?? 1,
+    earnedAtUtc: earnedAtRaw == null ? null : DateTime.tryParse(earnedAtRaw),
+  );
+}
 
 WeightPoint parseWeightPoint(dynamic value) {
   final json = value as Map<String, dynamic>;
