@@ -110,8 +110,9 @@ class ProfileScreenState extends ConsumerState<ProfileScreen>
     );
     if (picked == null ||
         !mounted ||
-        ref.read(authControllerProvider).uid != uid)
+        ref.read(authControllerProvider).uid != uid) {
       return;
+    }
     setState(() => _personalRecordsError = null);
     try {
       await ref
