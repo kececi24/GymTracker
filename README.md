@@ -172,6 +172,18 @@ base64 -w0 mobile/android/app/google-services.json
 
 Store the outputs as `FIREBASE_OPTIONS_DART_B64` and `GOOGLE_SERVICES_JSON_B64`. The workflow uses them when present and falls back to the placeholders otherwise.
 
+## Update the staging API
+
+Copy the four `GYMVIA_DEPLOY_*` entries from [`.env.example`](.env.example) into your local `.env`. Set the Azure VM's public IPv4 or SSH hostname and the path to your SSH key. With Docker Desktop running in Linux container mode and the VM's host key already trusted by OpenSSH, run from the project root:
+
+```powershell
+pwsh -File scripts/deploy-staging-api.ps1
+```
+
+The script builds the latest `main` from `origin` in a temporary checkout. It uploads the image, stops the current API, and verifies a PostgreSQL backup under `/var/backups/gymvia` before launching the replacement. The new API uses the VM's current configuration and runs EF Core migrations on startup. The script checks health on the VM and over public HTTPS.
+
+The VM keeps the previous API container for rollback. If the replacement fails after startup was attempted, inspect its logs and migration history before starting the previous image. After a successful deploy, test **AI Coach → Create Program** with a staging account and check that an editable draft appears.
+
 ## Build a release package
 
 [`docs/Release_Checklist.md`](docs/Release_Checklist.md) is the human-executable release procedure. The packaging script rebuilds an accepted tag from a clean checkout, runs the backend and mobile checks, exports the source archive, builds the APK, and writes checksums and a manifest:
