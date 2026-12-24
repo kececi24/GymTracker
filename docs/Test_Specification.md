@@ -11,19 +11,20 @@
 | **Group members** | Ahmet Abalı (150240052), Can Sei Keçeci (150240007), Hamza Çevikbaş (150240025), Selim Efe Aytemur (150230070) |
 | **Instructor** | Prof. Dr. Tolga Ovatman and Assoc. Prof. Dr. Ayşe Tosun |
 | **Submission date** | 2026-12-27 |
-| **Document version** | 0.1 |
+| **Document version** | 1.0 |
 
 ## Change Log
 
 | Version | Date | Authors | Sections | Change | Description |
 |---|---|---|---|---|---|
-| 0.1 | 2026-12-24 | CSHA | 1–4 | Added | Initial test design and source inventory. Execution is pending. |
+| 0.1 | 2026-12-24 | CSHA | 1–4 | Added | Initial test design and source inventory. Execution was pending. |
+| 1.0 | 2026-12-24 | CSHA | 2–4 | Updated | Added queue and recovery cases, property and concurrency checks, run evidence and defect analysis. |
 
 ## 1. Introduction
 
 GymTracker lets Android users plan sessions, record workouts offline and share selected results. A local save can precede a server acknowledgement by hours. A second device may change a record during that interval, and a friend may lose access before opening a shared link. The tests therefore compare the screen, the local queue and the server record at specific points in each workflow.
 
-The [Requirements Specification](Requirements_Specification.md) defines the expected behaviour for FR-01–FR-49 and the use cases in §3.4. The [Design Specification](Design_Specification.md) identifies components CMP-01–CMP-11. The [Project Plan](Project_Plan.md) assigns verification to WBS-11.1–11.9 and reporting to WBS-12.4. The source inventory describes commit `2083143`. Section 4 reports the evidence available for this draft.
+The [Requirements Specification](https://github.com/kececi24/GymTracker/blob/414c8fc4b1a05078997063b5b3db55f81b5b5396/docs/Requirements_Specification.md) defines the expected behaviour for FR-01–FR-49 and the use cases in §3.4. The [Design Specification](https://github.com/kececi24/GymTracker/blob/414c8fc4b1a05078997063b5b3db55f81b5b5396/docs/Design_Specification.md) identifies components CMP-01–CMP-11. The [Project Plan](Project_Plan.md) assigns verification to WBS-11.1–11.9 and reporting to WBS-12.4. The report uses the course documents at `414c8fc` and the implementation on `test/backend-fscheck-coyote` at `ce72a97` with the test additions in §2.4.2.
 
 ## 2. Test Plan
 
@@ -167,7 +168,7 @@ The server groups request handlers in `Endpoints`, rules in domain classes and p
 | CMP-09 | Structured provider adapters and AI endpoints | Invalid schema, unavailable provider and exhausted quota bypass persistence. |
 | CMP-10–11 | WorkoutShareEndpoints and GymTrackerDbContext | Each access condition fails independently. A rollback leaves neither a partial write nor an orphan receipt. |
 
-Week 12, slides 3–16, distinguish branch coverage from a successful example. In [isPermanentErrorText](../mobile/lib/core/sync/workout_sync_service.dart), the null guard and the match decision yield three independent outcomes. A null error returns false without matching, HTTP 503 returns false after matching fails, and HTTP 409 returns true. A fourth input, HTTP 4090, checks the word boundary. These outcomes define a focused unit test, not a measured coverage result.
+Week 12, slides 3–16, distinguish branch coverage from a successful example. In [isPermanentErrorText](../mobile/lib/core/sync/workout_sync_service.dart), the null guard and the match decision yield three independent outcomes. A null error returns false without matching, HTTP 503 returns false after matching fails, and HTTP 409 returns true. A fourth input, HTTP 4090, checks the word boundary. UNIT-01 checks these outcomes. Section 4 measures use-case paths independently.
 
 #### 2.4.2 Unit Tests and Required Mocks
 
@@ -257,7 +258,9 @@ Pure validators, formatters and metric functions take literal inputs. They requi
 
 The [PostgreSQL fixture](../backend/GymTracker.Api.Tests/PostgresApiFactory.cs) hosts the API with development identities and a stub AI provider. A dedicated database preserves real uniqueness constraints, foreign keys and transaction behaviour. Controlled identity and messaging responses isolate provider errors. Device delivery and release authentication require separate system evidence.
 
-The following cases extend the inventory. They are planned additions without dedicated executable fixtures in this baseline inventory.
+The [mobile regression fixture](https://github.com/kececi24/GymTracker/blob/ce72a97ad1cacfd115b7ba3356f52d1f6fe17dba/mobile/test/planned_sync_regressions_test.dart) implements UNIT-01, PLAN-01 and PLAN-02. A simulated HTTP service records receipts and a file-backed SQLite database survives reopening. PLAN-01 exercises discard through the repository. PLAN-02 includes a control that creates one workout and edits a separate existing workout. The [recovery fixture](https://github.com/kececi24/GymTracker/blob/ce72a97ad1cacfd115b7ba3356f52d1f6fe17dba/backend/GymTracker.Api.Tests/AccountRecoveryTests.cs) implements PLAN-03 with PostgreSQL and a simulated identity provider. The test host reissues the recorded deletion request before read access resumes.
+
+Four [FsCheck properties](https://github.com/kececi24/GymTracker/blob/ce72a97ad1cacfd115b7ba3356f52d1f6fe17dba/docs/Backend_Property_and_Concurrency_Tests.md) extend the unit inventory. FS-01 checks [selection limits](https://github.com/kececi24/GymTracker/blob/ce72a97ad1cacfd115b7ba3356f52d1f6fe17dba/backend/GymTracker.Api.Tests/PropertyTests/PreferencePropertyTests.cs) after trimming and deduplication. FS-02–04 cover [distinct training days, local streaks and badge eligibility](https://github.com/kececi24/GymTracker/blob/ce72a97ad1cacfd115b7ba3356f52d1f6fe17dba/backend/GymTracker.Api.Tests/PropertyTests/ProgressPropertyTests.cs) with up to 150 generated examples per property. Three [Coyote scenarios](https://github.com/kececi24/GymTracker/blob/ce72a97ad1cacfd115b7ba3356f52d1f6fe17dba/backend/GymTracker.Coyote.Tests/BudgetSchedules.cs) exercise the shared AI budget under concurrent calls. COY-01 checks global and provider quotas, COY-02 checks mixed text and image charges, and COY-03 checks atomicity during reset. The concurrency fixture uses synthetic prices without contacting a live provider.
 
 | ID | Subject and stimulus | Required observation |
 |---|---|---|
@@ -305,44 +308,47 @@ The following system procedures follow the course slides. Each procedure has a s
 
 ### 4.1 Implementation Summary and Test Coverage
 
-**Source baseline** is `2083143`. No build was exercised. No execution environment, execution period or tester is recorded. Planned environments appear in §2.1.
+On 24 December 2026 the automated runs used Windows, .NET SDK 10.0.404, xUnit 2.9.3, PostgreSQL 17 in a disposable Docker container, Flutter 3.47.9 and Dart 3.13.7. The tests used synthetic accounts, local SQLite storage and controlled service responses. No participant or physical handset took part.
 
-An implemented ID has a source declaration or a manual procedure with inputs and an observable decision rule. The 68 black-box procedures and ten additional procedures meet the manual criterion. UNIT-01 and PLAN-01–03 await dedicated fixtures. All planned IDs remain **Not run**, including these four. Blocked denotes an attempted run prevented by an external prerequisite.
+The [execution register](evidence/Test_Specification_2026-12-24.csv) records individual runner observations. The table counts specification IDs. The baseline has 276 unit and component declarations and 245 integration declarations. The new unit cases comprise UNIT-01, four properties and three concurrency scenarios. PLAN-01–03 add three integration cases. A failed subcase fails its parent. Only the latest result for a repeated test counts. Each manual procedure has an input and a decision rule, so it counts as implemented even when unexecuted.
 
 | Test group | Planned | Implemented | Passed | Failed | Blocked | Not run |
 |---|---:|---:|---:|---:|---:|---:|
-| Integration | 248 | 245 | 0 | 0 | 0 | 248 |
+| Integration | 248 | 248 | 247 | 1 | 0 | 0 |
 | Black box | 68 | 68 | 0 | 0 | 0 | 68 |
-| Unit and component | 277 | 276 | 0 | 0 | 0 | 277 |
+| Unit and component | 284 | 284 | 284 | 0 | 0 | 0 |
 | Additional tests | 10 | 10 | 0 | 0 | 0 | 10 |
-| **Total** | **603** | **599** | **0** | **0** | **0** | **603** |
+| **Total** | **610** | **610** | **531** | **1** | **0** | **78** |
 
 #### Use Case Path Coverage
 
-Section 2.3.2 defines 19 main paths and 49 named alternative or exception paths. Each numbered branch counts once, even when it has several input variants. Repeated polling and replay steps remain within one path. A path counts as exercised only when a run records the steps reached and their outcome. No execution evidence exists for this draft, so every listed path remains uncovered.
+Section 2.3.2 defines 19 main paths and 49 named branches. A path counts once when a run records all its required steps and the resulting state. Repeated polling, input variants and retries add no paths. The automated runs exercised parts of these workflows, but no execution record traces an entire numbered black-box procedure against the release candidate. All 68 remain unverified under this criterion.
 
-**Path coverage = 0 ÷ 68 × 100 = 0%.** This measures execution against the defined paths. It gives no estimate of source-line coverage.
+**Documented path coverage = 0 ÷ 68 × 100 = 0%.** The runner totals measure a different quantity. A parameterised declaration can produce many observations, and several checks can exercise one path.
 
 ### 4.2 Test Execution Results
 
-The grouped rows apply individually to every ID in the referenced register. No run ID has been assigned. A subsequent execution receives its own run ID, build, observed result and evidence link. A retest retains the case ID and defect reference. Only its latest applicable status enters §4.1.
+| Run | Test scope | Expected result | Observed result | Status |
+|---|---|---|---|---|
+| API-1 | Full solution including FS-01–04 and PLAN-03 | All assertions hold on a migrated database. | 442 passed and 1 failed. All four properties passed. The initial shared read returned 404 before backup. | Fixture failure |
+| API-2 | PLAN-03 after fixture correction | A restored copy retains B and denies access to A’s erased data. | 1 passed. The old token returned 401 and the link returned 404. The unrelated account survived. | Passed |
+| APP-1 | Full Flutter suite | Widget, storage and synchronisation assertions hold. | 291 passed and 1 failed. PLAN-02 rejected the queued deletion. | Failed |
+| APP-2 | Revised mobile regression fixture | Conflict recovery and ordered writes survive persistent storage. | 3 passed and 1 failed. The same deletion failure occurred. | Failed |
+| COY-1 | COY-01–03 | Every explored schedule respects the budget invariants. | Each scenario completed 50 schedules with seed 314159. Coyote reported zero bugs. | Passed |
 
-| Run ID | Test IDs | Expected result | Actual result | Status | Evidence or defect |
-|---|---|---|---|---|---|
-| None | S01–S33 and M34–M75, all linked suffixes | Assertions at each linked declaration | Unobserved | Not run | None |
-| None | BB-01-M through BB-19-E1, all listed branches | §2.3.2 observations | Unobserved | Not run | None |
-| None | UNIT-01 and PLAN-01–03 | §2.4.2 outcomes | Unobserved | Not run | None |
-| None | All §3 cases | §3 acceptance criteria | Unobserved | Not run | None |
+API-1 used `dotnet test GymTracker.slnx`. PLAN-03 requires a dedicated container whose name starts with `gym-spec`, identified by `GYM_RECOVERY_CONTAINER`, and a matching loopback connection in `ConnectionStrings__GymTracker`. The test runs `pg_dump` and `pg_restore` inside that container. API-2 selected `FullyQualifiedName~RestoreThenReapplyDeletion`. APP-1 used `flutter test` from the mobile directory. APP-2 selected `test/planned_sync_regressions_test.dart`. COY-1 used the [branch runner](https://github.com/kececi24/GymTracker/blob/ce72a97ad1cacfd115b7ba3356f52d1f6fe17dba/backend/GymTracker.Coyote.Tests/run.sh).
 
-**Failures, blockers and retests.** No execution has produced a defect report or a retest. The absence of reported failures gives no assurance about release readiness. Recovery after lost replies and isolation between accounts warrant early execution because either defect can affect stored personal data.
+**Failures and retests.** The initial PLAN-03 fixture omitted the owner’s sharing permission. Enabling sharing and dating the workout before the read established the required positive control. API-2 verified the restored share before replaying the deletion. This rehearsal tests a known deletion request with simulated credentials. It does not establish automatic discovery of all deletions after a production restore.
+
+**DEF-01 remains open (FR-24–FR-27, UC-12).** UNIT-01 classified the error codes correctly. PLAN-01 confirmed that a conflicting operation blocked the following write until local discard. In PLAN-02 the separate create and edit control passed. The same-record scenario stopped at [LocalWorkoutRepository.enqueueWrite](../mobile/lib/core/storage/local_workout_repository.dart#L134), which accepts only POST and PUT. DELETE raised an argument error before replay. The lost deletion reply, duplicate acknowledgement and dependent cleanup therefore remain unverified. The defect prevents acceptance of the offline deletion workflow.
 
 ### 4.3 Additional Test Results
 
-| IDs | Status | Evidence still outstanding |
+| IDs | Status | Evidence outstanding |
 |---|---|---|
-| SEC-01–04 | Not run | Route decisions, scan reports, redacted payloads and quota observations |
-| PERF-01–02 | Not run | Device traces and cancellation timings |
-| LOAD-01–02 | Not run | Request distributions, errors and write reconciliation |
-| UAT-01–02 | Not run | Participant decisions, accessibility findings and installation records |
+| SEC-01–04 | Not run | Full route matrix, release scans, provider settings, redacted payloads and configured quota checks |
+| PERF-01–02 | Not run | Device frame traces and timed cancellation trials |
+| LOAD-01–02 | Not run | Concurrent request distributions, overload recovery and write reconciliation |
+| UAT-01–02 | Not run | Participant decisions, physical-device accessibility findings and clean installation records |
 
-These are the same ten procedures counted in §4.1. No security, performance or acceptance conclusion follows until the corresponding observations are available.
+The automated checks provide narrower evidence for several of these procedures. In particular, the concurrency scenarios exercised a single budget tracker. They cannot establish the deployed API’s latency or behaviour across replicas. The unresolved queue defect and outstanding system procedures prevent a release acceptance decision.
