@@ -5,7 +5,8 @@ GymTracker is an Android-first fitness planning and workout tracking application
 | Path | Contents |
 | --- | --- |
 | `backend/GymTracker.Api/` | ASP.NET Core API, EF Core migrations, and PostgreSQL configuration |
-| `backend/GymTracker.Api.Tests/` | xUnit smoke tests for the API and OpenAPI contract |
+| `backend/GymTracker.Api.Tests/` | xUnit API regressions and FsCheck properties for backend behavior |
+| `backend/GymTracker.Coyote.Tests/` | Microsoft Coyote schedule tests for the in-process AI budget tracker |
 | `mobile/` | Flutter Android client with Firebase authentication, Riverpod and Dio wiring, a navigation shell, and widget tests |
 | `.github/workflows/ci.yml` | Build, test, migration rollback, Compose smoke, and Trivy checks |
 | `docs/` | Course project charter, plan, requirements, and AI-use record |
@@ -36,6 +37,8 @@ With Docker running and the .NET 10 SDK installed, run:
 ```
 
 The script publishes PostgreSQL 17 on a Docker-assigned loopback port, waits for readiness, and points `dotnet test` at the disposable database. It returns the test exit code and removes the container and its data after the test run, including when tests fail. The application database and `.env` are separate. Use `-TestArguments @('--filter', 'FullyQualifiedName~ProgramEndpointsTests')` to run a subset or `-PostgresImage public.ecr.aws/docker/library/postgres:17` to use the CI image mirror.
+
+To run just the generated properties or explore concurrent budget reservations without starting PostgreSQL, see [Backend property and concurrency tests](docs/Backend_Property_and_Concurrency_Tests.md). The guide also explains how to replay a failing case.
 
 ## Start the backend manually
 

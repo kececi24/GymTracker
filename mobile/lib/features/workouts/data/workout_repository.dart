@@ -100,8 +100,17 @@ class WorkoutRepository {
     return response.data!;
   }
 
-  Future<void> deleteWorkout(String id) async =>
-      client.delete<void>('/api/workouts/$id', options: await _auth());
+  Future<void> deleteWorkout(String id) async {
+    final owner = uid;
+    await local.enqueueWrite(
+      ownerUid: owner,
+      method: 'DELETE',
+      workoutId: id,
+      payload: const {},
+    );
+    await syncService?.refreshPendingState(ownerUid: owner);
+    await _syncOwner(owner);
+  }
 
   Future<void> deleteDraft(String id) =>
       local.deleteDraft(ownerUid: uid, draftId: id);
@@ -153,8 +162,9 @@ class WorkoutRepository {
     await sync();
   }
 
-  Future<void> sync({bool manual = false}) async {
-    final owner = uid;
+  Future<void> sync({bool manual = false}) => _syncOwner(uid, manual: manual);
+
+  Future<void> _syncOwner(String owner, {bool manual = false}) async {
     final service = syncService;
     if (service != null) {
       await service.sync(ownerUid: owner, manual: manual);
@@ -167,7 +177,7 @@ class WorkoutRepository {
       local: local,
       connectivityMonitor: fallbackMonitor,
       retryDelays: const [],
-      getCurrentUid: () => owner,
+      getCurrentUid: getUid ?? () => FirebaseAuth.instance.currentUser?.uid,
       getAuthToken: ({bool forceRefresh = false}) async => getAuthToken != null
           ? getAuthToken!(forceRefresh: forceRefresh)
           : FirebaseAuth.instance.currentUser?.getIdToken(forceRefresh),

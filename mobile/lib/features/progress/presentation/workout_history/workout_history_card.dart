@@ -41,6 +41,10 @@ class WorkoutHistoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
+    final deleting = {
+      for (final entry in pendingWorkouts)
+        if (entry.method == 'DELETE') entry.workoutId,
+    };
     return DashboardCard(
       key: const Key('progress-workout-history-card'),
       child: Column(
@@ -58,11 +62,11 @@ class WorkoutHistoryCard extends StatelessWidget {
                 margin: EdgeInsets.zero,
                 child: ListTile(
                   leading: const Icon(Icons.cloud_upload_outlined),
-                  title: Text(
-                    pending.method == 'POST'
-                        ? 'Workout saved locally'
-                        : 'Workout edit pending',
-                  ),
+                  title: Text(switch (pending.method) {
+                    'POST' => 'Workout saved locally',
+                    'DELETE' => 'Workout deletion pending',
+                    _ => 'Workout edit pending',
+                  }),
                   subtitle: Text(_pendingSubtitle(pending)),
                   trailing: pending.method == 'POST'
                       ? Text(
@@ -112,7 +116,7 @@ class WorkoutHistoryCard extends StatelessWidget {
               ),
             ],
           ],
-          for (final workout in workouts)
+          for (final workout in workouts.where((w) => !deleting.contains(w.id)))
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: _WorkoutHistoryTile(

@@ -1,0 +1,8 @@
+{
+  "AssembliesPath": "assemblies",
+  "Assemblies": [
+    "GymTracker.Api.dll",
+    "GymTracker.Coyote.Tests.dll"
+  ],
+  "IsRewritingMemoryLocations": true
+}

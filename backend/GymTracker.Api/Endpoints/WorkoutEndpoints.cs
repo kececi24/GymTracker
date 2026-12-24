@@ -5,6 +5,8 @@ using System.Text.Json;
 using GymTracker.Api.Auth;
 using GymTracker.Api.Data;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.EntityFrameworkCore;
 
 namespace GymTracker.Api.Endpoints;
@@ -202,10 +204,25 @@ public static class WorkoutEndpoints
         return TypedResults.Ok(response);
     }
 
-    private static async Task<Results<NoContent, NotFound<ApiErrorResponse>, JsonHttpResult<ApiErrorResponse>>> DeleteAsync(
-        Guid workoutId, ClaimsPrincipal principal, GymTrackerDbContext db, CancellationToken cancellationToken)
+    private static async Task<Results<NoContent, BadRequest<ApiErrorResponse>, NotFound<ApiErrorResponse>, JsonHttpResult<ApiErrorResponse>>> DeleteAsync(
+        Guid workoutId, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] DeleteWorkoutRequest? request,
+        ClaimsPrincipal principal, GymTrackerDbContext db, TimeProvider timeProvider, CancellationToken cancellationToken)
     {
+        // Older clients send a bodyless DELETE. Queued clients send the same key on each retry.
+        if (request?.OperationId == Guid.Empty)
+        {
+            return TypedResults.BadRequest(new ApiErrorResponse("A non-empty operationId is required."));
+        }
+        var uid = principal.GetFirebaseUid()!;
         var record = await db.WorkoutRecords.SingleOrDefaultAsync(w => w.Id == workoutId, cancellationToken);
+        if (request is not null)
+        {
+            var prior = await FindOperationAsync(uid, request.OperationId, db, cancellationToken);
+            if (prior is not null)
+            {
+                return ReplayDelete(prior, workoutId);
+            }
+        }
         if (record is null)
         {
             return TypedResults.NotFound(new ApiErrorResponse("Workout not found."));
@@ -214,14 +231,45 @@ public static class WorkoutEndpoints
         {
             return ForbiddenResult();
         }
+
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await db.ScheduledSessions.Where(s => s.OwnerUid == record.OwnerUid && s.CompletedWorkoutId == workoutId)
+        await db.ScheduledSessions.Where(s => s.OwnerUid == uid && s.CompletedWorkoutId == workoutId)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.CompletedWorkoutId, (Guid?)null), cancellationToken);
         db.WorkoutRecords.Remove(record);
-        await db.SaveChangesAsync(cancellationToken);
+        if (request is not null)
+        {
+            var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"DELETE:{workoutId:D}")));
+            db.WorkoutSyncOperations.Add(NewOperation(uid, request.OperationId, hash, workoutId,
+                StatusCodes.Status204NoContent, null, timeProvider.GetUtcNow()));
+        }
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (request is not null)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            db.ChangeTracker.Clear();
+            var raced = await FindOperationAsync(uid, request.OperationId, db, cancellationToken);
+            if (raced is not null)
+            {
+                return ReplayDelete(raced, workoutId);
+            }
+            if (ex is DbUpdateConcurrencyException && !await db.WorkoutRecords.AnyAsync(w => w.Id == workoutId, cancellationToken))
+            {
+                return TypedResults.NotFound(new ApiErrorResponse("Workout not found."));
+            }
+            throw;
+        }
         await transaction.CommitAsync(cancellationToken);
         return TypedResults.NoContent();
     }
+
+    private static Results<NoContent, BadRequest<ApiErrorResponse>, NotFound<ApiErrorResponse>, JsonHttpResult<ApiErrorResponse>> ReplayDelete(
+        WorkoutSyncOperation operation, Guid workoutId) =>
+        operation.ResponseStatusCode == StatusCodes.Status204NoContent && operation.WorkoutId == workoutId
+            ? TypedResults.NoContent()
+            : OperationConflict();
 
     private static async Task<ValidationError?> ValidateAsync(
         UpsertWorkoutRequest request, string uid, GymTrackerDbContext db, CancellationToken cancellationToken)
@@ -306,7 +354,7 @@ public static class WorkoutEndpoints
 
     private static WorkoutSyncOperation NewOperation(
         string uid, Guid operationId, string requestHash, Guid workoutId, int statusCode,
-        WorkoutResponse response, DateTimeOffset createdAtUtc) => new()
+        WorkoutResponse? response, DateTimeOffset createdAtUtc) => new()
         {
             OwnerUid = uid,
             OperationId = operationId,
@@ -361,5 +409,6 @@ public sealed record WorkoutSetInput(string ExerciseId, int Repetitions, decimal
 public sealed record UpsertWorkoutRequest(
     DateTimeOffset PerformedAtUtc, Guid? ProgramVersionId, IReadOnlyList<WorkoutSetInput>? Sets,
     Guid OperationId, Guid? ScheduledSessionId = null);
+public sealed record DeleteWorkoutRequest(Guid OperationId);
 public sealed record WorkoutResponse(
     Guid Id, DateTimeOffset PerformedAtUtc, Guid? ProgramVersionId, IReadOnlyList<WorkoutSetInput> Sets);

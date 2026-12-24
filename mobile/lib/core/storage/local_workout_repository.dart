@@ -116,7 +116,7 @@ class LocalWorkoutRepository {
         .go();
   }
 
-  /// Persists a create or edit for later replay and returns its client operation ID.
+  /// Persists a create, edit or deletion for FIFO replay with a stable operation ID.
   /// The payload stored here is ready to send to the WBS-6.2 workout API.
   Future<String> enqueueWrite({
     required String ownerUid,
@@ -130,15 +130,15 @@ class LocalWorkoutRepository {
   }) async {
     _validateOwner(ownerUid);
     final normalizedMethod = method.toUpperCase();
-    if (normalizedMethod != 'POST' && normalizedMethod != 'PUT') {
-      throw ArgumentError.value(
-        method,
-        'method',
-        'Only POST and PUT are supported.',
-      );
+    if (!const {'POST', 'PUT', 'DELETE'}.contains(normalizedMethod)) {
+      throw ArgumentError.value(method, 'method', 'Unsupported workout write.');
     }
-    if (normalizedMethod == 'PUT' && (workoutId == null || workoutId.isEmpty)) {
-      throw ArgumentError('A workoutId is required for an edit.');
+    if (normalizedMethod != 'POST' &&
+        (workoutId == null || workoutId.trim().isEmpty)) {
+      throw ArgumentError('A workoutId is required for an edit or deletion.');
+    }
+    if (normalizedMethod == 'POST' && workoutId != null) {
+      throw ArgumentError('A create must use the workouts collection.');
     }
 
     final id = operationId ?? newOperationId();
@@ -152,7 +152,23 @@ class LocalWorkoutRepository {
     final encodedPayload = jsonEncode(requestBody);
     final queuedAt = (now ?? DateTime.now()).toUtc().millisecondsSinceEpoch;
 
-    await _database.transaction(() async {
+    return _database.transaction(() async {
+      // Two confirmations of the same still-pending deletion share its receipt.
+      if (normalizedMethod == 'DELETE' && operationId == null) {
+        final previous =
+            await (_database.select(_database.queuedWorkoutWrites)
+                  ..where(
+                    (row) =>
+                        row.ownerUid.equals(ownerUid) &
+                        row.workoutId.equals(workoutId!),
+                  )
+                  ..orderBy([(row) => OrderingTerm.desc(row.sequence)])
+                  ..limit(1))
+                .getSingleOrNull();
+        if (previous != null && previous.method == 'DELETE') {
+          return previous.operationId;
+        }
+      }
       final existing =
           await (_database.select(_database.queuedWorkoutWrites)..where(
                 (row) =>
@@ -195,9 +211,8 @@ class LocalWorkoutRepository {
           [ownerUid, id, jsonEncode(coachReceipt)],
         );
       }
+      return id;
     });
-
-    return id;
   }
 
   Future<List<Map<String, dynamic>>> coachWorkoutReceipts(
@@ -315,6 +330,31 @@ class LocalWorkoutRepository {
           ),
         );
   }
+
+  /// The API assigns the permanent workout ID. Retarget any dependent writes
+  /// and acknowledge the create in one transaction, including across restarts.
+  Future<int> acknowledgeCreate(
+    QueuedWorkoutOperation create,
+    String serverId,
+  ) => _database.transaction(() async {
+    final alias = create.payload['id'] ?? create.operationId;
+    var changed = 0;
+    if (alias is String && alias != serverId) {
+      changed =
+          await (_database.update(_database.queuedWorkoutWrites)..where(
+                (row) =>
+                    row.ownerUid.equals(create.ownerUid) &
+                    row.sequence.isBiggerThanValue(create.sequence) &
+                    row.workoutId.equals(alias),
+              ))
+              .write(QueuedWorkoutWritesCompanion(workoutId: Value(serverId)));
+    }
+    await deleteQueuedWrite(
+      ownerUid: create.ownerUid,
+      operationId: create.operationId,
+    );
+    return changed;
+  });
 
   Future<void> deleteQueuedWrite({
     required String ownerUid,

@@ -16,7 +16,7 @@ using Xunit;
 namespace GymTracker.Api.Tests;
 
 [Collection(PostgresApiCollection.Name)]
-public sealed class AccountDeletionTests(PostgresApiFactory baseFactory)
+public sealed partial class AccountDeletionTests(PostgresApiFactory baseFactory)
 {
     private const string TestComplianceKey = "test-compliance-secret-key-2026";
     private const string TestAuditHmacKey = "test-audit-hmac-pepper-2026";
