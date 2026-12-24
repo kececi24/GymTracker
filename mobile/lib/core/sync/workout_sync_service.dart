@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:math' as math;
 
 import 'package:dio/dio.dart';
@@ -425,7 +426,9 @@ class WorkoutSyncService {
     String? lastError;
     int? scheduleBackoffAttempt;
 
-    for (final operation in pending) {
+    final batch = Queue.of(pending);
+    while (batch.isNotEmpty) {
+      final operation = batch.removeFirst();
       if (_disposed || (_activeUid != null && _activeUid != owner)) {
         break;
       }
@@ -444,14 +447,23 @@ class WorkoutSyncService {
 
       attempted++;
       try {
-        await _sendOperation(operation);
+        final createdId = await _sendOperation(operation);
         if (_disposed || (_activeUid != null && _activeUid != owner)) {
           break;
         }
-        await local.deleteQueuedWrite(
-          ownerUid: owner,
-          operationId: operation.operationId,
-        );
+        if (createdId != null) {
+          final changed = await local.acknowledgeCreate(operation, createdId);
+          if (changed > 0) {
+            batch
+              ..clear()
+              ..addAll(await local.pendingWritesFor(owner));
+          }
+        } else {
+          await local.deleteQueuedWrite(
+            ownerUid: owner,
+            operationId: operation.operationId,
+          );
+        }
         succeeded++;
       } on DioException catch (error) {
         failed++;
@@ -569,43 +581,67 @@ class WorkoutSyncService {
     );
   }
 
-  Future<void> _sendOperation(QueuedWorkoutOperation operation) async {
+  Future<String?> _sendOperation(QueuedWorkoutOperation operation) async {
     final token = await _getAuthToken(forceRefresh: false);
     if (token == null || token.isEmpty) {
       throw const _AuthUnavailableException();
     }
 
     try {
-      await _dispatchRequest(operation, token);
+      return await _dispatchRequest(operation, token);
     } on DioException catch (error) {
       if (error.response?.statusCode != 401) rethrow;
       final refreshed = await _getAuthToken(forceRefresh: true);
       if (refreshed == null || refreshed.isEmpty) rethrow;
-      await _dispatchRequest(operation, refreshed);
+      return _dispatchRequest(operation, refreshed);
     }
   }
 
-  Future<void> _dispatchRequest(
+  Future<String?> _dispatchRequest(
     QueuedWorkoutOperation operation,
     String token,
   ) async {
-    final options = Options(headers: {'Authorization': 'Bearer $token'});
-    final path = operation.workoutId == null
-        ? '/api/workouts'
-        : '/api/workouts/${operation.workoutId}';
-    if (operation.method == 'POST') {
-      await client.post<Map<String, dynamic>>(
-        path,
-        data: operation.payload,
-        options: options,
-      );
-    } else {
-      await client.put<Map<String, dynamic>>(
-        path,
-        data: operation.payload,
-        options: options,
-      );
+    if (_disposed || _getCurrentUid() != operation.ownerUid) {
+      throw const _AuthUnavailableException();
     }
+    final options = Options(headers: {'Authorization': 'Bearer $token'});
+    if (operation.method == 'POST') {
+      final response = await client.post<Map<String, dynamic>>(
+        '/api/workouts',
+        data: operation.payload,
+        options: options,
+      );
+      final id = response.data?['id'];
+      if (id is! String || id.isEmpty) {
+        throw const FormatException('Created workout ID missing.');
+      }
+      return id;
+    }
+
+    final target = operation.workoutId;
+    if (target == null || target.trim().isEmpty) {
+      throw StateError('Missing workout ID for queued write.');
+    }
+    final path = '/api/workouts/${Uri.encodeComponent(target)}';
+    switch (operation.method) {
+      case 'PUT':
+        await client.put<Map<String, dynamic>>(
+          path,
+          data: operation.payload,
+          options: options,
+        );
+      case 'DELETE':
+        await client.delete<void>(
+          path,
+          data: operation.payload,
+          options: options,
+        );
+      default:
+        throw StateError(
+          'Unsupported queued workout write: ${operation.method}',
+        );
+    }
+    return null;
   }
 
   void _scheduleRetry(String owner, int failedAttemptCount) {

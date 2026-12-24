@@ -235,6 +235,41 @@ public sealed class WorkoutEndpointsTests(PostgresApiFactory factory)
     }
 
     [Fact]
+    public async Task QueuedDelete_ReplaysOnlyTheSameOwnedOperationAndTarget()
+    {
+        using var owner = NewClient();
+        using var other = NewClient();
+        var create = ValidWorkout();
+        var first = await CreateWorkoutAsync(owner, create);
+        var second = await CreateWorkoutAsync(owner, ValidWorkout());
+        var key = Guid.NewGuid();
+
+        static async Task<HttpStatusCode> Delete(HttpClient client, Guid id, Guid operationId)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Delete, $"/api/workouts/{id}")
+            {
+                Content = JsonContent.Create(new { operationId })
+            };
+            using var response = await client.SendAsync(request);
+            return response.StatusCode;
+        }
+
+        Assert.Equal(HttpStatusCode.BadRequest, await Delete(owner, first.Id, Guid.Empty));
+        Assert.Equal(HttpStatusCode.Conflict, await Delete(owner, first.Id, create.OperationId));
+        Assert.Equal(HttpStatusCode.Forbidden, await Delete(other, first.Id, key));
+        var duplicates = await Task.WhenAll(Delete(owner, first.Id, key), Delete(owner, first.Id, key));
+        Assert.All(duplicates, status => Assert.Equal(HttpStatusCode.NoContent, status));
+
+        // A lost response can be retried after the row is gone, but unrelated 404s stay visible.
+        Assert.Equal(HttpStatusCode.NoContent, await Delete(owner, first.Id, key));
+        Assert.Equal(HttpStatusCode.NotFound, await Delete(owner, first.Id, Guid.NewGuid()));
+        Assert.Equal(HttpStatusCode.NotFound, await Delete(other, first.Id, key));
+        Assert.Equal(HttpStatusCode.Conflict, await Delete(owner, second.Id, key));
+        var remaining = await owner.GetFromJsonAsync<List<WorkoutResponse>>("/api/workouts");
+        Assert.Equal(second.Id, Assert.Single(remaining!).Id);
+    }
+
+    [Fact]
     public async Task WorkoutHistory_IsPrivate_AndNonOwnerCannotReadOrMutateRecords()
     {
         using var owner = NewClient();
