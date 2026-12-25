@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 325" width="1000" height="325" role="img" aria-labelledby="title description">
+  <title id="title">Friends and private sharing</title>
+  <desc id="description">The registered user and connected friend participate in managing friend connections. The registered user controls their shares, and the connected friend opens shared summaries.</desc>
+  <style>
+    rect, ellipse, circle, path, line { stroke: #263548; stroke-width: 1.5; fill: none; }
+    .background { fill: #fff; stroke: none; }
+    .boundary { fill: #f8fafc; }
+    ellipse { fill: #fff; }
+    .association { stroke: #536376; }
+    .dependency { stroke-dasharray: 6 4; }
+    text { fill: #172436; font: 16px Arial, sans-serif; text-anchor: middle; }
+    .identifier { font-weight: bold; font-size: 13px; }
+    .boundary-label { text-anchor: start; font-weight: bold; }
+    .relation { text-anchor: start; font-size: 14px; }
+  </style>
+  <rect class="background" width="1000" height="325"/>
+  <rect class="boundary" x="208" y="16" width="584" height="293"/>
+  <text x="227" y="42" class="boundary-label">GymTracker</text>
+  <line class="association" x1="121" y1="141" x2="259" y2="85"/>
+  <line class="association" x1="121" y1="141" x2="259" y2="178"/>
+  <line class="association" x1="881" y1="161" x2="741" y2="85"/>
+  <line class="association" x1="881" y1="161" x2="741" y2="271"/>
+  <g aria-label="UC-17 Manage friends">
+    <ellipse cx="500" cy="85" rx="241" ry="29"/>
+    <text x="500" y="77" class="identifier">UC-17</text>
+    <text x="500" y="95" class="">Manage friends</text>
+  </g>
+  <g aria-label="UC-18 Share or revoke summary">
+    <ellipse cx="500" cy="178" rx="241" ry="29"/>
+    <text x="500" y="170" class="identifier">UC-18</text>
+    <text x="500" y="188" class="">Share or revoke summary</text>
+  </g>
+  <g aria-label="UC-19 View shared summary">
+    <ellipse cx="500" cy="271" rx="241" ry="29"/>
+    <text x="500" y="263" class="identifier">UC-19</text>
+    <text x="500" y="281" class="">View shared summary</text>
+  </g>
+  <g aria-label="UT-01 Registered user">
+    <circle cx="102" cy="122" r="8"/>
+    <path d="M102 130v25m-19-14h38m-19 14l-14 20m14-20 14 20"/>
+    <text x="102" y="194" class="identifier">UT-01</text>
+    <text x="102" y="212" class="">Registered user</text>
+  </g>
+  <g aria-label="UT-03 Connected friend">
+    <circle cx="900" cy="142" r="8"/>
+    <path d="M900 150v25m-19-14h38m-19 14l-14 20m14-20 14 20"/>
+    <text x="900" y="214" class="identifier">UT-03</text>
+    <text x="900" y="232" class="">Connected friend</text>
+  </g>
+</svg>

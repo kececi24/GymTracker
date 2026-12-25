@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 1025" width="960" height="1025" role="img" aria-labelledby="title desc">
+  <title id="title">Level 2 DFD · AI assistance</title>
+  <desc id="desc">Each process has named, one-way input and output flows. External entities and stores repeat where needed.</desc>
+  <style>
+    text { fill: #172436; font: 16px Arial, sans-serif; }
+    .title { font-size: 24px; font-weight: bold; }
+    .heading { font-size: 18px; font-weight: bold; }
+    .center { text-anchor: middle; }
+    .note { fill: #41556d; font-size: 14px; }
+    .line { stroke: #41556d; stroke-width: 1.45; fill: none; }
+    .entity, .process, .card { stroke: #41556d; stroke-width: 1.2; fill: #f8fafc; }
+    .process { fill: #e8f1fb; }
+    .header-bg { fill: #e8f1fb; }
+    .attribute { font: 14px Consolas, monospace; }
+  </style>
+  <rect width="960" height="1025" fill="#fff"/>
+  <text x="20" y="36" class="title">Level 2 DFD · AI assistance</text>
+  <text x="300" y="58" class="center heading">Inputs</text>
+  <text x="660" y="58" class="center heading">Outputs</text>
+  <rect class="process" x="412" y="83" width="136" height="224" rx="16"/>
+  <text x="480" y="191.0" class="center heading">6.1 Prepare</text>
+  <text x="480" y="209.0" class="center heading">context</text>
+  <rect class="entity" x="16" y="98.0" width="166" height="48" rx="0"/>
+  <text x="99" y="127.0" class="center">E1 GymTracker user</text>
+  <g aria-label="AI request or cancel">
+  <line x1="182" y1="122.0" x2="412" y2="122.0" class="line"/>
+  <path class="line" d="M403 117.0L412 122.0l-9 5"/>
+  <text x="297" y="114.0" class="center note">AI request or cancel</text>
+  </g>
+  <path class="line" d="M182 178.0H16v44h166M45 178.0v44"/>
+  <text x="30" y="205.0" class="center note">D1</text>
+  <text x="114" y="196.0" class="center">Accounts, goals,</text>
+  <text x="114" y="214.0" class="center">and preferences</text>
+  <g aria-label="Goals, level, and equipment">
+  <line x1="182" y1="200.0" x2="412" y2="200.0" class="line"/>
+  <path class="line" d="M403 195.0L412 200.0l-9 5"/>
+  <text x="297" y="192.0" class="center note">Goals, level, and equipment</text>
+  </g>
+  <rect class="process" x="16" y="254.0" width="166" height="48" rx="8"/>
+  <text x="99" y="274.0" class="center">5.0 History and</text>
+  <text x="99" y="292.0" class="center">progress</text>
+  <g aria-label="Computed metrics">
+  <line x1="182" y1="278.0" x2="412" y2="278.0" class="line"/>
+  <path class="line" d="M403 273.0L412 278.0l-9 5"/>
+  <text x="297" y="270.0" class="center note">Computed metrics</text>
+  </g>
+  <rect class="process" x="778" y="176.0" width="166" height="48" rx="8"/>
+  <text x="861" y="205.0" class="center">6.2 Call provider</text>
+  <g aria-label="Minimized request data">
+  <line x1="548" y1="200.0" x2="778" y2="200.0" class="line"/>
+  <path class="line" d="M769 195.0L778 200.0l-9 5"/>
+  <text x="663" y="192.0" class="center note">Minimized request data</text>
+  </g>
+  <rect class="process" x="412" y="359" width="136" height="224" rx="16"/>
+  <text x="480" y="467.0" class="center heading">6.2 Call</text>
+  <text x="480" y="485.0" class="center heading">provider</text>
+  <rect class="process" x="16" y="413.0" width="166" height="48" rx="8"/>
+  <text x="99" y="442.0" class="center">6.1 Prepare context</text>
+  <g aria-label="Minimized request data">
+  <line x1="182" y1="437.0" x2="412" y2="437.0" class="line"/>
+  <path class="line" d="M403 432.0L412 437.0l-9 5"/>
+  <text x="297" y="429.0" class="center note">Minimized request data</text>
+  </g>
+  <rect class="entity" x="16" y="491.0" width="166" height="48" rx="0"/>
+  <text x="99" y="520.0" class="center">E5 AI provider</text>
+  <g aria-label="Structured response or error">
+  <line x1="182" y1="515.0" x2="412" y2="515.0" class="line"/>
+  <path class="line" d="M403 510.0L412 515.0l-9 5"/>
+  <text x="297" y="507.0" class="center note">Structured response or error</text>
+  </g>
+  <rect class="entity" x="778" y="374.0" width="166" height="48" rx="0"/>
+  <text x="861" y="403.0" class="center">E5 AI provider</text>
+  <g aria-label="Minimized request data">
+  <line x1="548" y1="398.0" x2="778" y2="398.0" class="line"/>
+  <path class="line" d="M769 393.0L778 398.0l-9 5"/>
+  <text x="663" y="390.0" class="center note">Minimized request data</text>
+  </g>
+  <rect class="process" x="778" y="452.0" width="166" height="48" rx="8"/>
+  <text x="861" y="481.0" class="center">6.3 Validate output</text>
+  <g aria-label="Candidate response">
+  <line x1="548" y1="476.0" x2="778" y2="476.0" class="line"/>
+  <path class="line" d="M769 471.0L778 476.0l-9 5"/>
+  <text x="663" y="468.0" class="center note">Candidate response</text>
+  </g>
+  <rect class="process" x="778" y="530.0" width="166" height="48" rx="8"/>
+  <text x="861" y="550.0" class="center">6.4 Present review or</text>
+  <text x="861" y="568.0" class="center">fallback</text>
+  <g aria-label="Progress, timeout, cancellation, or failure">
+  <line x1="548" y1="554.0" x2="778" y2="554.0" class="line"/>
+  <path class="line" d="M769 549.0L778 554.0l-9 5"/>
+  <text x="663" y="529.0" class="center note">Progress, timeout,</text>
+  <text x="663" y="546.0" class="center note">cancellation, or failure</text>
+  </g>
+  <rect class="process" x="412" y="635" width="136" height="146" rx="16"/>
+  <text x="480" y="704.0" class="center heading">6.3 Validate</text>
+  <text x="480" y="722.0" class="center heading">output</text>
+  <rect class="process" x="16" y="650.0" width="166" height="48" rx="8"/>
+  <text x="99" y="679.0" class="center">6.2 Call provider</text>
+  <g aria-label="Candidate response">
+  <line x1="182" y1="674.0" x2="412" y2="674.0" class="line"/>
+  <path class="line" d="M403 669.0L412 674.0l-9 5"/>
+  <text x="297" y="666.0" class="center note">Candidate response</text>
+  </g>
+  <path class="line" d="M182 730.0H16v44h166M45 730.0v44"/>
+  <text x="30" y="757.0" class="center note">D2</text>
+  <text x="114" y="757.0" class="center">Catalogue</text>
+  <g aria-label="Exercise references and units">
+  <line x1="182" y1="752.0" x2="412" y2="752.0" class="line"/>
+  <path class="line" d="M403 747.0L412 752.0l-9 5"/>
+  <text x="297" y="744.0" class="center note">Exercise references and units</text>
+  </g>
+  <rect class="process" x="778" y="689.0" width="166" height="48" rx="8"/>
+  <text x="861" y="709.0" class="center">6.4 Present review or</text>
+  <text x="861" y="727.0" class="center">fallback</text>
+  <g aria-label="Validated content or validation error">
+  <line x1="548" y1="713.0" x2="778" y2="713.0" class="line"/>
+  <path class="line" d="M769 708.0L778 713.0l-9 5"/>
+  <text x="663" y="688.0" class="center note">Validated content or</text>
+  <text x="663" y="705.0" class="center note">validation error</text>
+  </g>
+  <rect class="process" x="412" y="833" width="136" height="146" rx="16"/>
+  <text x="480" y="893.0" class="center heading">6.4 Present</text>
+  <text x="480" y="911.0" class="center heading">review or</text>
+  <text x="480" y="929.0" class="center heading">fallback</text>
+  <rect class="process" x="16" y="848.0" width="166" height="48" rx="8"/>
+  <text x="99" y="877.0" class="center">6.2 Call provider</text>
+  <g aria-label="Progress, timeout, cancellation, or failure">
+  <line x1="182" y1="872.0" x2="412" y2="872.0" class="line"/>
+  <path class="line" d="M403 867.0L412 872.0l-9 5"/>
+  <text x="297" y="847.0" class="center note">Progress, timeout,</text>
+  <text x="297" y="864.0" class="center note">cancellation, or failure</text>
+  </g>
+  <rect class="process" x="16" y="926.0" width="166" height="48" rx="8"/>
+  <text x="99" y="955.0" class="center">6.3 Validate output</text>
+  <g aria-label="Validated content or validation error">
+  <line x1="182" y1="950.0" x2="412" y2="950.0" class="line"/>
+  <path class="line" d="M403 945.0L412 950.0l-9 5"/>
+  <text x="297" y="925.0" class="center note">Validated content or</text>
+  <text x="297" y="942.0" class="center note">validation error</text>
+  </g>
+  <rect class="entity" x="778" y="887.0" width="166" height="48" rx="0"/>
+  <text x="861" y="916.0" class="center">E1 GymTracker user</text>
+  <g aria-label="AI progress, review content, or fallback with input">
+  <line x1="548" y1="911.0" x2="778" y2="911.0" class="line"/>
+  <path class="line" d="M769 906.0L778 911.0l-9 5"/>
+  <text x="663" y="886.0" class="center note">AI progress, review content,</text>
+  <text x="663" y="903.0" class="center note">or fallback with input</text>
+  </g>
+</svg>

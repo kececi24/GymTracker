@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 761" width="960" height="761" role="img" aria-labelledby="title desc">
+  <title id="title">ER model · Accounts and device data</title>
+  <desc id="desc">Entity relationships with multiplicities, followed by entity attributes. Repeated entities refer to the same model.</desc>
+  <style>
+    text { fill: #172436; font: 16px Arial, sans-serif; }
+    .title { font-size: 24px; font-weight: bold; }
+    .heading { font-size: 18px; font-weight: bold; }
+    .center { text-anchor: middle; }
+    .note { fill: #41556d; font-size: 14px; }
+    .line { stroke: #41556d; stroke-width: 1.45; fill: none; }
+    .entity, .process, .card { stroke: #41556d; stroke-width: 1.2; fill: #f8fafc; }
+    .process { fill: #e8f1fb; }
+    .header-bg { fill: #e8f1fb; }
+    .attribute { font: 14px Consolas, monospace; }
+  </style>
+  <rect width="960" height="761" fill="#fff"/>
+  <text x="20" y="36" class="title">ER model · Accounts and device data</text>
+  <g aria-label="ACCOUNT 1 has 0..1 PROFILE">
+    <rect x="20" y="52" width="227" height="40" rx="3" class="entity"/>
+    <rect x="713" y="52" width="227" height="40" rx="3" class="entity"/>
+  <text x="133" y="77" class="center heading">ACCOUNT</text>
+  <text x="826" y="77" class="center heading">PROFILE</text>
+  <line x1="247" y1="72" x2="713" y2="72" class="line"/>
+  <text x="272" y="63" class="center note">1</text>
+  <text x="688" y="63" class="center note">0..1</text>
+  <text x="480" y="63" class="center">has</text>
+  </g>
+  <g aria-label="ACCOUNT 1 sets 0..* GOAL">
+    <rect x="20" y="111" width="227" height="40" rx="3" class="entity"/>
+    <rect x="713" y="111" width="227" height="40" rx="3" class="entity"/>
+  <text x="133" y="136" class="center heading">ACCOUNT</text>
+  <text x="826" y="136" class="center heading">GOAL</text>
+  <line x1="247" y1="131" x2="713" y2="131" class="line"/>
+  <text x="272" y="122" class="center note">1</text>
+  <text x="688" y="122" class="center note">0..*</text>
+  <text x="480" y="122" class="center">sets</text>
+  </g>
+  <g aria-label="ACCOUNT 1 registers 0..* DEVICE_TOKEN">
+    <rect x="20" y="170" width="227" height="40" rx="3" class="entity"/>
+    <rect x="713" y="170" width="227" height="40" rx="3" class="entity"/>
+  <text x="133" y="195" class="center heading">ACCOUNT</text>
+  <text x="826" y="195" class="center heading">DEVICE_TOKEN</text>
+  <line x1="247" y1="190" x2="713" y2="190" class="line"/>
+  <text x="272" y="181" class="center note">1</text>
+  <text x="688" y="181" class="center note">0..*</text>
+  <text x="480" y="181" class="center">registers</text>
+  </g>
+  <g aria-label="ACCOUNT 1 acknowledged by 0..* SYNC_RECEIPT">
+    <rect x="20" y="229" width="227" height="40" rx="3" class="entity"/>
+    <rect x="713" y="229" width="227" height="40" rx="3" class="entity"/>
+  <text x="133" y="254" class="center heading">ACCOUNT</text>
+  <text x="826" y="254" class="center heading">SYNC_RECEIPT</text>
+  <line x1="247" y1="249" x2="713" y2="249" class="line"/>
+  <text x="272" y="240" class="center note">1</text>
+  <text x="688" y="240" class="center note">0..*</text>
+  <text x="480" y="240" class="center">acknowledged by</text>
+  </g>
+  <g aria-label="ACCOUNT attributes">
+    <rect x="20" y="319" width="300" height="79" rx="3" class="card"/>
+    <rect x="21" y="320" width="298" height="31" class="header-bg"/>
+  <text x="31" y="341" class="heading">ACCOUNT</text>
+  <text x="31" y="368" class="attribute">uuid account_id PK</text>
+  <text x="31" y="385" class="attribute">string firebase_uid UK</text>
+  </g>
+  <g aria-label="PROFILE attributes">
+    <rect x="330" y="319" width="300" height="181" rx="3" class="card"/>
+    <rect x="331" y="320" width="298" height="31" class="header-bg"/>
+  <text x="341" y="341" class="heading">PROFILE</text>
+  <text x="341" y="368" class="attribute">uuid account_id PK,FK</text>
+  <text x="341" y="385" class="attribute">string display_name</text>
+  <text x="341" y="402" class="attribute">string display_timezone</text>
+  <text x="341" y="419" class="attribute">string experience_level</text>
+  <text x="341" y="436" class="attribute">list available_equipment</text>
+  <text x="341" y="453" class="attribute">bool reminders_enabled</text>
+  <text x="341" y="470" class="attribute">json privacy_preferences</text>
+  <text x="341" y="487" class="attribute">instant disclaimer_acknowledged_at</text>
+  </g>
+  <g aria-label="GOAL attributes">
+    <rect x="640" y="319" width="300" height="96" rx="3" class="card"/>
+    <rect x="641" y="320" width="298" height="31" class="header-bg"/>
+  <text x="651" y="341" class="heading">GOAL</text>
+  <text x="651" y="368" class="attribute">uuid goal_id PK</text>
+  <text x="651" y="385" class="attribute">uuid account_id FK</text>
+  <text x="651" y="402" class="attribute">string title</text>
+  </g>
+  <g aria-label="DEVICE_TOKEN attributes">
+    <rect x="20" y="530" width="300" height="96" rx="3" class="card"/>
+    <rect x="21" y="531" width="298" height="31" class="header-bg"/>
+  <text x="31" y="552" class="heading">DEVICE_TOKEN</text>
+  <text x="31" y="579" class="attribute">uuid device_token_id PK</text>
+  <text x="31" y="596" class="attribute">uuid account_id FK</text>
+  <text x="31" y="613" class="attribute">string fcm_token</text>
+  </g>
+  <g aria-label="SYNC_RECEIPT attributes">
+    <rect x="330" y="530" width="300" height="96" rx="3" class="card"/>
+    <rect x="331" y="531" width="298" height="31" class="header-bg"/>
+  <text x="341" y="552" class="heading">SYNC_RECEIPT</text>
+  <text x="341" y="579" class="attribute">uuid operation_id PK</text>
+  <text x="341" y="596" class="attribute">uuid account_id FK</text>
+  <text x="341" y="613" class="attribute">json acknowledgement</text>
+  </g>
+</svg>

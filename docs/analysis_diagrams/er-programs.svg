@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 879" width="960" height="879" role="img" aria-labelledby="title desc">
+  <title id="title">ER model · Catalogue and programs</title>
+  <desc id="desc">Entity relationships with multiplicities, followed by entity attributes. Repeated entities refer to the same model.</desc>
+  <style>
+    text { fill: #172436; font: 16px Arial, sans-serif; }
+    .title { font-size: 24px; font-weight: bold; }
+    .heading { font-size: 18px; font-weight: bold; }
+    .center { text-anchor: middle; }
+    .note { fill: #41556d; font-size: 14px; }
+    .line { stroke: #41556d; stroke-width: 1.45; fill: none; }
+    .entity, .process, .card { stroke: #41556d; stroke-width: 1.2; fill: #f8fafc; }
+    .process { fill: #e8f1fb; }
+    .header-bg { fill: #e8f1fb; }
+    .attribute { font: 14px Consolas, monospace; }
+  </style>
+  <rect width="960" height="879" fill="#fff"/>
+  <text x="20" y="36" class="title">ER model · Catalogue and programs</text>
+  <g aria-label="ACCOUNT 1 owns 0..* PROGRAM">
+    <rect x="20" y="52" width="227" height="40" rx="3" class="entity"/>
+    <rect x="713" y="52" width="227" height="40" rx="3" class="entity"/>
+  <text x="133" y="77" class="center heading">ACCOUNT</text>
+  <text x="826" y="77" class="center heading">PROGRAM</text>
+  <line x1="247" y1="72" x2="713" y2="72" class="line"/>
+  <text x="272" y="63" class="center note">1</text>
+  <text x="688" y="63" class="center note">0..*</text>
+  <text x="480" y="63" class="center">owns</text>
+  </g>
+  <g aria-label="PROGRAM 1 versioned as 1..* PROGRAM_VERSION">
+    <rect x="20" y="111" width="227" height="40" rx="3" class="entity"/>
+    <rect x="713" y="111" width="227" height="40" rx="3" class="entity"/>
+  <text x="133" y="136" class="center heading">PROGRAM</text>
+  <text x="826" y="136" class="center heading">PROGRAM_VERSION</text>
+  <line x1="247" y1="131" x2="713" y2="131" class="line"/>
+  <text x="272" y="122" class="center note">1</text>
+  <text x="688" y="122" class="center note">1..*</text>
+  <text x="480" y="122" class="center">versioned as</text>
+  </g>
+  <g aria-label="PROGRAM_VERSION 1 contains 1..* PROGRAM_ENTRY">
+    <rect x="20" y="170" width="227" height="40" rx="3" class="entity"/>
+    <rect x="713" y="170" width="227" height="40" rx="3" class="entity"/>
+  <text x="133" y="195" class="center heading">PROGRAM_VERSION</text>
+  <text x="826" y="195" class="center heading">PROGRAM_ENTRY</text>
+  <line x1="247" y1="190" x2="713" y2="190" class="line"/>
+  <text x="272" y="181" class="center note">1</text>
+  <text x="688" y="181" class="center note">1..*</text>
+  <text x="480" y="181" class="center">contains</text>
+  </g>
+  <g aria-label="EXERCISE 1 used in 0..* PROGRAM_ENTRY">
+    <rect x="20" y="229" width="227" height="40" rx="3" class="entity"/>
+    <rect x="713" y="229" width="227" height="40" rx="3" class="entity"/>
+  <text x="133" y="254" class="center heading">EXERCISE</text>
+  <text x="826" y="254" class="center heading">PROGRAM_ENTRY</text>
+  <line x1="247" y1="249" x2="713" y2="249" class="line"/>
+  <text x="272" y="240" class="center note">1</text>
+  <text x="688" y="240" class="center note">0..*</text>
+  <text x="480" y="240" class="center">used in</text>
+  </g>
+  <g aria-label="PROGRAM_TEMPLATE 1 contains 1..* TEMPLATE_ENTRY">
+    <rect x="20" y="288" width="227" height="40" rx="3" class="entity"/>
+    <rect x="713" y="288" width="227" height="40" rx="3" class="entity"/>
+  <text x="133" y="313" class="center heading">PROGRAM_TEMPLATE</text>
+  <text x="826" y="313" class="center heading">TEMPLATE_ENTRY</text>
+  <line x1="247" y1="308" x2="713" y2="308" class="line"/>
+  <text x="272" y="299" class="center note">1</text>
+  <text x="688" y="299" class="center note">1..*</text>
+  <text x="480" y="299" class="center">contains</text>
+  </g>
+  <g aria-label="EXERCISE 1 used in 0..* TEMPLATE_ENTRY">
+    <rect x="20" y="347" width="227" height="40" rx="3" class="entity"/>
+    <rect x="713" y="347" width="227" height="40" rx="3" class="entity"/>
+  <text x="133" y="372" class="center heading">EXERCISE</text>
+  <text x="826" y="372" class="center heading">TEMPLATE_ENTRY</text>
+  <line x1="247" y1="367" x2="713" y2="367" class="line"/>
+  <text x="272" y="358" class="center note">1</text>
+  <text x="688" y="358" class="center note">0..*</text>
+  <text x="480" y="358" class="center">used in</text>
+  </g>
+  <g aria-label="EXERCISE attributes">
+    <rect x="20" y="437" width="300" height="130" rx="3" class="card"/>
+    <rect x="21" y="438" width="298" height="31" class="header-bg"/>
+  <text x="31" y="459" class="heading">EXERCISE</text>
+  <text x="31" y="486" class="attribute">uuid exercise_id PK</text>
+  <text x="31" y="503" class="attribute">string name</text>
+  <text x="31" y="520" class="attribute">string primary_muscle</text>
+  <text x="31" y="537" class="attribute">string category</text>
+  <text x="31" y="554" class="attribute">string required_equipment</text>
+  </g>
+  <g aria-label="PROGRAM attributes">
+    <rect x="330" y="437" width="300" height="79" rx="3" class="card"/>
+    <rect x="331" y="438" width="298" height="31" class="header-bg"/>
+  <text x="341" y="459" class="heading">PROGRAM</text>
+  <text x="341" y="486" class="attribute">uuid program_id PK</text>
+  <text x="341" y="503" class="attribute">uuid owner_id FK</text>
+  </g>
+  <g aria-label="PROGRAM_VERSION attributes">
+    <rect x="640" y="437" width="300" height="113" rx="3" class="card"/>
+    <rect x="641" y="438" width="298" height="31" class="header-bg"/>
+  <text x="651" y="459" class="heading">PROGRAM_VERSION</text>
+  <text x="651" y="486" class="attribute">uuid version_id PK</text>
+  <text x="651" y="503" class="attribute">uuid program_id FK</text>
+  <text x="651" y="520" class="attribute">int version_number</text>
+  <text x="651" y="537" class="attribute">string name</text>
+  </g>
+  <g aria-label="PROGRAM_ENTRY attributes">
+    <rect x="20" y="648" width="300" height="147" rx="3" class="card"/>
+    <rect x="21" y="649" width="298" height="31" class="header-bg"/>
+  <text x="31" y="670" class="heading">PROGRAM_ENTRY</text>
+  <text x="31" y="697" class="attribute">uuid entry_id PK</text>
+  <text x="31" y="714" class="attribute">uuid version_id FK</text>
+  <text x="31" y="731" class="attribute">uuid exercise_id FK</text>
+  <text x="31" y="748" class="attribute">int set_count</text>
+  <text x="31" y="765" class="attribute">int repetitions</text>
+  <text x="31" y="782" class="attribute">decimal target_load_kg</text>
+  </g>
+  <g aria-label="PROGRAM_TEMPLATE attributes">
+    <rect x="330" y="648" width="300" height="79" rx="3" class="card"/>
+    <rect x="331" y="649" width="298" height="31" class="header-bg"/>
+  <text x="341" y="670" class="heading">PROGRAM_TEMPLATE</text>
+  <text x="341" y="697" class="attribute">uuid template_id PK</text>
+  <text x="341" y="714" class="attribute">string name</text>
+  </g>
+  <g aria-label="TEMPLATE_ENTRY attributes">
+    <rect x="640" y="648" width="300" height="130" rx="3" class="card"/>
+    <rect x="641" y="649" width="298" height="31" class="header-bg"/>
+  <text x="651" y="670" class="heading">TEMPLATE_ENTRY</text>
+  <text x="651" y="697" class="attribute">uuid entry_id PK</text>
+  <text x="651" y="714" class="attribute">uuid template_id FK</text>
+  <text x="651" y="731" class="attribute">uuid exercise_id FK</text>
+  <text x="651" y="748" class="attribute">int set_count</text>
+  <text x="651" y="765" class="attribute">int repetitions</text>
+  </g>
+</svg>
