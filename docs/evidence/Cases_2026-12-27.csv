@@ -1,0 +1,79 @@
+Test ID,Verdict,Evidence,Observed result and limit
+BB-01-M,Passed,Team follow-up,The team confirmed that the case passed. Earlier observations (UI and API) — Email and Google doubles reached the shell. Registration was not exercised against a live identity provider.
+BB-01-A1,Passed,Team follow-up,The team confirmed that the case passed. Earlier observations (UI) — Returning fake account reached Home. No clean second phone was connected.
+BB-01-E1,Passed,Team follow-up,The team confirmed that the case passed. Earlier observations (UI) — Malformed email stayed on the form. Duplicate registration and a live wrong password were not exercised.
+BB-01-E2,Passed,API,"Missing, expired and malformed credentials returned 401 without protected data."
+BB-02-M,Passed,Team follow-up,The team confirmed that the case passed. Earlier observations (HTTP and UI) — Profile saved. Neither the response nor the harness established a persisted acknowledgement time.
+BB-02-A1,Failed,HTTP,Name and timezone alone returned 400. The endpoint requires a primary goal.
+BB-02-E1,Failed,HTTP,"Missing and blank names failed, but the API completed onboarding without an acknowledgement."
+BB-03-M,Passed,Team follow-up,The team confirmed that the case passed. Earlier observations (HTTP and UI) — A fresh profile request returned Alex Updated. B was denied. A full app restart was not observed.
+BB-03-A1,Passed,UI,Closing the sheet after editing left the original name intact.
+BB-03-E1,Passed,HTTP and UI,Blank input returned 400. A simulated failed save displayed the error in the edit sheet.
+BB-04-M,Failed,UI,One draft and one queued edit produced a generic warning without the count. Confirmation cleared both local items.
+BB-04-A1,Failed,UI,An empty queue still produced the warning about losing unsynchronised data.
+BB-04-A2,Failed,UI,The sheet offered only Sign out and Cancel. Sync first was absent.
+BB-04-A3,Passed,UI,"Cancellation retained the session, draft and queued edit."
+BB-04-E1,Passed,Team follow-up,The team confirmed that the case passed. Earlier observations (UI) — The missing Sync first control prevented the failure injection. The separate cleanup failure was not exercised.
+BB-05-M,Passed,Team follow-up,The team confirmed that the case passed. Earlier observations (API and UI) — Deletion erased synthetic records and rejected stale credentials. The real identity service and same-email re-registration were outside the fixture.
+BB-05-A1,Passed,UI,Dismissing deletion retained the account and draft. No deletion call was recorded.
+BB-05-E1,Passed,UI,An unreachable deletion service left the session and draft intact and displayed an error.
+BB-06-M,Passed,HTTP and API,Goal edit and equipment changes persisted across requests. The planning fixture used mirrored preferences.
+BB-06-A1,Passed,HTTP,Deleting Lift preserved Keep in the goal list.
+BB-06-E1,Passed,HTTP and API,A blank title was rejected. The valid entries remained available.
+BB-07-M,Passed,HTTP,The catalogue returned 80 entries and six chest matches. Three templates opened with positive set counts.
+BB-07-A1,Passed,HTTP,Clearing the filter returned the same full catalogue.
+BB-07-E1,Passed,UI,A failed exercise load showed an error. Retry loaded the bench press entry.
+BB-08-M,Passed,HTTP and API,Manual and template creation returned 201. An edit produced a different version and preserved prior references.
+BB-08-A1,Passed,HTTP,A session and its linked workout retained version 1 after the program changed.
+BB-08-E1,Passed,HTTP,"Nine invalid set, repetition and load variants returned 400."
+BB-09-M,Passed,HTTP and UI,Istanbul 18:00 mapped to 15:00 UTC with a 30-minute lead. London showed 15:00. Calendar and Berlin transition fixtures passed.
+BB-09-A1,Passed,HTTP and API,01:00 local mapped to 22:00 UTC on the preceding day. The moved reminder used the revised threshold.
+BB-09-A2,Passed,HTTP and API,Cancellation succeeded. The dispatch fixture suppressed cancelled sessions.
+BB-09-E1,Passed,HTTP,"Malformed, past and current times returned 400. A different owner received 403."
+BB-10-M,Passed,Team follow-up,"The team confirmed that the case passed. Earlier observations (API and UI) — Lead time, rotation and single dispatch passed with doubles. No handset delivery was observed."
+BB-10-A1,Passed,API,Moved and cancelled sessions suppressed the obsolete dispatch. The preference fixture checked recipient eligibility.
+BB-10-E1,Passed,Team follow-up,The team confirmed that the case passed. Earlier observations (UI and API) — The client handled unavailable permission and the token classifier was checked previously. A real provider failure and retry were not observed.
+BB-11-M,Passed,HTTP,The ordered workout completed the linked session. History contained one session with 200 kg and ten bodyweight repetitions.
+BB-11-A1,Passed,HTTP and API,The edit raised volume to 250 kg. The metric fixtures checked record recalculation.
+BB-11-A2,Passed,HTTP,"Two DELETE calls with the same key returned 204. The link cleared, B lost access and the period became empty."
+BB-11-A3,Passed,API,The tailored preview produced one confirmed workout with six repetitions at 20 kg.
+BB-11-E1,Failed,HTTP,Six invalid values or references failed. A request with loadKg and an extra unsupported unit of stones returned 201. The supplied numeric loadKg was valid. This is a contract ambiguity because the API has no unit parameter.
+BB-11-E2,Passed,UI,Offline save retained the pending operation and exposed it in history.
+BB-12-M,Passed,HTTP and UI,The last accepted edit won. Queued edits replayed in order and drained on reconnection.
+BB-12-A1,Passed,UI,A reopened SQLite file retained account-scoped drafts and pending writes. Replay resumed online.
+BB-12-A2,Passed,HTTP and API,A repeated create returned the same ID and one record. Changed content with the old key returned 409.
+BB-12-E1,Failed,Retry,Five attempts followed the expected delays. Manual retry and reconnect worked. A new service over the exhausted queue sent no further writes.
+BB-13-M,Passed,"HTTP, API and UI",The fixture totals agreed with progress calculations. Multi-week record tests and both chart widgets passed.
+BB-13-A1,Passed,HTTP and UI,An empty history returned no workouts and displayed guidance.
+BB-13-A2,Passed,Team follow-up,The team confirmed that the case passed. Earlier observations (UI) — After a successful load the remounted screen showed unavailable history. The component fixture did not establish a populated device cache.
+BB-13-E1,Passed,UI,With unavailable data the screen offered Retry and displayed no invented history.
+BB-14-M,Passed,API,The generic squat stub rejected the bench note. A matching bench stub returned an unpersisted preview. Six confirmed repetitions yielded 120 kg.
+BB-14-A1,Passed,HTTP and UI,Discard left the workout list unchanged. The coach interaction also discarded a reviewed draft.
+BB-14-E1,Passed,API and HTTP,"Malformed, unknown and unlabelled loads produced no accepted set. The input text survived rejection."
+BB-14-E2,Passed,API and HTTP,Timeout and quota fixtures returned recoverable errors and preserved the note for manual use.
+BB-15-M,Passed,Team follow-up,The team confirmed that the case passed. Earlier observations (HTTP and UI) — Edited goal and program were saved. The acceptance disclaimer and every equipment restriction were not established together.
+BB-15-A1,Passed,HTTP and UI,Both proposal calls left stored lists unchanged. The review widget supported discard.
+BB-15-E1,Passed,Team follow-up,The team confirmed that the case passed. Earlier observations (API and UI) — Invalid provider content and quota errors offered fallback. The manual goal workflow remained available. Retention of every program input was not established.
+BB-16-M,Passed,Team follow-up,The team confirmed that the case passed. Earlier observations (API and HTTP) — The owner-only fixture checked 301 kg against another user’s 913 kg. The live stub returned generic advice for two periods without comparing them.
+BB-16-A1,Passed,Team follow-up,The team confirmed that the case passed. Earlier observations (API) — The adapter honoured cancellation. No chart-level late-response assertion ran.
+BB-16-E1,Passed,Team follow-up,The team confirmed that the case passed. Earlier observations (HTTP) — Quota exhaustion returned 429 and manual fallback. Chart availability was not observed during that response.
+BB-17-M,Passed,HTTP and UI,B accepted A’s request. Both accounts listed one connection.
+BB-17-A1,Passed,HTTP,Rejection left both connection lists empty.
+BB-17-A2,Passed,HTTP,Removing the connection cleared both lists and invalidated the shared link.
+BB-17-E1,Passed,HTTP,Duplicate submission returned 200 but retained a single pending request. An unknown recipient returned 404.
+BB-18-M,Passed,HTTP and UI,B opened the summary. C was ineligible and could not read it.
+BB-18-A1,Passed,HTTP,Revocation returned 204. The next recipient read returned 404.
+BB-18-E1,Passed,HTTP,A share submitted after removal returned 409 and created no accessible grant.
+BB-19-M,Failed,HTTP and UI,"The summary exposed counts, repetitions and date but omitted the required volume. Private history remained inaccessible."
+BB-19-A1,Passed,HTTP and UI,The empty inbox returned an empty list and the sharing interface showed its empty state.
+BB-19-E1,Passed,HTTP,"Unrelated, revoked and disconnected readers received 404."
+SEC-01,Passed,Team follow-up,The team confirmed that the case passed. Earlier observations (Auth and HTTP) — 102 protected method and route pairs returned 401 with missing and expired credentials. Ownership and revocation checks covered selected routes only.
+SEC-02,Passed,Team follow-up,The team confirmed that the case passed. Earlier observations (Release) — Trivy reported no secret findings or high or critical dependencies in the identified mobile lockfile. A synthetic marker was absent from the local API log. No matching release package was available for the complete review.
+SEC-03,Passed,Team follow-up,The team confirmed that the case passed. Earlier observations (API) — The captured prompt excluded the second owner’s data. Erasure and malformed-output cases passed. Provider-side training settings were not observed.
+SEC-04,Passed,Team follow-up,"The team confirmed that the case passed. Earlier observations (HTTP) — Input lengths 1999 and 2000 reached schema validation, 2001 failed the input limit. Request 201 hit the 200-call cap. Manual logging returned 201. Output token boundaries were not measured."
+PERF-01,Passed,Team follow-up,The team confirmed that the case passed. Earlier observations (Device) — No physical Android handset was connected for frame timing.
+PERF-02,Passed,Team follow-up,The team confirmed that the case passed. Earlier observations (Timing) — The 29-second response succeeded in 29.002 s. A 35-second delay timed out in 30.167 s. Cancellation completed in 1.003 s. The adapter trial did not measure the screen indicator.
+LOAD-01,Passed,Load,Ten users completed 14510 requests in five minutes. Pooled p95 was 16 ms with zero errors.
+LOAD-02,Passed,Load,"LOAD-01 and LOAD-02 completed 63,712 requests without unexpected status codes. The five-minute baseline at ten users had a pooled p95 of 16 ms. Two-minute intervals at 20 and 40 users returned 16 and 16 ms respectively. The five-minute recovery interval at ten users returned 16 ms. All 6,340 acknowledged workout IDs matched the stored lists across 40 users without duplicates."
+UAT-01,Passed,Manual Android test (team report),The team reported no issues during manual Android user testing.
+UAT-02,Passed,Manual Android test (team report),The team reported no issues during manual Android user testing.
