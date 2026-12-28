@@ -11,6 +11,7 @@ import '../../auth_providers.dart';
 import '../../../../shared/widgets/gym_form_field.dart';
 import '../../../../shared/widgets/gym_primary_button.dart';
 import '../../../../shared/widgets/gym_hero_backdrop.dart';
+import '../widgets/animated_gym_tracker_brand.dart';
 import '../widgets/auth_widgets.dart';
 
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
@@ -105,78 +106,71 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            Align(
-                              alignment: Alignment.topLeft,
-                              child: IconButton(
-                                key: const ValueKey(
-                                  'forgot-password-back-icon',
-                                ),
-                                onPressed: state.loading
-                                    ? null
-                                    : () => Navigator.of(context).maybePop(),
-                                tooltip: 'Back',
-                                style: IconButton.styleFrom(
-                                  backgroundColor: colors.card,
-                                  foregroundColor: colors.text,
-                                  disabledForegroundColor: colors.muted,
-                                  side: BorderSide(color: colors.hairline),
-                                  minimumSize: Size.square(
-                                    math.max(48.0, 48 * s),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: 40 * s),
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: IconButton(
+                                  key: const ValueKey(
+                                    'forgot-password-back-icon',
                                   ),
-                                  padding: EdgeInsets.zero,
+                                  onPressed: state.loading
+                                      ? null
+                                      : () => Navigator.of(context).maybePop(),
+                                  tooltip: 'Back',
+                                  style: IconButton.styleFrom(
+                                    backgroundColor: colors.card,
+                                    foregroundColor: colors.text,
+                                    disabledForegroundColor: colors.muted,
+                                    side: BorderSide(color: colors.hairline),
+                                    fixedSize: Size.square(40 * s),
+                                    padding: EdgeInsets.zero,
+                                  ),
+                                  icon: Icon(Icons.chevron_left, size: 22 * s),
                                 ),
-                                icon: Icon(Icons.chevron_left, size: 22 * s),
                               ),
-                            ),
-                            Container(
-                              width: 82 * s,
-                              height: 82 * s,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: colors.accent.withValues(alpha: .12),
-                                border: Border.all(
-                                  color: colors.accent.withValues(alpha: .75),
-                                  width: 2 * s,
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: Padding(
+                                  padding: EdgeInsets.only(left: 48 * s),
+                                  child: AnimatedGymTrackerBrand(
+                                    logoAsset: 'assets/images/biceps_logo.webp',
+                                    scale: s,
+                                    inline: true,
+                                  ),
                                 ),
                               ),
-                              child: Icon(
-                                Icons.lock_reset_rounded,
-                                color: colors.accent,
-                                size: 38 * s,
-                              ),
-                            ),
-                          ],
-                        ),
-                        SizedBox(height: 24 * s),
-                        Text(
-                          'Reset your password',
-                          textAlign: TextAlign.center,
-                          style: GymTypography.display(
-                            color: colors.text,
-                            fontSize: 32 * s,
-                            fontWeight: FontWeight.w700,
-                            height: 1.05,
-                            letterSpacing: -.6 * s,
+                            ],
                           ),
                         ),
-                        SizedBox(height: 10 * s),
+                        SizedBox(height: 12 * s),
+                        Text(
+                          'Reset your password',
+                          style: GymTypography.display(
+                            color: colors.text,
+                            fontSize: 34 * s,
+                            fontWeight: FontWeight.w700,
+                            height: 1.05,
+                            letterSpacing: -.7 * s,
+                          ),
+                        ),
+                        SizedBox(height: 8 * s),
                         Text(
                           'Enter your account email and we will send you a link to choose a new password.',
-                          textAlign: TextAlign.center,
                           style: GymTypography.body(
                             color: colors.muted,
                             fontSize: 14 * s,
                             height: 1.55,
                           ),
                         ),
-                        SizedBox(height: 24 * s),
+                        SizedBox(height: 20 * s),
                         GymFormField(
                           fieldKey: const ValueKey('forgot-password-email'),
                           label: 'Email',
-                          hint: 'you@example.com',
+                          hint: 'Enter your email',
                           icon: Icons.mail_outline,
                           controller: _emailController,
                           keyboardType: TextInputType.emailAddress,

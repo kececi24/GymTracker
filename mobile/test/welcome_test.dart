@@ -56,6 +56,12 @@ void main() {
     expect(find.byKey(const ValueKey('entry-screen')), findsOneWidget);
     expect(find.byType(AnimatedGymTrackerBrand), findsOneWidget);
     expect(find.text('TRAIN · TRACK · TRANSFORM'), findsOneWidget);
+    expect(
+      find.text(
+        'Build your dream physique. Track your progress. Get results faster.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('CREATE ACCOUNT'), findsOneWidget);
     expect(find.text('Already have an account? Sign in'), findsOneWidget);
   });
@@ -68,6 +74,9 @@ void main() {
 
     expect(find.byKey(const ValueKey('auth-screen')), findsOneWidget);
     expect(find.text('Create your account'), findsOneWidget);
+    expect(find.text('Just a few details to get started.'), findsOneWidget);
+    expect(find.text('Plan, log, and review your training.'), findsNothing);
+    expect(find.text('Name'), findsOneWidget);
     expect(find.byKey(const ValueKey('auth-display-name')), findsOneWidget);
   });
 
@@ -76,6 +85,7 @@ void main() {
 
     expect(find.byKey(const ValueKey('auth-screen')), findsOneWidget);
     expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text('Plan, log, and review your training.'), findsNothing);
 
     await tester.tap(find.byKey(const ValueKey('auth-submit')));
     await tester.pump();

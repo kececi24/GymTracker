@@ -8,11 +8,13 @@ import '../domain/auth_models.dart';
 import '../domain/auth_repository.dart';
 
 class FirebaseAuthRepository implements AuthRepository {
-  FirebaseAuthRepository({required this.apiClient});
+  FirebaseAuthRepository({required this.apiClient, FirebaseAuth? auth})
+    : _authOverride = auth;
 
   final Dio apiClient;
+  final FirebaseAuth? _authOverride;
 
-  FirebaseAuth get _auth => FirebaseAuth.instance;
+  FirebaseAuth get _auth => _authOverride ?? FirebaseAuth.instance;
 
   Future<void>? _googleInitialization;
 
@@ -78,6 +80,24 @@ class FirebaseAuthRepository implements AuthRepository {
         emailVerified: user.emailVerified,
       );
     } on FirebaseAuthException catch (error) {
+      if (error.code == 'email-already-in-use') {
+        try {
+          final credential = await _auth.signInWithEmailAndPassword(
+            email: email.trim(),
+            password: password,
+          );
+          return _requireUser(credential.user);
+        } on FirebaseAuthException catch (signInError) {
+          if (signInError.code == 'wrong-password' ||
+              signInError.code == 'invalid-credential' ||
+              signInError.code == 'user-not-found') {
+            throw const AuthFailure(
+              'An account already exists for this email.',
+            );
+          }
+          throw AuthFailure(_messageForFirebaseError(signInError));
+        }
+      }
       throw AuthFailure(_messageForFirebaseError(error));
     }
   }

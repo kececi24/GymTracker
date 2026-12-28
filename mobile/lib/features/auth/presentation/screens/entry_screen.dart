@@ -177,7 +177,10 @@ class _CreateAccountShineState extends State<_CreateAccountShine>
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this, duration: BrandShine.period * 2);
+    _controller = AnimationController(
+      vsync: this,
+      duration: BrandShine.period * 2,
+    );
     _delay = Timer(BrandShine.delay, () => _controller.repeat());
   }
 
@@ -204,7 +207,9 @@ class _CreateAccountShineState extends State<_CreateAccountShine>
                   child: DecoratedBox(
                     decoration: ShapeDecoration(
                       shape: const StadiumBorder(),
-                      gradient: BrandShine.gradient(BrandShine.position(progress)),
+                      gradient: BrandShine.gradient(
+                        BrandShine.position(progress),
+                      ),
                     ),
                   ),
                 );

@@ -22,17 +22,17 @@ abstract final class BrandShine {
   }
 
   static LinearGradient gradient(double position) => LinearGradient(
-            begin: Alignment(position - 1, -.2),
-            end: Alignment(position + 1, .2),
-            colors: const [
-              Colors.transparent,
-              Color.fromRGBO(255, 255, 255, .20),
-              Colors.white,
-              Color.fromRGBO(255, 255, 255, .22),
-              Colors.transparent,
-            ],
-            stops: const [.35, .44, .50, .56, .65],
-          );
+    begin: Alignment(position - 1, -.2),
+    end: Alignment(position + 1, .2),
+    colors: const [
+      Colors.transparent,
+      Color.fromRGBO(255, 255, 255, .20),
+      Colors.white,
+      Color.fromRGBO(255, 255, 255, .22),
+      Colors.transparent,
+    ],
+    stops: const [.35, .44, .50, .56, .65],
+  );
 }
 
 class AnimatedGymTrackerBrand extends StatefulWidget {
@@ -40,6 +40,7 @@ class AnimatedGymTrackerBrand extends StatefulWidget {
     required this.logoAsset,
     this.onLogoTap,
     this.compact = false,
+    this.inline = false,
     this.scale = 1.0,
     super.key,
   });
@@ -47,6 +48,7 @@ class AnimatedGymTrackerBrand extends StatefulWidget {
   final String logoAsset;
   final VoidCallback? onLogoTap;
   final bool compact;
+  final bool inline;
   final double scale;
 
   @override
@@ -100,32 +102,47 @@ class _AnimatedGymTrackerBrandState extends State<AnimatedGymTrackerBrand>
         final logoShinePosition = _mix(2.2, -2.2, sweepProgress);
         final titleShinePosition = BrandShine.position(progress);
 
+        final logo = _AnimatedLogo(
+          asset: widget.logoAsset,
+          shinePosition: logoShinePosition,
+          shineOpacity: _logoShineOpacity(progress),
+          scale: s,
+          compact: widget.compact,
+          inline: widget.inline,
+        );
+        final interactiveLogo = widget.onLogoTap == null
+            ? logo
+            : Semantics(
+                button: true,
+                label: 'Create a GymVia account',
+                child: GestureDetector(onTap: widget.onLogoTap, child: logo),
+              );
+
+        if (widget.inline) {
+          return FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                _AnimatedTitle(
+                  shinePosition: titleShinePosition,
+                  shineOpacity: BrandShine.opacity(progress),
+                  scale: s,
+                  compact: widget.compact,
+                  inline: true,
+                ),
+                SizedBox(width: 10 * s),
+                interactiveLogo,
+              ],
+            ),
+          );
+        }
+
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (widget.onLogoTap == null)
-              _AnimatedLogo(
-                asset: widget.logoAsset,
-                shinePosition: logoShinePosition,
-                shineOpacity: _logoShineOpacity(progress),
-                scale: s,
-                compact: widget.compact,
-              )
-            else
-              Semantics(
-                button: true,
-                label: 'Create a GymVia account',
-                child: GestureDetector(
-                  onTap: widget.onLogoTap,
-                  child: _AnimatedLogo(
-                    asset: widget.logoAsset,
-                    shinePosition: logoShinePosition,
-                    shineOpacity: _logoShineOpacity(progress),
-                    scale: s,
-                    compact: widget.compact,
-                  ),
-                ),
-              ),
+            interactiveLogo,
             SizedBox(height: (widget.compact ? 14 : 26) * s),
             if (!widget.compact) ...[
               Text(
@@ -147,6 +164,7 @@ class _AnimatedGymTrackerBrandState extends State<AnimatedGymTrackerBrand>
                 shineOpacity: BrandShine.opacity(progress),
                 scale: s,
                 compact: widget.compact,
+                inline: false,
               ),
             ),
           ],
@@ -162,26 +180,28 @@ class _AnimatedTitle extends StatelessWidget {
     required this.shineOpacity,
     required this.scale,
     required this.compact,
+    this.inline = false,
   });
 
   final double shinePosition;
   final double shineOpacity;
   final double scale;
   final bool compact;
+  final bool inline;
 
   TextStyle _style(BuildContext context) => TextStyle(
     fontFamily: 'Oswald',
-    color: compact ? context.gym.accent : context.gym.text,
-    fontSize: (compact ? 13 : 52.8) * scale,
+    color: (compact || inline) ? context.gym.accent : context.gym.text,
+    fontSize: (inline ? 28 : (compact ? 13 : 52.8)) * scale,
     fontWeight: FontWeight.w700,
-    height: compact ? null : 1,
-    letterSpacing: (compact ? 2.9 : -1.3) * scale,
+    height: inline ? 1 : (compact ? null : 1),
+    letterSpacing: (inline ? 1.0 : (compact ? 2.9 : -1.3)) * scale,
   );
 
   Widget _text(BuildContext context, {required bool shineLayer}) => RichText(
     text: TextSpan(
       style: _style(context),
-      children: compact
+      children: (compact || inline)
           ? [
               TextSpan(
                 text: 'GymVia',
@@ -220,7 +240,8 @@ class _AnimatedTitle extends StatelessWidget {
         opacity: shineOpacity,
         child: ShaderMask(
           blendMode: BlendMode.srcIn,
-          shaderCallback: (bounds) => BrandShine.gradient(shinePosition).createShader(bounds),
+          shaderCallback: (bounds) =>
+              BrandShine.gradient(shinePosition).createShader(bounds),
           child: _text(context, shineLayer: true),
         ),
       ),
@@ -235,6 +256,7 @@ class _AnimatedLogo extends StatelessWidget {
     required this.shineOpacity,
     required this.scale,
     required this.compact,
+    this.inline = false,
   });
 
   final String asset;
@@ -242,26 +264,36 @@ class _AnimatedLogo extends StatelessWidget {
   final double shineOpacity;
   final double scale;
   final bool compact;
+  final bool inline;
 
   @override
   Widget build(BuildContext context) {
-    final size = (compact ? 86 : 188) * scale;
+    final size = (inline ? 52 : (compact ? 86 : 188)) * scale;
+    final useCompactStyle = compact || inline;
     return Container(
       width: size,
       height: size,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: context.gym.accent.withValues(alpha: compact ? .08 : .055),
+        color: context.gym.accent.withValues(
+          alpha: useCompactStyle ? .08 : .055,
+        ),
         border: Border.all(
-          color: context.gym.accent.withValues(alpha: compact ? .75 : 1),
-          width: (compact ? 2 : 5) * scale,
+          color: context.gym.accent.withValues(
+            alpha: useCompactStyle ? .75 : 1,
+          ),
+          width: (inline ? 1.75 : (compact ? 2 : 5)) * scale,
         ),
         boxShadow: [
           BoxShadow(
-            color: context.gym.accent.withValues(alpha: compact ? .2 : .26),
-            blurRadius: (compact ? 26 : 34) * scale,
-            offset: compact ? Offset(0, 10 * scale) : Offset.zero,
+            color: context.gym.accent.withValues(
+              alpha: useCompactStyle ? .2 : .26,
+            ),
+            blurRadius: (inline ? 16 : (compact ? 26 : 34)) * scale,
+            offset: inline
+                ? Offset(0, 5 * scale)
+                : (compact ? Offset(0, 10 * scale) : Offset.zero),
           ),
         ],
       ),
@@ -269,7 +301,7 @@ class _AnimatedLogo extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           Padding(
-            padding: EdgeInsets.all((compact ? 10 : 14) * scale),
+            padding: EdgeInsets.all((inline ? 6 : (compact ? 10 : 14)) * scale),
             child: Image.asset(asset, fit: BoxFit.contain),
           ),
           Opacity(

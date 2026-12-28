@@ -78,6 +78,28 @@ public sealed class AuthEmailUnitTests
             AuthEmailRateLimiter.CooldownMs);
         Assert.True(afterCooldown.Allowed);
 
+        var resetRecorded = AuthEmailRateLimiter.Record(
+            initial,
+            now,
+            AuthEmailRateLimiter.EmailsPerWindow,
+            AuthEmailRateLimiter.PasswordResetCooldownMs);
+        Assert.False(resetRecorded.Allowed);
+        Assert.Equal(now + 120_000, resetRecorded.NextAllowedAtMs);
+
+        var resetMidCooldown = AuthEmailRateLimiter.Evaluate(
+            [now - 60_000],
+            now,
+            AuthEmailRateLimiter.EmailsPerWindow,
+            AuthEmailRateLimiter.PasswordResetCooldownMs);
+        Assert.False(resetMidCooldown.Allowed);
+
+        var resetAfterCooldown = AuthEmailRateLimiter.Evaluate(
+            [now - 120_000],
+            now,
+            AuthEmailRateLimiter.EmailsPerWindow,
+            AuthEmailRateLimiter.PasswordResetCooldownMs);
+        Assert.True(resetAfterCooldown.Allowed);
+
         long[] fiveRequests =
         [
             now - (50 * 60_000),
@@ -260,7 +282,9 @@ public sealed class AuthEmailEndpointsTests(PostgresApiFactory baseFactory)
         var knownBody = await knownFirst.Content.ReadFromJsonAsync<PasswordResetResponse>();
         Assert.NotNull(knownBody);
         Assert.True(knownBody.Accepted);
-        Assert.True(knownBody.NextAllowedAtMs > knownBody.ServerNowMs);
+        Assert.Equal(
+            knownBody.ServerNowMs + AuthEmailRateLimiter.PasswordResetCooldownMs,
+            knownBody.NextAllowedAtMs);
 
         var sent = Assert.Single(senderStub.Sent);
         Assert.Equal(AuthEmailKind.ResetPassword, sent.Kind);
@@ -278,7 +302,9 @@ public sealed class AuthEmailEndpointsTests(PostgresApiFactory baseFactory)
         var unknownBody = await unknownResponse.Content.ReadFromJsonAsync<PasswordResetResponse>();
         Assert.NotNull(unknownBody);
         Assert.True(unknownBody.Accepted);
-        Assert.True(unknownBody.NextAllowedAtMs > unknownBody.ServerNowMs);
+        Assert.Equal(
+            unknownBody.ServerNowMs + AuthEmailRateLimiter.PasswordResetCooldownMs,
+            unknownBody.NextAllowedAtMs);
 
         var disabledResponse = await client.PostAsJsonAsync("/api/auth/password-reset", new { email = disabledEmail });
         Assert.Equal(HttpStatusCode.OK, disabledResponse.StatusCode);

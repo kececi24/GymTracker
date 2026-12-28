@@ -392,7 +392,7 @@ class FakeAuthRepository implements AuthRepository {
     this.requireEmailVerification = false,
     this.sendVerificationError,
     this.passwordResetError,
-    this.passwordResetCooldown = const Duration(seconds: 60),
+    this.passwordResetCooldown = const Duration(seconds: 120),
     this.expectedReauthPassword = 'Password123!',
     this.googleReauthError,
     this.googleReauthCancelled = false,

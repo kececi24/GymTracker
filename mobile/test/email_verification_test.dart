@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/features/auth/domain/auth_models.dart';
+import 'package:gymtracker/features/auth/presentation/controllers/password_reset_controller.dart';
 
 import 'support/test_harness.dart';
 
@@ -256,7 +257,14 @@ void main() {
       expect(authRepository.passwordResetEmailsSent, ['efe@example.com']);
       expect(find.byKey(const ValueKey('email-sent-screen')), findsOneWidget);
       expect(find.text('Check your email'), findsOneWidget);
-      expect(find.textContaining('e**@example.com'), findsOneWidget);
+      expect(
+        find.text('We sent a reset link if an account exists for'),
+        findsOneWidget,
+      );
+      expect(find.text('e**@example.com'), findsOneWidget);
+      expect(find.text('Open the link to set a new password.'), findsOneWidget);
+      expect(find.byIcon(Icons.mark_email_unread_outlined), findsOneWidget);
+      expect(find.text('Resend in 0:02'), findsOneWidget);
 
       // Cooldown disables immediate resend.
       final resendButton = find.byKey(const ValueKey('email-sent-resend'));
@@ -321,5 +329,14 @@ void main() {
     expect(find.text('Check your connection and try again.'), findsOneWidget);
     expect(find.byKey(const ValueKey('email-sent-screen')), findsNothing);
     expect(authRepository.passwordResetEmailsSent, isEmpty);
+  });
+
+  test('formatCooldownLabel formats cooldown as mm:ss', () {
+    expect(formatCooldownLabel(120), 'Resend in 2:00');
+    expect(formatCooldownLabel(119), 'Resend in 1:59');
+    expect(formatCooldownLabel(60), 'Resend in 1:00');
+    expect(formatCooldownLabel(59), 'Resend in 0:59');
+    expect(formatCooldownLabel(5), 'Resend in 0:05');
+    expect(formatCooldownLabel(0), 'Resend in 0:00');
   });
 }
