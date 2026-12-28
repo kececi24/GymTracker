@@ -54,8 +54,10 @@ class OnboardingController extends ChangeNotifier {
 
   bool _navigationLocked = false;
   bool _disposed = false;
+  int _navigationDirection = 1;
 
   OnboardingState get state => _state;
+  int get navigationDirection => _navigationDirection;
 
   void _update(OnboardingState next) {
     if (_disposed) return;
@@ -190,6 +192,7 @@ class OnboardingController extends ChangeNotifier {
 
   void setAge(int age) {
     _update(_state.copyWith(age: age.clamp(16, 80)));
+    unawaited(persistDraft());
   }
 
   void toggleEquipment(String equipmentId) {
@@ -198,6 +201,7 @@ class OnboardingController extends ChangeNotifier {
       next.add(equipmentId);
     }
     _update(_state.copyWith(equipment: next));
+    unawaited(persistDraft());
   }
 
   void toggleTrainingStyle(String styleId) {
@@ -254,6 +258,7 @@ class OnboardingController extends ChangeNotifier {
 
   void beginEdit(OnboardingStep start, [OnboardingStep? complete]) {
     if (!_acceptNavigation()) return;
+    _navigationDirection = -1;
     _update(
       _state.copyWith(
         clearError: true,
@@ -266,11 +271,12 @@ class OnboardingController extends ChangeNotifier {
 
   void back() {
     if (!_acceptNavigation()) return;
+    _navigationDirection = -1;
     if (_state.isEditing && _state.stepIndex == _state.editStart) {
       _update(
         _state.copyWith(
           clearError: true,
-          stepIndex: OnboardingStep.summary.index,
+          stepIndex: OnboardingStep.values.length - 1,
           clearEdit: true,
         ),
       );
@@ -293,8 +299,9 @@ class OnboardingController extends ChangeNotifier {
   }) async {
     if (!_state.canContinue) return;
     if (!_acceptNavigation()) return;
+    _navigationDirection = 1;
 
-    if (_state.step == OnboardingStep.summary) {
+    if (_state.step == OnboardingStep.gymStory) {
       await submit(onComplete: onComplete);
       return;
     }
@@ -302,11 +309,32 @@ class OnboardingController extends ChangeNotifier {
     if (_state.editComplete == _state.stepIndex) {
       _update(
         _state.copyWith(
-          stepIndex: OnboardingStep.summary.index,
+          stepIndex: OnboardingStep.values.length - 1,
           clearEdit: true,
         ),
       );
       unawaited(persistDraft());
+      return;
+    }
+
+    if (_state.stepIndex < OnboardingStep.values.length - 1) {
+      _update(
+        _state.copyWith(clearError: true, stepIndex: _state.stepIndex + 1),
+      );
+      unawaited(persistDraft());
+    }
+  }
+
+  /// Skips an optional step (Training Styles or AI Coach Story).
+  /// Skipping the final optional step submits onboarding immediately.
+  Future<void> skipStep({
+    required ValueChanged<Map<String, dynamic>> onComplete,
+  }) async {
+    if (!_acceptNavigation()) return;
+    _navigationDirection = 1;
+
+    if (_state.step == OnboardingStep.gymStory) {
+      await submit(onComplete: onComplete);
       return;
     }
 

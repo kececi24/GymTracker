@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/onboarding_options.dart';
 
-/// Immutable domain state for the 8-step onboarding flow.
+/// Immutable domain state for the onboarding flow.
 ///
 /// Owns form values, unit conversions, step validation, draft serialization /
 /// restoration, and backend payload construction without depending on UI
@@ -167,6 +167,9 @@ class OnboardingState {
   bool get isEditing => editStart != null;
   bool get isAtEditComplete => isEditing && stepIndex == editComplete;
   bool get canGoBack => stepIndex > 0 || isEditing;
+  bool get isOptionalStep =>
+      step == OnboardingStep.trainingStyles || step == OnboardingStep.gymStory;
+  int get totalSetupSteps => OnboardingStep.values.length - 1;
   int get weightMin => weightUnit == 'kg' ? 35 : 77;
   int get weightMax => weightUnit == 'kg' ? 250 : 550;
 
@@ -224,12 +227,14 @@ class OnboardingState {
   int get totalHeightInches => ((heightFeet * 12) + heightInches).clamp(48, 90);
 
   bool get canContinue => switch (step) {
+    OnboardingStep.welcome => true,
+    OnboardingStep.ageAndSex => sex.isNotEmpty,
     OnboardingStep.goal => goalType.isNotEmpty,
-    OnboardingStep.body => sex.isNotEmpty,
-    OnboardingStep.experienceLevel => experienceLevel.isNotEmpty,
+    OnboardingStep.height => true,
+    OnboardingStep.weight => true,
+    OnboardingStep.setup => experienceLevel.isNotEmpty && equipment.isNotEmpty,
+    OnboardingStep.trainingStyles => true,
     OnboardingStep.gymStory => gymStory.trim().length <= 1500,
-    OnboardingStep.equipment => equipment.isNotEmpty,
-    _ => true,
   };
 
   bool get isOptionalStepEmpty => switch (step) {
@@ -323,8 +328,8 @@ class OnboardingState {
     var nextStepIndex = stepIndex;
     final savedStep = (draft['stepIndex'] as num?)?.round();
     if (savedStep != null) {
-      // Legacy drafts saved at the former privacy (7) or summary (8) step
-      // clamp cleanly to the new summary step (7).
+      // Legacy drafts saved at removed or higher step indices clamp cleanly
+      // to the current step range.
       nextStepIndex = savedStep.clamp(0, OnboardingStep.values.length - 1);
     }
 
