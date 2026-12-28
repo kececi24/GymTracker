@@ -6,6 +6,35 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/gym_theme.dart';
 
+abstract final class BrandShine {
+  static const period = Duration(milliseconds: 2500);
+  static const delay = Duration(milliseconds: 1500);
+
+  static double position(double progress) =>
+      ui.lerpDouble(-2.2, 2.2, (progress / .40).clamp(0.0, 1.0))!;
+
+  static double opacity(double progress) {
+    if (progress < .08) return ui.lerpDouble(0, .45, progress / .08)!;
+    if (progress < .20) return ui.lerpDouble(.45, 1, (progress - .08) / .12)!;
+    if (progress < .32) return ui.lerpDouble(1, .4, (progress - .20) / .12)!;
+    if (progress < .40) return ui.lerpDouble(.4, 0, (progress - .32) / .08)!;
+    return 0;
+  }
+
+  static LinearGradient gradient(double position) => LinearGradient(
+            begin: Alignment(position - 1, -.2),
+            end: Alignment(position + 1, .2),
+            colors: const [
+              Colors.transparent,
+              Color.fromRGBO(255, 255, 255, .20),
+              Colors.white,
+              Color.fromRGBO(255, 255, 255, .22),
+              Colors.transparent,
+            ],
+            stops: const [.35, .44, .50, .56, .65],
+          );
+}
+
 class AnimatedGymTrackerBrand extends StatefulWidget {
   const AnimatedGymTrackerBrand({
     required this.logoAsset,
@@ -35,9 +64,9 @@ class _AnimatedGymTrackerBrandState extends State<AnimatedGymTrackerBrand>
     super.initState();
     _shineController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2500),
+      duration: BrandShine.period,
     );
-    _shineDelay = Timer(const Duration(milliseconds: 1500), () {
+    _shineDelay = Timer(BrandShine.delay, () {
       if (mounted) _shineController.repeat();
     });
   }
@@ -51,14 +80,6 @@ class _AnimatedGymTrackerBrandState extends State<AnimatedGymTrackerBrand>
 
   double _mix(double start, double end, double value) =>
       ui.lerpDouble(start, end, value)!;
-
-  double _textShineOpacity(double progress) {
-    if (progress < .08) return _mix(0, .45, progress / .08);
-    if (progress < .20) return _mix(.45, 1, (progress - .08) / .12);
-    if (progress < .32) return _mix(1, .4, (progress - .20) / .12);
-    if (progress < .40) return _mix(.4, 0, (progress - .32) / .08);
-    return 0;
-  }
 
   double _logoShineOpacity(double progress) {
     if (progress < .10) return _mix(0, .18, progress / .10);
@@ -77,7 +98,7 @@ class _AnimatedGymTrackerBrandState extends State<AnimatedGymTrackerBrand>
         final progress = _shineController.value;
         final sweepProgress = (progress / .40).clamp(0.0, 1.0);
         final logoShinePosition = _mix(2.2, -2.2, sweepProgress);
-        final titleShinePosition = _mix(-2.2, 2.2, sweepProgress);
+        final titleShinePosition = BrandShine.position(progress);
 
         return Column(
           mainAxisSize: MainAxisSize.min,
@@ -123,7 +144,7 @@ class _AnimatedGymTrackerBrandState extends State<AnimatedGymTrackerBrand>
               fit: BoxFit.scaleDown,
               child: _AnimatedTitle(
                 shinePosition: titleShinePosition,
-                shineOpacity: _textShineOpacity(progress),
+                shineOpacity: BrandShine.opacity(progress),
                 scale: s,
                 compact: widget.compact,
               ),
@@ -199,18 +220,7 @@ class _AnimatedTitle extends StatelessWidget {
         opacity: shineOpacity,
         child: ShaderMask(
           blendMode: BlendMode.srcIn,
-          shaderCallback: (bounds) => LinearGradient(
-            begin: Alignment(shinePosition - 1, -.2),
-            end: Alignment(shinePosition + 1, .2),
-            colors: const [
-              Colors.transparent,
-              Color.fromRGBO(255, 255, 255, .20),
-              Colors.white,
-              Color.fromRGBO(255, 255, 255, .22),
-              Colors.transparent,
-            ],
-            stops: const [.35, .44, .50, .56, .65],
-          ).createShader(bounds),
+          shaderCallback: (bounds) => BrandShine.gradient(shinePosition).createShader(bounds),
           child: _text(context, shineLayer: true),
         ),
       ),
