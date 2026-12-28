@@ -11,15 +11,19 @@ import '../widgets/onboarding_widgets.dart';
 class WelcomeStepScreen extends StatefulWidget {
   const WelcomeStepScreen({
     required this.firstName,
+    required this.themePreference,
     required this.scale,
     required this.onStart,
+    required this.onToggleTheme,
     required this.onSkipToApp,
     super.key,
   });
 
   final String firstName;
+  final ThemeMode themePreference;
   final double scale;
   final VoidCallback onStart;
+  final VoidCallback onToggleTheme;
   final VoidCallback? onSkipToApp;
 
   @override
@@ -69,15 +73,39 @@ class _WelcomeStepScreenState extends State<WelcomeStepScreen>
         opacity: _fade,
         child: LayoutBuilder(
           builder: (context, constraints) => SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(24 * s, 28 * s, 24 * s, 24 * s),
+            padding: EdgeInsets.fromLTRB(24 * s, 12 * s, 24 * s, 24 * s),
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                minHeight: math.max(0, constraints.maxHeight - 52 * s),
+                minHeight: math.max(0, constraints.maxHeight - 36 * s),
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  SizedBox(height: 12 * s),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: IconButton(
+                      key: const ValueKey('onboarding-theme-toggle'),
+                      onPressed: widget.onToggleTheme,
+                      tooltip: widget.themePreference == ThemeMode.light
+                          ? 'Switch to dark theme'
+                          : 'Switch to light theme',
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
+                      style: IconButton.styleFrom(
+                        backgroundColor: palette.card,
+                        foregroundColor: palette.text,
+                        side: BorderSide(color: palette.border),
+                      ),
+                      icon: Icon(
+                        widget.themePreference == ThemeMode.light
+                            ? Icons.dark_mode_outlined
+                            : Icons.light_mode_outlined,
+                        size: 20 * s,
+                      ),
+                    ),
+                  ),
                   Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -141,23 +169,17 @@ class _WelcomeStepScreenState extends State<WelcomeStepScreen>
                           ),
                         ),
                       ),
-                      SizedBox(height: 20 * s),
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        spacing: 8 * s,
-                        runSpacing: 8 * s,
-                        children: [
-                          _WelcomeMetaPill(
-                            icon: Icons.bolt_rounded,
-                            label: 'Under 1 min',
-                            scale: s,
-                          ),
-                          _WelcomeMetaPill(
-                            icon: Icons.tune_rounded,
-                            label: 'Change anytime',
-                            scale: s,
-                          ),
-                        ],
+                      SizedBox(height: 22 * s),
+                      Text(
+                        'Under 1 min  ·  Change anytime',
+                        textAlign: TextAlign.center,
+                        style: GymTypography.body(
+                          color: palette.isDark
+                              ? Colors.white.withValues(alpha: 0.72)
+                              : palette.text.withValues(alpha: 0.72),
+                          fontSize: 13 * s,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ],
                   ),
@@ -192,49 +214,6 @@ class _WelcomeStepScreenState extends State<WelcomeStepScreen>
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _WelcomeMetaPill extends StatelessWidget {
-  const _WelcomeMetaPill({
-    required this.icon,
-    required this.label,
-    required this.scale,
-  });
-
-  final IconData icon;
-  final String label;
-  final double scale;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = OnboardingPalette.of(context);
-    final s = scale;
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 12 * s, vertical: 7 * s),
-      decoration: BoxDecoration(
-        color: palette.card,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: palette.border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14 * s, color: palette.accent),
-          SizedBox(width: 6 * s),
-          Flexible(
-            child: Text(
-              label,
-              style: GymTypography.body(
-                color: palette.muted,
-                fontSize: 12 * s,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

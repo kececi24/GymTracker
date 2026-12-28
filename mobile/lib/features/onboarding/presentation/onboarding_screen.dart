@@ -259,8 +259,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                               ? WelcomeStepScreen(
                                   key: const ValueKey(OnboardingStep.welcome),
                                   firstName: state.firstName,
+                                  themePreference: state.themePreference,
                                   scale: s,
                                   onStart: _handlePrimaryPressed,
+                                  onToggleTheme:
+                                      _controller.toggleThemeFromTopBar,
                                   onSkipToApp: widget.onSkip,
                                 )
                               : SingleChildScrollView(

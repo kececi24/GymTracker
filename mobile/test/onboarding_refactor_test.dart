@@ -326,8 +326,10 @@ void main() {
           home: Scaffold(
             body: WelcomeStepScreen(
               firstName: 'Efe',
+              themePreference: ThemeMode.dark,
               scale: 1.0,
               onStart: () => started = true,
+              onToggleTheme: () {},
               onSkipToApp: () => skipped = true,
             ),
           ),
