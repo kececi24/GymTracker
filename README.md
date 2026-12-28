@@ -164,6 +164,29 @@ If you just replaced `google-services.json`, run `flutter clean` first so Gradle
 
 Mobile CI checks Dart formatting, runs Flutter analysis, and runs widget tests on pull requests and pushes to `main` or `dev`. It builds and uploads the debug APK on pushes to `main`.
 
+### Run Flutter against the Azure staging API
+
+To use the backend already running on the Azure VM, skip the local API and database startup steps. From the repository root, run:
+
+```sh
+cd mobile
+flutter pub get --enforce-lockfile
+```
+
+**Android emulator or physical device** — Complete the Firebase setup above, then start the emulator or connect your phone and run:
+
+```sh
+flutter run --dart-define=API_BASE_URL=https://staging-api.gymvia.app
+```
+
+**Chrome** — Run from `mobile/`:
+
+```sh
+flutter run -d chrome --web-port=7357 --dart-define=API_BASE_URL=https://staging-api.gymvia.app
+```
+
+Requests from these sessions use staging data. To switch back to your local backend, stop Flutter and rerun the original Android or Chrome command above.
+
 ### CI Firebase configuration
 
 The CI build has no generated Firebase files committed in Git. It uses inert placeholders from `mobile/tool/firebase/` by default so formatting, analysis, tests, and the debug build still run. To produce a CI APK that connects to the real Firebase project (or after rotating Firebase API keys), update these repository secrets under **Settings → Secrets and variables → Actions**:
