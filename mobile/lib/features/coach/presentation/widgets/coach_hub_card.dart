@@ -30,7 +30,18 @@ class CoachHubCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
-    final accent = config.accentColor(colors);
+    final accent = switch (config.purpose) {
+      CoachPurpose.logging => colors.yellow,
+      CoachPurpose.programCreation => colors.accent,
+      CoachPurpose.nutrition =>
+        Theme.of(context).brightness == Brightness.dark
+            ? GymViaPalette.coralFlame.bright
+            : GymViaPalette.coralFlame.deep,
+      CoachPurpose.insights =>
+        Theme.of(context).brightness == Brightness.dark
+            ? GymViaPalette.skyCyan.bright
+            : GymViaPalette.skyCyan.deep,
+    };
     final dark = Theme.of(context).brightness == Brightness.dark;
     final textScale = MediaQuery.textScalerOf(context).scale(1);
     final cardHeight = 252 + (textScale - 1).clamp(0.0, 2.0) * 140;
@@ -91,7 +102,7 @@ class CoachHubCard extends StatelessWidget {
                     child: Stack(
                       children: [
                         child!,
-                        if (shining && !dark)
+                        if (shining)
                           Positioned.fill(
                             child: IgnorePointer(
                               child: Align(
@@ -110,7 +121,9 @@ class CoachHubCard extends StatelessWidget {
                                         gradient: LinearGradient(
                                           colors: [
                                             Colors.white.withValues(alpha: 0),
-                                            Colors.white.withValues(alpha: .24),
+                                            Colors.white.withValues(
+                                              alpha: dark ? .10 : .24,
+                                            ),
                                             Colors.white.withValues(alpha: 0),
                                           ],
                                         ),

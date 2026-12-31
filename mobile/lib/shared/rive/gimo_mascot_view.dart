@@ -128,7 +128,9 @@ class _GimoMascotViewState extends ConsumerState<GimoMascotView> {
 
   @override
   Widget build(BuildContext context) {
-    final bundle = ref.watch(gymViaRiveBundleProvider).asData?.value;
+    final bundle = MediaQuery.disableAnimationsOf(context)
+        ? null
+        : ref.watch(gymViaRiveBundleProvider).asData?.value;
     _ensureController(bundle);
 
     final controller = _controller;
@@ -233,7 +235,9 @@ class _GimoSideRunViewState extends ConsumerState<GimoSideRunView> {
 
   @override
   Widget build(BuildContext context) {
-    final bundle = ref.watch(gymViaRiveBundleProvider).asData?.value;
+    final bundle = MediaQuery.disableAnimationsOf(context)
+        ? null
+        : ref.watch(gymViaRiveBundleProvider).asData?.value;
     _ensureController(bundle);
 
     final controller = _controller;

@@ -40,7 +40,9 @@ class GymViaCard extends StatelessWidget {
         borderColor ?? (highlighted ? colors.accentHairline : colors.hairline);
 
     final card = AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 200),
       curve: kGymViaEaseOut,
       padding: padding,
       decoration: BoxDecoration(

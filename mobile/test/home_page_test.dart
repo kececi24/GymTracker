@@ -138,6 +138,7 @@ void main() {
       expect(find.text('EFE'), findsOneWidget);
 
       // The expanded map uses the signed-in user's saved profile view.
+      await revealHomeMap(tester);
       await tester.tap(find.byKey(const Key('muscle-map-preview')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('muscle-map-screen')), findsOneWidget);
@@ -169,6 +170,7 @@ void main() {
         BodyGender.male,
       );
 
+      await returnHomeToTop(tester);
       // Accept pending joint workout invite and start today's scheduled workout.
       final inviteAccept = find.byKey(const Key('home-invite-accept-inv-1'));
       await tester.scrollUntilVisible(
@@ -217,6 +219,7 @@ void main() {
             .gender,
         BodyGender.female,
       );
+      await revealHomeMap(tester);
       await tester.tap(find.byKey(const Key('muscle-map-preview')));
       await tester.pumpAndSettle();
       expect(

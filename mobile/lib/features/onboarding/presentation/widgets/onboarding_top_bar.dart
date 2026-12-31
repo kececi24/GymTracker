@@ -1,6 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
+import '../../../../shared/widgets/gymvia/tactile_pressable.dart';
+
 import 'package:flutter/services.dart';
 
 import '../../../../core/theme/gym_typography.dart';
@@ -141,8 +144,10 @@ class OnboardingTopBar extends StatelessWidget {
                     if (i > 1) SizedBox(width: 5 * s),
                     Expanded(
                       child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 220),
-                        curve: Curves.easeOutCubic,
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 220),
+                        curve: kGymViaEaseOut,
                         height: 3.5 * s,
                         decoration: BoxDecoration(
                           color: i <= currentSegment

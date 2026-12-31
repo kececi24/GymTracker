@@ -15,6 +15,7 @@ import 'package:gymtracker/features/progress/presentation/metrics/progress_chart
 import 'package:gymtracker/features/progress/presentation/progress_screen.dart';
 import 'package:gymtracker/features/workouts/data/workout_repository.dart';
 
+import 'support/progress_studio_navigation.dart';
 import 'support/test_harness.dart';
 
 const _catalogue = <Map<String, dynamic>>[
@@ -302,6 +303,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await openProgressHistory(tester);
       // Scroll to Exercise Records header and verify horizontal 3-dot button in red box.
       final selectButton = find.byKey(
         const Key('progress-exercise-records-select'),

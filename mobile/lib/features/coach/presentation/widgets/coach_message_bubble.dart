@@ -113,13 +113,13 @@ class CoachMessageBubble extends StatelessWidget {
     final bubble = ConstrainedBox(
       constraints: BoxConstraints(maxWidth: width * .74),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
           color: isUser ? accent : colors.card,
-          border: Border.all(color: isUser ? accent : colors.hairline),
+          border: Border.all(color: isUser ? accent : colors.accentHairline),
           borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(15),
-            topRight: const Radius.circular(15),
+            topLeft: const Radius.circular(21),
+            topRight: const Radius.circular(21),
             bottomLeft: Radius.circular(isUser ? 15 : 5),
             bottomRight: Radius.circular(isUser ? 5 : 15),
           ),

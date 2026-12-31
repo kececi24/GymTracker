@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
 import '../../../../core/widgets/detail_scaffold.dart';
+import '../../../../shared/widgets/gymvia/gymvia_ui.dart';
 import '../../../../core/widgets/detail_sheet.dart';
 import '../../../../core/widgets/exercise_record_selector_button.dart';
 import '../../../../core/widgets/two_option_mode_switch.dart';
@@ -14,6 +15,7 @@ import 'progress_chart_style.dart';
 import 'progress_muscle_radar.dart';
 import 'progress_record_widgets.dart';
 import 'progress_trend_widgets.dart';
+import 'progress_studio_cards.dart';
 
 class ProgressOverview extends StatelessWidget {
   const ProgressOverview({
@@ -24,9 +26,11 @@ class ProgressOverview extends StatelessWidget {
     required this.onOpenMuscleMap,
     required this.showWeightedReps,
     required this.onRepetitionModeChanged,
-    required this.exerciseRepsSelected,
+    required this.recordModeOverrides,
+    required this.defaultRecordReps,
+    required this.onDefaultModeChanged,
+    required this.recordsOnly,
     required this.onExerciseModeChanged,
-    required this.onSelectPeriod,
     required this.onRetry,
     this.selectedExerciseIds = const [],
     this.catalogue = const [],
@@ -42,9 +46,11 @@ class ProgressOverview extends StatelessWidget {
   final VoidCallback onOpenMuscleMap;
   final bool showWeightedReps;
   final ValueChanged<bool> onRepetitionModeChanged;
-  final Set<String> exerciseRepsSelected;
+  final Map<String, bool> recordModeOverrides;
+  final bool defaultRecordReps;
+  final ValueChanged<bool> onDefaultModeChanged;
+  final bool recordsOnly;
   final void Function(String, bool) onExerciseModeChanged;
-  final ValueChanged<int> onSelectPeriod;
   final VoidCallback onRetry;
   final List<String> selectedExerciseIds;
   final List<Map<String, dynamic>> catalogue;
@@ -257,7 +263,7 @@ class ProgressOverview extends StatelessWidget {
       imperial: imperial,
     );
     final id = record.exerciseId ?? record.label;
-    final showRepetitions = exerciseRepsSelected.contains(id);
+    final showRepetitions = recordModeOverrides[id] ?? defaultRecordReps;
     void selectMode(bool reps) => onExerciseModeChanged(id, reps);
     void open(bool reps) {
       selectMode(reps);
@@ -289,32 +295,28 @@ class ProgressOverview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
-    final progress = controller.data;
     final periodData = _selectedPeriodData;
     final trendWeeks = periodData?.weeks ?? const <ProgressWeek>[];
-    final trendSubtitle = error != null
+    final empty = periodData != null && periodData.history.isEmpty;
+    final status = error != null
         ? 'Unavailable'
-        : isLoading
+        : isLoading && trendWeeks.isEmpty
         ? 'Loading…'
-        : '$selectedWeeks-week trend';
+        : null;
     final resistanceUnit = volumeUnit(imperial: imperial);
     double? resistanceVolume(ProgressWeek week) {
       final kg = week.volumeKg;
       return kg == null ? null : weightForDisplay(kg, imperial: imperial);
     }
 
-    final volumeCard = ProgressTrendSummaryCard(
+    final volumeCard = ProgressVolumeHero(
       key: const Key('progress-volume-chart'),
-      title: 'Resistance volume',
-      subtitle: trendSubtitle,
-      icon: Icons.fitness_center_rounded,
-      color: colors.accent,
-      unit: resistanceUnit,
-      compactValue: true,
+      weeks: selectedWeeks,
       values: [for (final week in trendWeeks) resistanceVolume(week)],
-      emptyMessage: periodData != null && periodData.history.isEmpty
-          ? 'Log a workout to see weekly resistance volume.'
-          : null,
+      unit: resistanceUnit,
+      message:
+          status ??
+          (empty ? 'Log a workout to see weekly resistance volume.' : null),
       onTap: () => _openTrendDetails(
         context,
         id: 'volume',
@@ -327,17 +329,12 @@ class ProgressOverview extends StatelessWidget {
         compactValue: true,
       ),
     );
-    final sessionsCard = ProgressTrendSummaryCard(
+    final sessionsCard = StudioSessionsCard(
       key: const Key('progress-sessions-chart'),
-      title: 'Sessions per week',
-      subtitle: trendSubtitle,
-      icon: Icons.bolt_rounded,
-      color: colors.electric,
-      unit: 'sessions',
-      values: [for (final week in trendWeeks) week.sessions?.toDouble()],
-      emptyMessage: periodData != null && periodData.history.isEmpty
-          ? 'Log a workout to see weekly session frequency.'
-          : null,
+      values: [for (final week in trendWeeks) week.sessions],
+      message:
+          status ??
+          (empty ? 'Log a workout to see weekly session frequency.' : null),
       onTap: () => _openTrendDetails(
         context,
         id: 'sessions',
@@ -351,46 +348,36 @@ class ProgressOverview extends StatelessWidget {
         preferredHeight: 420,
       ),
     );
-    final bodyweightCard = ProgressTrendSummaryCard(
-      key: const Key('progress-bodyweight-card'),
-      title: showWeightedReps
-          ? 'Weighted repetitions'
-          : 'Bodyweight repetitions',
-      subtitle: trendSubtitle,
-      icon: Icons.accessibility_new_rounded,
-      color: showWeightedReps ? colors.accent : colors.peach,
-      unit: 'reps',
+    final repCard = StudioRepCard(
+      weighted: showWeightedReps,
+      onChanged: onRepetitionModeChanged,
       values: [
         for (final week in trendWeeks)
-          (showWeightedReps
-                  ? week.weightedRepetitions
-                  : week.bodyweightRepetitions)
-              ?.toDouble(),
+          showWeightedReps
+              ? week.weightedRepetitions
+              : week.bodyweightRepetitions,
       ],
-      emptyMessage: periodData != null && periodData.history.isEmpty
-          ? (showWeightedReps
-                ? 'Log a weighted exercise to see repetitions.'
-                : 'Log a bodyweight exercise to see repetitions.')
-          : null,
+      message:
+          status ??
+          (empty
+              ? (showWeightedReps
+                    ? 'Log a weighted exercise to see repetitions.'
+                    : 'Log a bodyweight exercise to see repetitions.')
+              : null),
       onTap: () => _openRepetitionsDetails(context),
     );
-    final bodyWeightMetric =
-        progress != null &&
-            (progress.currentWeightKg != null ||
-                progress.weightPoints.isNotEmpty)
-        ? _bodyWeightMetric(progress)
-        : null;
-    final bodyWeightCard = bodyWeightMetric != null
-        ? MetricCard(
+    final weight = periodData == null ? null : _bodyWeightMetric(periodData);
+    final weightCard = weight == null
+        ? GymViaCard(child: Text(status ?? 'Body weight unavailable'))
+        : MetricCard(
             key: const Key('progress-body-weight-card'),
-            metric: bodyWeightMetric,
-            onTap: () => _openBodyWeightDetails(context, bodyWeightMetric),
-          )
-        : null;
-    final stackedTrendCards =
+            metric: weight,
+            onTap: () => _openBodyWeightDetails(context, weight),
+          );
+    final stacked =
         MediaQuery.textScalerOf(context).scale(1) >= 1.5 ||
         MediaQuery.sizeOf(context).width < 350;
-    final displayedRecords = periodData == null
+    final displayedRecords = !recordsOnly || periodData == null
         ? const <ExerciseMetric>[]
         : resolveProgressExerciseRecords(
             metrics: periodData.metrics,
@@ -398,17 +385,20 @@ class ProgressOverview extends StatelessWidget {
             catalogue: catalogue,
             periodWeeks: selectedWeeks,
           );
+    final previewModes = {
+      for (final record in displayedRecords)
+        recordModeOverrides[record.exerciseId ?? record.label] ??
+            defaultRecordReps,
+    };
+    // An individual sheet can change its own card's preview. When the wall is
+    // mixed, keep both global actions available rather than selecting a lie.
+    final wallMode = previewModes.isEmpty
+        ? defaultRecordReps
+        : previewModes.length == 1
+        ? previewModes.single
+        : null;
     return SliverList.list(
       children: [
-        if (periodData != null) ...[
-          ProgressMuscleRadar(
-            muscles: periodData.muscles,
-            detailed: detailedRadar,
-            onModeChanged: onRadarModeChanged,
-            onOpen: onOpenMuscleMap,
-          ),
-          const SizedBox(height: 12),
-        ],
         if (isLoading) const LinearProgressIndicator(),
         if (error != null) ...[
           Container(
@@ -428,79 +418,120 @@ class ProgressOverview extends StatelessWidget {
           ),
           const SizedBox(height: 10),
         ],
-        if (stackedTrendCards) ...[
+        if (!recordsOnly) ...[
           volumeCard,
           const SizedBox(height: 10),
-          sessionsCard,
-        ] else
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: volumeCard),
-                const SizedBox(width: 10),
-                Expanded(child: sessionsCard),
-              ],
+          if (stacked) ...[
+            sessionsCard,
+            const SizedBox(height: 8),
+            repCard,
+            const SizedBox(height: 8),
+            weightCard,
+          ] else
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: sessionsCard),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        repCard,
+                        const SizedBox(height: 8),
+                        weightCard,
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        const SizedBox(height: 10),
-        if (bodyWeightCard == null || stackedTrendCards) ...[
-          bodyweightCard,
-          if (bodyWeightCard != null) ...[
+          if (periodData != null) ...[
             const SizedBox(height: 10),
-            bodyWeightCard,
+            ProgressMuscleRadar(
+              muscles: periodData.muscles,
+              detailed: detailedRadar,
+              onModeChanged: onRadarModeChanged,
+              onOpen: onOpenMuscleMap,
+            ),
+            const SizedBox(height: 10),
+            ConsistencyMilestone(data: periodData, weeks: selectedWeeks),
           ],
-        ] else
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: bodyweightCard),
-                const SizedBox(width: 10),
-                Expanded(child: bodyWeightCard),
-              ],
+        ] else ...[
+          Row(
+            children: [
+              Icon(Icons.emoji_events_rounded, color: colors.amber),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'PR TROPHY WALL',
+                  style: GymTypography.display(
+                    fontSize: 20,
+                    color: colors.text,
+                  ),
+                ),
+              ),
+              if (onSelectExercises != null)
+                ExerciseRecordSelectorButton(
+                  key: const Key('progress-exercise-records-select'),
+                  tooltip: 'Select exercises for records',
+                  onPressed: onSelectExercises,
+                ),
+            ],
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: SizedBox(
+              width: 150,
+              child: GymViaSegmentedPill<bool?>(
+                height: 58,
+                expand: true,
+                horizontalPadding: 2,
+                options: [
+                  GymViaPillOption(
+                    value: false,
+                    label: weightUnit(imperial: imperial),
+                    semanticLabel: 'Preview records by load',
+                    key: const Key('progress-pr-mode-load'),
+                  ),
+                  const GymViaPillOption(
+                    value: true,
+                    label: 'reps',
+                    semanticLabel: 'Preview records by repetitions',
+                    key: Key('progress-pr-mode-reps'),
+                  ),
+                ],
+                selected: wallMode,
+                onSelected: (value) {
+                  if (value != null) onDefaultModeChanged(value);
+                },
+              ),
             ),
           ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
+          if (selectionError != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
               child: Text(
-                'EXERCISE RECORDS',
-                style: GymTypography.display(fontSize: 20, color: colors.text),
+                selectionError!,
+                style: GymTypography.body(fontSize: 12, color: colors.accent),
               ),
             ),
-            if (onSelectExercises != null)
-              ExerciseRecordSelectorButton(
-                key: const Key('progress-exercise-records-select'),
-                tooltip: 'Select exercises for records',
-                onPressed: onSelectExercises,
-              ),
-          ],
-        ),
-        if (selectionError != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              selectionError!,
-              style: GymTypography.body(fontSize: 12, color: colors.accent),
-            ),
-          ),
-        const SizedBox(height: 8),
-        if (periodData == null && error != null)
-          Text(
-            'Exercise records are unavailable.',
-            style: GymTypography.body(color: colors.muted),
-          )
-        else if (periodData case final loadedData?)
-          if (displayedRecords.isEmpty)
+          const SizedBox(height: 8),
+          if (periodData == null && error != null)
             Text(
-              'No exercise records for this period.',
+              'Exercise records are unavailable.',
               style: GymTypography.body(color: colors.muted),
             )
-          else
-            for (final record in displayedRecords)
-              _exerciseRecordCard(context, loadedData, record),
+          else if (periodData case final loadedData?)
+            if (displayedRecords.isEmpty)
+              Text(
+                'No exercise records for this period.',
+                style: GymTypography.body(color: colors.muted),
+              )
+            else
+              for (final record in displayedRecords)
+                _exerciseRecordCard(context, loadedData, record),
+        ],
         const SizedBox(height: 8),
       ],
     );

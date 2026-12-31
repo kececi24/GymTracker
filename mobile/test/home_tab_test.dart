@@ -23,6 +23,7 @@ void main() {
       expect(find.text('Sunday, December 6'), findsOneWidget);
       expect(find.text('DAY 3 · Sun Dec 6'), findsNothing);
       expect(find.byType(MuscleMap), findsNWidgets(2));
+      await revealHomeMap(tester);
       final frontMap = tester.widget<MuscleMap>(
         find.byKey(const Key('home-muscle-map-front')),
       );
@@ -45,6 +46,7 @@ void main() {
       expect(frontRect.right, lessThan(backRect.left));
       expect(find.byKey(const Key('morph-toggle')), findsNothing);
       expect(find.text('SAMPLE PREVIEW'), findsNothing);
+      await returnHomeToTop(tester);
 
       await tester.scrollUntilVisible(
         find.byKey(const Key('home-offline-sync-banner')),
@@ -172,9 +174,15 @@ void main() {
 
       expect(find.text('Sunday, December 6'), findsOneWidget);
       expect(find.text('TODAY · Sun Dec 6'), findsNothing);
+      await revealHomeMap(tester);
       expect(find.text('Muscle map unavailable'), findsOneWidget);
       final maps = tester
-          .widgetList<MuscleMap>(find.byType(MuscleMap))
+          .widgetList<MuscleMap>(
+            find.descendant(
+              of: find.byKey(const Key('muscle-map-preview')),
+              matching: find.byType(MuscleMap),
+            ),
+          )
           .toList();
       expect(maps, hasLength(2));
       expect(maps.map((m) => m.side), [BodySide.front, BodySide.back]);

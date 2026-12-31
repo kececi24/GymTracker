@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/gym_theme.dart';
+
 /// Scoped visual palette for the onboarding flow.
 ///
 /// Dark mode uses a pure matte black canvas with neutral charcoal cards and
@@ -75,6 +77,25 @@ class OnboardingPalette {
     isDark: false,
   );
 
-  static OnboardingPalette of(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? dark : light;
+  static OnboardingPalette of(BuildContext context) {
+    final theme = Theme.of(context);
+    final gym = theme.extension<GymColors>();
+    if (gym == null) return theme.brightness == Brightness.dark ? dark : light;
+    return OnboardingPalette(
+      background: gym.background,
+      card: gym.card,
+      cardFill: gym.accentSoft,
+      border: gym.hairline,
+      subtleBorder: gym.hairline,
+      text: gym.text,
+      muted: gym.muted,
+      accent: gym.accent,
+      onAccent: theme.colorScheme.onPrimary,
+      accentTint: gym.accentSoft,
+      accentIconBg: gym.accent.withValues(alpha: .13),
+      accentBorder: gym.accentHairline,
+      progressTrack: gym.hairline,
+      isDark: theme.brightness == Brightness.dark,
+    );
+  }
 }

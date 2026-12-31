@@ -52,10 +52,12 @@ void main() {
   testWidgets('map entry points retain navigation callbacks', (tester) async {
     var opens = 0;
     await pumpHome(tester, onOpenMuscleMap: () => opens++);
+    await revealHomeMap(tester);
     await tester.tap(find.byKey(const Key('muscle-map-preview')));
     await tester.pump();
     expect(opens, 1);
 
+    await returnHomeToTop(tester);
     final card = find.byKey(const Key('muscle-focus-card'));
     await tester.scrollUntilVisible(
       card,
@@ -83,6 +85,7 @@ void main() {
       bodyGender: BodyGender.female,
     );
 
+    await revealHomeMap(tester);
     MuscleMap frontMap() => tester.widget<MuscleMap>(
       find.byKey(const Key('home-muscle-map-front')),
     );

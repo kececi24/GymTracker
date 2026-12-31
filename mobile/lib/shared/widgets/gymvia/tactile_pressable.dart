@@ -75,8 +75,12 @@ class _TactilePressableState extends State<TactilePressable> {
   @override
   Widget build(BuildContext context) {
     Widget content = AnimatedScale(
-      scale: _pressed ? widget.pressedScale : 1.0,
-      duration: widget.duration,
+      scale: _pressed && !MediaQuery.disableAnimationsOf(context)
+          ? widget.pressedScale
+          : 1.0,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : widget.duration,
       curve: kGymViaEaseOut,
       child: widget.child,
     );

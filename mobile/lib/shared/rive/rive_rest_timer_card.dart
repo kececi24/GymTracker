@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rive/rive.dart' as rive;
 
 import '../../core/theme/gym_theme.dart';
+import '../widgets/gymvia/tactile_pressable.dart';
 import 'gymvia_rive_loader.dart';
 
 /// Rest timer states matching `WorkoutVM.restMode` (`0:203`).
@@ -22,6 +23,8 @@ class RiveRestTimerCard extends ConsumerStatefulWidget {
     super.key,
     required this.state,
     this.getReady = false,
+    this.secondsRemaining,
+    this.totalSeconds,
     this.restartSignal = 0,
     this.extendSignal = 0,
     this.fallbackLabel,
@@ -32,6 +35,12 @@ class RiveRestTimerCard extends ConsumerStatefulWidget {
 
   final RiveRestTimerState state;
   final bool getReady;
+
+  /// When provided, use the Flutter-owned workout deadline. The exported demo
+  /// artboard contains a fixed 12-second text track; never expose that as the
+  /// user's prescribed rest. Only its animated centre is decorative here.
+  final int? secondsRemaining;
+  final int? totalSeconds;
   final int restartSignal;
   final int extendSignal;
   final String? fallbackLabel;
@@ -90,11 +99,118 @@ class _RiveRestTimerCardState extends ConsumerState<RiveRestTimerCard> {
 
   @override
   Widget build(BuildContext context) {
-    final bundle = ref.watch(gymViaRiveBundleProvider).asData?.value;
+    final bundle = MediaQuery.disableAnimationsOf(context)
+        ? null
+        : ref.watch(gymViaRiveBundleProvider).asData?.value;
     _ensureController(bundle);
 
     final controller = _controller;
     final colors = context.gym;
+
+    if (widget.secondsRemaining case final remaining?) {
+      final total = widget.totalSeconds ?? 0;
+      final tint = widget.getReady ? colors.amber : colors.accent;
+      final label = widget.getReady
+          ? 'GET READY!'
+          : switch (widget.state) {
+              RiveRestTimerState.ready => 'Rest starts after a set',
+              RiveRestTimerState.active => 'Rest timer',
+              RiveRestTimerState.paused => 'Rest paused',
+              RiveRestTimerState.done => 'Rest complete',
+            };
+      final time =
+          '${remaining ~/ 60}:${(remaining % 60).toString().padLeft(2, '0')}';
+      return Semantics(
+        label: label,
+        value: '$remaining seconds remaining',
+        child: ExcludeSemantics(
+          child: Row(
+            children: [
+              SizedBox.square(
+                dimension: 48,
+                child: AnimatedScale(
+                  scale:
+                      widget.getReady &&
+                          remaining.isOdd &&
+                          !MediaQuery.disableAnimationsOf(context)
+                      ? 1.1
+                      : 1.0,
+                  duration: const Duration(milliseconds: 220),
+                  curve: kGymViaEaseOut,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      SizedBox.square(
+                        dimension: 42,
+                        child: CircularProgressIndicator(
+                          value: total > 0
+                              ? (remaining / total).clamp(0.0, 1.0)
+                              : 0,
+                          strokeWidth: 4,
+                          backgroundColor: colors.track,
+                          color: tint,
+                        ),
+                      ),
+                      if (controller == null ||
+                          MediaQuery.disableAnimationsOf(context))
+                        Icon(Icons.timer_outlined, size: 21, color: tint)
+                      else
+                        // RingSlot center (x=39,y=36) inside the 353x72 authored artboard.
+                        ClipOval(
+                          child: SizedBox.square(
+                            dimension: 18,
+                            child: OverflowBox(
+                              alignment: Alignment.topLeft,
+                              minWidth: 353,
+                              maxWidth: 353,
+                              minHeight: 72,
+                              maxHeight: 72,
+                              child: Transform.translate(
+                                offset: const Offset(-30, -27),
+                                child: IgnorePointer(
+                                  child: rive.RiveWidget(
+                                    controller: controller,
+                                    fit: rive.Fit.contain,
+                                    keyboardFocus: false,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: TextStyle(
+                        color: widget.getReady ? tint : colors.text,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      time,
+                      key: const Key('rest-time'),
+                      style: TextStyle(
+                        color: colors.text,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     Widget content = SizedBox(
       width: widget.width,

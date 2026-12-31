@@ -7,7 +7,7 @@ import '../../../../core/theme/gym_typography.dart';
 import '../../../../shared/training/muscle_focus_value.dart';
 import '../../../../shared/training/widgets/body_map_visual.dart';
 import '../../../../shared/training/muscle_color_role_theme.dart';
-import '../../../../core/widgets/muscle_radar_mode_switch.dart';
+import '../../../../shared/widgets/gymvia/gymvia_ui.dart';
 import '../../../../shared/training/widgets/muscle_radar_regions.dart';
 import '../../../../shared/training/widgets/radar_chart.dart';
 import '../../domain/progress_models.dart';
@@ -45,17 +45,25 @@ class ProgressMuscleRadar extends StatelessWidget {
     final radarSummary = radar
         .map((item) => '${item.label} ${item.value.round()}%')
         .join(', ');
-    return Container(
+    return GymViaCard(
       key: const Key('progress-muscle-radar-card'),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.card,
-        border: Border.all(color: colors.hairline),
-        borderRadius: BorderRadius.circular(16),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            children: [
+              Text('MUSCLE BALANCE', style: progressChartLabel(colors)),
+              TextButton.icon(
+                key: const Key('progress-full-muscle-map'),
+                onPressed: onOpen,
+                icon: const Icon(Icons.open_in_full, size: 16),
+                label: const Text('Full Map'),
+              ),
+            ],
+          ),
           Semantics(
             button: true,
             label: 'Open expanded muscle map',
@@ -102,10 +110,27 @@ class ProgressMuscleRadar extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          MuscleRadarModeSwitch(
+          GymViaSegmentedPill<bool>(
             key: const Key('progress-muscle-radar-mode-switch'),
-            detailed: detailed,
-            onChanged: onModeChanged,
+            height: 58,
+            expand: true,
+            options: const [
+              GymViaPillOption(
+                value: false,
+                label: 'Simple',
+                semanticLabel: 'Simple radar view',
+                key: Key('muscle-radar-mode-simple'),
+              ),
+              GymViaPillOption(
+                value: true,
+                label: 'Detailed',
+                semanticLabel: 'Detailed radar view',
+                key: Key('muscle-radar-mode-detailed'),
+              ),
+            ],
+            selected: detailed,
+            onSelected: onModeChanged,
+            style: GymViaPillStyle.softTinted,
           ),
         ],
       ),

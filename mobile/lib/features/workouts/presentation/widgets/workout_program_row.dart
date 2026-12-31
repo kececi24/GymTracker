@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
-import '../../../../core/widgets/gym_mode_switch.dart';
+import '../../../../shared/widgets/gymvia/gymvia_ui.dart';
 import '../../../../core/widgets/set_count_label.dart';
 import '../../domain/training_programs.dart';
 
@@ -33,18 +33,15 @@ class WorkoutProgramRow extends StatelessWidget {
         : showTemplates && category.isNotEmpty && category != 'My Program'
         ? category
         : null;
-    return Material(
+    return GymViaCard(
       key: Key('program-card-${program.name}'),
-      color: colors.card,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colors.hairline),
-      ),
-      clipBehavior: Clip.antiAlias,
+      highlighted: lastUsed,
+      padding: EdgeInsets.zero,
       child: Row(
         children: [
           Expanded(
-            child: InkWell(
+            child: TactilePressable(
+              semanticLabel: 'Preview ${program.name}',
               key: Key('explore-${program.name}'),
               onTap: onPreview,
               child: Padding(
@@ -104,8 +101,8 @@ class WorkoutProgramRow extends StatelessWidget {
               style: FilledButton.styleFrom(
                 minimumSize: const Size(48, 48),
                 padding: const EdgeInsets.symmetric(horizontal: 14),
-                backgroundColor: GymModeSwitch.selectedFill(context),
-                foregroundColor: Colors.white,
+                backgroundColor: colors.accent,
+                foregroundColor: Theme.of(context).colorScheme.onPrimary,
               ),
               child: const Text('Start'),
             ),

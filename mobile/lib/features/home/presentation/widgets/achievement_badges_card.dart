@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../shared/widgets/gymvia/gymvia_card.dart';
+
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
 import '../../../../core/widgets/dashboard_components.dart';
@@ -38,7 +40,7 @@ class AchievementBadgesCard extends StatelessWidget {
       ),
     );
 
-    return DashboardCard(
+    return GymViaCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -51,6 +53,17 @@ class AchievementBadgesCard extends StatelessWidget {
           ] else
             DashboardSectionLabel(label: 'ACHIEVEMENTS', trailing: summaryText),
           const SizedBox(height: 12),
+          if (!unavailable && badges.isNotEmpty) ...[
+            LinearProgressIndicator(
+              key: const Key('home-badge-progress'),
+              value: earnedCount / badges.length,
+              color: colors.accent,
+              backgroundColor: colors.accentSoft,
+              borderRadius: BorderRadius.circular(8),
+              semanticsLabel: 'Badges earned: $earnedCount of ${badges.length}',
+            ),
+            const SizedBox(height: 12),
+          ],
           if (unavailable)
             Text(
               'Achievement badges are unavailable right now.',

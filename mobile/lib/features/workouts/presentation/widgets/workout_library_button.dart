@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/gym_typography.dart';
-import '../../../../core/widgets/gym_mode_switch.dart';
+import '../../../../core/theme/gym_theme.dart';
 
 class WorkoutLibraryButton extends StatelessWidget {
   const WorkoutLibraryButton({
@@ -18,8 +18,8 @@ class WorkoutLibraryButton extends StatelessWidget {
     return FilledButton(
       onPressed: onTap,
       style: FilledButton.styleFrom(
-        backgroundColor: GymModeSwitch.selectedFill(context),
-        foregroundColor: Colors.white,
+        backgroundColor: context.gym.accent,
+        foregroundColor: Theme.of(context).colorScheme.onPrimary,
         minimumSize: const Size(0, 52),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
       ),

@@ -1,3 +1,5 @@
+import 'support/home_fixtures.dart' show revealHomeMap, returnHomeToTop;
+
 import 'dart:ui' show Tristate;
 
 import 'package:dio/dio.dart';
@@ -29,6 +31,7 @@ import 'package:gymtracker/features/profile/presentation/screens/profile_screen.
 import 'package:gymtracker/features/profile/data/profile_repository.dart';
 import 'package:gymtracker/features/workouts/data/workout_repository.dart';
 
+import 'support/progress_studio_navigation.dart';
 import 'support/test_harness.dart';
 
 const _phone = Size(390, 844);
@@ -601,6 +604,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'progress screen');
 
+        await openProgressHistory(tester);
         final progressScrollable = find.descendant(
           of: find.byKey(const Key('progress-screen')),
           matching: find.byType(Scrollable),
@@ -611,7 +615,15 @@ void main() {
           scrollable: progressScrollable,
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('BEST LOAD').first);
+        // More than one PR card can be prebuilt above the viewport. Open
+        // the actual exercise we scrolled to, not the first cached load tile.
+        final exerciseName = find.text('Barbell Bench Press');
+        await Scrollable.ensureVisible(
+          tester.element(exerciseName),
+          alignment: .5,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(exerciseName.hitTestable());
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: 'progress detail');
         expect(
@@ -1224,32 +1236,35 @@ void main() {
         final summary = _richSummary(bodyMap, sessionSource: 'recent_program');
 
         await tester.pumpWidget(
-          MaterialApp(
-            theme: buildGymTheme(Brightness.dark),
-            home: Scaffold(
-              body: HomeTab(
-                onOpenMuscleMap: () {},
-                displayName: 'Ahmet',
-                motivation: 'Keep pushing',
-                bodyMap: bodyMap,
-                bodyMapUnavailable: false,
-                streak: 5,
-                summary: summary,
-                pendingSyncCount: 2,
-                onSyncNow: () {},
-                onRespondInvitation: (_, _) {},
-                onStartScheduled: (_) {},
-                onStartProgram: (_) {},
-                onOpenWorkouts: () {},
-                onOpenPlan: () {},
-                onOpenProgress: () {},
+          ProviderScope(
+            child: MaterialApp(
+              theme: buildGymTheme(Brightness.dark),
+              home: Scaffold(
+                body: HomeTab(
+                  onOpenMuscleMap: () {},
+                  displayName: 'Ahmet',
+                  motivation: 'Keep pushing',
+                  bodyMap: bodyMap,
+                  bodyMapUnavailable: false,
+                  streak: 5,
+                  summary: summary,
+                  pendingSyncCount: 2,
+                  onSyncNow: () {},
+                  onRespondInvitation: (_, _) {},
+                  onStartScheduled: (_) {},
+                  onStartProgram: (_) {},
+                  onOpenWorkouts: () {},
+                  onOpenPlan: () {},
+                  onOpenProgress: () {},
+                ),
               ),
             ),
           ),
         );
         await tester.pumpAndSettle();
 
-        // Hero semantics + touch targets
+        await revealHomeMap(tester);
+        // Full weekly map semantics + touch targets
         expect(
           find.bySemanticsLabel('Open expanded weekly muscle map'),
           findsWidgets,
@@ -1261,6 +1276,7 @@ void main() {
             )
             .first;
         _expectMinTouchTarget(tester, muscleMapButton, 'MUSCLE MAP button');
+        await returnHomeToTop(tester);
 
         final scrollable = find.byType(Scrollable).first;
         for (final (keyName, finder) in [
@@ -1455,6 +1471,7 @@ void main() {
           );
         }
 
+        await openProgressHistory(tester);
         final progressScrollable = find.descendant(
           of: find.byKey(const Key('progress-screen')),
           matching: find.byType(Scrollable),
@@ -1465,7 +1482,15 @@ void main() {
           scrollable: progressScrollable,
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('BEST LOAD').first);
+        // More than one PR card can be prebuilt above the viewport. Open
+        // the actual exercise we scrolled to, not the first cached load tile.
+        final exerciseName = find.text('Barbell Bench Press');
+        await Scrollable.ensureVisible(
+          tester.element(exerciseName),
+          alignment: .5,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(exerciseName.hitTestable());
         await tester.pumpAndSettle();
 
         _expectMinTouchTarget(

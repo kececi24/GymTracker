@@ -150,7 +150,24 @@ class _InviteFriendSheetState extends State<InviteFriendSheet> {
                       dimension: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : Text(statuses[friend.userUid] ?? 'Invite'),
+                  : statuses.containsKey(friend.userUid)
+                  ? Tooltip(
+                      message: statuses[friend.userUid]!,
+                      child: Text(
+                        statuses[friend.userUid] == 'Pending'
+                            ? '✓ Invited'
+                            : statuses[friend.userUid]!,
+                        semanticsLabel: 'Invited: ${statuses[friend.userUid]}',
+                        style: TextStyle(color: context.gym.accent),
+                      ),
+                    )
+                  : Text(
+                      'Invite',
+                      style: TextStyle(
+                        color: context.gym.accent,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
               onTap: () => _invite(friend),
             ),
       ],

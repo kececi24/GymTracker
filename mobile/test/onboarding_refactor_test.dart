@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/core/theme/gym_theme.dart';
+import 'package:gymtracker/core/theme/gym_palette_provider.dart';
+import 'package:gymtracker/shared/rive/gimo_mascot_view.dart';
 import 'package:gymtracker/features/onboarding/data/onboarding_draft_store.dart';
 import 'package:gymtracker/features/onboarding/data/onboarding_options.dart';
 import 'package:gymtracker/features/onboarding/domain/onboarding_state.dart';
@@ -61,6 +63,58 @@ OnboardingDraftStore _memoryDraftStore(Map<String, String> storage) =>
     );
 
 void main() {
+  testWidgets(
+    'restored and tapped goals update the live palette and mascot without submitting',
+    (tester) async {
+      final storage = <String, String>{
+        'onboarding_draft_palette.json':
+            '{"draftVersion":2,"stepIndex":${OnboardingStep.goal.index},"goalType":"Strength"}',
+      };
+      final profile = _StubProfileRepository();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            onboardingDraftStoreProvider.overrideWithValue(
+              _memoryDraftStore(storage),
+            ),
+            profileRepositoryProvider.overrideWithValue(profile),
+            goalsPreferencesRepositoryProvider.overrideWithValue(
+              _StubGoalsRepository(),
+            ),
+          ],
+          child: MaterialApp(
+            theme: buildGymTheme(Brightness.dark),
+            home: OnboardingScreen(
+              uid: 'palette',
+              initialProfile: const {},
+              fallbackDisplayName: 'A',
+              currentTheme: ThemeMode.dark,
+              onThemePreview: (_) {},
+              onComplete: (_) => fail('goal tap must not submit'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final scope = ProviderScope.containerOf(
+        tester.element(find.byType(OnboardingScreen)),
+        listen: false,
+      );
+      expect(scope.read(gymPaletteProvider), GymViaPalette.championshipGold);
+      final chip = find.byKey(const ValueKey('onboarding-goal-fatloss'));
+      await tester.ensureVisible(chip);
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      expect(scope.read(gymPaletteProvider), GymViaPalette.coralFlame);
+      final mascot = tester.widget<GimoMascotView>(
+        find.byKey(const Key('onboarding-goal-gimo')),
+      );
+      expect(mascot.pose, GimoPose.flex);
+      expect(mascot.flexSignal, 1);
+      expect(profile.lastPayload, isNull);
+    },
+  );
+
   group('OnboardingState domain logic', () {
     test(
       'initializes metric defaults for non-imperial locales and clamps bounds',
@@ -498,6 +552,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        expect(find.byKey(const Key('onboarding-plan-ready')), findsOneWidget);
         final storyFieldFinder = find.byKey(
           const ValueKey('onboarding-gym-story'),
         );

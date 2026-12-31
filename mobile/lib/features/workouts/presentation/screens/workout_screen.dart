@@ -42,6 +42,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
   _WorkoutView _view = _WorkoutView.hub;
   _WorkoutView _libraryReturnView = _WorkoutView.hub;
   int _libraryRevision = 0;
+  int _recordHistoryRevision = 0;
   bool _keepHubOnDraftRestore = false;
   bool _startingProgram = false;
   bool? _coachAvailable;
@@ -78,15 +79,20 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
   }
 
   Future<void> _refreshAfterSync() async {
+    final revision = ++_recordHistoryRevision;
     try {
       final pending = await _session.hasPendingWrites();
       await _library.refreshHistory();
-      if (!mounted) return;
+      if (!mounted || revision != _recordHistoryRevision) return;
       setState(() {
+        _session.useHistory(pending ? null : _library.history);
         if (!pending) _session.markSynced();
       });
     } catch (_) {
-      // Keep the current history when a refresh is unavailable.
+      // Keep the browsable history, but don't use an unverified baseline for PRs.
+      if (mounted && revision == _recordHistoryRevision) {
+        setState(() => _session.useHistory(null));
+      }
     }
   }
 
@@ -100,6 +106,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
   }
 
   Future<void> _load({bool restoreDraft = false}) async {
+    final revision = ++_recordHistoryRevision;
     if (restoreDraft) {
       try {
         final restored = await _session.restore();
@@ -113,6 +120,20 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     if (!mounted) return;
     try {
       await _library.load();
+      if (!mounted) return;
+      _session.applyRestPrescription(_library.programs);
+      // Remote history is incomplete while local writes await sync. A missing
+      // queue status must not break library access or mislabel a record.
+      try {
+        final pending = await _session.hasPendingWrites();
+        if (mounted && revision == _recordHistoryRevision) {
+          _session.useHistory(pending ? null : _library.history);
+        }
+      } catch (_) {
+        if (mounted && revision == _recordHistoryRevision) {
+          _session.useHistory(null);
+        }
+      }
       if (mounted) unawaited(_session.sync());
     } catch (_) {
       if (mounted) {
@@ -124,15 +145,27 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
 
   Future<WorkoutFinishResult> _finish() async {
     final result = await _session.finish();
-    if (result == WorkoutFinishResult.saved && mounted) {
-      try {
-        await _library.refreshHistory();
-        if (mounted) setState(() {});
-      } catch (_) {
-        // A history refresh can be retried after the workout has synced.
+    // Even a local-only save can establish a higher weight. A subsequent
+    // session must not award another PR against the pre-save server history.
+    if (mounted && _session.finished) {
+      final revision = ++_recordHistoryRevision;
+      _session.useHistory(null);
+      if (result == WorkoutFinishResult.saved) {
+        unawaited(_refreshAfterFinish(revision));
       }
     }
     return result;
+  }
+
+  Future<void> _refreshAfterFinish(int revision) async {
+    try {
+      await _library.refreshHistory();
+      if (mounted && revision == _recordHistoryRevision) {
+        setState(() => _session.useHistory(_library.history));
+      }
+    } catch (_) {
+      // Saving succeeded. Keep the baseline unknown; never delay the summary.
+    }
   }
 
   void _reviewProgramProposal(Map<String, dynamic> proposal) {
@@ -379,6 +412,7 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
         builder: (_) => CoachHubScreen(
           onReviewProgram: _reviewProgramProposal,
           onProgramSaved: () => unawaited(_load()),
+          onStartSuggestedWorkout: loadProgram,
           catalogue: _library.catalogue,
           onWorkoutSaved: () {
             unawaited(_refreshAfterSync());

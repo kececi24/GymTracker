@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../shared/widgets/gymvia/gymvia_card.dart';
+
 import '../../../../core/theme/gym_theme.dart';
 import 'plan_styles.dart';
 
@@ -44,9 +46,8 @@ class PlanMonthCalendar extends StatelessWidget {
       'NOVEMBER',
       'DECEMBER',
     ];
-    return Container(
+    return GymViaCard(
       padding: const EdgeInsets.all(13),
-      decoration: planCard(context, radius: 19),
       child: Column(
         children: [
           Row(
@@ -76,76 +77,88 @@ class PlanMonthCalendar extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: 7 + offset + days,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 7,
-              mainAxisSpacing: 4,
-              crossAxisSpacing: 4,
-              mainAxisExtent: 48,
-            ),
-            itemBuilder: (context, index) {
-              if (index < 7) {
-                return Center(
-                  child: Text(
-                    'MTWTFSS'[index],
-                    style: planDisplay(context, 9, color: colors.muted),
+          LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: SizedBox(
+                width: constraints.maxWidth.clamp(360.0, double.infinity),
+                child: GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: 7 + offset + days,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 7,
+                    mainAxisSpacing: 4,
+                    crossAxisSpacing: 4,
+                    mainAxisExtent: 48,
                   ),
-                );
-              }
-              final number = index - 7 - offset + 1;
-              if (number < 1 || number > days) {
-                return const SizedBox.shrink();
-              }
-              final date = DateTime.utc(
-                selectedDate.year,
-                selectedDate.month,
-                number,
-              );
-              final planned = plannedCountOn(date) > 0;
-              final active = DateUtils.isSameDay(date, selectedDate);
-              final isToday = DateUtils.isSameDay(date, today);
-              final foreground = planned ? colors.accent : colors.muted;
-              return InkWell(
-                key: Key('calendar-day-$number'),
-                onTap: () => onSelect(date),
-                borderRadius: BorderRadius.circular(9),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: planned
-                        ? colors.accent.withValues(alpha: .13)
-                        : colors.fill,
-                    borderRadius: BorderRadius.circular(9),
-                    border: active
-                        ? Border.all(color: colors.accent, width: 2)
-                        : null,
-                  ),
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Text(
-                        '$number',
-                        style: planDisplay(context, 11, color: foreground),
-                      ),
-                      if (isToday)
-                        Positioned(
-                          bottom: 4,
-                          child: Container(
-                            width: 3,
-                            height: 3,
-                            decoration: BoxDecoration(
-                              color: foreground,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
+                  itemBuilder: (context, index) {
+                    if (index < 7) {
+                      return Center(
+                        child: Text(
+                          'MTWTFSS'[index],
+                          style: planDisplay(context, 9, color: colors.muted),
                         ),
-                    ],
-                  ),
+                      );
+                    }
+                    final number = index - 7 - offset + 1;
+                    if (number < 1 || number > days) {
+                      return const SizedBox.shrink();
+                    }
+                    final date = DateTime.utc(
+                      selectedDate.year,
+                      selectedDate.month,
+                      number,
+                    );
+                    final planned = plannedCountOn(date) > 0;
+                    final active = DateUtils.isSameDay(date, selectedDate);
+                    final isToday = DateUtils.isSameDay(date, today);
+                    final foreground = planned ? colors.accent : colors.muted;
+                    return InkWell(
+                      key: Key('calendar-day-$number'),
+                      onTap: () => onSelect(date),
+                      borderRadius: BorderRadius.circular(9),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: planned
+                              ? colors.accent.withValues(alpha: .13)
+                              : colors.fill,
+                          borderRadius: BorderRadius.circular(9),
+                          border: active
+                              ? Border.all(color: colors.accent, width: 2)
+                              : null,
+                        ),
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Text(
+                              '$number',
+                              style: planDisplay(
+                                context,
+                                11,
+                                color: foreground,
+                              ),
+                            ),
+                            if (isToday)
+                              Positioned(
+                                bottom: 4,
+                                child: Container(
+                                  width: 3,
+                                  height: 3,
+                                  decoration: BoxDecoration(
+                                    color: foreground,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
                 ),
-              );
-            },
+              ),
+            ),
           ),
           const SizedBox(height: 11),
           SizedBox(

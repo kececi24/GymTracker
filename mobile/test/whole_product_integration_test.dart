@@ -12,6 +12,7 @@ import 'package:gymtracker/features/profile/data/profile_repository.dart';
 import 'package:gymtracker/features/workouts/data/training_program_mapper.dart';
 import 'package:gymtracker/features/workouts/domain/training_programs.dart';
 
+import 'support/progress_studio_navigation.dart';
 import 'support/test_harness.dart';
 
 // WBS-11.4 client-side cross-screen integration test:
@@ -69,6 +70,7 @@ void main() {
       Future<void> openWorkoutDetail(String dateLabel) async {
         await tester.tap(find.byKey(const Key('dashboard-nav-Progress')));
         await tester.pumpAndSettle();
+        await openProgressHistory(tester);
         final entry = find.text(dateLabel);
         await tester.scrollUntilVisible(entry.hitTestable(), 250);
         await tester.pumpAndSettle();
@@ -142,6 +144,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('progress-period-12')));
       await tester.pumpAndSettle();
+      await openProgressHistory(tester);
       await tester.scrollUntilVisible(find.text('80 kg'), 250);
       expect(find.text('80 kg'), findsOneWidget);
       expect(
@@ -213,6 +216,7 @@ void main() {
       await useAccount('charlie');
       await tester.tap(find.byKey(const Key('dashboard-nav-Progress')));
       await tester.pumpAndSettle();
+      await openProgressHistory(tester);
       await tester.scrollUntilVisible(
         find.textContaining('No completed workouts yet.'),
         250,

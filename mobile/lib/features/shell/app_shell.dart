@@ -150,6 +150,7 @@ class _AppShellState extends State<AppShell>
           _workoutKey.currentState?.showPreferredLanding();
           _setSelectedIndex(_workoutIndex);
         },
+        onOpenCoach: () => _setSelectedIndex(_coachIndex),
         onOpenPlan: () {
           _planKey.currentState?.refresh();
           _setSelectedIndex(_planIndex);
@@ -197,6 +198,12 @@ class _AppShellState extends State<AppShell>
       if (_selectedIndex == _coachIndex)
         CoachHubScreen(
           showBackButton: false,
+          onStartSuggestedWorkout: (program) {
+            _setSelectedIndex(_workoutIndex);
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) => _workoutKey.currentState?.loadProgram(program),
+            );
+          },
           readCatalogue: () async =>
               await _workoutKey.currentState?.coachCatalogue() ?? const [],
           // The editor is a Navigator route just like the chat. Keep Coach

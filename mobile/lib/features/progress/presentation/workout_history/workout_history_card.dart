@@ -5,7 +5,7 @@ import '../../../../core/sync/workout_sync_service.dart';
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
 import '../../../../core/widgets/set_count_label.dart';
-import '../../../../core/widgets/dashboard_components.dart';
+import '../../../../shared/widgets/gymvia/gymvia_ui.dart';
 import '../../../profile/domain/weight_formatters.dart';
 import '../../domain/progress_models.dart';
 import '../progress_formatters.dart';
@@ -45,42 +45,70 @@ class WorkoutHistoryCard extends StatelessWidget {
       for (final entry in pendingWorkouts)
         if (entry.method == 'DELETE') entry.workoutId,
     };
-    return DashboardCard(
+    final visible = workouts
+        .where((workout) => !deleting.contains(workout.id))
+        .toList();
+    return GymViaCard(
       key: const Key('progress-workout-history-card'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'WORKOUT HISTORY',
-            style: GymTypography.display(fontSize: 20, color: colors.text),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                'WORKOUT HISTORY',
+                style: GymTypography.display(fontSize: 20, color: colors.text),
+              ),
+              if (pendingWorkouts.isNotEmpty)
+                GymViaDeltaBadge(
+                  key: const Key('progress-pending-sync-banner'),
+                  label: '${pendingWorkouts.length} pending',
+                  tone: GymViaBadgeTone.warning,
+                  icon: Icons.cloud_upload_outlined,
+                ),
+            ],
           ),
           const SizedBox(height: 12),
           for (final pending in pendingWorkouts)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: Card(
-                margin: EdgeInsets.zero,
-                child: ListTile(
-                  leading: const Icon(Icons.cloud_upload_outlined),
-                  title: Text(switch (pending.method) {
-                    'POST' => 'Workout saved locally',
-                    'DELETE' => 'Workout deletion pending',
-                    _ => 'Workout edit pending',
-                  }),
-                  subtitle: Text(_pendingSubtitle(pending)),
-                  trailing: pending.method == 'POST'
-                      ? Text(
-                          'Sync to share',
-                          key: Key(
-                            'pending-sync-to-share-${pending.operationId}',
-                          ),
-                          style: GymTypography.body(
-                            fontSize: 12,
-                            color: colors.muted,
-                          ),
-                        )
-                      : null,
-                  onTap: onRetryPending,
+              child: GymViaCard(
+                padding: const EdgeInsets.all(12),
+                elevated: false,
+                backgroundColor: colors.amber.withValues(alpha: .09),
+                borderColor: colors.amber.withValues(alpha: .5),
+                onTap: onRetryPending,
+                semanticLabel: 'Retry pending workout sync',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      switch (pending.method) {
+                        'POST' => 'Workout saved locally',
+                        'DELETE' => 'Workout deletion pending',
+                        _ => 'Workout edit pending',
+                      },
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: colors.text,
+                      ),
+                    ),
+                    Text(_pendingSubtitle(pending)),
+                    if (pending.method == 'POST')
+                      Text(
+                        'Sync to share',
+                        key: Key(
+                          'pending-sync-to-share-${pending.operationId}',
+                        ),
+                        style: GymTypography.body(
+                          fontSize: 12,
+                          color: colors.muted,
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -116,14 +144,27 @@ class WorkoutHistoryCard extends StatelessWidget {
               ),
             ],
           ],
-          for (final workout in workouts.where((w) => !deleting.contains(w.id)))
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: _WorkoutHistoryTile(
-                workout: workout,
-                imperial: imperial,
-                onTap: () => onSelect(workout),
-              ),
+          for (final (index, workout) in visible.indexed)
+            Stack(
+              children: [
+                if (visible.length > 1)
+                  PositionedDirectional(
+                    start: 10,
+                    width: 2,
+                    top: index == 0 ? 22 : 0,
+                    bottom: index == visible.length - 1 ? null : 0,
+                    height: index == visible.length - 1 ? 22 : null,
+                    child: ColoredBox(color: colors.accentHairline),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _WorkoutHistoryTile(
+                    workout: workout,
+                    imperial: imperial,
+                    onTap: () => onSelect(workout),
+                  ),
+                ),
+              ],
             ),
         ],
       ),
@@ -189,18 +230,79 @@ class _WorkoutHistoryTile extends StatelessWidget {
         ? 'BW'
         : '${formatCompactAxisValue(weightForDisplay(totalVolumeKg, imperial: imperial))} ${volumeUnit(imperial: imperial)}';
     final title = hasProgramName ? programName : dateLabel;
-    return WorkoutTile(
-      title: title,
-      subtitleParts: [
-        formatSetCount(workout.sets.length),
-        '$totalReps ${totalReps == 1 ? 'rep' : 'reps'}',
-        if (muscles.isNotEmpty) muscles.join(', '),
-        if (hasProgramName) dateLabel,
+    final colors = context.gym;
+    final subtitle = [
+      formatSetCount(workout.sets.length),
+      '$totalReps ${totalReps == 1 ? 'rep' : 'reps'}',
+      if (muscles.isNotEmpty) muscles.join(', '),
+      if (hasProgramName) dateLabel,
+    ];
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: ExcludeSemantics(
+            child: CircleAvatar(
+              radius: 11,
+              backgroundColor: colors.accent,
+              child: Icon(
+                Icons.check,
+                size: 14,
+                color: Theme.of(context).colorScheme.onPrimary,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: GymViaCard(
+            onTap: onTap,
+            semanticLabel: '$title, ${formatSetCount(workout.sets.length)}',
+            elevated: false,
+            radius: 16,
+            padding: const EdgeInsets.all(12),
+            backgroundColor: colors.fill,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: colors.text,
+                  ),
+                ),
+                Wrap(
+                  spacing: 4,
+                  runSpacing: 2,
+                  children: [
+                    for (var i = 0; i < subtitle.length; ++i) ...[
+                      if (i > 0)
+                        Text('·', style: TextStyle(color: colors.muted)),
+                      Text(
+                        subtitle[i],
+                        style: GymTypography.body(
+                          fontSize: 12,
+                          color: colors.muted,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  badgeText,
+                  style: TextStyle(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: colors.text,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ],
-      badgeText: badgeText,
-      completed: true,
-      semanticLabel: '$title, ${formatSetCount(workout.sets.length)}',
-      onTap: onTap,
     );
   }
 }
