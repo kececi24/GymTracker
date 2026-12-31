@@ -3,17 +3,19 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/theme/gym_theme.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
-import '../profile/presentation/screens/friends_screen.dart';
-
-import '../progress/presentation/progress_screen.dart';
+import '../coach/presentation/screens/coach_hub_screen.dart';
 import '../home/presentation/home_page.dart';
-import '../profile/presentation/screens/profile_screen.dart';
 import '../plan/presentation/screens/plan_page.dart';
+import '../profile/presentation/screens/friends_screen.dart';
+import '../profile/presentation/screens/profile_screen.dart';
+import '../progress/presentation/progress_screen.dart';
 import '../workouts/domain/training_programs.dart';
 import '../workouts/presentation/screens/workout_screen.dart';
 import '../workouts/presentation/workouts_page.dart';
 import 'dashboard_bottom_navigation.dart';
+import 'gymvia_shell_header.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({
@@ -30,13 +32,21 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
+  static const int _homeIndex = 0;
+  static const int _progressIndex = 1;
+  static const int _workoutIndex = 2;
+  static const int _planIndex = 3;
+  static const int _coachIndex = 4;
+  static const int _friendsIndex = 5;
+  static const int _profileIndex = 6;
+
   final _progressKey = GlobalKey<ProgressScreenState>();
   final _profileKey = GlobalKey<ProfileScreenState>();
   final _homeKey = GlobalKey<HomePageState>();
   final _planKey = GlobalKey<PlanPageState>();
   final _workoutKey = GlobalKey<WorkoutScreenState>();
 
-  int _selectedIndex = 0;
+  int _selectedIndex = _homeIndex;
 
   Future<void> _waitForNextFrame() {
     final completer = Completer<void>();
@@ -47,26 +57,51 @@ class _AppShellState extends State<AppShell> {
   }
 
   Future<void> _createProgramFromPlan(DateTime selectedDate) async {
-    setState(() => _selectedIndex = 2);
+    setState(() => _selectedIndex = _workoutIndex);
     await _waitForNextFrame();
     if (!mounted) return;
     final workoutState = _workoutKey.currentState;
     if (workoutState == null) return;
     final created = await workoutState.openCreateProgramEditor();
     if (!created || !mounted) return;
-    setState(() => _selectedIndex = 3);
+    setState(() => _selectedIndex = _planIndex);
     await _waitForNextFrame();
     if (!mounted) return;
     await _planKey.currentState?.openScheduleAfterProgramCreated(selectedDate);
   }
 
+  void _selectIndex(int index) {
+    if (index == _homeIndex) _homeKey.currentState?.refresh();
+    if (index == _planIndex) _planKey.currentState?.refresh();
+    if (index == _progressIndex) {
+      _progressKey.currentState?.closeDetail();
+      _progressKey.currentState?.refresh();
+    }
+    if (index == _profileIndex) _profileKey.currentState?.refresh();
+    if (index == _workoutIndex) _workoutKey.currentState?.showHub();
+    setState(() => _selectedIndex = index);
+  }
+
+  String _headerTitleFor(int index) => switch (index) {
+    _homeIndex => 'GymVia',
+    _progressIndex => 'Progress',
+    _workoutIndex => 'Train',
+    _planIndex => 'My Plan',
+    _coachIndex => 'AI Coach',
+    _friendsIndex => 'Friends',
+    _profileIndex => 'Profile',
+    _ => 'GymVia',
+  };
+
   @override
   Widget build(BuildContext context) {
+    final colors = context.gym;
     final pages = [
+      // 0: Home
       HomePage(
         key: _homeKey,
         onStartScheduled: (TrainingProgram program, String sessionId) {
-          setState(() => _selectedIndex = 2);
+          setState(() => _selectedIndex = _workoutIndex);
           WidgetsBinding.instance.addPostFrameCallback(
             (_) => _workoutKey.currentState?.loadScheduledProgram(
               program,
@@ -75,42 +110,45 @@ class _AppShellState extends State<AppShell> {
           );
         },
         onStartProgram: (TrainingProgram program) {
-          setState(() => _selectedIndex = 2);
+          setState(() => _selectedIndex = _workoutIndex);
           WidgetsBinding.instance.addPostFrameCallback(
             (_) => _workoutKey.currentState?.loadProgram(program),
           );
         },
         onOpenWorkouts: () {
           _workoutKey.currentState?.showPreferredLanding();
-          setState(() => _selectedIndex = 2);
+          setState(() => _selectedIndex = _workoutIndex);
         },
         onOpenPlan: () {
           _planKey.currentState?.refresh();
-          setState(() => _selectedIndex = 3);
+          setState(() => _selectedIndex = _planIndex);
         },
         onOpenProgress: () {
           _progressKey.currentState?.closeDetail();
           _progressKey.currentState?.refresh();
-          setState(() => _selectedIndex = 1);
+          setState(() => _selectedIndex = _progressIndex);
         },
       ),
+      // 1: Progress
       ProgressScreen(
         key: _progressKey,
         onOpenWorkouts: () {
           _workoutKey.currentState?.showPreferredLanding();
-          setState(() => _selectedIndex = 2);
+          setState(() => _selectedIndex = _workoutIndex);
         },
       ),
+      // 2: Train (Workouts)
       WorkoutsPage(
         workoutKey: _workoutKey,
-        isActive: _selectedIndex == 2,
+        isActive: _selectedIndex == _workoutIndex,
         accountDisplayName: () => _profileKey.currentState?.accountDisplayName,
       ),
+      // 3: Plan
       PlanPage(
         key: _planKey,
         onCreateProgram: _createProgramFromPlan,
         onStart: (TrainingProgram program, String sessionId) {
-          setState(() => _selectedIndex = 2);
+          setState(() => _selectedIndex = _workoutIndex);
           WidgetsBinding.instance.addPostFrameCallback(
             (_) => _workoutKey.currentState?.loadScheduledProgram(
               program,
@@ -119,7 +157,34 @@ class _AppShellState extends State<AppShell> {
           );
         },
       ),
-      if (_selectedIndex == 4)
+      // 4: AI Coach (mounted lazily once opened so background tabs stay light)
+      if (_selectedIndex == _coachIndex)
+        CoachHubScreen(
+          showBackButton: false,
+          catalogue: _workoutKey.currentState?.exerciseCatalogue ?? const [],
+          onReviewProgram: (proposal) {
+            setState(() => _selectedIndex = _workoutIndex);
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              _workoutKey.currentState?.reviewCoachProgram(proposal);
+            });
+          },
+          onProgramSaved: () {
+            _workoutKey.currentState?.refreshFromCoach(reloadLibrary: true);
+            _planKey.currentState?.refresh();
+          },
+          onWorkoutSaved: () {
+            _workoutKey.currentState?.refreshFromCoach();
+            _progressKey.currentState?.refresh();
+            _homeKey.currentState?.refresh();
+          },
+          onCustomExerciseCreated: (exercise) {
+            _workoutKey.currentState?.addCustomExercise(exercise);
+          },
+        )
+      else
+        const SizedBox.shrink(),
+      // 5: Friends (reached via top header action; return to Home via dock/brand)
+      if (_selectedIndex == _friendsIndex)
         Consumer(
           builder: (context, ref, _) {
             final uid = ref.watch(
@@ -132,28 +197,39 @@ class _AppShellState extends State<AppShell> {
         )
       else
         const SizedBox.shrink(),
+      // 6: Profile (reached via top header action; retains _profileKey)
       ProfileScreen(
         key: _profileKey,
         themeMode: widget.themeMode,
         onThemeChanged: widget.onThemeChanged,
       ),
     ];
+
     return Scaffold(
       key: const ValueKey('app-shell'),
-      body: IndexedStack(index: _selectedIndex, children: pages),
+      backgroundColor: colors.background,
+      body: Column(
+        children: [
+          GymViaShellHeader(
+            title: _headerTitleFor(_selectedIndex),
+            isFriendsSelected: _selectedIndex == _friendsIndex,
+            isProfileSelected: _selectedIndex == _profileIndex,
+            onTapHome: () => _selectIndex(_homeIndex),
+            onTapFriends: () => _selectIndex(_friendsIndex),
+            onTapProfile: () => _selectIndex(_profileIndex),
+          ),
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: IndexedStack(index: _selectedIndex, children: pages),
+            ),
+          ),
+        ],
+      ),
       bottomNavigationBar: DashboardBottomNavigationBar(
         selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) {
-          if (index == 0) _homeKey.currentState?.refresh();
-          if (index == 3) _planKey.currentState?.refresh();
-          if (index == 1) {
-            _progressKey.currentState?.closeDetail();
-            _progressKey.currentState?.refresh();
-          }
-          if (index == 5) _profileKey.currentState?.refresh();
-          if (index == 2) _workoutKey.currentState?.showHub();
-          setState(() => _selectedIndex = index);
-        },
+        onDestinationSelected: _selectIndex,
       ),
     );
   }
