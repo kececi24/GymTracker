@@ -1,0 +1,43 @@
+<Rive version="1" kind="fragment">
+    <!-- =========================================================================
+         GYMVIA DESIGN SYSTEM — FONTS & GLOBAL THEME TOKENS (ID RANGE: 0:10..0:99)
+         =========================================================================
+         Bind any <SolidColor> across ANY component or screen using:
+           <DataBindContext sourcePathIds="0:60-0:65" propertyKey="37"/>
+
+         4 Live Palettes (driven automatically by WorkoutVM.onbGoal 0..3):
+           0 = Electric Mint     (#18C973 / #6EF7A9 / #0D7A44 / bg #F4F7F5)
+           1 = Coral Flame       (#FF6B35 / #FFA982 / #C93D10 / bg #FCF6F3)
+           2 = Championship Gold (#F59E0B / #FCD34D / #B46900 / bg #FCF9F1)
+           3 = Sky Cyan          (#0EA5E9 / #7DD3FC / #0369A1 / bg #F3F9FD)
+         ========================================================================= -->
+
+    <!-- Primary UI Font & Brand Image Assets -->
+    <FontAsset file="fonts/Inter.ttf" name="Inter" id="0:10"/>
+    <ImageAsset file="images/biceps_logo.webp" name="BicepsLogoAsset" id="0:11"/>
+
+    <!-- Global Theme Token ViewModel -->
+    <ViewModel viewModelType="global" defaultInstanceId="0:61" name="GymViaTheme" id="0:60">
+        <ViewModelPropertyColor name="bgCanvas" id="0:62"/>
+        <ViewModelPropertyColor name="bgCard" id="0:63"/>
+        <ViewModelPropertyColor name="bgMintSoft" id="0:64"/>
+        <ViewModelPropertyColor name="accentMint" id="0:65"/>
+        <ViewModelPropertyColor name="accentBright" id="0:66"/>
+        <ViewModelPropertyColor name="accentDeep" id="0:67"/>
+        <ViewModelPropertyColor name="inkPrimary" id="0:68"/>
+        <ViewModelPropertyColor name="inkSecondary" id="0:69"/>
+        <ViewModelPropertyColor name="borderHairline" id="0:70"/>
+
+        <ViewModelInstance exports="true" name="Default" id="0:61">
+            <ViewModelInstanceColor propertyValue="FFF4F7F5" viewModelPropertyId="0:62"/>
+            <ViewModelInstanceColor propertyValue="FFFFFFFF" viewModelPropertyId="0:63"/>
+            <ViewModelInstanceColor propertyValue="FFEAFBF1" viewModelPropertyId="0:64"/>
+            <ViewModelInstanceColor propertyValue="FF18C973" viewModelPropertyId="0:65"/>
+            <ViewModelInstanceColor propertyValue="FF6EF7A9" viewModelPropertyId="0:66"/>
+            <ViewModelInstanceColor propertyValue="FF0D7A44" viewModelPropertyId="0:67"/>
+            <ViewModelInstanceColor propertyValue="FF11161A" viewModelPropertyId="0:68"/>
+            <ViewModelInstanceColor propertyValue="FF64727D" viewModelPropertyId="0:69"/>
+            <ViewModelInstanceColor propertyValue="FFE3EAE6" viewModelPropertyId="0:70"/>
+        </ViewModelInstance>
+    </ViewModel>
+</Rive>

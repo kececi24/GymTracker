@@ -1,0 +1,1322 @@
+<Rive version="1" kind="fragment">
+    <!-- ==================== AUTH FLOW SHELL: ENTRY, SIGN IN, SIGN UP, FORGOT PASSWORD, EMAIL SENT (393 x 852) ==================== -->
+    <Artboard isComponent="true" defaultStateMachineId="0:6100" styleId="0:6001"
+              x="460" y="0" width="393" height="852" clip="true" name="AuthFlowShell" id="0:6000">
+        <LayoutComponentStyle layoutTypeValue="stack" name="AuthFlowShell Style" id="0:6001"/>
+
+        <StateMachine name="AuthFlowSM" id="0:6100">
+            <!-- ========== ENTRY SCREEN LISTENERS ========== -->
+            <!-- Tapping Gimo Emblem triggers playful Flex! -->
+            <StateMachineListenerSingle targetId="0:6210" listenerTypeValue="click" name="EntryEmblemTap" id="0:6150">
+                <ListenerViewModelChange><BindablePropertyTrigger propertyValue="1"><DataBindContext sourcePathIds="0:200-0:202" propertyKey="686" direction="true"/></BindablePropertyTrigger></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <!-- CREATE ACCOUNT -> Screen 2 (Create Account) -->
+            <StateMachineListenerSingle targetId="0:6220" listenerTypeValue="click" name="EntryCreateClick" id="0:6151">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="2"><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6220" listenerTypeValue="enter" name="EntryCreateHoverIn" id="0:6152">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="true"><DataBindContext sourcePathIds="0:200-0:262" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6220" listenerTypeValue="exit" name="EntryCreateHoverOut" id="0:6153">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="false"><DataBindContext sourcePathIds="0:200-0:262" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="false"><DataBindContext sourcePathIds="0:200-0:263" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6220" listenerTypeValue="down" name="EntryCreateDown" id="0:6154">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="true"><DataBindContext sourcePathIds="0:200-0:263" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6220" listenerTypeValue="up" name="EntryCreateUp" id="0:6155">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="false"><DataBindContext sourcePathIds="0:200-0:263" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <!-- Already have an account? Sign in -> Screen 1 (Sign In) -->
+            <StateMachineListenerSingle targetId="0:6230" listenerTypeValue="click" name="EntrySignInClick" id="0:6156">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="1"><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+
+            <!-- ========== SIGN IN SCREEN LISTENERS ========== -->
+            <StateMachineListenerSingle targetId="0:6310" listenerTypeValue="click" name="SignInBackClick" id="0:6157">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="0"><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6330" listenerTypeValue="click" name="SignInEmailTap" id="0:6158">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="true"><DataBindContext sourcePathIds="0:200-0:253" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6340" listenerTypeValue="click" name="SignInPassTap" id="0:6159">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="true"><DataBindContext sourcePathIds="0:200-0:254" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6348" listenerTypeValue="click" name="SignInEyeToggle" id="0:6160">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="true"><DataBindContext sourcePathIds="0:200-0:254" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="true"><DataBindContext sourcePathIds="0:200-0:255" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6350" listenerTypeValue="click" name="ForgotLinkClick" id="0:6161">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="3"><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <!-- Sign In Submit -> Navigate automatically to AppShell Home (activeScreen=7, appTab=0) + Gimo Flex! -->
+            <StateMachineListenerSingle targetId="0:6360" listenerTypeValue="click" name="SignInSubmitClick" id="0:6162">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="0"><DataBindContext sourcePathIds="0:200-0:350" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="7"><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyTrigger propertyValue="1"><DataBindContext sourcePathIds="0:200-0:202" propertyKey="686" direction="true"/></BindablePropertyTrigger></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6360" listenerTypeValue="enter" name="SignInCtaHoverIn" id="0:6180">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="true"><DataBindContext sourcePathIds="0:200-0:258" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6360" listenerTypeValue="exit" name="SignInCtaHoverOut" id="0:6181">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="false"><DataBindContext sourcePathIds="0:200-0:258" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="false"><DataBindContext sourcePathIds="0:200-0:259" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6360" listenerTypeValue="down" name="SignInCtaDown" id="0:6182">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="true"><DataBindContext sourcePathIds="0:200-0:259" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6360" listenerTypeValue="up" name="SignInCtaUp" id="0:6183">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="false"><DataBindContext sourcePathIds="0:200-0:259" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6370" listenerTypeValue="click" name="SignInGoogleClick" id="0:6163">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="0"><DataBindContext sourcePathIds="0:200-0:350" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="7"><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyTrigger propertyValue="1"><DataBindContext sourcePathIds="0:200-0:202" propertyKey="686" direction="true"/></BindablePropertyTrigger></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6380" listenerTypeValue="click" name="SignInToSignUpClick" id="0:6164">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="2"><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+
+            <!-- ========== CREATE ACCOUNT SCREEN LISTENERS ========== -->
+            <StateMachineListenerSingle targetId="0:6410" listenerTypeValue="click" name="SignUpBackClick" id="0:6165">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="0"><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6420" listenerTypeValue="click" name="SignUpNameTap" id="0:6166">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="true"><DataBindContext sourcePathIds="0:200-0:252" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6430" listenerTypeValue="click" name="SignUpEmailTap" id="0:6167">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="true"><DataBindContext sourcePathIds="0:200-0:253" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6440" listenerTypeValue="click" name="SignUpPassTap" id="0:6168">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="true"><DataBindContext sourcePathIds="0:200-0:254" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6448" listenerTypeValue="click" name="SignUpEyeToggle" id="0:6169">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="true"><DataBindContext sourcePathIds="0:200-0:254" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="true"><DataBindContext sourcePathIds="0:200-0:255" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <!-- Create Account Submit -> Enter Fast Visual Onboarding Flow (activeScreen=6, onbStep=0)! -->
+            <StateMachineListenerSingle targetId="0:6460" listenerTypeValue="click" name="SignUpSubmitClick" id="0:6170">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="0"><DataBindContext sourcePathIds="0:200-0:270" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="6"><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyTrigger propertyValue="1"><DataBindContext sourcePathIds="0:200-0:202" propertyKey="686" direction="true"/></BindablePropertyTrigger></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6460" listenerTypeValue="enter" name="SignUpCtaHoverIn" id="0:6184">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="true"><DataBindContext sourcePathIds="0:200-0:258" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6460" listenerTypeValue="exit" name="SignUpCtaHoverOut" id="0:6185">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="false"><DataBindContext sourcePathIds="0:200-0:258" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="false"><DataBindContext sourcePathIds="0:200-0:259" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6460" listenerTypeValue="down" name="SignUpCtaDown" id="0:6186">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="true"><DataBindContext sourcePathIds="0:200-0:259" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6460" listenerTypeValue="up" name="SignUpCtaUp" id="0:6187">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="false"><DataBindContext sourcePathIds="0:200-0:259" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6470" listenerTypeValue="click" name="SignUpGoogleClick" id="0:6171">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="0"><DataBindContext sourcePathIds="0:200-0:270" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="6"><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyTrigger propertyValue="1"><DataBindContext sourcePathIds="0:200-0:202" propertyKey="686" direction="true"/></BindablePropertyTrigger></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6480" listenerTypeValue="click" name="SignUpToSignInClick" id="0:6172">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="1"><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+
+            <!-- ========== FORGOT PASSWORD LISTENERS ========== -->
+            <StateMachineListenerSingle targetId="0:6510" listenerTypeValue="click" name="ForgotBackClick" id="0:6173">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="1"><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6520" listenerTypeValue="click" name="ForgotEmailTap" id="0:6174">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="true"><DataBindContext sourcePathIds="0:200-0:256" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6530" listenerTypeValue="click" name="SendResetClick" id="0:6175">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="false"><DataBindContext sourcePathIds="0:200-0:257" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="4"><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6530" listenerTypeValue="enter" name="ResetCtaHoverIn" id="0:6188">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="true"><DataBindContext sourcePathIds="0:200-0:258" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6530" listenerTypeValue="exit" name="ResetCtaHoverOut" id="0:6189">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="false"><DataBindContext sourcePathIds="0:200-0:258" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="false"><DataBindContext sourcePathIds="0:200-0:259" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6530" listenerTypeValue="down" name="ResetCtaDown" id="0:6190">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="true"><DataBindContext sourcePathIds="0:200-0:259" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6530" listenerTypeValue="up" name="ResetCtaUp" id="0:6191">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="false"><DataBindContext sourcePathIds="0:200-0:259" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6540" listenerTypeValue="click" name="ForgotRememberedClick" id="0:6176">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="1"><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+
+            <!-- ========== EMAIL SENT LISTENERS ========== -->
+            <StateMachineListenerSingle targetId="0:6630" listenerTypeValue="click" name="ResendEmailClick" id="0:6177">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="true"><DataBindContext sourcePathIds="0:200-0:257" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:6640" listenerTypeValue="click" name="EmailSentBackClick" id="0:6178">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="false"><DataBindContext sourcePathIds="0:200-0:257" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="1"><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+
+            <!-- ========== LAYER 1: SCREEN ROUTER (0=Entry, 1=SignIn, 2=SignUp, 3=Forgot, 4=EmailSent, 5=WorkoutLog) ========== -->
+            <StateMachineLayer name="ScreenRouter" id="0:6101">
+                <AnyState x="440" y="-180"/>
+                <ExitState x="620" y="-180"/>
+                <EntryState x="-60" y="0"><StateTransition stateToId="0:6110"/></EntryState>
+
+                <!-- 0: Entry Screen -->
+                <AnimationState animationId="0:6700" x="120" y="0" id="0:6110">
+                    <StateTransition stateToId="0:6111" duration="220" enableEarlyExit="true" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="1"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:6112" duration="220" enableEarlyExit="true" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="2"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:6115" duration="240" enableEarlyExit="true" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/><TransitionViewModelCondition opValue="greaterThanOrEqual"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="5"/></TransitionViewModelCondition></StateTransition>
+                </AnimationState>
+
+                <!-- 1: Sign In Screen -->
+                <AnimationState animationId="0:6701" x="320" y="-80" id="0:6111">
+                    <StateTransition stateToId="0:6110" duration="200" enableEarlyExit="true" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="0"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:6112" duration="200" enableEarlyExit="true" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="2"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:6113" duration="220" enableEarlyExit="true" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="3"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:6115" duration="240" enableEarlyExit="true" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/><TransitionViewModelCondition opValue="greaterThanOrEqual"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="5"/></TransitionViewModelCondition></StateTransition>
+                </AnimationState>
+
+                <!-- 2: Create Account Screen -->
+                <AnimationState animationId="0:6702" x="320" y="90" id="0:6112">
+                    <StateTransition stateToId="0:6110" duration="200" enableEarlyExit="true" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="0"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:6111" duration="200" enableEarlyExit="true" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="1"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:6115" duration="240" enableEarlyExit="true" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/><TransitionViewModelCondition opValue="greaterThanOrEqual"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="5"/></TransitionViewModelCondition></StateTransition>
+                </AnimationState>
+
+                <!-- 3: Forgot Password Screen -->
+                <AnimationState animationId="0:6703" x="540" y="-80" id="0:6113">
+                    <StateTransition stateToId="0:6111" duration="200" enableEarlyExit="true" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="1"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:6114" duration="220" enableEarlyExit="true" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="4"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:6110" duration="200" enableEarlyExit="true" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="0"/></TransitionViewModelCondition></StateTransition>
+                </AnimationState>
+
+                <!-- 4: Check Your Email Screen -->
+                <AnimationState animationId="0:6704" x="740" y="-80" id="0:6114">
+                    <StateTransition stateToId="0:6111" duration="200" enableEarlyExit="true" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="1"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:6110" duration="200" enableEarlyExit="true" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="0"/></TransitionViewModelCondition></StateTransition>
+                </AnimationState>
+
+                <!-- 5: Authenticated -> Hidden off-artboard at y=1200 (WorkoutScreen live & interactive!) -->
+                <AnimationState animationId="0:6705" x="540" y="100" id="0:6115">
+                    <StateTransition stateToId="0:6110" duration="220" enableEarlyExit="true" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="0"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:6111" duration="220" enableEarlyExit="true" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="1"/></TransitionViewModelCondition></StateTransition>
+                </AnimationState>
+            </StateMachineLayer>
+
+            <!-- ========== LAYER 2: SPOTIFY/DUOLINGO AMBIENT SHIMMER & BREATHING GLOW ========== -->
+            <StateMachineLayer name="AmbientShimmer" id="0:6102">
+                <AnyState x="360" y="-120"/><ExitState x="520" y="-120"/>
+                <EntryState x="0" y="0"><StateTransition stateToId="0:6120"/></EntryState>
+                <AnimationState animationId="0:6710" x="180" y="0" id="0:6120"/>
+            </StateMachineLayer>
+
+            <!-- ========== LAYER 3: ENTRY CREATE CTA TACTILE HOVER/PRESS ========== -->
+            <StateMachineLayer name="EntryCtaTactile" id="0:6103">
+                <AnyState x="420" y="-120"/><ExitState x="580" y="-120"/>
+                <EntryState x="0" y="0"><StateTransition stateToId="0:6121"/></EntryState>
+                <AnimationState animationId="0:6711" x="140" y="0" id="0:6121">
+                    <StateTransition stateToId="0:6123" duration="75" enableEarlyExit="true"><TransitionViewModelCondition><TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:263" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator><TransitionValueBooleanComparator value="true"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:6122" duration="120" enableEarlyExit="true"><TransitionViewModelCondition><TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:262" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator><TransitionValueBooleanComparator value="true"/></TransitionViewModelCondition></StateTransition>
+                </AnimationState>
+                <AnimationState animationId="0:6712" x="320" y="-70" id="0:6122">
+                    <StateTransition stateToId="0:6123" duration="75" enableEarlyExit="true"><TransitionViewModelCondition><TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:263" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator><TransitionValueBooleanComparator value="true"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:6121" duration="130" enableEarlyExit="true"><TransitionViewModelCondition><TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:262" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator><TransitionValueBooleanComparator value="false"/></TransitionViewModelCondition></StateTransition>
+                </AnimationState>
+                <AnimationState animationId="0:6713" x="320" y="80" id="0:6123">
+                    <StateTransition stateToId="0:6121" duration="130" enableEarlyExit="true"><TransitionViewModelCondition><TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:263" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator><TransitionValueBooleanComparator value="false"/></TransitionViewModelCondition></StateTransition>
+                </AnimationState>
+            </StateMachineLayer>
+
+            <!-- ========== LAYER 3.5: AUTH FORM PRIMARY CTA TACTILE HOVER/PRESS ========== -->
+            <StateMachineLayer name="AuthCtaTactile" id="0:6109">
+                <AnyState x="420" y="-120"/><ExitState x="580" y="-120"/>
+                <EntryState x="0" y="0"><StateTransition stateToId="0:6124"/></EntryState>
+                <AnimationState animationId="0:6714" x="140" y="0" id="0:6124">
+                    <StateTransition stateToId="0:6126" duration="75" enableEarlyExit="true"><TransitionViewModelCondition><TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:259" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator><TransitionValueBooleanComparator value="true"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:6125" duration="120" enableEarlyExit="true"><TransitionViewModelCondition><TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:258" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator><TransitionValueBooleanComparator value="true"/></TransitionViewModelCondition></StateTransition>
+                </AnimationState>
+                <AnimationState animationId="0:6715" x="320" y="-70" id="0:6125">
+                    <StateTransition stateToId="0:6126" duration="75" enableEarlyExit="true"><TransitionViewModelCondition><TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:259" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator><TransitionValueBooleanComparator value="true"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:6124" duration="130" enableEarlyExit="true"><TransitionViewModelCondition><TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:258" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator><TransitionValueBooleanComparator value="false"/></TransitionViewModelCondition></StateTransition>
+                </AnimationState>
+                <AnimationState animationId="0:6716" x="320" y="80" id="0:6126">
+                    <StateTransition stateToId="0:6124" duration="130" enableEarlyExit="true"><TransitionViewModelCondition><TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:259" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator><TransitionValueBooleanComparator value="false"/></TransitionViewModelCondition></StateTransition>
+                </AnimationState>
+            </StateMachineLayer>
+
+            <!-- ========== LAYERS 4..8: INTERACTIVE FORM FIELD SIMULATORS ========== -->
+            <StateMachineLayer name="NameFieldLayer" id="0:6104">
+                <AnyState x="360" y="-120"/><ExitState x="520" y="-120"/>
+                <EntryState x="0" y="0"><StateTransition stateToId="0:6130"/></EntryState>
+                <AnimationState animationId="0:6720" x="140" y="0" id="0:6130">
+                    <StateTransition stateToId="0:6131" duration="150" enableEarlyExit="true"><TransitionViewModelCondition><TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:252" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator><TransitionValueBooleanComparator value="true"/></TransitionViewModelCondition></StateTransition>
+                </AnimationState>
+                <AnimationState animationId="0:6721" x="340" y="0" id="0:6131"/>
+            </StateMachineLayer>
+
+            <StateMachineLayer name="EmailFieldLayer" id="0:6105">
+                <AnyState x="360" y="-120"/><ExitState x="520" y="-120"/>
+                <EntryState x="0" y="0"><StateTransition stateToId="0:6132"/></EntryState>
+                <AnimationState animationId="0:6722" x="140" y="0" id="0:6132">
+                    <StateTransition stateToId="0:6133" duration="150" enableEarlyExit="true"><TransitionViewModelCondition><TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:253" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator><TransitionValueBooleanComparator value="true"/></TransitionViewModelCondition></StateTransition>
+                </AnimationState>
+                <AnimationState animationId="0:6723" x="340" y="0" id="0:6133"/>
+            </StateMachineLayer>
+
+            <StateMachineLayer name="PassFieldLayer" id="0:6106">
+                <AnyState x="360" y="-120"/><ExitState x="520" y="-120"/>
+                <EntryState x="0" y="0"><StateTransition stateToId="0:6134"/></EntryState>
+                <AnimationState animationId="0:6724" x="120" y="0" id="0:6134">
+                    <StateTransition stateToId="0:6136" duration="140" enableEarlyExit="true"><TransitionViewModelCondition><TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:255" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator><TransitionValueBooleanComparator value="true"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:6135" duration="140" enableEarlyExit="true"><TransitionViewModelCondition><TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:254" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator><TransitionValueBooleanComparator value="true"/></TransitionViewModelCondition></StateTransition>
+                </AnimationState>
+                <AnimationState animationId="0:6725" x="300" y="0" id="0:6135">
+                    <StateTransition stateToId="0:6136" duration="120" enableEarlyExit="true"><TransitionViewModelCondition><TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:255" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator><TransitionValueBooleanComparator value="true"/></TransitionViewModelCondition></StateTransition>
+                </AnimationState>
+                <AnimationState animationId="0:6726" x="480" y="0" id="0:6136"/>
+            </StateMachineLayer>
+
+            <StateMachineLayer name="ForgotEmailLayer" id="0:6107">
+                <AnyState x="360" y="-120"/><ExitState x="520" y="-120"/>
+                <EntryState x="0" y="0"><StateTransition stateToId="0:6137"/></EntryState>
+                <AnimationState animationId="0:6727" x="140" y="0" id="0:6137">
+                    <StateTransition stateToId="0:6138" duration="150" enableEarlyExit="true"><TransitionViewModelCondition><TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:256" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator><TransitionValueBooleanComparator value="true"/></TransitionViewModelCondition></StateTransition>
+                </AnimationState>
+                <AnimationState animationId="0:6728" x="340" y="0" id="0:6138"/>
+            </StateMachineLayer>
+
+            <StateMachineLayer name="EmailResentLayer" id="0:6108">
+                <AnyState x="360" y="-120"/><ExitState x="520" y="-120"/>
+                <EntryState x="0" y="0"><StateTransition stateToId="0:6139"/></EntryState>
+                <AnimationState animationId="0:6729" x="140" y="0" id="0:6139">
+                    <StateTransition stateToId="0:6140" duration="0" enableEarlyExit="true"><TransitionViewModelCondition><TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:257" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator><TransitionValueBooleanComparator value="true"/></TransitionViewModelCondition></StateTransition>
+                </AnimationState>
+                <AnimationState animationId="0:6730" reset="true" x="340" y="0" id="0:6140">
+                    <StateTransition stateToId="0:6139" duration="140" enableEarlyExit="true"><TransitionViewModelCondition><TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:257" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator><TransitionValueBooleanComparator value="false"/></TransitionViewModelCondition></StateTransition>
+                </AnimationState>
+            </StateMachineLayer>
+        </StateMachine>
+
+        <!-- ==================== AUTH SHELL ROOT (parks at y=1200 when activeScreen==5!) ==================== -->
+        <Node x="0" y="0" opacity="1" name="AuthShellRoot" id="0:6005">
+
+            <!-- ========== TOP iOS STATUS BAR (always crisp on top of auth screens) ========== -->
+            <LayoutComponent width="393" height="48" x="0" y="0" clip="false" styleId="0:6011" name="AuthStatusBar" id="0:6010">
+                <LayoutComponentStyle positionTypeValue="absolute" flexDirectionValue="row" layoutAlignmentType="spaceBetweenCenter"
+                                      paddingLeft="26" paddingRight="24" paddingTop="6"
+                                      layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"
+                                      name="AuthStatusBar Style" id="0:6011"/>
+                <Text name="Clock941">
+                    <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                    <TextStylePaint fontSize="14.5" fontAssetId="0:10" name="S" id="0:6012">
+                        <Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill>
+                        <TextStyleAxis tag="2003265652" axisValue="700" name="Weight"/>
+                        <TextStyleFeature tag="1953396077" featureValue="1" name="tnum"/>
+                    </TextStylePaint>
+                    <TextValueRun styleId="0:6012" text="9:41" name="R"/>
+                </Text>
+                <LayoutComponent width="110" height="28" clip="false" styleId="0:6014" name="AuthIsland" id="0:6013">
+                    <LayoutComponentStyle layoutAlignmentType="centerRight" paddingRight="9" cornerRadiusTL="14"
+                                          layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"
+                                          name="AuthIsland Style" id="0:6014"/>
+                    <Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill>
+                    <Shape name="Cam"><LayoutParticipant layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" width="9" height="9" name="LP"/><Ellipse width="9" height="9" name="P"/><Fill name="F"><SolidColor colorValue="FF263038" name="C"/></Fill></Shape>
+                </LayoutComponent>
+                <LayoutComponent width="56" height="16" clip="false" styleId="0:6016" name="AuthSysIcons" id="0:6015">
+                    <LayoutComponentStyle layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6016"/>
+                    <Node x="0" y="8" name="Glyphs">
+                        <Shape x="6" y="0" name="Sig">
+                            <Rectangle x="-5" y="2.5" width="2.6" height="4.5" cornerRadiusTL="1" originX="0.5" originY="0.5" name="B1"/>
+                            <Rectangle x="-1" y="1.3" width="2.6" height="7" cornerRadiusTL="1" originX="0.5" originY="0.5" name="B2"/>
+                            <Rectangle x="3" y="0" width="2.6" height="9.5" cornerRadiusTL="1" originX="0.5" originY="0.5" name="B3"/>
+                            <Rectangle x="7" y="-1.2" width="2.6" height="12" cornerRadiusTL="1" originX="0.5" originY="0.5" name="B4"/>
+                            <Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill>
+                        </Shape>
+                        <Shape x="40" y="0" name="BattBody"><Rectangle width="22" height="11" cornerRadiusTL="3" originX="0.5" originY="0.5" name="P"/><Stroke thickness="1.2" name="S"><SolidColor colorValue="FF11161A" name="C"/></Stroke></Shape>
+                        <Shape x="39" y="0" name="BattFill"><Rectangle width="16" height="7" cornerRadiusTL="1.5" originX="0.5" originY="0.5" name="P"/><Fill name="F"><SolidColor colorValue="FF18C973" name="C"/></Fill></Shape>
+                        <Shape x="52.5" y="0" name="BattCap"><Rectangle width="1.8" height="4.5" cornerRadiusTL="0.9" originX="0.5" originY="0.5" name="P"/><Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill></Shape>
+                    </Node>
+                </LayoutComponent>
+            </LayoutComponent>
+
+            <!-- ========== SCREEN 0: ENTRY SCREEN (y=0 when activeScreen==0, else y=1200) ========== -->
+            <Node x="0" y="0" opacity="1" name="EntryView" id="0:6200">
+                <LayoutComponent width="393" height="852" clip="false" styleId="0:6202" name="EntryLayout" id="0:6201">
+                    <LayoutComponentStyle positionTypeValue="absolute" flexDirectionValue="column" layoutAlignmentType="center"
+                                          paddingLeft="28" paddingRight="28" paddingTop="32" paddingBottom="42" gapVertical="16"
+                                          layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"
+                                          name="EntryLayout Style" id="0:6202"/>
+
+                    <!-- Circular Glowing Mint Emblem with Live Gimo Mascot & Diagonal Shine! -->
+                    <LayoutComponent width="176" height="176" clip="true" styleId="0:6211" name="EntryEmblem" id="0:6210">
+                        <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="88"
+                                              layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"
+                                              name="EntryEmblem Style" id="0:6211"/>
+                        <Fill fillRule="clockwise" name="GlowShadow">
+                            <SolidColor colorValue="4018C973" name="C"/>
+                            <Feather strength="28" offsetY="8" name="F"/>
+                        </Fill>
+                        <Fill name="Bg"><SolidColor colorValue="1818C973" name="C"/></Fill>
+                        <Stroke thickness="4" name="Ring"><SolidColor colorValue="FF18C973" name="C"/></Stroke>
+                        <!-- Diagonal Shimmer Bar (foreground sweep) -->
+                        <Node x="-160" y="88" rotation="0.24" opacity="0" name="EmblemShine" id="0:6215">
+                            <Shape x="0" y="0" name="ShineRect">
+                                <Rectangle width="44" height="220" originX="0.5" originY="0.5" name="P"/>
+                                <Fill name="F"><SolidColor colorValue="66FFFFFF" name="C"/></Fill>
+                            </Shape>
+                        </Node>
+                        <!-- Animated Biceps Brand Emblem (biceps_logo.webp with Idle Pump + Tap Flex!) -->
+                        <Node x="14" y="14" scaleX="1.23" scaleY="1.23" name="EntryBicepsWrap">
+                            <NestedArtboard artboardId="0:9300" x="0" y="0" name="EntryBiceps" id="0:6212">
+                                <NestedStateMachine animationId="0:9310" name="BicepsLogoSM"/>
+                            </NestedArtboard>
+                        </Node>
+                    </LayoutComponent>
+
+                    <!-- Eyebrow + Two-Tone GYMVIA Display Wordmark -->
+                    <LayoutComponent clip="false" styleId="0:6217" name="EntryBrandStack" id="0:6216">
+                        <LayoutComponentStyle flexDirectionValue="column" layoutAlignmentType="center"
+                                              gapVertical="6" paddingTop="8"
+                                              layoutWidthScaleType="hug" layoutHeightScaleType="hug"
+                                              name="EntryBrandStack Style" id="0:6217"/>
+                        <Text alignValue="center" name="EyebrowTxt">
+                            <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="11.5" fontAssetId="0:10" letterSpacing="2.8" name="S" id="0:6218">
+                                <Fill name="F"><SolidColor colorValue="FF0D7A44" name="C"/></Fill>
+                                <TextStyleAxis tag="2003265652" axisValue="800" name="Weight"/>
+                            </TextStylePaint>
+                            <TextValueRun styleId="0:6218" text="TRAIN · TRACK · TRANSFORM" name="R"/>
+                        </Text>
+                        <Text alignValue="center" name="WordmarkTxt">
+                            <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="46" fontAssetId="0:10" letterSpacing="-1.4" lineHeight="48" name="SGym" id="0:6219">
+                                <Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill>
+                                <TextStyleAxis tag="2003265652" axisValue="900" name="Weight"/>
+                            </TextStylePaint>
+                            <TextStylePaint fontSize="46" fontAssetId="0:10" letterSpacing="-1.4" lineHeight="48" name="SVia" id="0:62191">
+                                <Fill name="F"><SolidColor colorValue="FF18C973" name="C"/></Fill>
+                                <TextStyleAxis tag="2003265652" axisValue="900" name="Weight"/>
+                            </TextStylePaint>
+                            <TextValueRun styleId="0:6219" text="GYM" name="R1"/>
+                            <TextValueRun styleId="0:62191" text="VIA" name="R2"/>
+                        </Text>
+                    </LayoutComponent>
+
+                    <!-- Tagline Copy -->
+                    <LayoutComponent width="286" clip="false" styleId="0:6228" name="EntryTagWrap" id="0:6227">
+                        <LayoutComponentStyle layoutAlignmentType="center" paddingBottom="12"
+                                              layoutWidthScaleType="fixed" layoutHeightScaleType="hug"
+                                              name="S" id="0:6228"/>
+                        <Text alignValue="center" wrapValue="wrap" name="EntrySubtitle">
+                            <LayoutParticipant layoutWidthScaleType="fill" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="14" fontAssetId="0:10" lineHeight="22" name="S" id="0:6229">
+                                <Fill name="F"><SolidColor colorValue="FF5C6C78" name="C"/></Fill>
+                                <TextStyleAxis tag="2003265652" axisValue="500" name="Weight"/>
+                            </TextStylePaint>
+                            <TextValueRun styleId="0:6229" text="Build your dream physique. Track your progress. Get results faster." name="R"/>
+                        </Text>
+                    </LayoutComponent>
+
+                    <!-- Stadium Primary CTA: CREATE ACCOUNT (with sweeping diagonal shine!) -->
+                    <LayoutComponent width="294" height="54" clip="true" styleId="0:6221" name="EntryCreateBtn" id="0:6220">
+                        <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="27"
+                                              layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"
+                                              name="EntryCreateBtn Style" id="0:6221"/>
+                        <Fill fillRule="clockwise" name="Shadow">
+                            <SolidColor colorValue="4418C973" name="C"/>
+                            <Feather strength="18" offsetY="6" name="F"/>
+                        </Fill>
+                        <Fill name="Bg"><SolidColor colorValue="FF18C973" name="EntryCtaBg" id="0:6222"/></Fill>
+                        <Node x="-190" y="27" rotation="0.28" opacity="0" name="CtaShine" id="0:6226">
+                            <Shape x="0" y="0" name="ShineBar">
+                                <Rectangle width="52" height="90" originX="0.5" originY="0.5" name="P"/>
+                                <Fill name="F"><SolidColor colorValue="55FFFFFF" name="C"/></Fill>
+                            </Shape>
+                        </Node>
+                        <Text name="CreateLabel">
+                            <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="14.5" fontAssetId="0:10" letterSpacing="1.0" name="S" id="0:6223">
+                                <Fill name="F"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill>
+                                <TextStyleAxis tag="2003265652" axisValue="800" name="Weight"/>
+                            </TextStylePaint>
+                            <TextValueRun styleId="0:6223" text="CREATE ACCOUNT" name="R"/>
+                        </Text>
+                    </LayoutComponent>
+
+                    <!-- Secondary Link: Already have an account? Sign in -->
+                    <LayoutComponent width="286" height="44" clip="false" styleId="0:6231" name="EntrySignInLink" id="0:6230">
+                        <LayoutComponentStyle layoutAlignmentType="center"
+                                              layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"
+                                              name="EntrySignInLink Style" id="0:6231"/>
+                        <Fill name="Hit"><SolidColor colorValue="00000000" name="C"/></Fill>
+                        <Text alignValue="center" name="SignInLinkTxt">
+                            <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="13.5" fontAssetId="0:10" name="S1" id="0:6232">
+                                <Fill name="F"><SolidColor colorValue="FF4A5965" name="C"/></Fill>
+                                <TextStyleAxis tag="2003265652" axisValue="500" name="Weight"/>
+                            </TextStylePaint>
+                            <TextStylePaint fontSize="13.5" fontAssetId="0:10" name="S2" id="0:6233">
+                                <Fill name="F"><SolidColor colorValue="FF0D7A44" name="C"/></Fill>
+                                <TextStyleAxis tag="2003265652" axisValue="800" name="Weight"/>
+                            </TextStylePaint>
+                            <TextValueRun styleId="0:6232" text="Already have an account? " name="R1"/>
+                            <TextValueRun styleId="0:6233" text="Sign in" name="R2"/>
+                        </Text>
+                    </LayoutComponent>
+                </LayoutComponent>
+            </Node>
+
+            <!-- ========== SCREEN 1: SIGN IN SCREEN (y=0 when activeScreen==1, else y=1200) ========== -->
+            <Node x="0" y="1200" opacity="0" name="SignInView" id="0:6300">
+                <LayoutComponent width="393" height="852" clip="false" styleId="0:6302" name="SignInLayout" id="0:6301">
+                    <LayoutComponentStyle positionTypeValue="absolute" flexDirectionValue="column" layoutAlignmentType="topCenter"
+                                          paddingLeft="26" paddingRight="26" paddingTop="64" paddingBottom="34" gapVertical="14"
+                                          layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"
+                                          name="SignInLayout Style" id="0:6302"/>
+
+                    <!-- Brand Header Row: Back Chevron + Inline GymVia + Live Mini Gimo -->
+                    <LayoutComponent width="341" height="48" clip="false" styleId="0:6306" name="SignInHeader" id="0:6305">
+                        <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="spaceBetweenCenter"
+                                              layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"
+                                              name="S" id="0:6306"/>
+                        <LayoutComponent width="40" height="40" clip="false" styleId="0:6311" name="SignInBackBtn" id="0:6310">
+                            <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="20"
+                                                  layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"
+                                                  name="S" id="0:6311"/>
+                            <Fill name="Bg"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill>
+                            <Stroke thickness="1" name="B"><SolidColor colorValue="FFE1EAE5" name="C"/></Stroke>
+                            <Node x="20" y="20" name="ChevN">
+                                <Shape x="0" y="0" name="Chev">
+                                    <PointsPath isClosed="false" name="P">
+                                        <StraightVertex x="3" y="-6"/>
+                                        <StraightVertex x="-3.5" y="0"/>
+                                        <StraightVertex x="3" y="6"/>
+                                    </PointsPath>
+                                    <Stroke thickness="2.2" cap="1" join="1" name="S"><SolidColor colorValue="FF11161A" name="C"/></Stroke>
+                                </Shape>
+                            </Node>
+                        </LayoutComponent>
+                        <!-- Animated Biceps Brand Emblem (replaces GymVia text + mini Gimo on top-right) -->
+                        <LayoutComponent width="50" height="50" clip="true" styleId="0:6317" name="MiniEmblem1" id="0:6316">
+                            <LayoutComponentStyle cornerRadiusTL="25" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6317"/>
+                            <Fill name="Bg"><SolidColor colorValue="1818C973" name="C"/></Fill>
+                            <Stroke thickness="1.8" name="B"><SolidColor colorValue="FF18C973" name="C"/></Stroke>
+                            <Node x="3" y="3" scaleX="0.367" scaleY="0.367" name="MiniBiceps1W">
+                                <NestedArtboard artboardId="0:9300" x="0" y="0" name="MiniBiceps1"><NestedStateMachine animationId="0:9310" name="BicepsLogoSM"/></NestedArtboard>
+                            </Node>
+                        </LayoutComponent>
+                    </LayoutComponent>
+
+                    <!-- Headline & Subtitle -->
+                    <LayoutComponent width="341" clip="false" styleId="0:6319" name="SignInIntro" id="0:6318">
+                        <LayoutComponentStyle flexDirectionValue="column" layoutAlignmentType="centerLeft" gapVertical="6" paddingTop="6" paddingBottom="6"
+                                              layoutWidthScaleType="fixed" layoutHeightScaleType="hug" name="S" id="0:6319"/>
+                        <Text name="SIHead">
+                            <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="31" fontAssetId="0:10" letterSpacing="-0.7" lineHeight="34" name="S" id="0:63201">
+                                <Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill>
+                                <TextStyleAxis tag="2003265652" axisValue="800" name="Weight"/>
+                            </TextStylePaint>
+                            <TextValueRun styleId="0:63201" text="Welcome back" name="R"/>
+                        </Text>
+                        <Text name="SISub">
+                            <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="14" fontAssetId="0:10" name="S" id="0:63202">
+                                <Fill name="F"><SolidColor colorValue="FF64727D" name="C"/></Fill>
+                                <TextStyleAxis tag="2003265652" axisValue="500" name="Weight"/>
+                            </TextStylePaint>
+                            <TextValueRun styleId="0:63202" text="Sign in to continue your training." name="R"/>
+                        </Text>
+                    </LayoutComponent>
+
+                    <!-- EMAIL Field (interactive tap-to-fill & focus!) -->
+                    <LayoutComponent width="341" clip="false" styleId="0:6331" name="SIEmailGroup" id="0:6330">
+                        <LayoutComponentStyle flexDirectionValue="column" layoutAlignmentType="centerLeft" gapVertical="7"
+                                              layoutWidthScaleType="fixed" layoutHeightScaleType="hug" name="S" id="0:6331"/>
+                        <Text name="LblE1"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="11" fontAssetId="0:10" letterSpacing="1.4" name="S" id="0:6332"><Fill name="F"><SolidColor colorValue="FF64727D" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="700" name="W"/></TextStylePaint>
+                            <TextValueRun styleId="0:6332" text="EMAIL" name="R"/>
+                        </Text>
+                        <LayoutComponent width="341" height="52" clip="false" styleId="0:6334" name="SIEmailBox" id="0:6333">
+                            <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="centerLeft" paddingLeft="15" paddingRight="15" gapHorizontal="12" cornerRadiusTL="16"
+                                                  layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6334"/>
+                            <Fill name="Bg"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill>
+                            <Stroke thickness="1.4" name="Border"><SolidColor colorValue="FFE1EAE5" name="SIEmailBorder" id="0:6335"/></Stroke>
+                            <LayoutComponent width="20" height="20" clip="false" styleId="0:6337" name="MailIc1" id="0:6336">
+                                <LayoutComponentStyle layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6337"/>
+                                <Node x="10" y="10" name="N">
+                                    <Shape x="0" y="0" name="Env">
+                                        <Rectangle width="16" height="12" cornerRadiusTL="2.5" originX="0.5" originY="0.5" name="P"/>
+                                        <Stroke thickness="1.6" name="S"><SolidColor colorValue="FF18C973" name="C"/></Stroke>
+                                    </Shape>
+                                    <Shape x="0" y="0" name="Flap">
+                                        <PointsPath isClosed="false" name="P"><StraightVertex x="-6.5" y="-4"/><StraightVertex x="0" y="1.2"/><StraightVertex x="6.5" y="-4"/></PointsPath>
+                                        <Stroke thickness="1.6" cap="1" join="1" name="S"><SolidColor colorValue="FF18C973" name="C"/></Stroke>
+                                    </Shape>
+                                </Node>
+                            </LayoutComponent>
+                            <Text name="SIEmailVal"><LayoutParticipant layoutWidthScaleType="fill" layoutHeightScaleType="hug" name="LP"/>
+                                <TextStylePaint fontSize="14" fontAssetId="0:10" name="S" id="0:6338"><Fill name="F"><SolidColor colorValue="FF8D9BA6" name="SIEmailTxtCol" id="0:6339"/></Fill><TextStyleAxis tag="2003265652" axisValue="500" name="W"/></TextStylePaint>
+                                <TextValueRun styleId="0:6338" text="Enter your email" name="SIEmailRun" id="0:63391"/>
+                            </Text>
+                        </LayoutComponent>
+                    </LayoutComponent>
+
+                    <!-- PASSWORD Field (interactive tap-to-fill + Eye Visibility Toggle!) -->
+                    <LayoutComponent width="341" clip="false" styleId="0:6341" name="SIPassGroup" id="0:6340">
+                        <LayoutComponentStyle flexDirectionValue="column" layoutAlignmentType="centerLeft" gapVertical="7"
+                                              layoutWidthScaleType="fixed" layoutHeightScaleType="hug" name="S" id="0:6341"/>
+                        <Text name="LblP1"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="11" fontAssetId="0:10" letterSpacing="1.4" name="S" id="0:6342"><Fill name="F"><SolidColor colorValue="FF64727D" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="700" name="W"/></TextStylePaint>
+                            <TextValueRun styleId="0:6342" text="PASSWORD" name="R"/>
+                        </Text>
+                        <LayoutComponent width="341" height="52" clip="false" styleId="0:6344" name="SIPassBox" id="0:6343">
+                            <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="spaceBetweenCenter" paddingLeft="15" paddingRight="10" gapHorizontal="10" cornerRadiusTL="16"
+                                                  layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6344"/>
+                            <Fill name="Bg"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill>
+                            <Stroke thickness="1.4" name="Border"><SolidColor colorValue="FFE1EAE5" name="SIPassBorder" id="0:6345"/></Stroke>
+                            <LayoutComponent clip="false" styleId="0:63452" name="SIPassLeft" id="0:63451">
+                                <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="centerLeft" gapHorizontal="12" layoutWidthScaleType="fill" layoutHeightScaleType="hug" name="S" id="0:63452"/>
+                                <LayoutComponent width="20" height="20" clip="false" styleId="0:63454" name="LockIc1" id="0:63453">
+                                    <LayoutComponentStyle layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:63454"/>
+                                    <Node x="10" y="10" name="N">
+                                        <Shape x="0" y="2.5" name="Body"><Rectangle width="13" height="9.5" cornerRadiusTL="2.5" originX="0.5" originY="0.5" name="P"/><Stroke thickness="1.6" name="S"><SolidColor colorValue="FF18C973" name="C"/></Stroke></Shape>
+                                        <Shape x="0" y="-4" name="Arc"><PointsPath isClosed="false" name="P"><StraightVertex x="-3.8" y="2"/><CubicMirroredVertex x="0" y="-3.2" rotation="0" distance="2.4"/><StraightVertex x="3.8" y="2"/></PointsPath><Stroke thickness="1.6" cap="1" name="S"><SolidColor colorValue="FF18C973" name="C"/></Stroke></Shape>
+                                    </Node>
+                                </LayoutComponent>
+                                <Text name="SIPassVal"><LayoutParticipant layoutWidthScaleType="fill" layoutHeightScaleType="hug" name="LP"/>
+                                    <TextStylePaint fontSize="14" fontAssetId="0:10" name="S" id="0:6346"><Fill name="F"><SolidColor colorValue="FF8D9BA6" name="SIPassTxtCol" id="0:6347"/></Fill><TextStyleAxis tag="2003265652" axisValue="500" name="W"/></TextStylePaint>
+                                    <TextValueRun styleId="0:6346" text="Enter your password" name="SIPassRun" id="0:63471"/>
+                                </Text>
+                            </LayoutComponent>
+                            <!-- Clickable Eye Toggle Button -->
+                            <LayoutComponent width="34" height="34" clip="false" styleId="0:6349" name="SIEyeBtn" id="0:6348">
+                                <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="10" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6349"/>
+                                <Fill name="Hit"><SolidColor colorValue="00000000" name="C"/></Fill>
+                                <Node x="17" y="17" name="EyeN">
+                                    <Shape x="0" y="0" name="EyeOuter"><Ellipse width="16" height="9.5" name="P"/><Stroke thickness="1.6" name="S"><SolidColor colorValue="FF7A8894" name="SIEyeCol" id="0:63491"/></Stroke></Shape>
+                                    <Shape x="0" y="0" name="EyePupil"><Ellipse width="4.5" height="4.5" name="P"/><Fill name="F"><SolidColor colorValue="FF7A8894" name="SIEyeDot" id="0:63492"/></Fill></Shape>
+                                </Node>
+                            </LayoutComponent>
+                        </LayoutComponent>
+                    </LayoutComponent>
+
+                    <!-- Right-Aligned "Forgot password?" Link -->
+                    <LayoutComponent width="341" height="28" clip="false" styleId="0:6351" name="ForgotRow" id="0:6350">
+                        <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="centerRight"
+                                              layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6351"/>
+                        <Fill name="Hit"><SolidColor colorValue="00000000" name="C"/></Fill>
+                        <Text name="ForgotTxt"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="12.5" fontAssetId="0:10" name="S" id="0:6352"><Fill name="F"><SolidColor colorValue="FF0D7A44" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="700" name="W"/></TextStylePaint>
+                            <TextValueRun styleId="0:6352" text="Forgot password?" name="R"/>
+                        </Text>
+                    </LayoutComponent>
+
+                    <!-- Primary Stadium CTA: Sign in (navigates directly to WorkoutScreen!) -->
+                    <LayoutComponent width="341" height="52" clip="false" styleId="0:6361" name="SignInSubmitBtn" id="0:6360">
+                        <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="26"
+                                              layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6361"/>
+                        <Fill fillRule="clockwise" name="Shadow"><SolidColor colorValue="3E18C973" name="C"/><Feather strength="16" offsetY="5" name="F"/></Fill>
+                        <Fill name="Bg"><SolidColor colorValue="FF18C973" name="C"/></Fill>
+                        <Text name="SILabel"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="15" fontAssetId="0:10" letterSpacing="0.5" name="S" id="0:6362"><Fill name="F"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint>
+                            <TextValueRun styleId="0:6362" text="Sign in" name="R"/>
+                        </Text>
+                    </LayoutComponent>
+
+                    <!-- Hairline "or" Divider -->
+                    <LayoutComponent width="341" height="26" clip="false" styleId="0:6366" name="DivRow1" id="0:6365">
+                        <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="center" gapHorizontal="12"
+                                              layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6366"/>
+                        <LayoutComponent height="1" clip="false" styleId="0:6367" name="L1"><LayoutComponentStyle layoutWidthScaleType="fill" layoutHeightScaleType="fixed" name="S" id="0:6367"/><Fill name="F"><SolidColor colorValue="FFD8E4DD" name="C"/></Fill></LayoutComponent>
+                        <Text name="Or1"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="12" fontAssetId="0:10" letterSpacing="1.4" name="S" id="0:6368"><Fill name="F"><SolidColor colorValue="FF7A8894" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="600" name="W"/></TextStylePaint><TextValueRun styleId="0:6368" text="or" name="R"/></Text>
+                        <LayoutComponent height="1" clip="false" styleId="0:6369" name="L2"><LayoutComponentStyle layoutWidthScaleType="fill" layoutHeightScaleType="fixed" name="S" id="0:6369"/><Fill name="F"><SolidColor colorValue="FFD8E4DD" name="C"/></Fill></LayoutComponent>
+                    </LayoutComponent>
+
+                    <!-- Stadium Secondary Button: Continue with Google -->
+                    <LayoutComponent width="341" height="52" clip="false" styleId="0:6371" name="SignInGoogleBtn" id="0:6370">
+                        <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="center" gapHorizontal="10" cornerRadiusTL="26"
+                                              layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6371"/>
+                        <Fill name="Bg"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill>
+                        <Stroke thickness="1.2" name="B"><SolidColor colorValue="FFDCE7E0" name="C"/></Stroke>
+                        <LayoutComponent width="24" height="24" clip="false" styleId="0:6373" name="GBadge1" id="0:6372">
+                            <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="12" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6373"/>
+                            <Fill name="F"><SolidColor colorValue="FFF4F8FF" name="C"/></Fill>
+                            <Stroke thickness="1" name="B"><SolidColor colorValue="FFDCE7F7" name="C"/></Stroke>
+                            <Text name="G1"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="13.5" fontAssetId="0:10" name="S" id="0:6374"><Fill name="F"><SolidColor colorValue="FF4285F4" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:6374" text="G" name="R"/></Text>
+                        </LayoutComponent>
+                        <Text name="GoogLbl1"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="14.5" fontAssetId="0:10" name="S" id="0:6375"><Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="700" name="W"/></TextStylePaint>
+                            <TextValueRun styleId="0:6375" text="Continue with Google" name="R"/>
+                        </Text>
+                    </LayoutComponent>
+
+                    <!-- Footer Toggle: New to GymVia? Create account -->
+                    <LayoutComponent width="341" height="44" clip="false" styleId="0:6381" name="SignInFooter" id="0:6380">
+                        <LayoutComponentStyle layoutAlignmentType="center" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6381"/>
+                        <Fill name="Hit"><SolidColor colorValue="00000000" name="C"/></Fill>
+                        <Text alignValue="center" name="SIFootTxt"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="13" fontAssetId="0:10" name="S1" id="0:6382"><Fill name="F"><SolidColor colorValue="FF64727D" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="500" name="W"/></TextStylePaint>
+                            <TextStylePaint fontSize="13" fontAssetId="0:10" name="S2" id="0:6383"><Fill name="F"><SolidColor colorValue="FF0D7A44" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint>
+                            <TextValueRun styleId="0:6382" text="New to GymVia? " name="R1"/><TextValueRun styleId="0:6383" text="Create account" name="R2"/>
+                        </Text>
+                    </LayoutComponent>
+                </LayoutComponent>
+            </Node>
+
+            <!-- ========== SCREEN 2: CREATE ACCOUNT SCREEN (y=0 when activeScreen==2, else y=1200) ========== -->
+            <Node x="0" y="1200" opacity="0" name="SignUpView" id="0:6400">
+                <LayoutComponent width="393" height="852" clip="false" styleId="0:6402" name="SignUpLayout" id="0:6401">
+                    <LayoutComponentStyle positionTypeValue="absolute" flexDirectionValue="column" layoutAlignmentType="topCenter"
+                                          paddingLeft="26" paddingRight="26" paddingTop="60" paddingBottom="28" gapVertical="11"
+                                          layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"
+                                          name="SignUpLayout Style" id="0:6402"/>
+
+                    <!-- Brand Header Row -->
+                    <LayoutComponent width="341" height="46" clip="false" styleId="0:6406" name="SignUpHeader" id="0:6405">
+                        <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="spaceBetweenCenter"
+                                              layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6406"/>
+                        <LayoutComponent width="40" height="40" clip="false" styleId="0:6411" name="SignUpBackBtn" id="0:6410">
+                            <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="20"
+                                                  layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6411"/>
+                            <Fill name="Bg"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill>
+                            <Stroke thickness="1" name="B"><SolidColor colorValue="FFE1EAE5" name="C"/></Stroke>
+                            <Node x="20" y="20" name="ChevN2">
+                                <Shape x="0" y="0" name="Chev2">
+                                    <PointsPath isClosed="false" name="P"><StraightVertex x="3" y="-6"/><StraightVertex x="-3.5" y="0"/><StraightVertex x="3" y="6"/></PointsPath>
+                                    <Stroke thickness="2.2" cap="1" join="1" name="S"><SolidColor colorValue="FF11161A" name="C"/></Stroke>
+                                </Shape>
+                            </Node>
+                        </LayoutComponent>
+                        <!-- Animated Biceps Brand Emblem (replaces GymVia text + mini Gimo on top-right) -->
+                        <LayoutComponent width="48" height="48" clip="true" styleId="0:6417" name="MiniEmblem2" id="0:6416">
+                            <LayoutComponentStyle cornerRadiusTL="24" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6417"/>
+                            <Fill name="Bg"><SolidColor colorValue="1818C973" name="C"/></Fill>
+                            <Stroke thickness="1.8" name="B"><SolidColor colorValue="FF18C973" name="C"/></Stroke>
+                            <Node x="2.5" y="2.5" scaleX="0.358" scaleY="0.358" name="MiniBiceps2W">
+                                <NestedArtboard artboardId="0:9300" x="0" y="0" name="MiniBiceps2"><NestedStateMachine animationId="0:9310" name="BicepsLogoSM"/></NestedArtboard>
+                            </Node>
+                        </LayoutComponent>
+                    </LayoutComponent>
+
+                    <!-- Headline & Subtitle -->
+                    <LayoutComponent width="341" clip="false" styleId="0:6419" name="SignUpIntro" id="0:6418">
+                        <LayoutComponentStyle flexDirectionValue="column" layoutAlignmentType="centerLeft" gapVertical="4" paddingTop="2" paddingBottom="4"
+                                              layoutWidthScaleType="fixed" layoutHeightScaleType="hug" name="S" id="0:6419"/>
+                        <Text name="SUHead"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="29" fontAssetId="0:10" letterSpacing="-0.7" lineHeight="32" name="S" id="0:64201"><Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint>
+                            <TextValueRun styleId="0:64201" text="Create your account" name="R"/>
+                        </Text>
+                        <Text name="SUSub"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="13.5" fontAssetId="0:10" name="S" id="0:64202"><Fill name="F"><SolidColor colorValue="FF64727D" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="500" name="W"/></TextStylePaint>
+                            <TextValueRun styleId="0:64202" text="Just a few details to get started." name="R"/>
+                        </Text>
+                    </LayoutComponent>
+
+                    <!-- NAME Field -->
+                    <LayoutComponent width="341" clip="false" styleId="0:6421" name="SUNameGroup" id="0:6420">
+                        <LayoutComponentStyle flexDirectionValue="column" layoutAlignmentType="centerLeft" gapVertical="5"
+                                              layoutWidthScaleType="fixed" layoutHeightScaleType="hug" name="S" id="0:6421"/>
+                        <Text name="LblN"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="10.5" fontAssetId="0:10" letterSpacing="1.4" name="S" id="0:6422"><Fill name="F"><SolidColor colorValue="FF64727D" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="700" name="W"/></TextStylePaint>
+                            <TextValueRun styleId="0:6422" text="NAME" name="R"/>
+                        </Text>
+                        <LayoutComponent width="341" height="48" clip="false" styleId="0:6424" name="SUNameBox" id="0:6423">
+                            <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="centerLeft" paddingLeft="15" paddingRight="15" gapHorizontal="12" cornerRadiusTL="15"
+                                                  layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6424"/>
+                            <Fill name="Bg"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill>
+                            <Stroke thickness="1.4" name="Border"><SolidColor colorValue="FFE1EAE5" name="SUNameBorder" id="0:6425"/></Stroke>
+                            <LayoutComponent width="20" height="20" clip="false" styleId="0:6427" name="UserIc" id="0:6426">
+                                <LayoutComponentStyle layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6427"/>
+                                <Node x="10" y="10" name="N">
+                                    <Shape x="0" y="-3.5" name="Hd"><Ellipse width="6.5" height="6.5" name="P"/><Stroke thickness="1.6" name="S"><SolidColor colorValue="FF18C973" name="C"/></Stroke></Shape>
+                                    <Shape x="0" y="4.5" name="Sh"><PointsPath isClosed="false" name="P"><StraightVertex x="-6" y="2"/><CubicMirroredVertex x="0" y="-2.2" rotation="0" distance="3.6"/><StraightVertex x="6" y="2"/></PointsPath><Stroke thickness="1.6" cap="1" name="S"><SolidColor colorValue="FF18C973" name="C"/></Stroke></Shape>
+                                </Node>
+                            </LayoutComponent>
+                            <Text name="SUNameVal"><LayoutParticipant layoutWidthScaleType="fill" layoutHeightScaleType="hug" name="LP"/>
+                                <TextStylePaint fontSize="14" fontAssetId="0:10" name="S" id="0:6428"><Fill name="F"><SolidColor colorValue="FF8D9BA6" name="SUNameTxtCol" id="0:6429"/></Fill><TextStyleAxis tag="2003265652" axisValue="500" name="W"/></TextStylePaint>
+                                <TextValueRun styleId="0:6428" text="Your name" name="SUNameRun" id="0:64291"/>
+                            </Text>
+                        </LayoutComponent>
+                    </LayoutComponent>
+
+                    <!-- EMAIL Field (synced with Sign In email) -->
+                    <LayoutComponent width="341" clip="false" styleId="0:6431" name="SUEmailGroup" id="0:6430">
+                        <LayoutComponentStyle flexDirectionValue="column" layoutAlignmentType="centerLeft" gapVertical="5"
+                                              layoutWidthScaleType="fixed" layoutHeightScaleType="hug" name="S" id="0:6431"/>
+                        <Text name="LblE2"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="10.5" fontAssetId="0:10" letterSpacing="1.4" name="S" id="0:6432"><Fill name="F"><SolidColor colorValue="FF64727D" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="700" name="W"/></TextStylePaint>
+                            <TextValueRun styleId="0:6432" text="EMAIL" name="R"/>
+                        </Text>
+                        <LayoutComponent width="341" height="48" clip="false" styleId="0:6434" name="SUEmailBox" id="0:6433">
+                            <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="centerLeft" paddingLeft="15" paddingRight="15" gapHorizontal="12" cornerRadiusTL="15"
+                                                  layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6434"/>
+                            <Fill name="Bg"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill>
+                            <Stroke thickness="1.4" name="Border"><SolidColor colorValue="FFE1EAE5" name="SUEmailBorder" id="0:6435"/></Stroke>
+                            <LayoutComponent width="20" height="20" clip="false" styleId="0:6437" name="MailIc2" id="0:6436">
+                                <LayoutComponentStyle layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6437"/>
+                                <Node x="10" y="10" name="N">
+                                    <Shape x="0" y="0" name="Env"><Rectangle width="16" height="12" cornerRadiusTL="2.5" originX="0.5" originY="0.5" name="P"/><Stroke thickness="1.6" name="S"><SolidColor colorValue="FF18C973" name="C"/></Stroke></Shape>
+                                    <Shape x="0" y="0" name="Flap"><PointsPath isClosed="false" name="P"><StraightVertex x="-6.5" y="-4"/><StraightVertex x="0" y="1.2"/><StraightVertex x="6.5" y="-4"/></PointsPath><Stroke thickness="1.6" cap="1" join="1" name="S"><SolidColor colorValue="FF18C973" name="C"/></Stroke></Shape>
+                                </Node>
+                            </LayoutComponent>
+                            <Text name="SUEmailVal"><LayoutParticipant layoutWidthScaleType="fill" layoutHeightScaleType="hug" name="LP"/>
+                                <TextStylePaint fontSize="14" fontAssetId="0:10" name="S" id="0:6438"><Fill name="F"><SolidColor colorValue="FF8D9BA6" name="SUEmailTxtCol" id="0:6439"/></Fill><TextStyleAxis tag="2003265652" axisValue="500" name="W"/></TextStylePaint>
+                                <TextValueRun styleId="0:6438" text="Enter your email" name="SUEmailRun" id="0:64391"/>
+                            </Text>
+                        </LayoutComponent>
+                    </LayoutComponent>
+
+                    <!-- PASSWORD Field -->
+                    <LayoutComponent width="341" clip="false" styleId="0:6441" name="SUPassGroup" id="0:6440">
+                        <LayoutComponentStyle flexDirectionValue="column" layoutAlignmentType="centerLeft" gapVertical="5"
+                                              layoutWidthScaleType="fixed" layoutHeightScaleType="hug" name="S" id="0:6441"/>
+                        <Text name="LblP2"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="10.5" fontAssetId="0:10" letterSpacing="1.4" name="S" id="0:6442"><Fill name="F"><SolidColor colorValue="FF64727D" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="700" name="W"/></TextStylePaint>
+                            <TextValueRun styleId="0:6442" text="PASSWORD" name="R"/>
+                        </Text>
+                        <LayoutComponent width="341" height="48" clip="false" styleId="0:6444" name="SUPassBox" id="0:6443">
+                            <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="spaceBetweenCenter" paddingLeft="15" paddingRight="10" gapHorizontal="10" cornerRadiusTL="15"
+                                                  layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6444"/>
+                            <Fill name="Bg"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill>
+                            <Stroke thickness="1.4" name="Border"><SolidColor colorValue="FFE1EAE5" name="SUPassBorder" id="0:6445"/></Stroke>
+                            <LayoutComponent clip="false" styleId="0:64452" name="SUPassLeft" id="0:64451">
+                                <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="centerLeft" gapHorizontal="12" layoutWidthScaleType="fill" layoutHeightScaleType="hug" name="S" id="0:64452"/>
+                                <LayoutComponent width="20" height="20" clip="false" styleId="0:64454" name="LockIc2" id="0:64453">
+                                    <LayoutComponentStyle layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:64454"/>
+                                    <Node x="10" y="10" name="N">
+                                        <Shape x="0" y="2.5" name="Body"><Rectangle width="13" height="9.5" cornerRadiusTL="2.5" originX="0.5" originY="0.5" name="P"/><Stroke thickness="1.6" name="S"><SolidColor colorValue="FF18C973" name="C"/></Stroke></Shape>
+                                        <Shape x="0" y="-4" name="Arc"><PointsPath isClosed="false" name="P"><StraightVertex x="-3.8" y="2"/><CubicMirroredVertex x="0" y="-3.2" rotation="0" distance="2.4"/><StraightVertex x="3.8" y="2"/></PointsPath><Stroke thickness="1.6" cap="1" name="S"><SolidColor colorValue="FF18C973" name="C"/></Stroke></Shape>
+                                    </Node>
+                                </LayoutComponent>
+                                <Text name="SUPassVal"><LayoutParticipant layoutWidthScaleType="fill" layoutHeightScaleType="hug" name="LP"/>
+                                    <TextStylePaint fontSize="14" fontAssetId="0:10" name="S" id="0:6446"><Fill name="F"><SolidColor colorValue="FF8D9BA6" name="SUPassTxtCol" id="0:6447"/></Fill><TextStyleAxis tag="2003265652" axisValue="500" name="W"/></TextStylePaint>
+                                    <TextValueRun styleId="0:6446" text="Create a password" name="SUPassRun" id="0:64471"/>
+                                </Text>
+                            </LayoutComponent>
+                            <LayoutComponent width="34" height="34" clip="false" styleId="0:6449" name="SUEyeBtn" id="0:6448">
+                                <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="10" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6449"/>
+                                <Fill name="Hit"><SolidColor colorValue="00000000" name="C"/></Fill>
+                                <Node x="17" y="17" name="EyeN2">
+                                    <Shape x="0" y="0" name="EyeOuter"><Ellipse width="16" height="9.5" name="P"/><Stroke thickness="1.6" name="S"><SolidColor colorValue="FF7A8894" name="SUEyeCol" id="0:64491"/></Stroke></Shape>
+                                    <Shape x="0" y="0" name="EyePupil"><Ellipse width="4.5" height="4.5" name="P"/><Fill name="F"><SolidColor colorValue="FF7A8894" name="SUEyeDot" id="0:64492"/></Fill></Shape>
+                                </Node>
+                            </LayoutComponent>
+                        </LayoutComponent>
+                    </LayoutComponent>
+
+                    <!-- Primary Stadium CTA: Create account (navigates directly to WorkoutScreen!) -->
+                    <LayoutComponent width="341" height="52" clip="false" styleId="0:6461" name="SignUpSubmitBtn" id="0:6460">
+                        <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="26"
+                                              layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6461"/>
+                        <Fill fillRule="clockwise" name="Shadow"><SolidColor colorValue="3E18C973" name="C"/><Feather strength="16" offsetY="5" name="F"/></Fill>
+                        <Fill name="Bg"><SolidColor colorValue="FF18C973" name="C"/></Fill>
+                        <Text name="SULabel"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="15" fontAssetId="0:10" letterSpacing="0.5" name="S" id="0:6462"><Fill name="F"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint>
+                            <TextValueRun styleId="0:6462" text="Create account" name="R"/>
+                        </Text>
+                    </LayoutComponent>
+
+                    <!-- Legal Notice -->
+                    <LayoutComponent width="320" clip="false" styleId="0:6464" name="LegalWrap" id="0:6463">
+                        <LayoutComponentStyle layoutAlignmentType="center" layoutWidthScaleType="fixed" layoutHeightScaleType="hug" name="S" id="0:6464"/>
+                        <Text alignValue="center" wrapValue="wrap" name="LegalTxt"><LayoutParticipant layoutWidthScaleType="fill" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="11" fontAssetId="0:10" lineHeight="15.5" name="S1" id="0:6465"><Fill name="F"><SolidColor colorValue="FF7A8894" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="500" name="W"/></TextStylePaint>
+                            <TextStylePaint fontSize="11" fontAssetId="0:10" lineHeight="15.5" name="S2" id="0:6466"><Fill name="F"><SolidColor colorValue="FF0D7A44" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="700" name="W"/></TextStylePaint>
+                            <TextValueRun styleId="0:6465" text="By creating an account, you agree to GymVia's " name="R1"/>
+                            <TextValueRun styleId="0:6466" text="Privacy Policy" name="R2"/>
+                            <TextValueRun styleId="0:6465" text=" and " name="R3"/>
+                            <TextValueRun styleId="0:6466" text="Terms of Use" name="R4"/>
+                            <TextValueRun styleId="0:6465" text="." name="R5"/>
+                        </Text>
+                    </LayoutComponent>
+
+                    <!-- Divider -->
+                    <LayoutComponent width="341" height="20" clip="false" styleId="0:6468" name="DivRow2" id="0:6467">
+                        <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="center" gapHorizontal="12" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6468"/>
+                        <LayoutComponent height="1" clip="false" styleId="0:6469" name="L3"><LayoutComponentStyle layoutWidthScaleType="fill" layoutHeightScaleType="fixed" name="S" id="0:6469"/><Fill name="F"><SolidColor colorValue="FFD8E4DD" name="C"/></Fill></LayoutComponent>
+                        <Text name="Or2"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="12" fontAssetId="0:10" letterSpacing="1.4" name="S" id="0:64691"><Fill name="F"><SolidColor colorValue="FF7A8894" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="600" name="W"/></TextStylePaint><TextValueRun styleId="0:64691" text="or" name="R"/></Text>
+                        <LayoutComponent height="1" clip="false" styleId="0:64692" name="L4"><LayoutComponentStyle layoutWidthScaleType="fill" layoutHeightScaleType="fixed" name="S" id="0:64692"/><Fill name="F"><SolidColor colorValue="FFD8E4DD" name="C"/></Fill></LayoutComponent>
+                    </LayoutComponent>
+
+                    <!-- Continue with Google -->
+                    <LayoutComponent width="341" height="50" clip="false" styleId="0:6471" name="SignUpGoogleBtn" id="0:6470">
+                        <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="center" gapHorizontal="10" cornerRadiusTL="25" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6471"/>
+                        <Fill name="Bg"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill>
+                        <Stroke thickness="1.2" name="B"><SolidColor colorValue="FFDCE7E0" name="C"/></Stroke>
+                        <LayoutComponent width="24" height="24" clip="false" styleId="0:6473" name="GBadge2" id="0:6472">
+                            <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="12" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6473"/>
+                            <Fill name="F"><SolidColor colorValue="FFF4F8FF" name="C"/></Fill>
+                            <Stroke thickness="1" name="B"><SolidColor colorValue="FFDCE7F7" name="C"/></Stroke>
+                            <Text name="G2"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="13.5" fontAssetId="0:10" name="S" id="0:6474"><Fill name="F"><SolidColor colorValue="FF4285F4" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:6474" text="G" name="R"/></Text>
+                        </LayoutComponent>
+                        <Text name="GoogLbl2"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="14.5" fontAssetId="0:10" name="S" id="0:6475"><Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="700" name="W"/></TextStylePaint>
+                            <TextValueRun styleId="0:6475" text="Continue with Google" name="R"/>
+                        </Text>
+                    </LayoutComponent>
+
+                    <!-- Footer Toggle: Already have an account? Sign in -->
+                    <LayoutComponent width="341" height="40" clip="false" styleId="0:6481" name="SignUpFooter" id="0:6480">
+                        <LayoutComponentStyle layoutAlignmentType="center" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6481"/>
+                        <Fill name="Hit"><SolidColor colorValue="00000000" name="C"/></Fill>
+                        <Text alignValue="center" name="SUFootTxt"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="13" fontAssetId="0:10" name="S1" id="0:6482"><Fill name="F"><SolidColor colorValue="FF64727D" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="500" name="W"/></TextStylePaint>
+                            <TextStylePaint fontSize="13" fontAssetId="0:10" name="S2" id="0:6483"><Fill name="F"><SolidColor colorValue="FF0D7A44" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint>
+                            <TextValueRun styleId="0:6482" text="Already have an account? " name="R1"/><TextValueRun styleId="0:6483" text="Sign in" name="R2"/>
+                        </Text>
+                    </LayoutComponent>
+                </LayoutComponent>
+            </Node>
+
+            <!-- ========== SCREEN 3: FORGOT PASSWORD SCREEN (y=0 when activeScreen==3, else y=1200) ========== -->
+            <Node x="0" y="1200" opacity="0" name="ForgotView" id="0:6500">
+                <LayoutComponent width="393" height="852" clip="false" styleId="0:6502" name="ForgotLayout" id="0:6501">
+                    <LayoutComponentStyle positionTypeValue="absolute" flexDirectionValue="column" layoutAlignmentType="topCenter"
+                                          paddingLeft="26" paddingRight="26" paddingTop="64" paddingBottom="34" gapVertical="16"
+                                          layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6502"/>
+
+                    <!-- Brand Header Row -->
+                    <LayoutComponent width="341" height="48" clip="false" styleId="0:6506" name="ForgotHeader" id="0:6505">
+                        <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="spaceBetweenCenter"
+                                              layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6506"/>
+                        <LayoutComponent width="40" height="40" clip="false" styleId="0:6511" name="ForgotBackBtn" id="0:6510">
+                            <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="20" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6511"/>
+                            <Fill name="Bg"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill>
+                            <Stroke thickness="1" name="B"><SolidColor colorValue="FFE1EAE5" name="C"/></Stroke>
+                            <Node x="20" y="20" name="ChevN3">
+                                <Shape x="0" y="0" name="Chev3">
+                                    <PointsPath isClosed="false" name="P"><StraightVertex x="3" y="-6"/><StraightVertex x="-3.5" y="0"/><StraightVertex x="3" y="6"/></PointsPath>
+                                    <Stroke thickness="2.2" cap="1" join="1" name="S"><SolidColor colorValue="FF11161A" name="C"/></Stroke>
+                                </Shape>
+                            </Node>
+                        </LayoutComponent>
+                        <!-- Animated Biceps Brand Emblem (replaces GymVia text + mini Gimo on top-right) -->
+                        <LayoutComponent width="50" height="50" clip="true" styleId="0:6517" name="MiniEmblem3" id="0:6516">
+                            <LayoutComponentStyle cornerRadiusTL="25" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6517"/>
+                            <Fill name="Bg"><SolidColor colorValue="1818C973" name="C"/></Fill>
+                            <Stroke thickness="1.8" name="B"><SolidColor colorValue="FF18C973" name="C"/></Stroke>
+                            <Node x="3" y="3" scaleX="0.367" scaleY="0.367" name="MiniBiceps3W">
+                                <NestedArtboard artboardId="0:9300" x="0" y="0" name="MiniBiceps3"><NestedStateMachine animationId="0:9310" name="BicepsLogoSM"/></NestedArtboard>
+                            </Node>
+                        </LayoutComponent>
+                    </LayoutComponent>
+
+                    <!-- Title & Explanation -->
+                    <LayoutComponent width="341" clip="false" styleId="0:6519" name="ForgotIntro" id="0:6518">
+                        <LayoutComponentStyle flexDirectionValue="column" layoutAlignmentType="centerLeft" gapVertical="8" paddingTop="8" paddingBottom="6"
+                                              layoutWidthScaleType="fixed" layoutHeightScaleType="hug" name="S" id="0:6519"/>
+                        <Text name="FPHead"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="31" fontAssetId="0:10" letterSpacing="-0.7" lineHeight="34" name="S" id="0:65191"><Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint>
+                            <TextValueRun styleId="0:65191" text="Reset your password" name="R"/>
+                        </Text>
+                        <Text wrapValue="wrap" name="FPSub"><LayoutParticipant layoutWidthScaleType="fill" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="14" fontAssetId="0:10" lineHeight="21" name="S" id="0:65192"><Fill name="F"><SolidColor colorValue="FF64727D" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="500" name="W"/></TextStylePaint>
+                            <TextValueRun styleId="0:65192" text="Enter your account email and we will send you a link to choose a new password." name="R"/>
+                        </Text>
+                    </LayoutComponent>
+
+                    <!-- Forgot Password EMAIL Field -->
+                    <LayoutComponent width="341" clip="false" styleId="0:6521" name="FPEmailGroup" id="0:6520">
+                        <LayoutComponentStyle flexDirectionValue="column" layoutAlignmentType="centerLeft" gapVertical="7"
+                                              layoutWidthScaleType="fixed" layoutHeightScaleType="hug" name="S" id="0:6521"/>
+                        <Text name="LblE3"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="11" fontAssetId="0:10" letterSpacing="1.4" name="S" id="0:6522"><Fill name="F"><SolidColor colorValue="FF64727D" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="700" name="W"/></TextStylePaint>
+                            <TextValueRun styleId="0:6522" text="EMAIL" name="R"/>
+                        </Text>
+                        <LayoutComponent width="341" height="52" clip="false" styleId="0:6524" name="FPEmailBox" id="0:6523">
+                            <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="centerLeft" paddingLeft="15" paddingRight="15" gapHorizontal="12" cornerRadiusTL="16"
+                                                  layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6524"/>
+                            <Fill name="Bg"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill>
+                            <Stroke thickness="1.4" name="Border"><SolidColor colorValue="FFE1EAE5" name="FPEmailBorder" id="0:6525"/></Stroke>
+                            <LayoutComponent width="20" height="20" clip="false" styleId="0:6527" name="MailIc3" id="0:6526">
+                                <LayoutComponentStyle layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6527"/>
+                                <Node x="10" y="10" name="N">
+                                    <Shape x="0" y="0" name="Env"><Rectangle width="16" height="12" cornerRadiusTL="2.5" originX="0.5" originY="0.5" name="P"/><Stroke thickness="1.6" name="S"><SolidColor colorValue="FF18C973" name="C"/></Stroke></Shape>
+                                    <Shape x="0" y="0" name="Flap"><PointsPath isClosed="false" name="P"><StraightVertex x="-6.5" y="-4"/><StraightVertex x="0" y="1.2"/><StraightVertex x="6.5" y="-4"/></PointsPath><Stroke thickness="1.6" cap="1" join="1" name="S"><SolidColor colorValue="FF18C973" name="C"/></Stroke></Shape>
+                                </Node>
+                            </LayoutComponent>
+                            <Text name="FPEmailVal"><LayoutParticipant layoutWidthScaleType="fill" layoutHeightScaleType="hug" name="LP"/>
+                                <TextStylePaint fontSize="14" fontAssetId="0:10" name="S" id="0:6528"><Fill name="F"><SolidColor colorValue="FF8D9BA6" name="FPEmailTxtCol" id="0:6529"/></Fill><TextStyleAxis tag="2003265652" axisValue="500" name="W"/></TextStylePaint>
+                                <TextValueRun styleId="0:6528" text="Enter your email" name="FPEmailRun" id="0:65291"/>
+                            </Text>
+                        </LayoutComponent>
+                    </LayoutComponent>
+
+                    <!-- Primary Stadium CTA: Send reset link -->
+                    <LayoutComponent width="341" height="52" clip="false" styleId="0:6531" name="SendResetBtn" id="0:6530">
+                        <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="26"
+                                              layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6531"/>
+                        <Fill fillRule="clockwise" name="Shadow"><SolidColor colorValue="3E18C973" name="C"/><Feather strength="16" offsetY="5" name="F"/></Fill>
+                        <Fill name="Bg"><SolidColor colorValue="FF18C973" name="C"/></Fill>
+                        <Text name="SendLbl"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="15" fontAssetId="0:10" letterSpacing="0.5" name="S" id="0:6532"><Fill name="F"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint>
+                            <TextValueRun styleId="0:6532" text="Send reset link" name="R"/>
+                        </Text>
+                    </LayoutComponent>
+
+                    <!-- Footer: Remembered it? Sign in -->
+                    <LayoutComponent width="341" height="44" clip="false" styleId="0:6541" name="ForgotFooter" id="0:6540">
+                        <LayoutComponentStyle layoutAlignmentType="center" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6541"/>
+                        <Fill name="Hit"><SolidColor colorValue="00000000" name="C"/></Fill>
+                        <Text alignValue="center" name="FPFootTxt"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="13" fontAssetId="0:10" name="S1" id="0:6542"><Fill name="F"><SolidColor colorValue="FF64727D" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="500" name="W"/></TextStylePaint>
+                            <TextStylePaint fontSize="13" fontAssetId="0:10" name="S2" id="0:6543"><Fill name="F"><SolidColor colorValue="FF0D7A44" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint>
+                            <TextValueRun styleId="0:6542" text="Remembered it? " name="R1"/><TextValueRun styleId="0:6543" text="Sign in" name="R2"/>
+                        </Text>
+                    </LayoutComponent>
+                </LayoutComponent>
+            </Node>
+
+            <!-- ========== SCREEN 4: CHECK YOUR EMAIL CONFIRMATION (y=0 when activeScreen==4, else y=1200) ========== -->
+            <Node x="0" y="1200" opacity="0" name="EmailSentView" id="0:6600">
+                <LayoutComponent width="393" height="852" clip="false" styleId="0:6602" name="EmailSentLayout" id="0:6601">
+                    <LayoutComponentStyle positionTypeValue="absolute" flexDirectionValue="column" layoutAlignmentType="center"
+                                          paddingLeft="26" paddingRight="26" paddingTop="40" paddingBottom="40" gapVertical="14"
+                                          layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6602"/>
+
+                    <!-- Animated Pulsing Mint Mail-Check Emblem (84x84) -->
+                    <LayoutComponent width="84" height="84" clip="false" styleId="0:6611" name="MailEmblem" id="0:6610">
+                        <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="42" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6611"/>
+                        <Fill name="Bg"><SolidColor colorValue="1F18C973" name="C"/></Fill>
+                        <Stroke thickness="2.2" name="Ring"><SolidColor colorValue="CC18C973" name="C"/></Stroke>
+                        <Node x="42" y="42" scaleX="1" scaleY="1" name="MailPulse" id="0:6612">
+                            <Shape x="0" y="2" name="EnvBig"><Rectangle width="34" height="24" cornerRadiusTL="4" originX="0.5" originY="0.5" name="P"/><Stroke thickness="2.6" name="S"><SolidColor colorValue="FF18C973" name="C"/></Stroke></Shape>
+                            <Shape x="0" y="2" name="FlapBig"><PointsPath isClosed="false" name="P"><StraightVertex x="-14" y="-8"/><StraightVertex x="0" y="2.5"/><StraightVertex x="14" y="-8"/></PointsPath><Stroke thickness="2.6" cap="1" join="1" name="S"><SolidColor colorValue="FF18C973" name="C"/></Stroke></Shape>
+                            <Shape x="15" y="-11" name="CheckMark"><PointsPath isClosed="false" name="P"><StraightVertex x="-3.5" y="0"/><StraightVertex x="-0.8" y="2.8"/><StraightVertex x="4" y="-2.8"/></PointsPath><Stroke thickness="2" cap="1" join="1" name="S"><SolidColor colorValue="FFFFFFFF" name="C"/></Stroke></Shape>
+                            <Shape x="15" y="-11" name="CheckDot"><Ellipse width="16" height="16" name="P"/><Fill name="F"><SolidColor colorValue="FF18C973" name="C"/></Fill></Shape>
+                        </Node>
+                    </LayoutComponent>
+
+                    <Text alignValue="center" name="ESHead"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                        <TextStylePaint fontSize="30" fontAssetId="0:10" letterSpacing="-0.6" name="S" id="0:6615"><Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint>
+                        <TextValueRun styleId="0:6615" text="Check your email" name="R"/>
+                    </Text>
+
+                    <LayoutComponent width="310" clip="false" styleId="0:6617" name="ESCopyCol" id="0:6616">
+                        <LayoutComponentStyle flexDirectionValue="column" layoutAlignmentType="center" gapVertical="4" layoutWidthScaleType="fixed" layoutHeightScaleType="hug" name="S" id="0:6617"/>
+                        <Text alignValue="center" wrapValue="wrap" name="ESLine1"><LayoutParticipant layoutWidthScaleType="fill" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="13.5" fontAssetId="0:10" lineHeight="20" name="S" id="0:6618"><Fill name="F"><SolidColor colorValue="FF64727D" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="500" name="W"/></TextStylePaint>
+                            <TextValueRun styleId="0:6618" text="We sent a reset link if an account exists for" name="R"/>
+                        </Text>
+                        <Text alignValue="center" name="ESMasked"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="15" fontAssetId="0:10" name="S" id="0:6619"><Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint>
+                            <TextValueRun styleId="0:6619" text="e****@gymvia.app" name="R"/>
+                        </Text>
+                        <Text alignValue="center" name="ESLine2"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="13.5" fontAssetId="0:10" name="S" id="0:66191"><Fill name="F"><SolidColor colorValue="FF64727D" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="500" name="W"/></TextStylePaint>
+                            <TextValueRun styleId="0:66191" text="Open the link to set a new password." name="R"/>
+                        </Text>
+                    </LayoutComponent>
+
+                    <!-- Spam / Junk Info Card -->
+                    <LayoutComponent width="341" clip="false" styleId="0:6621" name="SpamTipCard" id="0:6620">
+                        <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="centerLeft" paddingLeft="16" paddingRight="16" paddingTop="14" paddingBottom="14" gapHorizontal="12" cornerRadiusTL="15"
+                                              layoutWidthScaleType="fixed" layoutHeightScaleType="hug" name="S" id="0:6621"/>
+                        <Fill name="Bg"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill>
+                        <Stroke thickness="1" name="B"><SolidColor colorValue="FFE1EAE5" name="C"/></Stroke>
+                        <LayoutComponent width="20" height="20" clip="false" styleId="0:6623" name="TipIc" id="0:6622">
+                            <LayoutComponentStyle layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6623"/>
+                            <Node x="10" y="10" name="N">
+                                <Shape x="0" y="0" name="Env"><Rectangle width="16" height="12" cornerRadiusTL="2.5" originX="0.5" originY="0.5" name="P"/><Stroke thickness="1.6" name="S"><SolidColor colorValue="FF18C973" name="C"/></Stroke></Shape>
+                                <Shape x="0" y="0" name="Flap"><PointsPath isClosed="false" name="P"><StraightVertex x="-6.5" y="-4"/><StraightVertex x="0" y="1.2"/><StraightVertex x="6.5" y="-4"/></PointsPath><Stroke thickness="1.6" cap="1" join="1" name="S"><SolidColor colorValue="FF18C973" name="C"/></Stroke></Shape>
+                            </Node>
+                        </LayoutComponent>
+                        <Text wrapValue="wrap" name="SpamTxt"><LayoutParticipant layoutWidthScaleType="fill" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="12.5" fontAssetId="0:10" lineHeight="17.5" name="S" id="0:6624"><Fill name="F"><SolidColor colorValue="FF64727D" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="500" name="W"/></TextStylePaint>
+                            <TextValueRun styleId="0:6624" text="Didn't see it? Check your spam or junk folder." name="R"/>
+                        </Text>
+                    </LayoutComponent>
+
+                    <!-- Animated Green "Reset link sent again" Toast -->
+                    <LayoutComponent opacity="0" scaleX="0.88" scaleY="0.88" clip="false" styleId="0:6626" name="ResentBanner" id="0:6625">
+                        <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="center" paddingLeft="12" paddingRight="12" paddingTop="6" paddingBottom="6" gapHorizontal="6" cornerRadiusTL="12"
+                                              layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="S" id="0:6626"/>
+                        <Fill name="Bg"><SolidColor colorValue="FFE6FBF0" name="C"/></Fill>
+                        <Stroke thickness="1" name="B"><SolidColor colorValue="FFA8EBC2" name="C"/></Stroke>
+                        <Text name="ResentTxt"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="12.5" fontAssetId="0:10" name="S" id="0:6627"><Fill name="F"><SolidColor colorValue="FF0D7A44" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="700" name="W"/></TextStylePaint>
+                            <TextValueRun styleId="0:6627" text="Reset link sent again" name="R"/>
+                        </Text>
+                    </LayoutComponent>
+
+                    <!-- Stadium Resend Email Button -->
+                    <LayoutComponent width="341" height="52" clip="false" styleId="0:6631" name="ResendBtn" id="0:6630">
+                        <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="center" gapHorizontal="10" cornerRadiusTL="26"
+                                              layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6631"/>
+                        <Fill name="Bg"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill>
+                        <Stroke thickness="1.2" name="B"><SolidColor colorValue="FFDCE7E0" name="C"/></Stroke>
+                        <LayoutComponent width="24" height="24" clip="false" styleId="0:6633" name="MailBadge" id="0:6632">
+                            <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="12" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6633"/>
+                            <Fill name="F"><SolidColor colorValue="FFE6FBF0" name="C"/></Fill>
+                            <Node x="12" y="12" name="N">
+                                <Shape x="0" y="0" name="E"><Rectangle width="12" height="9" cornerRadiusTL="2" originX="0.5" originY="0.5" name="P"/><Stroke thickness="1.4" name="S"><SolidColor colorValue="FF18C973" name="C"/></Stroke></Shape>
+                                <Shape x="0" y="0" name="F"><PointsPath isClosed="false" name="P"><StraightVertex x="-5" y="-3"/><StraightVertex x="0" y="1"/><StraightVertex x="5" y="-3"/></PointsPath><Stroke thickness="1.4" cap="1" name="S"><SolidColor colorValue="FF18C973" name="C"/></Stroke></Shape>
+                            </Node>
+                        </LayoutComponent>
+                        <Text name="ResendLbl"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="14.5" fontAssetId="0:10" name="S" id="0:6634"><Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="700" name="W"/></TextStylePaint>
+                            <TextValueRun styleId="0:6634" text="Resend email" name="R"/>
+                        </Text>
+                    </LayoutComponent>
+
+                    <!-- Footer: Done here? Back to sign in -->
+                    <LayoutComponent width="341" height="44" clip="false" styleId="0:6641" name="EmailSentFooter" id="0:6640">
+                        <LayoutComponentStyle layoutAlignmentType="center" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:6641"/>
+                        <Fill name="Hit"><SolidColor colorValue="00000000" name="C"/></Fill>
+                        <Text alignValue="center" name="ESFootTxt"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="13" fontAssetId="0:10" name="S1" id="0:6642"><Fill name="F"><SolidColor colorValue="FF64727D" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="500" name="W"/></TextStylePaint>
+                            <TextStylePaint fontSize="13" fontAssetId="0:10" name="S2" id="0:6643"><Fill name="F"><SolidColor colorValue="FF0D7A44" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint>
+                            <TextValueRun styleId="0:6642" text="Done here? " name="R1"/><TextValueRun styleId="0:6643" text="Back to sign in" name="R2"/>
+                        </Text>
+                    </LayoutComponent>
+                </LayoutComponent>
+            </Node>
+
+            <!-- Bottom iOS Home Indicator -->
+            <Shape x="196.5" y="838" name="AuthHomeBar">
+                <Rectangle width="134" height="5" cornerRadiusTL="2.5" originX="0.5" originY="0.5" name="P"/>
+                <Fill name="F"><SolidColor colorValue="3311161A" name="C"/></Fill>
+            </Shape>
+
+            <!-- ========== SHARED HERO BACKDROP (Light Mint Gradient + Subtle 38pt Mint Grid + Ambient Bottom Emerald Glow) ========== -->
+            <Shape x="0" y="0" name="HeroGrid">
+                <PointsPath isClosed="false" name="V1"><StraightVertex x="38" y="0"/><StraightVertex x="38" y="852"/></PointsPath>
+                <PointsPath isClosed="false" name="V2"><StraightVertex x="76" y="0"/><StraightVertex x="76" y="852"/></PointsPath>
+                <PointsPath isClosed="false" name="V3"><StraightVertex x="114" y="0"/><StraightVertex x="114" y="852"/></PointsPath>
+                <PointsPath isClosed="false" name="V4"><StraightVertex x="152" y="0"/><StraightVertex x="152" y="852"/></PointsPath>
+                <PointsPath isClosed="false" name="V5"><StraightVertex x="190" y="0"/><StraightVertex x="190" y="852"/></PointsPath>
+                <PointsPath isClosed="false" name="V6"><StraightVertex x="228" y="0"/><StraightVertex x="228" y="852"/></PointsPath>
+                <PointsPath isClosed="false" name="V7"><StraightVertex x="266" y="0"/><StraightVertex x="266" y="852"/></PointsPath>
+                <PointsPath isClosed="false" name="V8"><StraightVertex x="304" y="0"/><StraightVertex x="304" y="852"/></PointsPath>
+                <PointsPath isClosed="false" name="V9"><StraightVertex x="342" y="0"/><StraightVertex x="342" y="852"/></PointsPath>
+                <PointsPath isClosed="false" name="V10"><StraightVertex x="380" y="0"/><StraightVertex x="380" y="852"/></PointsPath>
+                <PointsPath isClosed="false" name="H1"><StraightVertex x="0" y="76"/><StraightVertex x="393" y="76"/></PointsPath>
+                <PointsPath isClosed="false" name="H2"><StraightVertex x="0" y="152"/><StraightVertex x="393" y="152"/></PointsPath>
+                <PointsPath isClosed="false" name="H3"><StraightVertex x="0" y="228"/><StraightVertex x="393" y="228"/></PointsPath>
+                <PointsPath isClosed="false" name="H4"><StraightVertex x="0" y="304"/><StraightVertex x="393" y="304"/></PointsPath>
+                <PointsPath isClosed="false" name="H5"><StraightVertex x="0" y="380"/><StraightVertex x="393" y="380"/></PointsPath>
+                <PointsPath isClosed="false" name="H6"><StraightVertex x="0" y="456"/><StraightVertex x="393" y="456"/></PointsPath>
+                <PointsPath isClosed="false" name="H7"><StraightVertex x="0" y="532"/><StraightVertex x="393" y="532"/></PointsPath>
+                <PointsPath isClosed="false" name="H8"><StraightVertex x="0" y="608"/><StraightVertex x="393" y="608"/></PointsPath>
+                <PointsPath isClosed="false" name="H9"><StraightVertex x="0" y="684"/><StraightVertex x="393" y="684"/></PointsPath>
+                <PointsPath isClosed="false" name="H10"><StraightVertex x="0" y="760"/><StraightVertex x="393" y="760"/></PointsPath>
+                <Stroke thickness="1" name="S"><SolidColor colorValue="0B18C973" name="C"/></Stroke>
+            </Shape>
+
+            <!-- Breathing Ambient Bottom Emerald Glow (GymHeroBackdrop.auth) -->
+            <Shape x="210" y="810" scaleX="1" scaleY="1" name="BottomMintGlow" id="0:6009">
+                <Ellipse width="430" height="360" name="P"/>
+                <Fill fillRule="clockwise" name="F">
+                    <SolidColor colorValue="3818C973" name="C"/>
+                    <Feather strength="95" name="Feather"/>
+                </Fill>
+            </Shape>
+
+            <!-- Full-Screen Opaque Light Mint Backdrop (blocks clicks to WorkoutScreen while auth is open!) -->
+            <Shape x="196.5" y="426" isTargetOpaque="true" name="AuthBackdrop" id="0:6008">
+                <Rectangle width="393" height="852" originX="0.5" originY="0.5" name="P"/>
+                <Fill name="F">
+                    <LinearGradient startX="0" startY="-426" endX="0" endY="426" name="LightMintGrad">
+                        <GradientStop colorValue="FFF9FCFA" position="0"/>
+                        <GradientStop colorValue="FFF2F9F5" position="0.55"/>
+                        <GradientStop colorValue="FFE7F6EE" position="1"/>
+                    </LinearGradient>
+                </Fill>
+            </Shape>
+        </Node>
+
+        <!-- ==================== ROUTER TIMELINES ==================== -->
+        <!-- 0: Entry Active -->
+        <LinearAnimation fps="60" duration="10" name="RouteEntry" id="0:6700">
+            <KeyedObject objectId="0:6005"><KeyedProperty property="y"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6200"><KeyedProperty property="y"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6300"><KeyedProperty property="y"><KeyFrameDouble value="1200" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6400"><KeyedProperty property="y"><KeyFrameDouble value="1200" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6500"><KeyedProperty property="y"><KeyFrameDouble value="1200" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6600"><KeyedProperty property="y"><KeyFrameDouble value="1200" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+
+        <!-- 1: Sign In Active -->
+        <LinearAnimation fps="60" duration="10" name="RouteSignIn" id="0:6701">
+            <KeyedObject objectId="0:6005"><KeyedProperty property="y"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6200"><KeyedProperty property="y"><KeyFrameDouble value="1200" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6300"><KeyedProperty property="y"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6400"><KeyedProperty property="y"><KeyFrameDouble value="1200" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6500"><KeyedProperty property="y"><KeyFrameDouble value="1200" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6600"><KeyedProperty property="y"><KeyFrameDouble value="1200" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+
+        <!-- 2: Create Account Active -->
+        <LinearAnimation fps="60" duration="10" name="RouteSignUp" id="0:6702">
+            <KeyedObject objectId="0:6005"><KeyedProperty property="y"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6200"><KeyedProperty property="y"><KeyFrameDouble value="1200" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6300"><KeyedProperty property="y"><KeyFrameDouble value="1200" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6400"><KeyedProperty property="y"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6500"><KeyedProperty property="y"><KeyFrameDouble value="1200" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6600"><KeyedProperty property="y"><KeyFrameDouble value="1200" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+
+        <!-- 3: Forgot Password Active -->
+        <LinearAnimation fps="60" duration="10" name="RouteForgot" id="0:6703">
+            <KeyedObject objectId="0:6005"><KeyedProperty property="y"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6200"><KeyedProperty property="y"><KeyFrameDouble value="1200" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6300"><KeyedProperty property="y"><KeyFrameDouble value="1200" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6400"><KeyedProperty property="y"><KeyFrameDouble value="1200" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6500"><KeyedProperty property="y"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6600"><KeyedProperty property="y"><KeyFrameDouble value="1200" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+
+        <!-- 4: Check Your Email Active -->
+        <LinearAnimation fps="60" duration="10" name="RouteEmailSent" id="0:6704">
+            <KeyedObject objectId="0:6005"><KeyedProperty property="y"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6200"><KeyedProperty property="y"><KeyFrameDouble value="1200" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6300"><KeyedProperty property="y"><KeyFrameDouble value="1200" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6400"><KeyedProperty property="y"><KeyFrameDouble value="1200" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6500"><KeyedProperty property="y"><KeyFrameDouble value="1200" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6600"><KeyedProperty property="y"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+
+        <!-- 5: Authenticated -> Parks entire AuthFlowShell cleanly off-artboard at y=1200! -->
+        <LinearAnimation fps="60" duration="10" name="RouteWorkoutLog" id="0:6705">
+            <KeyedObject objectId="0:6005"><KeyedProperty property="y"><KeyFrameDouble value="1200" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+
+        <!-- Ambient Brand Shimmer + Breathing Emerald Glow + Mail Emblem Pulse (180 frames = 3.0s loop) -->
+        <LinearAnimation fps="60" duration="180" loopValue="loop" name="BrandShimmerLoop" id="0:6710">
+            <KeyedObject objectId="0:6215">
+                <KeyedProperty property="x"><KeyFrameDouble value="-80" frame="15" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble><KeyFrameDouble value="260" frame="78" interpolationType="hold"/></KeyedProperty>
+                <KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="15" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble><KeyFrameDouble value="0.7" frame="42" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble><KeyFrameDouble value="0" frame="78" interpolationType="hold"/></KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:6226">
+                <KeyedProperty property="x"><KeyFrameDouble value="-100" frame="60" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble><KeyFrameDouble value="400" frame="132" interpolationType="hold"/></KeyedProperty>
+                <KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="60" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble><KeyFrameDouble value="0.55" frame="94" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble><KeyFrameDouble value="0" frame="132" interpolationType="hold"/></KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:6009">
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="0.94" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble><KeyFrameDouble value="1.08" frame="90" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble><KeyFrameDouble value="0.94" frame="180" interpolationType="linear"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="0.94" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble><KeyFrameDouble value="1.08" frame="90" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble><KeyFrameDouble value="0.94" frame="180" interpolationType="linear"/></KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:6612">
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="1.0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble><KeyFrameDouble value="1.07" frame="90" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble><KeyFrameDouble value="1.0" frame="180" interpolationType="linear"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="1.0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble><KeyFrameDouble value="1.07" frame="90" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble><KeyFrameDouble value="1.0" frame="180" interpolationType="linear"/></KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+
+        <!-- Entry CTA Tactile States -->
+        <LinearAnimation fps="60" duration="10" name="EntryCtaRest" id="0:6711">
+            <KeyedObject objectId="0:6222"><KeyedProperty property="colorValue"><KeyFrameColor value="FF18C973" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6220"><KeyedProperty property="scaleX"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="scaleY"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="EntryCtaHover" id="0:6712">
+            <KeyedObject objectId="0:6222"><KeyedProperty property="colorValue"><KeyFrameColor value="FF12B767" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6220"><KeyedProperty property="scaleX"><KeyFrameDouble value="1.02" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="scaleY"><KeyFrameDouble value="1.02" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="EntryCtaPress" id="0:6713">
+            <KeyedObject objectId="0:6222"><KeyedProperty property="colorValue"><KeyFrameColor value="FF0D9A55" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6220"><KeyedProperty property="scaleX"><KeyFrameDouble value="0.96" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="scaleY"><KeyFrameDouble value="0.96" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+
+        <!-- Auth Form Primary CTA Tactile States (Sign In, Create Account, Send Reset) -->
+        <LinearAnimation fps="60" duration="10" name="AuthCtaRest" id="0:6714">
+            <KeyedObject objectId="0:6360"><KeyedProperty property="scaleX"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="scaleY"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6460"><KeyedProperty property="scaleX"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="scaleY"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6530"><KeyedProperty property="scaleX"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="scaleY"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="AuthCtaHover" id="0:6715">
+            <KeyedObject objectId="0:6360"><KeyedProperty property="scaleX"><KeyFrameDouble value="1.015" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="scaleY"><KeyFrameDouble value="1.015" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6460"><KeyedProperty property="scaleX"><KeyFrameDouble value="1.015" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="scaleY"><KeyFrameDouble value="1.015" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6530"><KeyedProperty property="scaleX"><KeyFrameDouble value="1.015" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="scaleY"><KeyFrameDouble value="1.015" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="AuthCtaPress" id="0:6716">
+            <KeyedObject objectId="0:6360"><KeyedProperty property="scaleX"><KeyFrameDouble value="0.96" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="scaleY"><KeyFrameDouble value="0.96" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6460"><KeyedProperty property="scaleX"><KeyFrameDouble value="0.96" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="scaleY"><KeyFrameDouble value="0.96" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6530"><KeyedProperty property="scaleX"><KeyFrameDouble value="0.96" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="scaleY"><KeyFrameDouble value="0.96" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+
+        <!-- Simulated Form Field States (Tap-to-Fill + Mint Focus Border + Password Reveal!) -->
+        <LinearAnimation fps="60" duration="10" name="NameEmpty" id="0:6720">
+            <KeyedObject objectId="0:6425"><KeyedProperty property="colorValue"><KeyFrameColor value="FFE1EAE5" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6429"><KeyedProperty property="colorValue"><KeyFrameColor value="FF8D9BA6" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:64291"><KeyedProperty property="text"><KeyFrameString value="Your name" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="NameFilled" id="0:6721">
+            <KeyedObject objectId="0:6425"><KeyedProperty property="colorValue"><KeyFrameColor value="FF18C973" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6429"><KeyedProperty property="colorValue"><KeyFrameColor value="FF11161A" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:64291"><KeyedProperty property="text"><KeyFrameString value="Efe Aydin" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+
+        <LinearAnimation fps="60" duration="10" name="EmailEmpty" id="0:6722">
+            <KeyedObject objectId="0:6335"><KeyedProperty property="colorValue"><KeyFrameColor value="FFE1EAE5" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6339"><KeyedProperty property="colorValue"><KeyFrameColor value="FF8D9BA6" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:63391"><KeyedProperty property="text"><KeyFrameString value="Enter your email" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6435"><KeyedProperty property="colorValue"><KeyFrameColor value="FFE1EAE5" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6439"><KeyedProperty property="colorValue"><KeyFrameColor value="FF8D9BA6" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:64391"><KeyedProperty property="text"><KeyFrameString value="Enter your email" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="EmailFilled" id="0:6723">
+            <KeyedObject objectId="0:6335"><KeyedProperty property="colorValue"><KeyFrameColor value="FF18C973" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6339"><KeyedProperty property="colorValue"><KeyFrameColor value="FF11161A" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:63391"><KeyedProperty property="text"><KeyFrameString value="efe@gymvia.app" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6435"><KeyedProperty property="colorValue"><KeyFrameColor value="FF18C973" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6439"><KeyedProperty property="colorValue"><KeyFrameColor value="FF11161A" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:64391"><KeyedProperty property="text"><KeyFrameString value="efe@gymvia.app" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+
+        <LinearAnimation fps="60" duration="10" name="PassEmpty" id="0:6724">
+            <KeyedObject objectId="0:6345"><KeyedProperty property="colorValue"><KeyFrameColor value="FFE1EAE5" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6347"><KeyedProperty property="colorValue"><KeyFrameColor value="FF8D9BA6" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:63471"><KeyedProperty property="text"><KeyFrameString value="Enter your password" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6445"><KeyedProperty property="colorValue"><KeyFrameColor value="FFE1EAE5" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6447"><KeyedProperty property="colorValue"><KeyFrameColor value="FF8D9BA6" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:64471"><KeyedProperty property="text"><KeyFrameString value="Create a password" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="PassMasked" id="0:6725">
+            <KeyedObject objectId="0:6345"><KeyedProperty property="colorValue"><KeyFrameColor value="FF18C973" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6347"><KeyedProperty property="colorValue"><KeyFrameColor value="FF11161A" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:63471"><KeyedProperty property="text"><KeyFrameString value="••••••••••" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6445"><KeyedProperty property="colorValue"><KeyFrameColor value="FF18C973" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6447"><KeyedProperty property="colorValue"><KeyFrameColor value="FF11161A" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:64471"><KeyedProperty property="text"><KeyFrameString value="••••••••••" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="PassRevealed" id="0:6726">
+            <KeyedObject objectId="0:6345"><KeyedProperty property="colorValue"><KeyFrameColor value="FF18C973" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6347"><KeyedProperty property="colorValue"><KeyFrameColor value="FF11161A" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:63471"><KeyedProperty property="text"><KeyFrameString value="GymVia2026!" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:63491"><KeyedProperty property="colorValue"><KeyFrameColor value="FF18C973" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:63492"><KeyedProperty property="colorValue"><KeyFrameColor value="FF18C973" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6445"><KeyedProperty property="colorValue"><KeyFrameColor value="FF18C973" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6447"><KeyedProperty property="colorValue"><KeyFrameColor value="FF11161A" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:64471"><KeyedProperty property="text"><KeyFrameString value="GymVia2026!" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:64491"><KeyedProperty property="colorValue"><KeyFrameColor value="FF18C973" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:64492"><KeyedProperty property="colorValue"><KeyFrameColor value="FF18C973" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+
+        <LinearAnimation fps="60" duration="10" name="ForgotEmailEmpty" id="0:6727">
+            <KeyedObject objectId="0:6525"><KeyedProperty property="colorValue"><KeyFrameColor value="FFE1EAE5" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6529"><KeyedProperty property="colorValue"><KeyFrameColor value="FF8D9BA6" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:65291"><KeyedProperty property="text"><KeyFrameString value="Enter your email" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="ForgotEmailFilled" id="0:6728">
+            <KeyedObject objectId="0:6525"><KeyedProperty property="colorValue"><KeyFrameColor value="FF18C973" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:6529"><KeyedProperty property="colorValue"><KeyFrameColor value="FF11161A" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:65291"><KeyedProperty property="text"><KeyFrameString value="efe@gymvia.app" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+
+        <LinearAnimation fps="60" duration="10" name="ResentHidden" id="0:6729">
+            <KeyedObject objectId="0:6625"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="scaleX"><KeyFrameDouble value="0.88" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="scaleY"><KeyFrameDouble value="0.88" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+        <LinearAnimation fps="60" duration="22" loopValue="oneShot" name="ResentShown" id="0:6730">
+            <KeyedObject objectId="0:6625">
+                <KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble><KeyFrameDouble value="1" frame="10" interpolationType="hold"/></KeyedProperty>
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="0.88" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble><KeyFrameDouble value="1.05" frame="10" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble><KeyFrameDouble value="1.0" frame="20" interpolationType="hold"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="0.88" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble><KeyFrameDouble value="1.05" frame="10" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble><KeyFrameDouble value="1.0" frame="20" interpolationType="hold"/></KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+    </Artboard>
+
+    <ComponentAsset artboardId="0:6000" name="AuthFlowShell"/>
+</Rive>

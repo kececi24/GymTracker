@@ -1,0 +1,913 @@
+<Rive version="1" kind="fragment">
+    <!-- =========================================================================
+         GIMO SIDE-PROFILE SHREDDED RUNNER COMPONENT (240 x 240, Reusable)
+         ID RANGE: 0:9700..0:9899
+         Exact baseline matched to "Muscular Side Pose 90 Degree.webp":
+         - Iconic curved top hair crest, giant white eye + pill pupil, gray peanut
+           face mask, cute rounded snout/nostril/smile, C-shaped side ear
+         - Stocky muscular torso with shredded gray 3/4 pecs & 6-pack ab plate
+         - Massive 3-bump foreground right arm + slanted mint wristband + chunky fist
+         - Far left arm peeking out front-right with mint wristband & fist
+         - Compact stocky legs + domed gray gorilla feet with curved toe dividers
+         - Driven by WorkoutVM.sideRunState (0:200-0:380):
+             0 = SideIdle | 1 = JogStride | 2 = SprintGoal | 3 = SideFlex
+         ========================================================================= -->
+    <Artboard isComponent="true" defaultStateMachineId="0:9710" viewModelId="0:200" viewModelInstanceId="0:210" styleId="0:9701"
+              x="1040" y="1020" width="240" height="240" clip="false" name="GimoSideRun" id="0:9700">
+        <LayoutComponentStyle name="GimoSideRun Style" id="0:9701"/>
+
+        <!-- ==================== SIDE RUNNER STATE MACHINE (3 LAYERS) ==================== -->
+        <StateMachine name="GimoSideRunSM" id="0:9710">
+            <!-- Layer 1: Primary Stride & Pose States -->
+            <StateMachineLayer name="SidePoseLayer" id="0:9711">
+                <AnyState x="360" y="-140">
+                    <StateTransition stateToId="0:9714" duration="180" enableEarlyExit="true" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/>
+                        <TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:380" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="0"/></TransitionViewModelCondition>
+                    </StateTransition>
+                    <StateTransition stateToId="0:9715" duration="160" enableEarlyExit="true" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/>
+                        <TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:380" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="1"/></TransitionViewModelCondition>
+                    </StateTransition>
+                    <StateTransition stateToId="0:9716" duration="140" enableEarlyExit="true" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/>
+                        <TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:380" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="2"/></TransitionViewModelCondition>
+                    </StateTransition>
+                    <StateTransition stateToId="0:9717" duration="200" enableEarlyExit="true" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/>
+                        <TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:380" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="3"/></TransitionViewModelCondition>
+                    </StateTransition>
+                </AnyState>
+                <ExitState x="560" y="-140"/>
+                <EntryState x="0" y="0"><StateTransition stateToId="0:9714"/></EntryState>
+                <AnimationState animationId="0:9800" x="140" y="0" id="0:9714"/>
+                <AnimationState animationId="0:9801" x="280" y="0" id="0:9715"/>
+                <AnimationState animationId="0:9802" x="420" y="0" id="0:9716"/>
+                <AnimationState animationId="0:9803" x="560" y="0" id="0:9717"/>
+            </StateMachineLayer>
+
+            <!-- Layer 2: Independent Natural Side-Eye Blink -->
+            <StateMachineLayer name="SideBlinkLayer" id="0:9712">
+                <AnyState x="300" y="-100"/><ExitState x="440" y="-100"/>
+                <EntryState x="0" y="0"><StateTransition stateToId="0:9718"/></EntryState>
+                <AnimationState animationId="0:9804" x="160" y="0" id="0:9718"/>
+            </StateMachineLayer>
+
+            <!-- Layer 3: Speed Lines & Heel Dust FX (Off / Jog Dust / Sprint Lines) -->
+            <StateMachineLayer name="SideSpeedFXLayer" id="0:9713">
+                <AnyState x="360" y="-120">
+                    <StateTransition stateToId="0:9719" duration="110" enableEarlyExit="true">
+                        <TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:380" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="0"/></TransitionViewModelCondition>
+                    </StateTransition>
+                    <StateTransition stateToId="0:9719" duration="110" enableEarlyExit="true">
+                        <TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:380" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="3"/></TransitionViewModelCondition>
+                    </StateTransition>
+                    <StateTransition stateToId="0:9721" duration="100" enableEarlyExit="true">
+                        <TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:380" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="1"/></TransitionViewModelCondition>
+                    </StateTransition>
+                    <StateTransition stateToId="0:9723" duration="90" enableEarlyExit="true">
+                        <TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:380" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="2"/></TransitionViewModelCondition>
+                    </StateTransition>
+                </AnyState>
+                <ExitState x="520" y="-120"/>
+                <EntryState x="0" y="0"><StateTransition stateToId="0:9719"/></EntryState>
+                <AnimationState animationId="0:9805" x="140" y="0" id="0:9719"/>
+                <AnimationState animationId="0:9806" x="300" y="0" id="0:9721"/>
+                <AnimationState animationId="0:9807" x="460" y="0" id="0:9723"/>
+            </StateMachineLayer>
+        </StateMachine>
+
+        <!-- ==================== MAIN STAGE (Same 0.205 scale as front GimoMascot!) ==================== -->
+        <Node x="120" y="226" scaleX="0.205" scaleY="0.205" name="SideStage" id="0:9705">
+
+            <!-- MAIN ARTICULATED 90-DEGREE MUSCULAR SIDE GORILLA -->
+            <Node x="0" y="0" scaleX="1" scaleY="1" name="SideRoot" id="0:9720">
+
+                <!-- 1. MASSIVE FOREGROUND RIGHT ARM (Hero 3-bump muscular arm + slanted mint wristband + chunky fist!) -->
+                <Node x="0" y="-205" rotation="0" name="FrontArmMount" id="0:9728">
+                    <Node x="-102" y="-242" rotation="0" name="FrontArmPivot" id="0:9730">
+                        <!-- Chunky Forearm + Slanted Mint Wristband + Big Gray Gorilla Fist -->
+                        <Node x="-32" y="138" rotation="0" name="FrontForearmPivot" id="0:9731">
+                            <!-- Big Chunky Gray Gorilla Fist (#595757 with crisp curved finger creases & thumb!) -->
+                            <Shape x="36" y="170" name="FrontFistDetails">
+                                <PointsPath isClosed="false" name="P">
+                                    <CubicDetachedVertex x="64" y="-34" inRotation="0" inDistance="0" outRotation="1.35" outDistance="22"/>
+                                    <CubicDetachedVertex x="82" y="18" inRotation="-1.7" inDistance="18" outRotation="2.4" outDistance="16"/>
+                                </PointsPath>
+                                <Stroke thickness="11" cap="round" name="S"><SolidColor colorValue="FF181715" name="C"/></Stroke>
+                            </Shape>
+                            <Shape x="32" y="218" name="FrontFistFinger1">
+                                <PointsPath isClosed="false" name="P">
+                                    <CubicDetachedVertex x="28" y="-12" inRotation="0" inDistance="0" outRotation="1.25" outDistance="14"/>
+                                    <CubicDetachedVertex x="40" y="18" inRotation="-1.9" inDistance="12" outRotation="0" outDistance="0"/>
+                                </PointsPath>
+                                <Stroke thickness="11" cap="round" name="S"><SolidColor colorValue="FF181715" name="C"/></Stroke>
+                            </Shape>
+                            <Shape x="-8" y="226" name="FrontFistFinger2">
+                                <PointsPath isClosed="false" name="P">
+                                    <CubicDetachedVertex x="24" y="-10" inRotation="0" inDistance="0" outRotation="1.3" outDistance="12"/>
+                                    <CubicDetachedVertex x="34" y="18" inRotation="-1.9" inDistance="10" outRotation="0" outDistance="0"/>
+                                </PointsPath>
+                                <Stroke thickness="11" cap="round" name="S"><SolidColor colorValue="FF181715" name="C"/></Stroke>
+                            </Shape>
+                            <Shape x="28" y="182" name="FrontFist">
+                                <PointsPath isClosed="true" isClockwise="true" name="P">
+                                    <CubicDetachedVertex x="-58" y="-58" inRotation="2.7" inDistance="22" outRotation="-0.38" outDistance="56"/>
+                                    <CubicDetachedVertex x="70" y="-76" inRotation="2.7" inDistance="44" outRotation="0.55" outDistance="32"/>
+                                    <CubicDetachedVertex x="108" y="-10" inRotation="-1.5" inDistance="32" outRotation="1.5" outDistance="30"/>
+                                    <CubicDetachedVertex x="84" y="54" inRotation="-0.9" inDistance="26" outRotation="2.3" outDistance="26"/>
+                                    <CubicDetachedVertex x="12" y="76" inRotation="0.1" inDistance="34" outRotation="3.05" outDistance="44"/>
+                                    <CubicDetachedVertex x="-76" y="42" inRotation="1.0" inDistance="32" outRotation="-1.7" outDistance="46"/>
+                                </PointsPath>
+                                <Fill name="F"><SolidColor colorValue="FF595757" name="C"/></Fill>
+                                <Stroke thickness="9" name="S"><SolidColor colorValue="FF181715" name="C"/></Stroke>
+                            </Shape>
+
+                            <!-- Slanted Bright Mint GymVia Wristband (#6EF7A9) + Soft Glow -->
+                            <Shape x="16" y="116" rotation="-0.34" name="FrontWristband">
+                                <Rectangle width="168" height="44" cornerRadiusTL="22" originX="0.5" originY="0.5" name="P"/>
+                                <Fill name="F"><SolidColor colorValue="FF6EF7A9" name="C"/></Fill>
+                            </Shape>
+                            <Shape x="16" y="116" rotation="-0.34" opacity="0" name="FrontWristGlow" id="0:9733">
+                                <Ellipse width="204" height="92" name="P"/>
+                                <Fill fillRule="clockwise" name="F"><SolidColor colorValue="996EF7A9" name="C"/><Feather strength="24" name="Fe"/></Fill>
+                            </Shape>
+
+                            <!-- Subtle Sleek Forearm Muscle Contour (#2D2B29) -->
+                            <Shape x="-36" y="44" rotation="-0.16" name="FrontForearmCut">
+                                <Ellipse width="42" height="86" name="P"/>
+                                <Fill name="F"><SolidColor colorValue="FF262523" name="C"/></Fill>
+                            </Shape>
+                            <!-- Thick Chunky Muscular Forearm Silhouette -->
+                            <Shape x="0" y="54" name="FrontForearm">
+                                <PointsPath isClosed="true" isClockwise="true" name="P">
+                                    <CubicDetachedVertex x="10" y="-76" inRotation="3.14" inDistance="56" outRotation="0" outDistance="62"/>
+                                    <CubicDetachedVertex x="90" y="-6" inRotation="-1.52" inDistance="42" outRotation="1.65" outDistance="46"/>
+                                    <CubicDetachedVertex x="76" y="58" inRotation="-1.3" inDistance="22" outRotation="2.2" outDistance="22"/>
+                                    <CubicDetachedVertex x="-18" y="88" inRotation="-0.2" inDistance="46" outRotation="2.9" outDistance="48"/>
+                                    <CubicDetachedVertex x="-94" y="28" inRotation="1.45" inDistance="36" outRotation="-1.65" outDistance="46"/>
+                                    <CubicDetachedVertex x="-86" y="-44" inRotation="1.65" inDistance="32" outRotation="-1.25" outDistance="42"/>
+                                </PointsPath>
+                                <Fill name="F"><SolidColor colorValue="FF181715" name="C"/></Fill>
+                            </Shape>
+                        </Node>
+
+                        <!-- MASSIVE 3-BUMP UPPER ARM (Giant Bulbous Delt + Bulging Bicep & Tricep Silhouette!) -->
+                        <Node x="0" y="0" scaleX="1" scaleY="1" name="FrontBicepPeak" id="0:9732">
+                            <!-- Crisp Subtle Internal Muscle Crease Arcs (matching reference arm definition!) -->
+                            <Shape x="-20" y="64" name="ArmInnerCrease1">
+                                <PointsPath isClosed="false" name="P">
+                                    <CubicDetachedVertex x="-14" y="-38" inRotation="0" inDistance="0" outRotation="1.85" outDistance="22"/>
+                                    <CubicDetachedVertex x="-12" y="34" inRotation="-1.35" inDistance="22" outRotation="0" outDistance="0"/>
+                                </PointsPath>
+                                <Stroke thickness="8" cap="round" name="S"><SolidColor colorValue="FF0F0E0D" name="C"/></Stroke>
+                            </Shape>
+                            <!-- Sleek Subtle Tonal Muscle Highlights (#2D2B29) on Bicep & Tricep Bellies -->
+                            <Shape x="28" y="68" rotation="-0.12" name="BicepPeakHighlight">
+                                <Ellipse width="54" height="92" name="P"/>
+                                <Fill name="F"><SolidColor colorValue="FF262523" name="C"/></Fill>
+                            </Shape>
+                            <Shape x="-68" y="72" rotation="0.14" name="TricepCutHighlight">
+                                <Ellipse width="42" height="82" name="P"/>
+                                <Fill name="F"><SolidColor colorValue="FF242321" name="C"/></Fill>
+                            </Shape>
+                            <!-- Massive Chunky Upper Arm (Stacked Bicep & Tricep Bumps) -->
+                            <Shape x="-16" y="72" name="FrontUpperArm">
+                                <PointsPath isClosed="true" isClockwise="true" name="P">
+                                    <CubicDetachedVertex x="12" y="-88" inRotation="3.14" inDistance="68" outRotation="0" outDistance="72"/>
+                                    <CubicDetachedVertex x="94" y="-8" inRotation="-1.52" inDistance="46" outRotation="1.65" outDistance="46"/>
+                                    <CubicDetachedVertex x="76" y="88" inRotation="-1.3" inDistance="32" outRotation="1.8" outDistance="26"/>
+                                    <CubicDetachedVertex x="-10" y="114" inRotation="0" inDistance="44" outRotation="3.14" outDistance="48"/>
+                                    <CubicDetachedVertex x="-98" y="68" inRotation="1.45" inDistance="32" outRotation="-1.65" outDistance="38"/>
+                                    <CubicDetachedVertex x="-112" y="-12" inRotation="1.52" inDistance="40" outRotation="-1.42" outDistance="48"/>
+                                </PointsPath>
+                                <Fill name="F"><SolidColor colorValue="FF181715" name="C"/></Fill>
+                            </Shape>
+                        </Node>
+
+                        <!-- Giant Bulbous Gorilla Deltoid Shoulder Cap -->
+                        <Shape x="-20" y="-16" rotation="-0.22" name="DeltHighlight">
+                            <Ellipse width="76" height="72" name="P"/>
+                            <Fill name="F"><SolidColor colorValue="FF262523" name="C"/></Fill>
+                        </Shape>
+                        <Shape x="-8" y="-8" name="FrontDeltoidCap">
+                            <Ellipse width="192" height="164" name="P"/>
+                            <Fill name="F"><SolidColor colorValue="FF181715" name="C"/></Fill>
+                        </Shape>
+                    </Node>
+                </Node>
+
+                <!-- 2. SHREDDED 3/4-SIDE TORSO & ICONIC CHIBI-GORILLA HEAD (Matched to Reference!) -->
+                <Node x="0" y="-205" rotation="0" name="SideUpperBody" id="0:9722">
+
+                    <!-- ICONIC CHIBI-GORILLA PROFILE HEAD + SIGNATURE FORWARD HAIR SWIRL -->
+                    <Node x="16" y="-328" rotation="0" name="SideHeadPivot" id="0:9725">
+                        <!-- Cute Nostril & Warm Curved Smile on Protruding Snout (Matched 1:1 to Reference Jawline) -->
+                        <Shape x="164" y="-76" rotation="0.58" name="SideNostril">
+                            <Ellipse width="22" height="15" name="P"/>
+                            <Fill name="F"><SolidColor colorValue="FF161614" name="C"/></Fill>
+                        </Shape>
+                        <Shape x="150" y="-26" name="SideSmile">
+                            <PointsPath isClosed="false" name="P">
+                                <CubicDetachedVertex x="-28" y="-14" inRotation="0" inDistance="0" outRotation="0.88" outDistance="20"/>
+                                <CubicDetachedVertex x="12" y="8" inRotation="3.06" inDistance="22" outRotation="-0.08" outDistance="16"/>
+                                <CubicDetachedVertex x="33" y="5" inRotation="2.94" inDistance="12" outRotation="0" outDistance="0"/>
+                            </PointsPath>
+                            <Stroke thickness="15" cap="round" name="S"><SolidColor colorValue="FF171615" name="C"/></Stroke>
+                        </Shape>
+
+                        <!-- GIANT EXPRESSIVE WHITE OVAL EYE + VERTICAL PILL PUPIL (Independent Blink!) -->
+                        <Node x="94" y="-142" scaleX="1" scaleY="1" name="SideBlinkNode" id="0:9726">
+                            <Shape x="24" y="4" name="SidePupil">
+                                <Rectangle width="34" height="76" cornerRadiusTL="17" originX="0.5" originY="0.5" name="P"/>
+                                <Fill name="F"><SolidColor colorValue="FF191917" name="C"/></Fill>
+                            </Shape>
+                            <Shape x="0" y="0" name="SideEyeWhite">
+                                <Ellipse width="112" height="138" name="P"/>
+                                <Fill name="F"><SolidColor colorValue="FFFCFCFC" name="C"/></Fill>
+                            </Shape>
+                        </Node>
+
+                        <!-- Rounded Side Ear (C-shaped Gray Inner Ear + Dark Hollow matching Reference!) -->
+                        <Shape x="-76" y="-144" name="SideEarHole">
+                            <Ellipse width="22" height="28" name="P"/>
+                            <Fill name="F"><SolidColor colorValue="FF181715" name="C"/></Fill>
+                        </Shape>
+                        <Shape x="-84" y="-144" name="SideInnerEar">
+                            <Ellipse width="48" height="66" name="P"/>
+                            <Fill name="F"><SolidColor colorValue="FF595757" name="C"/></Fill>
+                        </Shape>
+                        <Shape x="-88" y="-144" name="SideOuterEar">
+                            <Ellipse width="82" height="98" name="P"/>
+                            <Fill name="F"><SolidColor colorValue="FF181715" name="C"/></Fill>
+                            <Stroke thickness="7" name="S"><SolidColor colorValue="FF11100F" name="C"/></Stroke>
+                        </Shape>
+
+                        <!-- Iconic Peanut/Curved Gray Face Mask (#595757) Wrapping Giant Eye, Cute Nose Bump & Plump Rounded Cheek/Chin -->
+                        <Shape x="94" y="-102" name="SideFaceMask">
+                            <PointsPath isClosed="true" isClockwise="true" name="P">
+                                <CubicDetachedVertex x="-6" y="-134" inRotation="3.10" inDistance="48" outRotation="0.10" outDistance="46"/>
+                                <CubicDetachedVertex x="68" y="-42" inRotation="-1.52" inDistance="46" outRotation="1.62" outDistance="32"/>
+                                <CubicDetachedVertex x="63" y="6" inRotation="-1.32" inDistance="14" outRotation="0.08" outDistance="16"/>
+                                <CubicDetachedVertex x="90" y="22" inRotation="-1.50" inDistance="14" outRotation="1.48" outDistance="14"/>
+                                <CubicDetachedVertex x="90" y="43" inRotation="-1.42" inDistance="7" outRotation="1.05" outDistance="12"/>
+                                <CubicDetachedVertex x="98" y="72" inRotation="-1.58" inDistance="16" outRotation="1.62" outDistance="22"/>
+                                <CubicDetachedVertex x="74" y="115" inRotation="-0.78" inDistance="22" outRotation="2.52" outDistance="26"/>
+                                <CubicDetachedVertex x="18" y="126" inRotation="0.02" inDistance="34" outRotation="3.08" outDistance="38"/>
+                                <CubicDetachedVertex x="-60" y="80" inRotation="1.65" inDistance="38" outRotation="-1.50" outDistance="26"/>
+                                <CubicDetachedVertex x="-42" y="34" inRotation="2.18" inDistance="14" outRotation="-2.48" outDistance="22"/>
+                                <CubicDetachedVertex x="-90" y="-46" inRotation="1.56" inDistance="44" outRotation="-1.54" outDistance="52"/>
+                            </PointsPath>
+                            <Fill name="F"><SolidColor colorValue="FF595757" name="C"/></Fill>
+                        </Shape>
+
+                        <!-- Rounded Chibi-Gorilla Skull + Signature Curved Forward Hair Crest + Exact Reference Black Under-Jawline (#181715) -->
+                        <Shape x="-8" y="-132" name="SideHeadSkull">
+                            <PointsPath isClosed="true" isClockwise="true" name="P">
+                                <!-- Iconic curved hair crest swooping up and forward! -->
+                                <CubicDetachedVertex x="-94" y="-164" inRotation="2.45" inDistance="48" outRotation="-0.58" outDistance="66"/>
+                                <CubicDetachedVertex x="36" y="-196" inRotation="2.95" inDistance="48" outRotation="-0.62" outDistance="42"/>
+                                <CubicDetachedVertex x="108" y="-234" inRotation="2.05" inDistance="24" outRotation="1.15" outDistance="48"/>
+                                <CubicDetachedVertex x="104" y="-128" inRotation="-0.95" inDistance="34" outRotation="0.72" outDistance="36"/>
+                                <!-- Forehead & exact smooth black under-chin jawline tapering flush into front chin -->
+                                <CubicDetachedVertex x="162" y="-56" inRotation="-1.75" inDistance="44" outRotation="1.57" outDistance="40"/>
+                                <CubicDetachedVertex x="176" y="146" inRotation="-1.65" inDistance="40" outRotation="2.42" outDistance="28"/>
+                                <CubicDetachedVertex x="116" y="175" inRotation="-0.22" inDistance="36" outRotation="3.12" outDistance="48"/>
+                                <CubicDetachedVertex x="-18" y="176" inRotation="0.02" inDistance="56" outRotation="3.14" outDistance="72"/>
+                                <CubicDetachedVertex x="-166" y="42" inRotation="1.42" inDistance="72" outRotation="-1.65" outDistance="82"/>
+                                <CubicDetachedVertex x="-152" y="-92" inRotation="1.68" inDistance="58" outRotation="-1.15" outDistance="54"/>
+                            </PointsPath>
+                            <Fill name="F"><SolidColor colorValue="FF181715" name="C"/></Fill>
+                        </Shape>
+                    </Node>
+
+                    <!-- SHREDDED 3/4-SIDE CHEST PECS & 6-PACK ABS (#595757 Gray + Crisp Muscle Lines!) -->
+                    <!-- Crisp Dark Muscle Separation Lines on Pecs & 6-Pack Abs -->
+                    <Shape x="68" y="-126" name="AbsDividerLines">
+                        <PointsPath isClosed="false" name="P">
+                            <CubicDetachedVertex x="18" y="-58" inRotation="0" inDistance="0" outRotation="1.78" outDistance="54"/>
+                            <CubicDetachedVertex x="-10" y="64" inRotation="-1.32" inDistance="46" outRotation="0" outDistance="0"/>
+                        </PointsPath>
+                        <Stroke thickness="11" cap="round" name="S"><SolidColor colorValue="FF3C3A3A" name="C"/></Stroke>
+                    </Shape>
+                    <Shape x="66" y="-128" name="AbsCross1">
+                        <PointsPath isClosed="false" name="P">
+                            <CubicDetachedVertex x="-32" y="-6" inRotation="0" inDistance="0" outRotation="0.18" outDistance="28"/>
+                            <CubicDetachedVertex x="48" y="-10" inRotation="3.05" inDistance="24" outRotation="0" outDistance="0"/>
+                        </PointsPath>
+                        <Stroke thickness="10" cap="round" name="S"><SolidColor colorValue="FF3C3A3A" name="C"/></Stroke>
+                    </Shape>
+                    <Shape x="58" y="-82" name="AbsCross2">
+                        <PointsPath isClosed="false" name="P">
+                            <CubicDetachedVertex x="-24" y="-4" inRotation="0" inDistance="0" outRotation="0.15" outDistance="22"/>
+                            <CubicDetachedVertex x="36" y="-8" inRotation="3.02" inDistance="20" outRotation="0" outDistance="0"/>
+                        </PointsPath>
+                        <Stroke thickness="9" cap="round" name="S"><SolidColor colorValue="FF3C3A3A" name="C"/></Stroke>
+                    </Shape>
+                    <!-- Pec Cleft & Under-Pec Shadow Contour -->
+                    <Shape x="86" y="-232" name="PecCleftLine">
+                        <PointsPath isClosed="false" name="P">
+                            <CubicDetachedVertex x="12" y="-52" inRotation="0" inDistance="0" outRotation="1.38" outDistance="32"/>
+                            <CubicDetachedVertex x="26" y="42" inRotation="-1.42" inDistance="32" outRotation="0" outDistance="0"/>
+                        </PointsPath>
+                        <Stroke thickness="12" cap="round" name="S"><SolidColor colorValue="FF3C3A3A" name="C"/></Stroke>
+                    </Shape>
+                    <Shape x="44" y="-176" name="UnderPecShadow">
+                        <PointsPath isClosed="false" name="P">
+                            <CubicDetachedVertex x="-64" y="-12" inRotation="0" inDistance="0" outRotation="0.38" outDistance="44"/>
+                            <CubicDetachedVertex x="68" y="4" inRotation="2.95" inDistance="44" outRotation="0" outDistance="0"/>
+                            <CubicDetachedVertex x="122" y="-14" inRotation="2.65" inDistance="24" outRotation="0" outDistance="0"/>
+                        </PointsPath>
+                        <Stroke thickness="14" cap="round" name="S"><SolidColor colorValue="FF3C3A3A" name="C"/></Stroke>
+                    </Shape>
+                    <!-- Sculpted Gray 6-Pack Ab Plate (#595757) -->
+                    <Shape x="70" y="-114" name="SideAbsPlate">
+                        <PointsPath isClosed="true" isClockwise="true" name="P">
+                            <CubicDetachedVertex x="-54" y="-66" inRotation="3.14" inDistance="28" outRotation="0" outDistance="64"/>
+                            <CubicDetachedVertex x="66" y="-58" inRotation="-1.6" inDistance="22" outRotation="1.72" outDistance="52"/>
+                            <CubicDetachedVertex x="32" y="54" inRotation="-1.25" inDistance="32" outRotation="2.35" outDistance="28"/>
+                            <CubicDetachedVertex x="-18" y="84" inRotation="0" inDistance="24" outRotation="3.14" outDistance="24"/>
+                            <CubicDetachedVertex x="-54" y="34" inRotation="1.45" inDistance="28" outRotation="-1.62" outDistance="46"/>
+                        </PointsPath>
+                        <Fill name="F"><SolidColor colorValue="FF595757" name="C"/></Fill>
+                    </Shape>
+                    <!-- Massive 3/4 Gray Chest Pectorals (#595757 — Large Front Pec + Far Pec Curving Right!) -->
+                    <Shape x="52" y="-232" name="SideChestPecs">
+                        <PointsPath isClosed="true" isClockwise="true" name="P">
+                            <CubicDetachedVertex x="-36" y="-64" inRotation="3.14" inDistance="44" outRotation="0.1" outDistance="62"/>
+                            <CubicDetachedVertex x="58" y="-34" inRotation="2.65" inDistance="18" outRotation="-0.48" outDistance="24"/>
+                            <CubicDetachedVertex x="114" y="-44" inRotation="2.95" inDistance="24" outRotation="0.92" outDistance="32"/>
+                            <CubicDetachedVertex x="128" y="36" inRotation="-1.42" inDistance="34" outRotation="2.18" outDistance="26"/>
+                            <CubicDetachedVertex x="64" y="58" inRotation="0" inDistance="24" outRotation="2.88" outDistance="36"/>
+                            <CubicDetachedVertex x="-48" y="48" inRotation="0.45" inDistance="42" outRotation="-2.25" outDistance="36"/>
+                            <CubicDetachedVertex x="-86" y="-18" inRotation="1.48" inDistance="32" outRotation="-1.25" outDistance="36"/>
+                        </PointsPath>
+                        <Fill name="F"><SolidColor colorValue="FF595757" name="C"/></Fill>
+                    </Shape>
+
+                    <!-- Stocky Broad Gorilla Torso Fur Silhouette (#181715) -->
+                    <Shape x="16" y="-168" name="SideTorsoSilhouette">
+                        <PointsPath isClosed="true" isClockwise="true" name="P">
+                            <CubicDetachedVertex x="-18" y="-142" inRotation="3.14" inDistance="86" outRotation="0.22" outDistance="62"/>
+                            <CubicDetachedVertex x="156" y="-66" inRotation="-1.48" inDistance="52" outRotation="1.65" outDistance="68"/>
+                            <CubicDetachedVertex x="136" y="132" inRotation="-1.35" inDistance="56" outRotation="2.4" outDistance="44"/>
+                            <CubicDetachedVertex x="8" y="176" inRotation="0" inDistance="78" outRotation="3.14" outDistance="82"/>
+                            <CubicDetachedVertex x="-132" y="114" inRotation="1.2" inDistance="48" outRotation="-1.65" outDistance="68"/>
+                            <CubicDetachedVertex x="-148" y="-64" inRotation="1.52" inDistance="72" outRotation="-1.32" outDistance="78"/>
+                        </PointsPath>
+                        <Fill name="F"><SolidColor colorValue="FF181715" name="C"/></Fill>
+                    </Shape>
+                </Node>
+
+                <!-- 3. FRONT STOCKY LEG & DOMED GRAY GORILLA FOOT (Matches Reference Flat-Sole Foot!) -->
+                <Node x="-36" y="-205" rotation="0" name="FrontLegPivot" id="0:9740">
+                    <Node x="0" y="82" rotation="0" name="FrontKneePivot" id="0:9741">
+                        <!-- 2 Crisp Curved Dark Toe Dividers -->
+                        <Shape x="16" y="106" name="FrontToe1">
+                            <PointsPath isClosed="false" name="P">
+                                <CubicDetachedVertex x="-10" y="-18" inRotation="0" inDistance="0" outRotation="0.95" outDistance="14"/>
+                                <CubicDetachedVertex x="4" y="14" inRotation="-1.65" inDistance="12" outRotation="0" outDistance="0"/>
+                            </PointsPath>
+                            <Stroke thickness="11" cap="round" name="S"><SolidColor colorValue="FF161514" name="C"/></Stroke>
+                        </Shape>
+                        <Shape x="60" y="106" name="FrontToe2">
+                            <PointsPath isClosed="false" name="P">
+                                <CubicDetachedVertex x="-10" y="-18" inRotation="0" inDistance="0" outRotation="0.95" outDistance="14"/>
+                                <CubicDetachedVertex x="4" y="14" inRotation="-1.65" inDistance="12" outRotation="0" outDistance="0"/>
+                            </PointsPath>
+                            <Stroke thickness="11" cap="round" name="S"><SolidColor colorValue="FF161514" name="C"/></Stroke>
+                        </Shape>
+                        <!-- Domed Flat-Bottomed Gray Gorilla Foot (#595758) -->
+                        <Shape x="8" y="96" name="FrontFoot">
+                            <PointsPath isClosed="true" isClockwise="true" name="P">
+                                <CubicDetachedVertex x="-86" y="27" inRotation="1.57" inDistance="8" outRotation="-1.18" outDistance="38"/>
+                                <CubicDetachedVertex x="2" y="-32" inRotation="3.14" inDistance="48" outRotation="0" outDistance="52"/>
+                                <CubicDetachedVertex x="94" y="24" inRotation="-1.28" inDistance="32" outRotation="1.57" outDistance="6"/>
+                                <CubicDetachedVertex x="82" y="28" inRotation="0" inDistance="6" outRotation="3.14" outDistance="82"/>
+                            </PointsPath>
+                            <Fill name="F"><SolidColor colorValue="FF595758" name="C"/></Fill>
+                            <Stroke thickness="7" name="S"><SolidColor colorValue="FF181715" name="C"/></Stroke>
+                        </Shape>
+                        <!-- Thick Stocky Lower Leg Fur -->
+                        <Shape x="-10" y="34" name="FrontCalf">
+                            <Rectangle width="144" height="122" cornerRadiusTL="48" originX="0.5" originY="0.5" name="P"/>
+                            <Fill name="F"><SolidColor colorValue="FF181715" name="C"/></Fill>
+                        </Shape>
+                    </Node>
+                    <!-- Subtle Quad Contour Highlight (#262523) -->
+                    <Shape x="24" y="38" rotation="-0.1" name="FrontQuadCut">
+                        <Ellipse width="42" height="72" name="P"/>
+                        <Fill name="F"><SolidColor colorValue="FF262523" name="C"/></Fill>
+                    </Shape>
+                    <!-- Thick Muscular Gorilla Thigh -->
+                    <Shape x="-4" y="42" name="FrontThigh">
+                        <Rectangle width="164" height="134" cornerRadiusTL="62" originX="0.5" originY="0.5" name="P"/>
+                        <Fill name="F"><SolidColor colorValue="FF181715" name="C"/></Fill>
+                    </Shape>
+                </Node>
+
+                <!-- 4. BACK STOCKY LEG & FAR DOMED GRAY FOOT -->
+                <Node x="66" y="-205" rotation="0" name="BackLegPivot" id="0:9750">
+                    <Node x="0" y="80" rotation="0" name="BackKneePivot" id="0:9751">
+                        <Shape x="26" y="98" name="BackToe1">
+                            <PointsPath isClosed="false" name="P">
+                                <CubicDetachedVertex x="-8" y="-14" inRotation="0" inDistance="0" outRotation="0.95" outDistance="12"/>
+                                <CubicDetachedVertex x="4" y="12" inRotation="-1.65" inDistance="10" outRotation="0" outDistance="0"/>
+                            </PointsPath>
+                            <Stroke thickness="10" cap="round" name="S"><SolidColor colorValue="FF161514" name="C"/></Stroke>
+                        </Shape>
+                        <Shape x="62" y="98" name="BackToe2">
+                            <PointsPath isClosed="false" name="P">
+                                <CubicDetachedVertex x="-8" y="-14" inRotation="0" inDistance="0" outRotation="0.95" outDistance="12"/>
+                                <CubicDetachedVertex x="4" y="12" inRotation="-1.65" inDistance="10" outRotation="0" outDistance="0"/>
+                            </PointsPath>
+                            <Stroke thickness="10" cap="round" name="S"><SolidColor colorValue="FF161514" name="C"/></Stroke>
+                        </Shape>
+                        <Shape x="16" y="90" name="BackFoot">
+                            <PointsPath isClosed="true" isClockwise="true" name="P">
+                                <CubicDetachedVertex x="-74" y="24" inRotation="1.57" inDistance="8" outRotation="-1.18" outDistance="34"/>
+                                <CubicDetachedVertex x="4" y="-28" inRotation="3.14" inDistance="44" outRotation="0" outDistance="46"/>
+                                <CubicDetachedVertex x="82" y="22" inRotation="-1.28" inDistance="28" outRotation="1.57" outDistance="6"/>
+                                <CubicDetachedVertex x="70" y="25" inRotation="0" inDistance="6" outRotation="3.14" outDistance="72"/>
+                            </PointsPath>
+                            <Fill name="F"><SolidColor colorValue="FF4D4B4C" name="C"/></Fill>
+                            <Stroke thickness="7" name="S"><SolidColor colorValue="FF141312" name="C"/></Stroke>
+                        </Shape>
+                        <Shape x="-4" y="30" name="BackCalf">
+                            <Rectangle width="128" height="114" cornerRadiusTL="44" originX="0.5" originY="0.5" name="P"/>
+                            <Fill name="F"><SolidColor colorValue="FF121110" name="C"/></Fill>
+                        </Shape>
+                    </Node>
+                    <Shape x="-2" y="40" name="BackThigh">
+                        <Rectangle width="144" height="126" cornerRadiusTL="56" originX="0.5" originY="0.5" name="P"/>
+                        <Fill name="F"><SolidColor colorValue="FF121110" name="C"/></Fill>
+                    </Shape>
+                </Node>
+
+                <!-- 5. FAR BACK LEFT ARM (Peeking cleanly out front-right with mint wristband & compact gray fist!) -->
+                <Node x="0" y="-205" rotation="0" name="BackArmMount" id="0:9761">
+                    <Node x="122" y="-194" rotation="0" name="BackArmPivot" id="0:9760">
+                        <Node x="16" y="108" rotation="0" name="BackForearmPivot" id="0:9762">
+                            <!-- Compact Far Fist with Curved Thumb & Finger Crease -->
+                            <Shape x="6" y="132" name="BackFistCrease">
+                                <PointsPath isClosed="false" name="P">
+                                    <CubicDetachedVertex x="18" y="-16" inRotation="0" inDistance="0" outRotation="2.2" outDistance="14"/>
+                                    <CubicDetachedVertex x="-6" y="8" inRotation="-0.8" inDistance="14" outRotation="0.8" outDistance="12"/>
+                                    <CubicDetachedVertex x="14" y="22" inRotation="2.6" inDistance="10" outRotation="0" outDistance="0"/>
+                                </PointsPath>
+                                <Stroke thickness="9" cap="round" name="S"><SolidColor colorValue="FF141312" name="C"/></Stroke>
+                            </Shape>
+                            <Shape x="16" y="128" name="BackFist">
+                                <Rectangle width="106" height="104" cornerRadiusTL="42" originX="0.5" originY="0.5" name="P"/>
+                                <Fill name="F"><SolidColor colorValue="FF525050" name="C"/></Fill>
+                                <Stroke thickness="8" name="S"><SolidColor colorValue="FF141312" name="C"/></Stroke>
+                            </Shape>
+                            <!-- Far Mint Wristband (#6EF7A9) -->
+                            <Shape x="10" y="76" rotation="-0.16" name="BackWristband">
+                                <Rectangle width="104" height="36" cornerRadiusTL="18" originX="0.5" originY="0.5" name="P"/>
+                                <Fill name="F"><SolidColor colorValue="FF6EF7A9" name="C"/></Fill>
+                            </Shape>
+                            <Shape x="4" y="34" name="BackForearm">
+                                <Rectangle width="94" height="104" cornerRadiusTL="42" originX="0.5" originY="0.5" name="P"/>
+                                <Fill name="F"><SolidColor colorValue="FF121110" name="C"/></Fill>
+                            </Shape>
+                        </Node>
+                        <Shape x="4" y="54" name="BackUpperArm">
+                            <Rectangle width="112" height="128" cornerRadiusTL="48" originX="0.5" originY="0.5" name="P"/>
+                            <Fill name="F"><SolidColor colorValue="FF121110" name="C"/></Fill>
+                        </Shape>
+                    </Node>
+                </Node>
+            </Node>
+
+            <!-- RUNNING HEEL DUST PUFFS & SPEED LINES (Controlled by SideSpeedFXLayer!) -->
+            <Node x="0" y="0" opacity="0" name="SideDustGroup" id="0:9770">
+                <Shape x="-180" y="-22" scaleX="0.7" scaleY="0.7" opacity="0" name="SDust1" id="0:9771">
+                    <Ellipse width="108" height="68" name="P"/>
+                    <Fill name="F"><SolidColor colorValue="CCBCEFD2" name="C"/></Fill>
+                </Shape>
+                <Shape x="-290" y="-44" scaleX="0.6" scaleY="0.6" opacity="0" name="SDust2" id="0:9772">
+                    <Ellipse width="88" height="58" name="P"/>
+                    <Fill name="F"><SolidColor colorValue="B8FFFFFF" name="C"/></Fill>
+                </Shape>
+                <Shape x="-390" y="-480" opacity="0" name="SSpeed1" id="0:9773">
+                    <Rectangle width="220" height="16" cornerRadiusTL="8" originX="0.5" originY="0.5" name="P"/>
+                    <Fill name="F"><SolidColor colorValue="BB6EF7A9" name="C"/></Fill>
+                </Shape>
+                <Shape x="-440" y="-330" opacity="0" name="SSpeed2" id="0:9774">
+                    <Rectangle width="270" height="14" cornerRadiusTL="7" originX="0.5" originY="0.5" name="P"/>
+                    <Fill name="F"><SolidColor colorValue="AA18C973" name="C"/></Fill>
+                </Shape>
+                <Shape x="-370" y="-190" opacity="0" name="SSpeed3" id="0:9775">
+                    <Rectangle width="180" height="13" cornerRadiusTL="6.5" originX="0.5" originY="0.5" name="P"/>
+                    <Fill name="F"><SolidColor colorValue="99FFFFFF" name="C"/></Fill>
+                </Shape>
+            </Node>
+
+            <!-- Soft Ground Shadow -->
+            <Shape x="10" y="14" scaleX="1" scaleY="1" name="SideGroundShadow" id="0:9780">
+                <Ellipse width="430" height="56" name="P"/>
+                <Fill fillRule="clockwise" name="F">
+                    <SolidColor colorValue="2411161A" name="C"/>
+                    <Feather strength="24" name="Fe"/>
+                </Fill>
+            </Shape>
+
+            <!-- Subtle Side Aura (pulses on SideFlex & Sprint) -->
+            <Shape x="0" y="-410" opacity="0" scaleX="0.95" scaleY="0.95" name="SideAura" id="0:9781">
+                <Ellipse width="740" height="740" name="P"/>
+                <Fill fillRule="clockwise" name="F">
+                    <SolidColor colorValue="446EF7A9" name="C"/>
+                    <Feather strength="80" name="Fe"/>
+                </Fill>
+            </Shape>
+        </Node>
+
+        <!-- ==================== ANIMATION 1: SIDE IDLE (Exact Reference 90° Muscular Stance + Breathing!) ==================== -->
+        <LinearAnimation fps="60" duration="120" loopValue="loop" name="SideIdle" id="0:9800">
+            <KeyedObject objectId="0:9720">
+                <KeyedProperty property="y">
+                    <KeyFrameDouble value="0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-6" frame="60" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0" frame="120" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9722">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.025" frame="60" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0" frame="120" interpolationType="linear"/>
+                </KeyedProperty>
+                <KeyedProperty property="y">
+                    <KeyFrameDouble value="-205" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-214" frame="60" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-205" frame="120" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9728">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.025" frame="60" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0" frame="120" interpolationType="linear"/>
+                </KeyedProperty>
+                <KeyedProperty property="y">
+                    <KeyFrameDouble value="-205" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-214" frame="60" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-205" frame="120" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9761">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.025" frame="60" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0" frame="120" interpolationType="linear"/>
+                </KeyedProperty>
+                <KeyedProperty property="y">
+                    <KeyFrameDouble value="-205" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-214" frame="60" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-205" frame="120" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9725">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.03" frame="60" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0" frame="120" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <!-- Exact resting muscular side arms matching reference pose -->
+            <KeyedObject objectId="0:9730">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.04" frame="60" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0" frame="120" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9731">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.05" frame="60" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0" frame="120" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9732"><KeyedProperty property="scaleX"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9733"><KeyedProperty property="opacity"><KeyFrameDouble value="0.15" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9760"><KeyedProperty property="rotation"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9762"><KeyedProperty property="rotation"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9740"><KeyedProperty property="rotation"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9741"><KeyedProperty property="rotation"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9750"><KeyedProperty property="rotation"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9751"><KeyedProperty property="rotation"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9780"><KeyedProperty property="scaleX"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9781"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+
+        <!-- ==================== ANIMATION 2: JOG STRIDE (42f Stocky Athletic Gorilla Jog!) ==================== -->
+        <LinearAnimation fps="60" duration="42" loopValue="loop" name="JogStride" id="0:9801">
+            <KeyedObject objectId="0:9720">
+                <KeyedProperty property="y">
+                    <KeyFrameDouble value="-24" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="4" frame="10" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-24" frame="21" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="4" frame="31" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-24" frame="42" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9722"><KeyedProperty property="rotation"><KeyFrameDouble value="0.12" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="y"><KeyFrameDouble value="-205" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9728"><KeyedProperty property="rotation"><KeyFrameDouble value="0.12" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="y"><KeyFrameDouble value="-205" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9761"><KeyedProperty property="rotation"><KeyFrameDouble value="0.12" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="y"><KeyFrameDouble value="-205" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9725">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="-0.08" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.12" frame="10" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.08" frame="21" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.12" frame="31" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.08" frame="42" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <!-- Compact Stocky Gorilla Leg Stride (Opposite-phase knees & feet!) -->
+            <KeyedObject objectId="0:9740">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="-0.52" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.12" frame="10" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.48" frame="21" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.14" frame="31" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.52" frame="42" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9741">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="0.48" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.14" frame="10" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.28" frame="21" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.88" frame="31" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.48" frame="42" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9750">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="0.48" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.14" frame="10" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.52" frame="21" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.12" frame="31" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.48" frame="42" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9751">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="0.28" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.88" frame="10" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.48" frame="21" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.14" frame="31" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.28" frame="42" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <!-- Massive Foreground Arm & Far Back Arm Pumping Opposite the Legs! -->
+            <KeyedObject objectId="0:9730">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="0.44" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.48" frame="21" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.44" frame="42" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9731">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="-0.68" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.98" frame="21" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.68" frame="42" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9732"><KeyedProperty property="scaleX"><KeyFrameDouble value="1.05" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9733"><KeyedProperty property="opacity"><KeyFrameDouble value="0.35" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9760">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="-0.46" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.42" frame="21" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.46" frame="42" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9762">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="-0.86" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.54" frame="21" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.86" frame="42" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9780">
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble value="0.86" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.08" frame="10" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.86" frame="21" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.08" frame="31" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.86" frame="42" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9781"><KeyedProperty property="opacity"><KeyFrameDouble value="0.16" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+
+        <!-- ==================== ANIMATION 3: SPRINT TO GOAL (26f Explosive Max-Speed Sprint!) ==================== -->
+        <LinearAnimation fps="60" duration="26" loopValue="loop" name="SprintGoal" id="0:9802">
+            <KeyedObject objectId="0:9720">
+                <KeyedProperty property="y">
+                    <KeyFrameDouble value="-36" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="4" frame="6" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-36" frame="13" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="4" frame="19" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-36" frame="26" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <!-- Forward power sprint lean -->
+            <KeyedObject objectId="0:9722"><KeyedProperty property="rotation"><KeyFrameDouble value="0.22" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="y"><KeyFrameDouble value="-205" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9728"><KeyedProperty property="rotation"><KeyFrameDouble value="0.22" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="y"><KeyFrameDouble value="-205" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9761"><KeyedProperty property="rotation"><KeyFrameDouble value="0.22" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="y"><KeyFrameDouble value="-205" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9725"><KeyedProperty property="rotation"><KeyFrameDouble value="-0.16" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <!-- Fast Stocky Leg Turnover -->
+            <KeyedObject objectId="0:9740">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="-0.74" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.16" frame="6" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.66" frame="13" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.20" frame="19" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.74" frame="26" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9741">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="0.58" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.16" frame="6" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.34" frame="13" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.08" frame="19" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.58" frame="26" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9750">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="0.66" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.20" frame="6" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.74" frame="13" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.16" frame="19" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.66" frame="26" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9751">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="0.34" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.08" frame="6" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.58" frame="13" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.16" frame="19" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.34" frame="26" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <!-- Hard Pumping Muscular Gorilla Arms -->
+            <KeyedObject objectId="0:9730">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="0.64" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.68" frame="13" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.64" frame="26" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9731">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="-0.86" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-1.28" frame="13" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.86" frame="26" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9732"><KeyedProperty property="scaleX"><KeyFrameDouble value="1.10" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9733"><KeyedProperty property="opacity"><KeyFrameDouble value="0.75" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9760">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="-0.66" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.62" frame="13" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.66" frame="26" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9762">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="-1.16" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.74" frame="13" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-1.16" frame="26" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9780">
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble value="0.78" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.14" frame="6" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.78" frame="13" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.14" frame="19" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.78" frame="26" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9781"><KeyedProperty property="opacity"><KeyFrameDouble value="0.42" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+
+        <!-- ==================== ANIMATION 4: SIDE CHEST / BICEP FLEX (Classic Side Bodybuilding Pop!) ==================== -->
+        <LinearAnimation fps="60" duration="84" loopValue="loop" name="SideFlex" id="0:9803">
+            <KeyedObject objectId="0:9720">
+                <KeyedProperty property="y">
+                    <KeyFrameDouble value="0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.22" y1="1" x2="0.36" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-14" frame="24" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0" frame="84" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9722"><KeyedProperty property="rotation"><KeyFrameDouble value="-0.05" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="y"><KeyFrameDouble value="-210" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9728"><KeyedProperty property="rotation"><KeyFrameDouble value="-0.05" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="y"><KeyFrameDouble value="-210" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9761"><KeyedProperty property="rotation"><KeyFrameDouble value="-0.05" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="y"><KeyFrameDouble value="-210" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9725"><KeyedProperty property="rotation"><KeyFrameDouble value="0.05" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <!-- Hero Foreground Arm curls up popping massive bicep peak right beside his shredded gray chest! -->
+            <KeyedObject objectId="0:9730">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="-0.12" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.22" y1="1" x2="0.36" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.28" frame="24" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.12" frame="84" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9731">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="-1.42" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.22" y1="1" x2="0.36" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-1.72" frame="24" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-1.42" frame="84" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9732">
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble value="1.10" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.22" y1="1" x2="0.36" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.26" frame="24" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.10" frame="84" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9733">
+                <KeyedProperty property="opacity">
+                    <KeyFrameDouble value="0.35" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.22" y1="1" x2="0.36" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.92" frame="24" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.35" frame="84" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9760"><KeyedProperty property="rotation"><KeyFrameDouble value="-0.38" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9762"><KeyedProperty property="rotation"><KeyFrameDouble value="-1.18" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9740"><KeyedProperty property="rotation"><KeyFrameDouble value="-0.16" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9741"><KeyedProperty property="rotation"><KeyFrameDouble value="0.20" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9750"><KeyedProperty property="rotation"><KeyFrameDouble value="0.08" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9751"><KeyedProperty property="rotation"><KeyFrameDouble value="0.06" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9780"><KeyedProperty property="scaleX"><KeyFrameDouble value="1.06" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9781"><KeyedProperty property="opacity"><KeyFrameDouble value="0.36" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+
+        <!-- ==================== LAYER 2: INDEPENDENT SIDE EYE BLINK ==================== -->
+        <LinearAnimation fps="60" duration="210" loopValue="loop" name="SideBlink" id="0:9804">
+            <KeyedObject objectId="0:9726">
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="1" frame="0" interpolationType="hold"/>
+                    <KeyFrameDouble value="1" frame="180" interpolationType="linear"/>
+                    <KeyFrameDouble value="0.08" frame="186" interpolationType="linear"/>
+                    <KeyFrameDouble value="1" frame="194" interpolationType="hold"/>
+                    <KeyFrameDouble value="1" frame="210" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+
+        <!-- ==================== LAYER 3: SPEED LINES & HEEL DUST FX ==================== -->
+        <LinearAnimation fps="60" duration="10" name="SideFXOff" id="0:9805">
+            <KeyedObject objectId="0:9770"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+        <LinearAnimation fps="60" duration="42" loopValue="loop" name="SideFXJog" id="0:9806">
+            <KeyedObject objectId="0:9770"><KeyedProperty property="opacity"><KeyFrameDouble value="0.8" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9773"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9774"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9775"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9771">
+                <KeyedProperty property="x"><KeyFrameDouble value="-140" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.22" y1="1" x2="0.36" y2="1"/></KeyFrameDouble><KeyFrameDouble value="-310" frame="42" interpolationType="linear"/></KeyedProperty>
+                <KeyedProperty property="opacity"><KeyFrameDouble value="0.8" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble><KeyFrameDouble value="0" frame="36" interpolationType="hold"/></KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9772">
+                <KeyedProperty property="x"><KeyFrameDouble value="-170" frame="21" interpolationType="cubic"><CubicEaseInterpolator x1="0.22" y1="1" x2="0.36" y2="1"/></KeyFrameDouble><KeyFrameDouble value="-350" frame="42" interpolationType="linear"/></KeyedProperty>
+                <KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/><KeyFrameDouble value="0.7" frame="21" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble><KeyFrameDouble value="0" frame="42" interpolationType="linear"/></KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+        <LinearAnimation fps="60" duration="26" loopValue="loop" name="SideFXSprint" id="0:9807">
+            <KeyedObject objectId="0:9770"><KeyedProperty property="opacity"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9771">
+                <KeyedProperty property="x"><KeyFrameDouble value="-120" frame="0" interpolationType="linear"/><KeyFrameDouble value="-380" frame="26" interpolationType="linear"/></KeyedProperty>
+                <KeyedProperty property="opacity"><KeyFrameDouble value="0.9" frame="0" interpolationType="linear"/><KeyFrameDouble value="0" frame="24" interpolationType="hold"/></KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9772">
+                <KeyedProperty property="x"><KeyFrameDouble value="-150" frame="13" interpolationType="linear"/><KeyFrameDouble value="-410" frame="26" interpolationType="linear"/></KeyedProperty>
+                <KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/><KeyFrameDouble value="0.85" frame="13" interpolationType="linear"/><KeyFrameDouble value="0" frame="26" interpolationType="linear"/></KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9773">
+                <KeyedProperty property="x"><KeyFrameDouble value="-260" frame="0" interpolationType="linear"/><KeyFrameDouble value="-540" frame="26" interpolationType="linear"/></KeyedProperty>
+                <KeyedProperty property="opacity"><KeyFrameDouble value="0.9" frame="0" interpolationType="linear"/><KeyFrameDouble value="0" frame="24" interpolationType="hold"/></KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9774">
+                <KeyedProperty property="x"><KeyFrameDouble value="-240" frame="8" interpolationType="linear"/><KeyFrameDouble value="-560" frame="26" interpolationType="linear"/></KeyedProperty>
+                <KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/><KeyFrameDouble value="0.85" frame="8" interpolationType="linear"/><KeyFrameDouble value="0" frame="26" interpolationType="linear"/></KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9775">
+                <KeyedProperty property="x"><KeyFrameDouble value="-220" frame="14" interpolationType="linear"/><KeyFrameDouble value="-500" frame="26" interpolationType="linear"/></KeyedProperty>
+                <KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/><KeyFrameDouble value="0.8" frame="14" interpolationType="linear"/><KeyFrameDouble value="0" frame="26" interpolationType="linear"/></KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+    </Artboard>
+
+    <ComponentAsset artboardId="0:9700" name="GimoSideRun"/>
+</Rive>

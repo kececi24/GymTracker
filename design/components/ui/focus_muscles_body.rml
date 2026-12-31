@@ -1,0 +1,123 @@
+<Rive version="1" kind="fragment">
+    <!-- =========================================================================
+         REUSABLE UI COMPONENT: INTERACTIVE FOCUS MUSCLES SILHOUETTE (140 x 220)
+         ID RANGE: 0:9200..0:9299
+         Self-contained 5-zone athletic silhouette synced to WorkoutVM:
+           - focusChest (0:285), focusArms (0:286), focusAbs (0:287),
+             focusBack (0:288), focusLegs (0:289)
+         Active zones automatically glow in the live GymViaTheme accent (0:60-0:65)
+         and can be tapped directly on any screen (Onboarding, Home, Plan, Progress)!
+         ========================================================================= -->
+    <Artboard isComponent="true" defaultStateMachineId="0:9210" viewModelId="0:200" viewModelInstanceId="0:210" styleId="0:9201"
+              x="520" y="1020" width="140" height="220" clip="false" name="FocusMusclesBody" id="0:9200">
+        <LayoutComponentStyle layoutTypeValue="stack" name="FocusMusclesBody Style" id="0:9201"/>
+
+        <StateMachine name="FocusMusclesSM" id="0:9210">
+            <!-- Direct Zone Tap Toggles (works anywhere the component is embedded!) -->
+            <StateMachineListenerSingle targetId="0:9202" listenerTypeValue="click" name="ToggleChest" id="0:9251">
+                <ListenerViewModelChange fromViewModelProperty="true" fromDataBindId="0:92511"><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:285" propertyKey="636" id="0:92511" converterId="0:301"/><DataBindContext sourcePathIds="0:200-0:285" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:9203" listenerTypeValue="click" name="ToggleArms" id="0:9252">
+                <ListenerViewModelChange fromViewModelProperty="true" fromDataBindId="0:92521"><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:286" propertyKey="636" id="0:92521" converterId="0:301"/><DataBindContext sourcePathIds="0:200-0:286" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:9204" listenerTypeValue="click" name="ToggleAbs" id="0:9253">
+                <ListenerViewModelChange fromViewModelProperty="true" fromDataBindId="0:92531"><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:287" propertyKey="636" id="0:92531" converterId="0:301"/><DataBindContext sourcePathIds="0:200-0:287" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:9205" listenerTypeValue="click" name="ToggleBack" id="0:9254">
+                <ListenerViewModelChange fromViewModelProperty="true" fromDataBindId="0:92541"><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:288" propertyKey="636" id="0:92541" converterId="0:301"/><DataBindContext sourcePathIds="0:200-0:288" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:9206" listenerTypeValue="click" name="ToggleLegs" id="0:9255">
+                <ListenerViewModelChange fromViewModelProperty="true" fromDataBindId="0:92551"><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:289" propertyKey="636" id="0:92551" converterId="0:301"/><DataBindContext sourcePathIds="0:200-0:289" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+
+            <!-- 5 Independent Muscle Glow Layers -->
+            <StateMachineLayer name="ChestZoneL" id="0:9211">
+                <AnyState x="300" y="-100"/><ExitState x="420" y="-100"/><EntryState x="0" y="0"><StateTransition stateToId="0:92111"/></EntryState>
+                <AnimationState animationId="0:9270" x="120" y="0" id="0:92111"><StateTransition stateToId="0:92110" duration="140"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:285" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="0"/></TransitionViewModelCondition></StateTransition></AnimationState>
+                <AnimationState animationId="0:9271" x="280" y="0" id="0:92110"><StateTransition stateToId="0:92111" duration="140"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:285" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="1"/></TransitionViewModelCondition></StateTransition></AnimationState>
+            </StateMachineLayer>
+            <StateMachineLayer name="ArmsZoneL" id="0:9212">
+                <AnyState x="300" y="-100"/><ExitState x="420" y="-100"/><EntryState x="0" y="0"><StateTransition stateToId="0:92121"/></EntryState>
+                <AnimationState animationId="0:9272" x="120" y="0" id="0:92121"><StateTransition stateToId="0:92120" duration="140"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:286" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="0"/></TransitionViewModelCondition></StateTransition></AnimationState>
+                <AnimationState animationId="0:9273" x="280" y="0" id="0:92120"><StateTransition stateToId="0:92121" duration="140"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:286" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="1"/></TransitionViewModelCondition></StateTransition></AnimationState>
+            </StateMachineLayer>
+            <StateMachineLayer name="AbsZoneL" id="0:9213">
+                <AnyState x="300" y="-100"/><ExitState x="420" y="-100"/><EntryState x="0" y="0"><StateTransition stateToId="0:92130"/></EntryState>
+                <AnimationState animationId="0:9275" x="120" y="0" id="0:92130"><StateTransition stateToId="0:92131" duration="140"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:287" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="1"/></TransitionViewModelCondition></StateTransition></AnimationState>
+                <AnimationState animationId="0:9274" x="280" y="0" id="0:92131"><StateTransition stateToId="0:92130" duration="140"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:287" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="0"/></TransitionViewModelCondition></StateTransition></AnimationState>
+            </StateMachineLayer>
+            <StateMachineLayer name="BackZoneL" id="0:9214">
+                <AnyState x="300" y="-100"/><ExitState x="420" y="-100"/><EntryState x="0" y="0"><StateTransition stateToId="0:92140"/></EntryState>
+                <AnimationState animationId="0:9277" x="120" y="0" id="0:92140"><StateTransition stateToId="0:92141" duration="140"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:288" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="1"/></TransitionViewModelCondition></StateTransition></AnimationState>
+                <AnimationState animationId="0:9276" x="280" y="0" id="0:92141"><StateTransition stateToId="0:92140" duration="140"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:288" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="0"/></TransitionViewModelCondition></StateTransition></AnimationState>
+            </StateMachineLayer>
+            <StateMachineLayer name="LegsZoneL" id="0:9215">
+                <AnyState x="300" y="-100"/><ExitState x="420" y="-100"/><EntryState x="0" y="0"><StateTransition stateToId="0:92150"/></EntryState>
+                <AnimationState animationId="0:9279" x="120" y="0" id="0:92150"><StateTransition stateToId="0:92151" duration="140"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:289" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="1"/></TransitionViewModelCondition></StateTransition></AnimationState>
+                <AnimationState animationId="0:9278" x="280" y="0" id="0:92151"><StateTransition stateToId="0:92150" duration="140"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:289" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="0"/></TransitionViewModelCondition></StateTransition></AnimationState>
+            </StateMachineLayer>
+        </StateMachine>
+
+        <!-- Athletic Silhouette Centered at (70, 108) -->
+        <Node x="70" y="108" name="BodyRig">
+            <!-- 5 Glowing Muscle Zones (drawn ON TOP of base silhouette) -->
+            <Shape x="0" y="-44" opacity="0.95" name="ChestZone" id="0:9202">
+                <Rectangle x="-13" y="0" width="22" height="22" cornerRadiusTL="8" originX="0.5" originY="0.5" name="PecL"/>
+                <Rectangle x="13" y="0" width="22" height="22" cornerRadiusTL="8" originX="0.5" originY="0.5" name="PecR"/>
+                <Fill name="F"><SolidColor colorValue="FF18C973" name="C"><DataBindContext sourcePathIds="0:60-0:65" propertyKey="37"/></SolidColor></Fill>
+            </Shape>
+            <Shape x="0" y="-28" opacity="0.95" name="ArmsZone" id="0:9203">
+                <Rectangle x="-40" y="-12" width="15" height="28" cornerRadiusTL="7" originX="0.5" originY="0.5" name="BiL"/>
+                <Rectangle x="40" y="-12" width="15" height="28" cornerRadiusTL="7" originX="0.5" originY="0.5" name="BiR"/>
+                <Rectangle x="-43" y="20" width="12" height="32" cornerRadiusTL="6" originX="0.5" originY="0.5" name="FoL"/>
+                <Rectangle x="43" y="20" width="12" height="32" cornerRadiusTL="6" originX="0.5" originY="0.5" name="FoR"/>
+                <Fill name="F"><SolidColor colorValue="FF18C973" name="C"><DataBindContext sourcePathIds="0:60-0:65" propertyKey="37"/></SolidColor></Fill>
+            </Shape>
+            <Shape x="0" y="-11" opacity="0.15" name="AbsZone" id="0:9204">
+                <Rectangle x="-7" y="-12" width="11" height="10" cornerRadiusTL="3.5" originX="0.5" originY="0.5" name="A1"/>
+                <Rectangle x="7" y="-12" width="11" height="10" cornerRadiusTL="3.5" originX="0.5" originY="0.5" name="A2"/>
+                <Rectangle x="-7" y="0" width="11" height="10" cornerRadiusTL="3.5" originX="0.5" originY="0.5" name="A3"/>
+                <Rectangle x="7" y="0" width="11" height="10" cornerRadiusTL="3.5" originX="0.5" originY="0.5" name="A4"/>
+                <Rectangle x="-7" y="12" width="11" height="10" cornerRadiusTL="3.5" originX="0.5" originY="0.5" name="A5"/>
+                <Rectangle x="7" y="12" width="11" height="10" cornerRadiusTL="3.5" originX="0.5" originY="0.5" name="A6"/>
+                <Fill name="F"><SolidColor colorValue="FF18C973" name="C"><DataBindContext sourcePathIds="0:60-0:65" propertyKey="37"/></SolidColor></Fill>
+            </Shape>
+            <Shape x="0" y="-56" opacity="0.15" name="BackZone" id="0:9205">
+                <Rectangle width="68" height="15" cornerRadiusTL="7" originX="0.5" originY="0.5" name="Shoulders"/>
+                <Fill name="F"><SolidColor colorValue="FF18C973" name="C"><DataBindContext sourcePathIds="0:60-0:65" propertyKey="37"/></SolidColor></Fill>
+            </Shape>
+            <Shape x="0" y="54" opacity="0.15" name="LegsZone" id="0:9206">
+                <Rectangle x="-15" y="-12" width="21" height="52" cornerRadiusTL="10" originX="0.5" originY="0.5" name="QL"/>
+                <Rectangle x="15" y="-12" width="21" height="52" cornerRadiusTL="10" originX="0.5" originY="0.5" name="QR"/>
+                <Rectangle x="-16" y="42" width="15" height="38" cornerRadiusTL="7" originX="0.5" originY="0.5" name="CL"/>
+                <Rectangle x="16" y="42" width="15" height="38" cornerRadiusTL="7" originX="0.5" originY="0.5" name="CR"/>
+                <Fill name="F"><SolidColor colorValue="FF18C973" name="C"><DataBindContext sourcePathIds="0:60-0:65" propertyKey="37"/></SolidColor></Fill>
+            </Shape>
+            <!-- Neutral Base Athletic Torso -->
+            <Shape x="0" y="0" name="BodyBase">
+                <Ellipse x="0" y="-94" width="28" height="30" name="Head"/>
+                <Rectangle x="0" y="-74" width="14" height="12" cornerRadiusTL="4" originX="0.5" originY="0.5" name="Neck"/>
+                <Rectangle x="0" y="-30" width="60" height="82" cornerRadiusTL="18" originX="0.5" originY="0.5" name="Torso"/>
+                <Rectangle x="-40" y="-24" width="16" height="72" cornerRadiusTL="8" originX="0.5" originY="0.5" name="ArmL"/>
+                <Rectangle x="40" y="-24" width="16" height="72" cornerRadiusTL="8" originX="0.5" originY="0.5" name="ArmR"/>
+                <Rectangle x="-15" y="64" width="22" height="104" cornerRadiusTL="10" originX="0.5" originY="0.5" name="LegL"/>
+                <Rectangle x="15" y="64" width="22" height="104" cornerRadiusTL="10" originX="0.5" originY="0.5" name="LegR"/>
+                <Fill name="F"><SolidColor colorValue="245C6C78" name="C"/></Fill>
+            </Shape>
+        </Node>
+
+        <!-- Muscle Glow Timelines -->
+        <LinearAnimation fps="60" duration="10" name="ChestOn" id="0:9270"><KeyedObject objectId="0:9202"><KeyedProperty property="opacity"><KeyFrameDouble value="0.95" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="ChestOff" id="0:9271"><KeyedObject objectId="0:9202"><KeyedProperty property="opacity"><KeyFrameDouble value="0.15" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="ArmsOn" id="0:9272"><KeyedObject objectId="0:9203"><KeyedProperty property="opacity"><KeyFrameDouble value="0.95" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="ArmsOff" id="0:9273"><KeyedObject objectId="0:9203"><KeyedProperty property="opacity"><KeyFrameDouble value="0.15" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="AbsOn" id="0:9274"><KeyedObject objectId="0:9204"><KeyedProperty property="opacity"><KeyFrameDouble value="0.95" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="AbsOff" id="0:9275"><KeyedObject objectId="0:9204"><KeyedProperty property="opacity"><KeyFrameDouble value="0.15" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="BackOn" id="0:9276"><KeyedObject objectId="0:9205"><KeyedProperty property="opacity"><KeyFrameDouble value="0.95" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="BackOff" id="0:9277"><KeyedObject objectId="0:9205"><KeyedProperty property="opacity"><KeyFrameDouble value="0.15" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="LegsOn" id="0:9278"><KeyedObject objectId="0:9206"><KeyedProperty property="opacity"><KeyFrameDouble value="0.95" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="LegsOff" id="0:9279"><KeyedObject objectId="0:9206"><KeyedProperty property="opacity"><KeyFrameDouble value="0.15" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+    </Artboard>
+
+    <ComponentAsset artboardId="0:9200" name="FocusMusclesBody"/>
+</Rive>

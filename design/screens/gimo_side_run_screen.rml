@@ -1,0 +1,253 @@
+<Rive version="1" kind="fragment">
+    <!-- =========================================================================
+         GIMO SIDE-PROFILE GOAL-RUN SCREEN (393 x 852, activeScreen == 9)
+         ID RANGE: 0:9900..0:9999
+         Dedicated showcase screen for GimoSideRun (0:9700) running toward Goal!
+         Opens in Side Idle (sideRunState=0) so you can inspect anatomy first.
+         ========================================================================= -->
+    <Artboard isComponent="true" defaultStateMachineId="0:9905" styleId="0:9901"
+              x="3220" y="0" width="393" height="852" clip="true" name="GimoRunScreen" id="0:9900">
+        <LayoutComponentStyle layoutTypeValue="stack" name="GimoRunScreen Style" id="0:9901"/>
+
+        <StateMachine name="GimoRunScreenSM" id="0:9905">
+            <!-- Back to Gimo Studio (activeScreen = 8) -->
+            <StateMachineListenerSingle targetId="0:9910" listenerTypeValue="click" name="RunBackStudioClick" id="0:9950">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="8"><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+
+            <!-- Mode Buttons (WorkoutVM.sideRunState: 0=Idle, 1=Jog, 2=Sprint, 3=Side Flex) -->
+            <StateMachineListenerSingle targetId="0:9920" listenerTypeValue="click" name="SideIdleClick" id="0:9951">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="0"><DataBindContext sourcePathIds="0:200-0:380" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:9921" listenerTypeValue="click" name="SideJogClick" id="0:9952">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="1"><DataBindContext sourcePathIds="0:200-0:380" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:9922" listenerTypeValue="click" name="SideSprintClick" id="0:9953">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="2"><DataBindContext sourcePathIds="0:200-0:380" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:9923" listenerTypeValue="click" name="SideFlexClick" id="0:9954">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="3"><DataBindContext sourcePathIds="0:200-0:380" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+
+            <!-- Layer 1: Screen Visibility (activeScreen == 9) -->
+            <StateMachineLayer name="RunScreenVisLayer" id="0:9906">
+                <AnyState x="360" y="-120"/><ExitState x="520" y="-120"/>
+                <EntryState x="0" y="0"><StateTransition stateToId="0:99060"/></EntryState>
+                <AnimationState animationId="0:9960" x="140" y="0" id="0:99060">
+                    <StateTransition stateToId="0:99061" duration="180" enableEarlyExit="true" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="9"/></TransitionViewModelCondition></StateTransition>
+                </AnimationState>
+                <AnimationState animationId="0:9961" x="340" y="0" id="0:99061">
+                    <StateTransition stateToId="0:99060" duration="160" enableEarlyExit="true" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/><TransitionViewModelCondition opValue="notEqual"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="9"/></TransitionViewModelCondition></StateTransition>
+                </AnimationState>
+            </StateMachineLayer>
+
+            <!-- Layer 2: Scrolling Track Speed & Active Badge Synced to sideRunState -->
+            <StateMachineLayer name="RunTrackLayer" id="0:9907">
+                <AnyState x="380" y="-120">
+                    <StateTransition stateToId="0:99070" duration="0"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:380" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="0"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:99071" duration="0"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:380" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="1"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:99072" duration="0"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:380" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="2"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:99073" duration="0"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:380" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="3"/></TransitionViewModelCondition></StateTransition>
+                </AnyState>
+                <ExitState x="540" y="-120"/><EntryState x="0" y="0"><StateTransition stateToId="0:99070"/></EntryState>
+                <AnimationState animationId="0:9962" x="120" y="0" id="0:99070"/>
+                <AnimationState animationId="0:9963" x="260" y="0" id="0:99071"/>
+                <AnimationState animationId="0:9964" x="400" y="0" id="0:99072"/>
+                <AnimationState animationId="0:9965" x="540" y="0" id="0:99073"/>
+            </StateMachineLayer>
+        </StateMachine>
+
+        <!-- ==================== ROOT (Parks at y=1200 when activeScreen != 9) ==================== -->
+        <Node x="0" y="1200" opacity="0" name="GimoRunRoot" id="0:9902">
+            <LayoutComponent width="393" height="852" clip="false" styleId="0:9903" name="RunScreenCol">
+                <LayoutComponentStyle positionTypeValue="absolute" flexDirectionValue="column" layoutAlignmentType="topCenter"
+                                      gapVertical="14" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:9903"/>
+
+                <!-- 1. Reusable iOS Status Bar -->
+                <NestedArtboardLayout artboardId="0:9000" instanceWidth="393" instanceHeight="48" name="RunStatusBar">
+                    <NestedStateMachine animationId="0:9010" name="IosStatusBarSM"/>
+                </NestedArtboardLayout>
+
+                <!-- 2. Top Header: < Studio + Side Runner + Theme Orb -->
+                <LayoutComponent width="393" height="44" clip="false" styleId="0:9909" name="RunTopBar">
+                    <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="spaceBetweenCenter"
+                                          paddingLeft="20" paddingRight="20" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:9909"/>
+                    <LayoutComponent height="36" clip="false" styleId="0:99101" name="RunBackBtn" id="0:9910">
+                        <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="center" gapHorizontal="6" paddingLeft="11" paddingRight="13" cornerRadiusTL="18" layoutWidthScaleType="hug" layoutHeightScaleType="fixed" name="S" id="0:99101"/>
+                        <Fill name="Bg"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill>
+                        <Stroke thickness="1.2" name="Bd"><SolidColor colorValue="FFA8EBC2" name="C"><DataBindContext sourcePathIds="0:60-0:70" propertyKey="37"/></SolidColor></Stroke>
+                        <Text name="BT"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="13" fontAssetId="0:10" name="S" id="0:99102"><Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:99102" text="← Studio" name="R"/></Text>
+                    </LayoutComponent>
+
+                    <Text name="RunTitle"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="18" fontAssetId="0:10" letterSpacing="-0.4" name="S" id="0:9911"><Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="900" name="W"/></TextStylePaint><TextValueRun styleId="0:9911" text="Side Runner" name="R"/></Text>
+
+                    <NestedArtboardLayout artboardId="0:9100" instanceWidth="34" instanceHeight="34" name="RunThemeOrb">
+                        <NestedStateMachine animationId="0:9110" name="ThemeOrbSM"/>
+                    </NestedArtboardLayout>
+                </LayoutComponent>
+
+                <!-- 3. Goal-Track Showcase Stage Card (356pt) -->
+                <LayoutComponent width="353" height="356" clip="true" styleId="0:9912" name="RunStageCard">
+                    <LayoutComponentStyle flexDirectionValue="column" layoutAlignmentType="spaceBetweenCenter"
+                                          paddingTop="14" paddingBottom="14" cornerRadiusTL="28"
+                                          layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:9912"/>
+                    <Fill fillRule="clockwise" name="Sh"><SolidColor colorValue="1811161A" name="C"/><Feather strength="18" offsetY="6" name="F"/></Fill>
+                    <Fill name="Bg"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill>
+                    <Stroke thickness="1.4" name="Bd"><SolidColor colorValue="FFA8EBC2" name="C"><DataBindContext sourcePathIds="0:60-0:70" propertyKey="37"/></SolidColor></Stroke>
+
+                    <!-- Active Mode Pill -->
+                    <LayoutComponent height="26" clip="false" styleId="0:9914" name="RunPoseBadge">
+                        <LayoutComponentStyle layoutAlignmentType="center" paddingLeft="13" paddingRight="13" cornerRadiusTL="13" layoutWidthScaleType="hug" layoutHeightScaleType="fixed" name="S" id="0:9914"/>
+                        <Fill name="Bg"><SolidColor colorValue="FFEAFBF1" name="C"><DataBindContext sourcePathIds="0:60-0:64" propertyKey="37"/></SolidColor></Fill>
+                        <Text name="PT"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="11" fontAssetId="0:10" letterSpacing="1.2" name="S" id="0:99151"><Fill name="F"><SolidColor colorValue="FF0D7A44" name="C"><DataBindContext sourcePathIds="0:60-0:67" propertyKey="37"/></SolidColor></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:99151" text="PROFILE · SIDE IDLE" name="RunPoseRun" id="0:9915"/></Text>
+                    </LayoutComponent>
+
+                    <!-- Live 240x240 GimoSideRun + Scrolling Track + Goal Flag -->
+                    <LayoutComponent width="333" height="278" clip="false" styleId="0:9916" name="RunTrackArena">
+                        <LayoutComponentStyle layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:9916"/>
+
+                        <!-- Standalone 240x240 Right-Profile Mascot (normal size of front Gimo!) -->
+                        <Node x="32" y="18" name="SideGimoWrap">
+                            <NestedArtboard artboardId="0:9700" x="0" y="0" name="GimoSideRunInst">
+                                <NestedStateMachine animationId="0:9710" name="GimoSideRunSM"/>
+                            </NestedArtboard>
+                        </Node>
+
+                        <!-- Distant Mint Goal Flag on the Right that Gimo faces & sprints toward! -->
+                        <Node x="292" y="236" name="RunGoalFlag">
+                            <Shape x="20" y="-92" name="FlagCloth">
+                                <PointsPath isClosed="true" name="P">
+                                    <StraightVertex x="-18" y="-18"/>
+                                    <StraightVertex x="26" y="-5"/>
+                                    <StraightVertex x="-18" y="10"/>
+                                </PointsPath>
+                                <Fill name="F"><SolidColor colorValue="FF18C973" name="C"><DataBindContext sourcePathIds="0:60-0:65" propertyKey="37"/></SolidColor></Fill>
+                            </Shape>
+                            <Shape x="10" y="-96" name="FlagStar">
+                                <Star width="13" height="13" points="5" innerRadius="0.45" name="P"/>
+                                <Fill name="F"><SolidColor colorValue="FFFFC845" name="C"/></Fill>
+                            </Shape>
+                            <Shape x="0" y="-44" name="FlagPole">
+                                <Rectangle width="5" height="128" cornerRadiusTL="2.5" originX="0.5" originY="0.5" name="P"/>
+                                <Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill>
+                            </Shape>
+                            <Shape x="0" y="-110" name="PoleCap">
+                                <Ellipse width="10" height="10" name="P"/>
+                                <Fill name="F"><SolidColor colorValue="FFFFC845" name="C"/></Fill>
+                            </Shape>
+                        </Node>
+
+                        <!-- Scrolling GymVia Track Strip beneath Gimo's feet -->
+                        <Node x="166.5" y="252" name="TrackStrip">
+                            <Shape x="0" y="0" name="TrackLaneDashes">
+                                <PointsPath isClosed="false" name="P">
+                                    <StraightVertex x="-142" y="0"/>
+                                    <StraightVertex x="142" y="0"/>
+                                </PointsPath>
+                                <Stroke thickness="3.5" cap="1" name="S">
+                                    <SolidColor colorValue="FF6EF7A9" name="C"><DataBindContext sourcePathIds="0:60-0:66" propertyKey="37"/></SolidColor>
+                                    <DashPath offset="0" name="RunTrackDash" id="0:9918">
+                                        <Dash length="22" name="On"/>
+                                        <Dash length="16" name="Off"/>
+                                    </DashPath>
+                                </Stroke>
+                            </Shape>
+                            <Shape x="0" y="0" name="TrackBase">
+                                <Rectangle width="314" height="18" cornerRadiusTL="9" originX="0.5" originY="0.5" name="P"/>
+                                <Fill name="Bg"><SolidColor colorValue="FF11161A" name="C"/></Fill>
+                                <Stroke thickness="1.2" name="Bd"><SolidColor colorValue="6618C973" name="C"><DataBindContext sourcePathIds="0:60-0:65" propertyKey="37"/></SolidColor></Stroke>
+                            </Shape>
+                        </Node>
+                    </LayoutComponent>
+                </LayoutComponent>
+
+                <!-- 4. Mode Controls (2x2 Grid) -->
+                <LayoutComponent width="353" clip="false" styleId="0:9919" name="RunControlsCol">
+                    <LayoutComponentStyle flexDirectionValue="column" layoutAlignmentType="topCenter" gapVertical="11"
+                                          paddingTop="2" layoutWidthScaleType="fixed" layoutHeightScaleType="hug" name="S" id="0:9919"/>
+
+                    <LayoutComponent width="353" clip="false" styleId="0:9930" name="RunRow1"><LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="spaceBetweenCenter" gapHorizontal="11" layoutWidthScaleType="fixed" layoutHeightScaleType="hug" name="S" id="0:9930"/>
+                        <LayoutComponent width="171" height="58" clip="false" styleId="0:99201" name="BtnSideIdle" id="0:9920">
+                            <LayoutComponentStyle flexDirectionValue="column" layoutAlignmentType="center" gapVertical="2" cornerRadiusTL="18" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:99201"/>
+                            <Fill name="Bg"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill>
+                            <Stroke thickness="1.4" name="Bd"><SolidColor colorValue="FF11161A" name="C"/></Stroke>
+                            <Text name="T"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="14.5" fontAssetId="0:10" name="S" id="0:99202"><Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:99202" text="Side Idle" name="R"/></Text>
+                            <Text name="Sub"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="11" fontAssetId="0:10" name="S" id="0:99203"><Fill name="F"><SolidColor colorValue="FF5C6B63" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="600" name="W"/></TextStylePaint><TextValueRun styleId="0:99203" text="Inspect anatomy" name="R"/></Text>
+                        </LayoutComponent>
+                        <LayoutComponent width="171" height="58" clip="false" styleId="0:99211" name="BtnSideJog" id="0:9921">
+                            <LayoutComponentStyle flexDirectionValue="column" layoutAlignmentType="center" gapVertical="2" cornerRadiusTL="18" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:99211"/>
+                            <Fill name="Bg"><SolidColor colorValue="FFEAFBF1" name="C"><DataBindContext sourcePathIds="0:60-0:64" propertyKey="37"/></SolidColor></Fill>
+                            <Stroke thickness="1.4" name="Bd"><SolidColor colorValue="FF18C973" name="C"><DataBindContext sourcePathIds="0:60-0:65" propertyKey="37"/></SolidColor></Stroke>
+                            <Text name="T"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="14.5" fontAssetId="0:10" name="S" id="0:99212"><Fill name="F"><SolidColor colorValue="FF0D7A44" name="C"><DataBindContext sourcePathIds="0:60-0:67" propertyKey="37"/></SolidColor></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:99212" text="Jog Stride" name="R"/></Text>
+                            <Text name="Sub"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="11" fontAssetId="0:10" name="S" id="0:99213"><Fill name="F"><SolidColor colorValue="FF0D7A44" name="C"><DataBindContext sourcePathIds="0:60-0:67" propertyKey="37"/></SolidColor></Fill><TextStyleAxis tag="2003265652" axisValue="600" name="W"/></TextStylePaint><TextValueRun styleId="0:99213" text="Smooth 4-phase gait" name="R"/></Text>
+                        </LayoutComponent>
+                    </LayoutComponent>
+
+                    <LayoutComponent width="353" clip="false" styleId="0:9931" name="RunRow2"><LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="spaceBetweenCenter" gapHorizontal="11" layoutWidthScaleType="fixed" layoutHeightScaleType="hug" name="S" id="0:9931"/>
+                        <LayoutComponent width="171" height="58" clip="false" styleId="0:99221" name="BtnSideSprint" id="0:9922">
+                            <LayoutComponentStyle flexDirectionValue="column" layoutAlignmentType="center" gapVertical="2" cornerRadiusTL="18" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:99221"/>
+                            <Fill fillRule="clockwise" name="Sh"><SolidColor colorValue="3018C973" name="C"/><Feather strength="12" offsetY="3" name="F"/></Fill>
+                            <Fill name="Bg"><SolidColor colorValue="FF18C973" name="C"><DataBindContext sourcePathIds="0:60-0:65" propertyKey="37"/></SolidColor></Fill>
+                            <Text name="T"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="14.5" fontAssetId="0:10" name="S" id="0:99222"><Fill name="F"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="900" name="W"/></TextStylePaint><TextValueRun styleId="0:99222" text="Sprint to Goal →" name="R"/></Text>
+                            <Text name="Sub"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="11" fontAssetId="0:10" name="S" id="0:99223"><Fill name="F"><SolidColor colorValue="DDFFFFFF" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="600" name="W"/></TextStylePaint><TextValueRun styleId="0:99223" text="Max speed + dust FX" name="R"/></Text>
+                        </LayoutComponent>
+                        <LayoutComponent width="171" height="58" clip="false" styleId="0:99231" name="BtnSideFlex" id="0:9923">
+                            <LayoutComponentStyle flexDirectionValue="column" layoutAlignmentType="center" gapVertical="2" cornerRadiusTL="18" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:99231"/>
+                            <Fill name="Bg"><SolidColor colorValue="FF11161A" name="C"/></Fill>
+                            <Stroke thickness="1.4" name="Bd"><SolidColor colorValue="FF6EF7A9" name="C"><DataBindContext sourcePathIds="0:60-0:66" propertyKey="37"/></SolidColor></Stroke>
+                            <Text name="T"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="14.5" fontAssetId="0:10" name="S" id="0:99232"><Fill name="F"><SolidColor colorValue="FF6EF7A9" name="C"><DataBindContext sourcePathIds="0:60-0:66" propertyKey="37"/></SolidColor></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:99232" text="Side Flex" name="R"/></Text>
+                            <Text name="Sub"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="11" fontAssetId="0:10" name="S" id="0:99233"><Fill name="F"><SolidColor colorValue="AAFFFFFF" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="600" name="W"/></TextStylePaint><TextValueRun styleId="0:99233" text="Bicep &amp; quad pop" name="R"/></Text>
+                        </LayoutComponent>
+                    </LayoutComponent>
+
+                    <!-- Info Card: Standalone Component Specs -->
+                    <LayoutComponent width="353" height="72" clip="false" styleId="0:9935" name="SideSpecCard">
+                        <LayoutComponentStyle flexDirectionValue="column" layoutAlignmentType="centerLeft" gapVertical="3"
+                                              paddingLeft="16" paddingRight="16" cornerRadiusTL="20"
+                                              layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:9935"/>
+                        <Fill name="Bg"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill>
+                        <Stroke thickness="1.2" name="Bd"><SolidColor colorValue="FFE3EAE6" name="C"/></Stroke>
+                        <Text name="ST1"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="12.5" fontAssetId="0:10" name="S" id="0:9936"><Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:9936" text="Reusable Artboard · GimoSideRun (240 × 240)" name="R"/></Text>
+                        <Text name="ST2"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="11.5" fontAssetId="0:10" name="S" id="0:9937"><Fill name="F"><SolidColor colorValue="FF5C6B63" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="500" name="W"/></TextStylePaint><TextValueRun styleId="0:9937" text="Matches front Gimo scale · Front mascot untouched" name="R"/></Text>
+                    </LayoutComponent>
+                </LayoutComponent>
+            </LayoutComponent>
+
+            <!-- iOS Home Indicator -->
+            <Shape x="196.5" y="841" name="RunHomeBar">
+                <Rectangle width="134" height="5" cornerRadiusTL="2.5" originX="0.5" originY="0.5" name="P"/>
+                <Fill name="F"><SolidColor colorValue="3011161A" name="C"/></Fill>
+            </Shape>
+
+            <!-- Backdrop -->
+            <Node x="0" y="0" name="RunBackdrop">
+                <Shape x="330" y="95" opacity="0.14" name="TopAura"><Ellipse width="250" height="250" name="P"/><Fill fillRule="clockwise" name="F"><SolidColor colorValue="FF18C973" name="C"><DataBindContext sourcePathIds="0:60-0:65" propertyKey="37"/></SolidColor><Feather strength="76" name="Fe"/></Fill></Shape>
+                <Shape x="60" y="720" opacity="0.11" name="BotAura"><Ellipse width="230" height="230" name="P"/><Fill fillRule="clockwise" name="F"><SolidColor colorValue="FF6EF7A9" name="C"><DataBindContext sourcePathIds="0:60-0:66" propertyKey="37"/></SolidColor><Feather strength="72" name="Fe"/></Fill></Shape>
+                <Shape x="196.5" y="426" isTargetOpaque="true" name="RunCanvas"><Rectangle width="393" height="852" originX="0.5" originY="0.5" name="P"/><Fill name="F"><SolidColor colorValue="FFF4F7F5" name="C"><DataBindContext sourcePathIds="0:60-0:62" propertyKey="37"/></SolidColor></Fill></Shape>
+            </Node>
+        </Node>
+
+        <!-- ==================== TIMELINES ==================== -->
+        <LinearAnimation fps="60" duration="10" name="RunScreenHidden" id="0:9960"><KeyedObject objectId="0:9902"><KeyedProperty property="y"><KeyFrameDouble value="1200" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="RunScreenVisible" id="0:9961"><KeyedObject objectId="0:9902"><KeyedProperty property="y"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+
+        <LinearAnimation fps="60" duration="10" name="TrackIdle" id="0:9962">
+            <KeyedObject objectId="0:9915"><KeyedProperty property="text"><KeyFrameString value="PROFILE · SIDE IDLE" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9918"><KeyedProperty property="offset"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+        <LinearAnimation fps="60" duration="32" loopValue="loop" name="TrackJog" id="0:9963">
+            <KeyedObject objectId="0:9915"><KeyedProperty property="text"><KeyFrameString value="PROFILE · JOG STRIDE" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9918"><KeyedProperty property="offset"><KeyFrameDouble value="0" frame="0" interpolationType="linear"/><KeyFrameDouble value="38" frame="32" interpolationType="linear"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+        <LinearAnimation fps="60" duration="16" loopValue="loop" name="TrackSprint" id="0:9964">
+            <KeyedObject objectId="0:9915"><KeyedProperty property="text"><KeyFrameString value="PROFILE · SPRINT TO GOAL!" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9918"><KeyedProperty property="offset"><KeyFrameDouble value="0" frame="0" interpolationType="linear"/><KeyFrameDouble value="38" frame="16" interpolationType="linear"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="TrackFlex" id="0:9965">
+            <KeyedObject objectId="0:9915"><KeyedProperty property="text"><KeyFrameString value="PROFILE · SIDE FLEX" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9918"><KeyedProperty property="offset"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+    </Artboard>
+
+    <ComponentAsset artboardId="0:9900" name="GimoRunScreen"/>
+</Rive>

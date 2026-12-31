@@ -241,19 +241,22 @@ class _TransformationPhotoComparisonState
     final filter = widget.lighting.colorFilter;
     final unit = weightUnit(imperial: widget.imperial);
 
-    final bgGradient = isAfterAccent
-        ? LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
+    final Gradient bgGradient = isAfterAccent
+        ? RadialGradient(
+            center: const Alignment(0, -0.15),
+            radius: 0.92,
             colors: [
-              Color.lerp(const Color(0xFF0D1715), c.accentDeep, 0.45)!,
-              const Color(0xFF09120F),
+              Color.lerp(const Color(0xFF103025), c.accent, 0.36)!,
+              Color.lerp(const Color(0xFF0C2019), c.accentDeep, 0.45)!,
+              const Color(0xFF081410),
             ],
+            stops: const [0.0, 0.56, 1.0],
           )
-        : const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF1B242E), Color(0xFF10151B)],
+        : const RadialGradient(
+            center: Alignment(0, -0.15),
+            radius: 0.92,
+            colors: [Color(0xFF283645), Color(0xFF19222C), Color(0xFF10151B)],
+            stops: [0.0, 0.55, 1.0],
           );
 
     Widget media;

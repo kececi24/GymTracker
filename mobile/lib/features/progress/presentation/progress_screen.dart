@@ -216,8 +216,8 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
         onEdit: () => _editWorkout(workout),
       );
     }
-    return ColoredBox(
-      color: colors.background,
+    return Material(
+      type: MaterialType.transparency,
       child: SafeArea(
         child: CustomScrollView(
           key: const Key('progress-screen'),

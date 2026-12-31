@@ -1,0 +1,732 @@
+<Rive version="1" kind="fragment">
+    <!-- ==================== REUSABLE COMPONENT: ANIMATED REST TIMER ==================== -->
+    <Artboard isComponent="true" defaultStateMachineId="0:2600" viewModelId="0:200" viewModelInstanceId="0:210" styleId="0:2501"
+              x="1480" y="1020" width="353" height="72" clip="false" name="RestTimerCard" id="0:2500">
+        <LayoutComponentStyle name="RestTimerCard Style" id="0:2501"/>
+
+        <StateMachine name="RestTimerSM" id="0:2600">
+            <!-- Play / Pause Button Click -->
+            <StateMachineListenerSingle targetId="0:2540" listenerTypeValue="click" name="ToggleRest" id="0:2650">
+                <ListenerViewModelChange fromViewModelProperty="true" fromDataBindId="0:2651">
+                    <BindablePropertyNumber>
+                        <DataBindContext sourcePathIds="0:200-0:203" propertyKey="636" id="0:2651" converterId="0:317"/>
+                        <DataBindContext sourcePathIds="0:200-0:203" propertyKey="636" direction="true"/>
+                    </BindablePropertyNumber>
+                </ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:2540" listenerTypeValue="enter" name="PlayHoverIn" id="0:2652">
+                <ListenerViewModelChange>
+                    <BindablePropertyBoolean propertyValue="true">
+                        <DataBindContext sourcePathIds="0:200-0:218" propertyKey="634" direction="true"/>
+                    </BindablePropertyBoolean>
+                </ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:2540" listenerTypeValue="exit" name="PlayHoverOut" id="0:2653">
+                <ListenerViewModelChange>
+                    <BindablePropertyBoolean propertyValue="false">
+                        <DataBindContext sourcePathIds="0:200-0:218" propertyKey="634" direction="true"/>
+                    </BindablePropertyBoolean>
+                </ListenerViewModelChange>
+                <ListenerViewModelChange>
+                    <BindablePropertyBoolean propertyValue="false">
+                        <DataBindContext sourcePathIds="0:200-0:219" propertyKey="634" direction="true"/>
+                    </BindablePropertyBoolean>
+                </ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:2540" listenerTypeValue="down" name="PlayDown" id="0:2654">
+                <ListenerViewModelChange>
+                    <BindablePropertyBoolean propertyValue="true">
+                        <DataBindContext sourcePathIds="0:200-0:219" propertyKey="634" direction="true"/>
+                    </BindablePropertyBoolean>
+                </ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:2540" listenerTypeValue="up" name="PlayUp" id="0:2655">
+                <ListenerViewModelChange>
+                    <BindablePropertyBoolean propertyValue="false">
+                        <DataBindContext sourcePathIds="0:200-0:219" propertyKey="634" direction="true"/>
+                    </BindablePropertyBoolean>
+                </ListenerViewModelChange>
+            </StateMachineListenerSingle>
+
+            <!-- Restart / +30s Button Click -->
+            <StateMachineListenerSingle targetId="0:2550" listenerTypeValue="click" name="ExtendRest" id="0:2656">
+                <ListenerViewModelChange>
+                    <BindablePropertyNumber propertyValue="1">
+                        <DataBindContext sourcePathIds="0:200-0:203" propertyKey="636" direction="true"/>
+                    </BindablePropertyNumber>
+                </ListenerViewModelChange>
+                <ListenerViewModelChange>
+                    <BindablePropertyTrigger propertyValue="1">
+                        <DataBindContext sourcePathIds="0:200-0:204" propertyKey="686" direction="true"/>
+                    </BindablePropertyTrigger>
+                </ListenerViewModelChange>
+                <ListenerViewModelChange>
+                    <BindablePropertyNumber propertyValue="3">
+                        <DataBindContext sourcePathIds="0:200-0:201" propertyKey="636" direction="true"/>
+                    </BindablePropertyNumber>
+                </ListenerViewModelChange>
+            </StateMachineListenerSingle>
+
+            <!-- Skip Button Click -> Resets timer to Ready & Gimo to Idle -->
+            <StateMachineListenerSingle targetId="0:2560" listenerTypeValue="click" name="SkipRest" id="0:2657">
+                <ListenerViewModelChange>
+                    <BindablePropertyNumber propertyValue="0">
+                        <DataBindContext sourcePathIds="0:200-0:203" propertyKey="636" direction="true"/>
+                    </BindablePropertyNumber>
+                </ListenerViewModelChange>
+                <ListenerViewModelChange>
+                    <BindablePropertyNumber propertyValue="0">
+                        <DataBindContext sourcePathIds="0:200-0:201" propertyKey="636" direction="true"/>
+                    </BindablePropertyNumber>
+                </ListenerViewModelChange>
+                <ListenerViewModelChange>
+                    <BindablePropertyBoolean propertyValue="false">
+                        <DataBindContext sourcePathIds="0:200-0:243" propertyKey="634" direction="true"/>
+                    </BindablePropertyBoolean>
+                </ListenerViewModelChange>
+            </StateMachineListenerSingle>
+
+            <!-- Layer 1: Rest Timer States (Ready -> 7s Calm Rest -> 5s GetReady Cue! -> Complete) -->
+            <StateMachineLayer name="TimerFlow" id="0:2601">
+                <AnyState x="480" y="-160"/>
+                <ExitState x="660" y="-160"/>
+                <EntryState x="-60" y="0">
+                    <StateTransition stateToId="0:2610"/>
+                </EntryState>
+
+                <!-- 0: Ready (00:12) -->
+                <AnimationState animationId="0:2701" x="120" y="0" id="0:2610">
+                    <ListenerViewModelChange>
+                        <BindablePropertyBoolean propertyValue="false">
+                            <DataBindContext sourcePathIds="0:200-0:243" propertyKey="634" direction="true"/>
+                        </BindablePropertyBoolean>
+                    </ListenerViewModelChange>
+                    <StateTransition stateToId="0:2611" duration="160" enableEarlyExit="true" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/>
+                        <TransitionViewModelCondition opValue="equal">
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:203" propertyKey="636"/></BindablePropertyNumber>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueNumberComparator value="1"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                    <StateTransition stateToId="0:2611" duration="140" enableEarlyExit="true">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyTrigger><DataBindContext sourcePathIds="0:200-0:204" propertyKey="686"/></BindablePropertyTrigger>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueTriggerComparator/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+
+                <!-- 1A: Active Calm Countdown (00:12 -> 00:05, 7 seconds = 420 frames, Vibrant Mint) -->
+                <AnimationState animationId="0:2702" reset="true" x="340" y="-80" id="0:2611">
+                    <ListenerViewModelChange>
+                        <BindablePropertyBoolean propertyValue="false">
+                            <DataBindContext sourcePathIds="0:200-0:243" propertyKey="634" direction="true"/>
+                        </BindablePropertyBoolean>
+                    </ListenerViewModelChange>
+                    <ListenerViewModelChange>
+                        <BindablePropertyNumber propertyValue="3">
+                            <DataBindContext sourcePathIds="0:200-0:201" propertyKey="636" direction="true"/>
+                        </BindablePropertyNumber>
+                    </ListenerViewModelChange>
+                    <!-- Restart fresh on new set completion or +12s -->
+                    <StateTransition stateToId="0:2611" duration="100" enableEarlyExit="true">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyTrigger><DataBindContext sourcePathIds="0:200-0:204" propertyKey="686"/></BindablePropertyTrigger>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueTriggerComparator/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                    <!-- Pause -->
+                    <StateTransition stateToId="0:2612" duration="120" pauseOnExit="true" enableEarlyExit="true">
+                        <TransitionViewModelCondition opValue="equal">
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:203" propertyKey="636"/></BindablePropertyNumber>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueNumberComparator value="2"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                    <!-- Skip back to Ready -->
+                    <StateTransition stateToId="0:2610" duration="160" enableEarlyExit="true">
+                        <TransitionViewModelCondition opValue="equal">
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:203" propertyKey="636"/></BindablePropertyNumber>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueNumberComparator value="0"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                    <!-- Hits 00:05! -> Enter 5s Get Ready! Cue -->
+                    <StateTransition stateToId="0:2614" duration="0" enableExitTime="true" exitTimeIsPercetange="true" exitTime="100"/>
+                </AnimationState>
+
+                <!-- 1B: FINAL 5 SECONDS — "GET READY!" CUE (00:05 -> 00:00, 300 frames, fires gimoState=5 & restGetReady=true!) -->
+                <AnimationState animationId="0:2708" reset="true" x="540" y="-80" id="0:2614">
+                    <ListenerViewModelChange>
+                        <BindablePropertyBoolean propertyValue="true">
+                            <DataBindContext sourcePathIds="0:200-0:243" propertyKey="634" direction="true"/>
+                        </BindablePropertyBoolean>
+                    </ListenerViewModelChange>
+                    <ListenerViewModelChange>
+                        <BindablePropertyNumber propertyValue="5">
+                            <DataBindContext sourcePathIds="0:200-0:201" propertyKey="636" direction="true"/>
+                        </BindablePropertyNumber>
+                    </ListenerViewModelChange>
+                    <!-- Restart fresh on new set completion or +12s -->
+                    <StateTransition stateToId="0:2611" duration="100" enableEarlyExit="true">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyTrigger><DataBindContext sourcePathIds="0:200-0:204" propertyKey="686"/></BindablePropertyTrigger>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueTriggerComparator/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                    <!-- Pause -->
+                    <StateTransition stateToId="0:2612" duration="120" pauseOnExit="true" enableEarlyExit="true">
+                        <TransitionViewModelCondition opValue="equal">
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:203" propertyKey="636"/></BindablePropertyNumber>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueNumberComparator value="2"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                    <!-- Skip back to Ready -->
+                    <StateTransition stateToId="0:2610" duration="160" enableEarlyExit="true">
+                        <TransitionViewModelCondition opValue="equal">
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:203" propertyKey="636"/></BindablePropertyNumber>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueNumberComparator value="0"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                    <!-- Finished at 00:00 -> Time to Lift! -->
+                    <StateTransition stateToId="0:2613" duration="180" enableExitTime="true" exitTimeIsPercetange="true" exitTime="100"/>
+                </AnimationState>
+
+                <!-- 2: Paused -->
+                <AnimationState animationId="0:2703" x="340" y="110" id="0:2612">
+                    <ListenerViewModelChange>
+                        <BindablePropertyBoolean propertyValue="false">
+                            <DataBindContext sourcePathIds="0:200-0:243" propertyKey="634" direction="true"/>
+                        </BindablePropertyBoolean>
+                    </ListenerViewModelChange>
+                    <StateTransition stateToId="0:2611" duration="120" enableEarlyExit="true">
+                        <TransitionViewModelCondition opValue="equal">
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:203" propertyKey="636"/></BindablePropertyNumber>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueNumberComparator value="1"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                    <StateTransition stateToId="0:2610" duration="160" enableEarlyExit="true">
+                        <TransitionViewModelCondition opValue="equal">
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:203" propertyKey="636"/></BindablePropertyNumber>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueNumberComparator value="0"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+
+                <!-- 3: Rest Complete -->
+                <AnimationState animationId="0:2704" x="720" y="20" id="0:2613">
+                    <ListenerViewModelChange>
+                        <BindablePropertyBoolean propertyValue="false">
+                            <DataBindContext sourcePathIds="0:200-0:243" propertyKey="634" direction="true"/>
+                        </BindablePropertyBoolean>
+                    </ListenerViewModelChange>
+                    <ListenerViewModelChange>
+                        <BindablePropertyNumber propertyValue="0">
+                            <DataBindContext sourcePathIds="0:200-0:201" propertyKey="636" direction="true"/>
+                        </BindablePropertyNumber>
+                    </ListenerViewModelChange>
+                    <StateTransition stateToId="0:2611" duration="140" enableEarlyExit="true">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyTrigger><DataBindContext sourcePathIds="0:200-0:204" propertyKey="686"/></BindablePropertyTrigger>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueTriggerComparator/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                    <StateTransition stateToId="0:2610" duration="160" enableEarlyExit="true">
+                        <TransitionViewModelCondition opValue="equal">
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:203" propertyKey="636"/></BindablePropertyNumber>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueNumberComparator value="0"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+            </StateMachineLayer>
+
+            <!-- Layer 2: Play Button Hover/Press -->
+            <StateMachineLayer name="PlayButtonTactile" id="0:2602">
+                <AnyState x="420" y="-120"/>
+                <ExitState x="580" y="-120"/>
+                <EntryState x="0" y="0"><StateTransition stateToId="0:2620"/></EntryState>
+                <AnimationState animationId="0:2705" x="150" y="0" id="0:2620">
+                    <StateTransition stateToId="0:2622" duration="80" enableEarlyExit="true">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:219" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="true"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                    <StateTransition stateToId="0:2621" duration="130" enableEarlyExit="true">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:218" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="true"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+                <AnimationState animationId="0:2706" x="320" y="-70" id="0:2621">
+                    <StateTransition stateToId="0:2622" duration="80" enableEarlyExit="true">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:219" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="true"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                    <StateTransition stateToId="0:2620" duration="140" enableEarlyExit="true">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:218" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="false"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+                <AnimationState animationId="0:2707" x="320" y="80" id="0:2622">
+                    <StateTransition stateToId="0:2620" duration="150" enableEarlyExit="true">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:219" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="false"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+            </StateMachineLayer>
+        </StateMachine>
+
+        <!-- ==================== CARD LAYOUT ==================== -->
+        <LayoutComponent width="353" height="72" clip="false" styleId="0:2503" name="TimerCard" id="0:2502">
+            <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="spaceBetweenCenter"
+                                  paddingLeft="14" paddingRight="14" gapHorizontal="12"
+                                  cornerRadiusTL="20"
+                                  layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"
+                                  name="TimerCard Style" id="0:2503"/>
+            <!-- Soft subtle elevation shadow + crisp white card -->
+            <Fill fillRule="clockwise" name="Shadow">
+                <SolidColor colorValue="1211161A" name="Color"/>
+                <Feather strength="14" offsetY="4" name="Feather"/>
+            </Fill>
+            <Fill name="Surface">
+                <SolidColor colorValue="FFFFFFFF" name="CardBgColor" id="0:2504"/>
+            </Fill>
+            <Stroke thickness="1" name="Border">
+                <SolidColor colorValue="FFE3EAE6" name="CardBorderColor" id="0:2505"/>
+            </Stroke>
+
+            <!-- Left Group: Radial Progress Ring + Readout -->
+            <LayoutComponent clip="false" styleId="0:2511" name="LeftGroup" id="0:2510">
+                <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="centerLeft"
+                                      gapHorizontal="11"
+                                      layoutWidthScaleType="fill" layoutHeightScaleType="hug"
+                                      name="LeftGroup Style" id="0:2511"/>
+
+                <!-- 46x46 Radial Ring Slot -->
+                <LayoutComponent width="46" height="46" clip="false" styleId="0:2513" name="RingSlot" id="0:2512">
+                    <LayoutComponentStyle layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"
+                                          name="RingSlot Style" id="0:2513"/>
+                    <Node x="23" y="23" name="RingArt">
+                        <!-- Active Theme Center Dot Overlay (opacity 1 during Active/Done, 0 during Ready/Amber-5s!) -->
+                        <Shape x="0" y="0" opacity="0" scaleX="1" scaleY="1" name="CenterDotTheme" id="0:25181">
+                            <Ellipse width="10" height="10" name="Path"/>
+                            <Fill name="Fill"><SolidColor colorValue="FF18C973" name="C"><DataBindContext sourcePathIds="0:60-0:65" propertyKey="37"/></SolidColor></Fill>
+                        </Shape>
+                        <!-- Center Pulse Dot / Icon (front) -->
+                        <Shape x="0" y="0" scaleX="1" scaleY="1" name="CenterIcon" id="0:2518">
+                            <Ellipse width="10" height="10" name="Path"/>
+                            <Fill name="Fill"><SolidColor colorValue="FF18C973" name="DotColor" id="0:2519"/></Fill>
+                        </Shape>
+                        <!-- Active Theme Progress Arc Overlay -->
+                        <Shape x="0" y="0" opacity="0" rotation="-1.5707963" name="RingArcTheme" id="0:25151">
+                            <Ellipse width="38" height="38" name="Path"/>
+                            <Stroke thickness="4.4" cap="round" name="Stroke">
+                                <SolidColor colorValue="FF18C973" name="C"><DataBindContext sourcePathIds="0:60-0:65" propertyKey="37"/></SolidColor>
+                                <TrimPath start="0" end="1" offset="0" name="TrimTheme" id="0:25171"/>
+                            </Stroke>
+                        </Shape>
+                        <!-- Active Progress Arc (starts at 12 o'clock) -->
+                        <Shape x="0" y="0" rotation="-1.5707963" name="RingArc" id="0:2515">
+                            <Ellipse width="38" height="38" name="Path"/>
+                            <Stroke thickness="4.2" cap="round" name="Stroke">
+                                <SolidColor colorValue="FF18C973" name="ArcColor" id="0:2516"/>
+                                <TrimPath start="0" end="1" offset="0" name="Trim" id="0:2517"/>
+                            </Stroke>
+                        </Shape>
+                        <!-- Track Circle (back) -->
+                        <Shape x="0" y="0" name="RingTrack">
+                            <Ellipse width="38" height="38" name="Path"/>
+                            <Stroke thickness="4.2" name="Stroke">
+                                <SolidColor colorValue="FFEAF0EC" name="Color"/>
+                            </Stroke>
+                        </Shape>
+                    </Node>
+                </LayoutComponent>
+
+                <!-- Time & Status Column -->
+                <LayoutComponent clip="false" styleId="0:2521" name="TextCol" id="0:2520">
+                    <LayoutComponentStyle flexDirectionValue="column" layoutAlignmentType="centerLeft"
+                                          gapVertical="1"
+                                          layoutWidthScaleType="hug" layoutHeightScaleType="hug"
+                                          name="TextCol Style" id="0:2521"/>
+
+                    <Text name="RestHeader" id="0:2522">
+                        <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                        <TextStylePaint fontSize="10" fontAssetId="0:10" letterSpacing="0.8" name="TagStyle" id="0:2523">
+                            <Fill name="Fill"><SolidColor colorValue="FF64727D" name="TagColor" id="0:2524"/></Fill>
+                            <TextStyleAxis tag="2003265652" axisValue="700" name="Weight"/>
+                        </TextStylePaint>
+                        <TextValueRun styleId="0:2523" text="REST TIMER" name="TagRun" id="0:2525"/>
+                    </Text>
+
+                    <Text name="TimerDigits" id="0:2526">
+                        <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                        <TextStylePaint fontSize="21" fontAssetId="0:10" lineHeight="24" name="DigitStyle" id="0:2527">
+                            <Fill name="Fill"><SolidColor colorValue="FF11161A" name="DigitColor" id="0:2528"/></Fill>
+                            <TextStyleAxis tag="2003265652" axisValue="800" name="Weight"/>
+                            <TextStyleFeature tag="1953396077" featureValue="1" name="tnum"/>
+                        </TextStylePaint>
+                        <TextValueRun styleId="0:2527" text="00:12" name="TimeRun" id="0:2529"/>
+                    </Text>
+
+                    <Text name="RestSub" id="0:2530">
+                        <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                        <TextStylePaint fontSize="10.5" fontAssetId="0:10" name="SubStyle" id="0:2531">
+                            <Fill name="Fill"><SolidColor colorValue="FF7A8894" name="SubColor" id="0:2532"/></Fill>
+                            <TextStyleAxis tag="2003265652" axisValue="500" name="Weight"/>
+                        </TextStylePaint>
+                        <TextValueRun styleId="0:2531" text="Ready · Starts on set" name="SubRun" id="0:2533"/>
+                    </Text>
+                </LayoutComponent>
+            </LayoutComponent>
+
+            <!-- Right Group: Play/Pause, +30s, Skip -->
+            <LayoutComponent clip="false" styleId="0:2536" name="ControlsRow" id="0:2535">
+                <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="centerRight"
+                                      gapHorizontal="7"
+                                      layoutWidthScaleType="hug" layoutHeightScaleType="hug"
+                                      name="ControlsRow Style" id="0:2536"/>
+
+                <!-- Play / Pause Button (36x36) -->
+                <LayoutComponent width="36" height="36" clip="false" styleId="0:2541" name="PlayPauseBtn" id="0:2540">
+                    <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="12"
+                                          layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"
+                                          name="PlayPauseBtn Style" id="0:2541"/>
+                    <Fill name="Fill"><SolidColor colorValue="FFE6FBF0" name="PlayBgColor" id="0:2542"/></Fill>
+                    <Node x="18" y="18" scaleX="1" scaleY="1" name="PlayIconWrap" id="0:2543">
+                        <Solo activeComponentId="0:2544" name="PlayPauseSolo" id="0:2546">
+                            <Node name="PlayGlyph" id="0:2544">
+                                <Shape x="1.5" y="0" name="Tri">
+                                    <PointsPath isClosed="true" isClockwise="true" name="Path">
+                                        <StraightVertex x="-4.5" y="-5.5"/>
+                                        <StraightVertex x="5.5" y="0"/>
+                                        <StraightVertex x="-4.5" y="5.5"/>
+                                    </PointsPath>
+                                    <Fill name="Fill"><SolidColor colorValue="FF0D7A44" name="Color"><DataBindContext sourcePathIds="0:60-0:67" propertyKey="37"/></SolidColor></Fill>
+                                </Shape>
+                            </Node>
+                            <Node name="PauseGlyph" id="0:2545">
+                                <Shape x="0" y="0" name="Bars">
+                                    <Rectangle x="-3.2" y="0" width="2.8" height="10.5" cornerRadiusTL="1.4" originX="0.5" originY="0.5" name="L"/>
+                                    <Rectangle x="3.2" y="0" width="2.8" height="10.5" cornerRadiusTL="1.4" originX="0.5" originY="0.5" name="R"/>
+                                    <Fill name="Fill"><SolidColor colorValue="FFFFFFFF" name="Color"/></Fill>
+                                </Shape>
+                            </Node>
+                        </Solo>
+                    </Node>
+                    <Node x="18" y="18" name="PlayThemePlates">
+                        <Shape x="0" y="0" opacity="0" name="PlayActiveTheme" id="0:2547">
+                            <Rectangle width="36" height="36" cornerRadiusTL="12" originX="0.5" originY="0.5" name="P"/>
+                            <Fill name="F"><SolidColor colorValue="FF18C973" name="C"><DataBindContext sourcePathIds="0:60-0:65" propertyKey="37"/></SolidColor></Fill>
+                        </Shape>
+                        <Shape x="0" y="0" opacity="1" name="PlayReadyTheme" id="0:2548">
+                            <Rectangle width="36" height="36" cornerRadiusTL="12" originX="0.5" originY="0.5" name="P"/>
+                            <Fill name="F"><SolidColor colorValue="FFEAFBF1" name="C"><DataBindContext sourcePathIds="0:60-0:64" propertyKey="37"/></SolidColor></Fill>
+                        </Shape>
+                    </Node>
+                </LayoutComponent>
+
+                <!-- +30s / Reset Button (44x36) -->
+                <LayoutComponent width="44" height="36" clip="false" styleId="0:2551" name="RestartBtn" id="0:2550">
+                    <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="12"
+                                          layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"
+                                          name="RestartBtn Style" id="0:2551"/>
+                    <Fill name="Fill"><SolidColor colorValue="FFF1F5F3" name="Color"/></Fill>
+                    <Text name="PlusLabel">
+                        <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                        <TextStylePaint fontSize="11.5" fontAssetId="0:10" name="S" id="0:2552">
+                            <Fill name="Fill"><SolidColor colorValue="FF33414C" name="C"/></Fill>
+                            <TextStyleAxis tag="2003265652" axisValue="700" name="Weight"/>
+                            <TextStyleFeature tag="1953396077" featureValue="1" name="tnum"/>
+                        </TextStylePaint>
+                        <TextValueRun styleId="0:2552" text="+12s" name="R"/>
+                    </Text>
+                </LayoutComponent>
+
+                <!-- Skip Button (36x36) -->
+                <LayoutComponent width="36" height="36" clip="false" styleId="0:2561" name="SkipBtn" id="0:2560">
+                    <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="12"
+                                          layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"
+                                          name="SkipBtn Style" id="0:2561"/>
+                    <Fill name="Fill"><SolidColor colorValue="FFF1F5F3" name="Color"/></Fill>
+                    <Node x="18" y="18" name="SkipArt">
+                        <Shape x="0" y="0" name="SkipIcon">
+                            <PointsPath isClosed="false" name="Path1">
+                                <StraightVertex x="-4" y="-4"/>
+                                <StraightVertex x="4" y="4"/>
+                            </PointsPath>
+                            <PointsPath isClosed="false" name="Path2">
+                                <StraightVertex x="4" y="-4"/>
+                                <StraightVertex x="-4" y="4"/>
+                            </PointsPath>
+                            <Stroke thickness="2" cap="round" name="S"><SolidColor colorValue="FF64727D" name="C"/></Stroke>
+                        </Shape>
+                    </Node>
+                </LayoutComponent>
+            </LayoutComponent>
+        </LayoutComponent>
+
+        <!-- Theme-Bound Active Card Backdrop (revealed smoothly in RestCountdown & RestDone!) -->
+        <Node x="176.5" y="36" name="TimerThemeBackdrop">
+            <Shape x="0" y="0" name="TimerThemePlate">
+                <Rectangle width="353" height="72" cornerRadiusTL="20" originX="0.5" originY="0.5" name="P"/>
+                <Fill name="F"><SolidColor colorValue="FFEAFBF1" name="C"><DataBindContext sourcePathIds="0:60-0:64" propertyKey="37"/></SolidColor></Fill>
+                <Stroke thickness="1.2" name="S"><SolidColor colorValue="FFA8EBC2" name="C"><DataBindContext sourcePathIds="0:60-0:70" propertyKey="37"/></SolidColor></Stroke>
+            </Shape>
+        </Node>
+
+        <!-- ==================== TIMELINES ==================== -->
+        <!-- 0: Ready State -->
+        <LinearAnimation fps="60" duration="10" name="RestReady" id="0:2701">
+            <KeyedObject objectId="0:2517"><KeyedProperty property="end"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2516"><KeyedProperty property="colorValue"><KeyFrameColor value="FFCBD7D0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2519"><KeyedProperty property="colorValue"><KeyFrameColor value="FF9BA7B0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2504"><KeyedProperty property="colorValue"><KeyFrameColor value="FFFFFFFF" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2505"><KeyedProperty property="colorValue"><KeyFrameColor value="FFE3EAE6" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2524"><KeyedProperty property="colorValue"><KeyFrameColor value="FF64727D" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2525"><KeyedProperty property="text"><KeyFrameString value="REST TIMER" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2529"><KeyedProperty property="text"><KeyFrameString value="00:12" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2533"><KeyedProperty property="text"><KeyFrameString value="Ready · Starts on set" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2515">
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:2518">
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:2542"><KeyedProperty property="colorValue"><KeyFrameColor value="FFE6FBF0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2547"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2548"><KeyedProperty property="opacity"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:25151"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:25181"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2546"><KeyedProperty property="activeComponentId"><KeyFrameId value="0:2544" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+
+        <!-- 1A: Active Calm Rest (00:12 -> 00:05, 7s = 420 frames @ 60fps, Live 4-Theme Bound!) -->
+        <LinearAnimation fps="60" duration="420" loopValue="oneShot" name="RestCountdown" id="0:2702">
+            <KeyedObject objectId="0:2517">
+                <KeyedProperty property="end">
+                    <KeyFrameDouble value="1.0" frame="0" interpolationType="linear"/>
+                    <KeyFrameDouble value="0.4167" frame="420" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:25171">
+                <KeyedProperty property="end">
+                    <KeyFrameDouble value="1.0" frame="0" interpolationType="linear"/>
+                    <KeyFrameDouble value="0.4167" frame="420" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:25151"><KeyedProperty property="opacity"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:25181"><KeyedProperty property="opacity"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2547"><KeyedProperty property="opacity"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2548"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2515">
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:2518">
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:2516"><KeyedProperty property="colorValue"><KeyFrameColor value="FF18C973" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2519"><KeyedProperty property="colorValue"><KeyFrameColor value="FF18C973" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2504"><KeyedProperty property="colorValue"><KeyFrameColor value="00FFFFFF" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2505"><KeyedProperty property="colorValue"><KeyFrameColor value="00E3EAE6" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2524"><KeyedProperty property="colorValue"><KeyFrameColor value="FF475460" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2525"><KeyedProperty property="text"><KeyFrameString value="RESTING · ACTIVE" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2533"><KeyedProperty property="text"><KeyFrameString value="Breathe · Tap to pause" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2529">
+                <KeyedProperty property="text">
+                    <KeyFrameString value="00:12" frame="0" interpolationType="hold"/>
+                    <KeyFrameString value="00:11" frame="60" interpolationType="hold"/>
+                    <KeyFrameString value="00:10" frame="120" interpolationType="hold"/>
+                    <KeyFrameString value="00:09" frame="180" interpolationType="hold"/>
+                    <KeyFrameString value="00:08" frame="240" interpolationType="hold"/>
+                    <KeyFrameString value="00:07" frame="300" interpolationType="hold"/>
+                    <KeyFrameString value="00:06" frame="360" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:2542"><KeyedProperty property="colorValue"><KeyFrameColor value="FF18C973" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2546"><KeyedProperty property="activeComponentId"><KeyFrameId value="0:2545" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+
+        <!-- 1B: FINAL 5s "GET READY!" CUE (00:05 -> 00:00, 300 frames, rhythmic pulse every second!) -->
+        <LinearAnimation fps="60" duration="300" loopValue="oneShot" name="RestGetReady" id="0:2708">
+            <KeyedObject objectId="0:2517">
+                <KeyedProperty property="end">
+                    <KeyFrameDouble value="0.4167" frame="0" interpolationType="linear"/>
+                    <KeyFrameDouble value="0.0" frame="300" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:2516"><KeyedProperty property="colorValue"><KeyFrameColor value="FFF59E0B" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2519"><KeyedProperty property="colorValue"><KeyFrameColor value="FFF59E0B" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2504"><KeyedProperty property="colorValue"><KeyFrameColor value="FFFFFBF0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2505"><KeyedProperty property="colorValue"><KeyFrameColor value="FFFDE09E" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2524"><KeyedProperty property="colorValue"><KeyFrameColor value="FFD97706" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2525"><KeyedProperty property="text"><KeyFrameString value="GET READY! · 5s" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2533"><KeyedProperty property="text"><KeyFrameString value="Lock in for your next set!" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2529">
+                <KeyedProperty property="text">
+                    <KeyFrameString value="00:05" frame="0" interpolationType="hold"/>
+                    <KeyFrameString value="00:04" frame="60" interpolationType="hold"/>
+                    <KeyFrameString value="00:03" frame="120" interpolationType="hold"/>
+                    <KeyFrameString value="00:02" frame="180" interpolationType="hold"/>
+                    <KeyFrameString value="00:01" frame="240" interpolationType="hold"/>
+                    <KeyFrameString value="00:00" frame="300" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <!-- Rhythmic 1Hz pulse on Ring & Center Dot pulling user back into the lift! -->
+            <KeyedObject objectId="0:2515">
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble value="1.09" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="26" interpolationType="hold"/>
+                    <KeyFrameDouble value="1.09" frame="60" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="86" interpolationType="hold"/>
+                    <KeyFrameDouble value="1.10" frame="120" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="146" interpolationType="hold"/>
+                    <KeyFrameDouble value="1.11" frame="180" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="206" interpolationType="hold"/>
+                    <KeyFrameDouble value="1.12" frame="240" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="280" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="1.09" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="26" interpolationType="hold"/>
+                    <KeyFrameDouble value="1.09" frame="60" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="86" interpolationType="hold"/>
+                    <KeyFrameDouble value="1.10" frame="120" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="146" interpolationType="hold"/>
+                    <KeyFrameDouble value="1.11" frame="180" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="206" interpolationType="hold"/>
+                    <KeyFrameDouble value="1.12" frame="240" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="280" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:2518">
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble value="1.35" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="26" interpolationType="hold"/>
+                    <KeyFrameDouble value="1.35" frame="60" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="86" interpolationType="hold"/>
+                    <KeyFrameDouble value="1.40" frame="120" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="146" interpolationType="hold"/>
+                    <KeyFrameDouble value="1.42" frame="180" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="206" interpolationType="hold"/>
+                    <KeyFrameDouble value="1.45" frame="240" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="280" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="1.35" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="26" interpolationType="hold"/>
+                    <KeyFrameDouble value="1.35" frame="60" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="86" interpolationType="hold"/>
+                    <KeyFrameDouble value="1.40" frame="120" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="146" interpolationType="hold"/>
+                    <KeyFrameDouble value="1.42" frame="180" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="206" interpolationType="hold"/>
+                    <KeyFrameDouble value="1.45" frame="240" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="280" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:2542"><KeyedProperty property="colorValue"><KeyFrameColor value="FFF59E0B" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2547"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2548"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:25151"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:25181"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2546"><KeyedProperty property="activeComponentId"><KeyFrameId value="0:2545" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+
+        <!-- 2: Paused -->
+        <LinearAnimation fps="60" duration="10" name="RestPaused" id="0:2703">
+            <KeyedObject objectId="0:2525"><KeyedProperty property="text"><KeyFrameString value="REST PAUSED" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2533"><KeyedProperty property="text"><KeyFrameString value="Paused · Tap to resume" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2524"><KeyedProperty property="colorValue"><KeyFrameColor value="FF64727D" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2542"><KeyedProperty property="colorValue"><KeyFrameColor value="FFE6FBF0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2547"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2548"><KeyedProperty property="opacity"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2546"><KeyedProperty property="activeComponentId"><KeyFrameId value="0:2544" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+
+        <!-- 3: Complete -->
+        <LinearAnimation fps="60" duration="60" loopValue="pingPong" name="RestDone" id="0:2704">
+            <KeyedObject objectId="0:2517"><KeyedProperty property="end"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2516"><KeyedProperty property="colorValue"><KeyFrameColor value="FF18C973" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2519"><KeyedProperty property="colorValue"><KeyFrameColor value="FF18C973" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2504"><KeyedProperty property="colorValue"><KeyFrameColor value="FFEAFBF1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2505"><KeyedProperty property="colorValue"><KeyFrameColor value="FFBBEFD0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2524"><KeyedProperty property="colorValue"><KeyFrameColor value="FF0D7A44" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2515">
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:2525"><KeyedProperty property="text"><KeyFrameString value="TIME TO LIFT!" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2529"><KeyedProperty property="text"><KeyFrameString value="00:00" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2533"><KeyedProperty property="text"><KeyFrameString value="Rest done · Lift now!" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2518">
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble value="1.0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.4" frame="60" interpolationType="linear"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="1.0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.4" frame="60" interpolationType="linear"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:2542"><KeyedProperty property="colorValue"><KeyFrameColor value="FFE6FBF0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2546"><KeyedProperty property="activeComponentId"><KeyFrameId value="0:2544" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+
+        <!-- Play Button Tactile States -->
+        <LinearAnimation fps="60" duration="10" name="PlayRest" id="0:2705">
+            <KeyedObject objectId="0:2543">
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="PlayHover" id="0:2706">
+            <KeyedObject objectId="0:2543">
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="1.08" frame="0" interpolationType="hold"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="1.08" frame="0" interpolationType="hold"/></KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="PlayPress" id="0:2707">
+            <KeyedObject objectId="0:2543">
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="0.90" frame="0" interpolationType="hold"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="0.90" frame="0" interpolationType="hold"/></KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+    </Artboard>
+
+    <ComponentAsset artboardId="0:2500" name="RestTimerCard"/>
+</Rive>

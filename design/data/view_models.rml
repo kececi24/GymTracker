@@ -1,0 +1,338 @@
+<Rive version="1" kind="fragment">
+    <!-- =========================================================================
+         GYMVIA VIEW MODELS — STATE & DATA CONTRACTS (ID RANGE: 0:100..0:399)
+         =========================================================================
+         SetItemVM (0:100): Per-set data contract bound to SetRow & SetCheckButton
+         WorkoutVM (0:200): Root app state shared across Mascot, Workout, Auth,
+                            Onboarding, and AppShell (Home / Plan / Coach)
+         ========================================================================= -->
+
+    <!-- ==================== SET ITEM VIEW MODEL (0:100) ==================== -->
+    <ViewModel defaultInstanceId="0:110" name="SetItemVM" id="0:100">
+        <ViewModelPropertyString componentProps="1" name="setLabel" id="0:101"/>
+        <ViewModelPropertyNumber componentProps="1" name="weight" id="0:102"/>
+        <ViewModelPropertyNumber componentProps="1" name="reps" id="0:103"/>
+        <ViewModelPropertyNumber componentProps="1" name="done" id="0:104"/>
+        <ViewModelPropertyBoolean name="hover" id="0:105"/>
+        <ViewModelPropertyBoolean name="down" id="0:106"/>
+
+        <ViewModelInstance exports="true" name="Default" id="0:110">
+            <ViewModelInstanceString propertyValue="1" viewModelPropertyId="0:101"/>
+            <ViewModelInstanceNumber propertyValue="80" viewModelPropertyId="0:102"/>
+            <ViewModelInstanceNumber propertyValue="10" viewModelPropertyId="0:103"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:104"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:105"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:106"/>
+        </ViewModelInstance>
+
+        <!-- Exercise 1: Barbell Bench Press (3 sets) -->
+        <ViewModelInstance exports="true" name="BenchSet1" id="0:111">
+            <ViewModelInstanceString propertyValue="1" viewModelPropertyId="0:101"/>
+            <ViewModelInstanceNumber propertyValue="80" viewModelPropertyId="0:102"/>
+            <ViewModelInstanceNumber propertyValue="10" viewModelPropertyId="0:103"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:104"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:105"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:106"/>
+        </ViewModelInstance>
+        <ViewModelInstance exports="true" name="BenchSet2" id="0:112">
+            <ViewModelInstanceString propertyValue="2" viewModelPropertyId="0:101"/>
+            <ViewModelInstanceNumber propertyValue="82.5" viewModelPropertyId="0:102"/>
+            <ViewModelInstanceNumber propertyValue="8" viewModelPropertyId="0:103"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:104"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:105"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:106"/>
+        </ViewModelInstance>
+        <ViewModelInstance exports="true" name="BenchSet3" id="0:113">
+            <ViewModelInstanceString propertyValue="3" viewModelPropertyId="0:101"/>
+            <ViewModelInstanceNumber propertyValue="85" viewModelPropertyId="0:102"/>
+            <ViewModelInstanceNumber propertyValue="6" viewModelPropertyId="0:103"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:104"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:105"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:106"/>
+        </ViewModelInstance>
+
+        <!-- Exercise 2: Incline Dumbbell Press (3 sets) -->
+        <ViewModelInstance exports="true" name="InclineSet1" id="0:114">
+            <ViewModelInstanceString propertyValue="1" viewModelPropertyId="0:101"/>
+            <ViewModelInstanceNumber propertyValue="30" viewModelPropertyId="0:102"/>
+            <ViewModelInstanceNumber propertyValue="10" viewModelPropertyId="0:103"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:104"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:105"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:106"/>
+        </ViewModelInstance>
+        <ViewModelInstance exports="true" name="InclineSet2" id="0:115">
+            <ViewModelInstanceString propertyValue="2" viewModelPropertyId="0:101"/>
+            <ViewModelInstanceNumber propertyValue="32.5" viewModelPropertyId="0:102"/>
+            <ViewModelInstanceNumber propertyValue="10" viewModelPropertyId="0:103"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:104"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:105"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:106"/>
+        </ViewModelInstance>
+        <ViewModelInstance exports="true" name="InclineSet3" id="0:116">
+            <ViewModelInstanceString propertyValue="3" viewModelPropertyId="0:101"/>
+            <ViewModelInstanceNumber propertyValue="35" viewModelPropertyId="0:102"/>
+            <ViewModelInstanceNumber propertyValue="8" viewModelPropertyId="0:103"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:104"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:105"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:106"/>
+        </ViewModelInstance>
+    </ViewModel>
+
+    <!-- ==================== ROOT WORKOUT VIEW MODEL (0:200) ==================== -->
+    <ViewModel defaultInstanceId="0:210" name="WorkoutVM" id="0:200">
+        <!-- 1. Gimo Mascot Controls -->
+        <ViewModelPropertyNumber name="gimoState" id="0:201"/>
+        <ViewModelPropertyTrigger name="gimoFlexTrigger" id="0:202"/>
+        <ViewModelPropertyTrigger name="gimoBackflipTrigger" id="0:230"/>
+        <ViewModelPropertyTrigger name="gimoRunGoalTrigger" id="0:238"/>
+        <ViewModelPropertyTrigger name="gimoHeavyPRTrigger" id="0:239"/>
+        <ViewModelPropertyNumber name="runIntensity" id="0:242"/>
+
+        <!-- 2. Rest Timer & Celebration Controls -->
+        <ViewModelPropertyNumber name="restMode" id="0:203"/>
+        <ViewModelPropertyTrigger name="restRestartTrigger" id="0:204"/>
+        <ViewModelPropertyTrigger name="restExtendTrigger" id="0:205"/>
+        <ViewModelPropertyBoolean name="restGetReady" id="0:243"/>
+        <ViewModelPropertyNumber name="completedCount" id="0:244"/>
+        <ViewModelPropertyBoolean name="showCelebration" id="0:206"/>
+        <ViewModelPropertyBoolean name="showGreenSpin" id="0:231"/>
+
+        <!-- 3. Button Hover / Press Micro-Interaction States -->
+        <ViewModelPropertyBoolean name="finishHover" id="0:207"/>
+        <ViewModelPropertyBoolean name="finishDown" id="0:208"/>
+        <ViewModelPropertyBoolean name="modalBtnHover" id="0:209"/>
+        <ViewModelPropertyBoolean name="modalBtnDown" id="0:217"/>
+        <ViewModelPropertyBoolean name="restBtnHover" id="0:218"/>
+        <ViewModelPropertyBoolean name="restBtnDown" id="0:219"/>
+        <ViewModelPropertyBoolean name="flipBtnHover" id="0:232"/>
+        <ViewModelPropertyBoolean name="flipBtnDown" id="0:233"/>
+        <ViewModelPropertyBoolean name="greenBtnHover" id="0:234"/>
+        <ViewModelPropertyBoolean name="greenBtnDown" id="0:235"/>
+        <ViewModelPropertyBoolean name="greenBackHover" id="0:236"/>
+        <ViewModelPropertyBoolean name="greenBackDown" id="0:237"/>
+        <ViewModelPropertyBoolean name="runBtnHover" id="0:240"/>
+        <ViewModelPropertyBoolean name="runBtnDown" id="0:241"/>
+
+        <!-- 4. Screen Router & Auth States (activeScreen: 0=Entry, 1=SignIn, 2=SignUp, 3=Forgot, 4=EmailSent, 5=Workout, 6=Onboarding, 7=AppShell) -->
+        <ViewModelPropertyNumber name="activeScreen" id="0:250"/>
+        <ViewModelPropertyNumber name="authFieldFocus" id="0:251"/>
+        <ViewModelPropertyBoolean name="authNameFilled" id="0:252"/>
+        <ViewModelPropertyBoolean name="authEmailFilled" id="0:253"/>
+        <ViewModelPropertyBoolean name="authPassFilled" id="0:254"/>
+        <ViewModelPropertyBoolean name="authPassVisible" id="0:255"/>
+        <ViewModelPropertyBoolean name="forgotEmailFilled" id="0:256"/>
+        <ViewModelPropertyBoolean name="emailResent" id="0:257"/>
+        <ViewModelPropertyBoolean name="authPrimaryHover" id="0:258"/>
+        <ViewModelPropertyBoolean name="authPrimaryDown" id="0:259"/>
+        <ViewModelPropertyBoolean name="authGoogleHover" id="0:260"/>
+        <ViewModelPropertyBoolean name="authGoogleDown" id="0:261"/>
+        <ViewModelPropertyBoolean name="entryCtaHover" id="0:262"/>
+        <ViewModelPropertyBoolean name="entryCtaDown" id="0:263"/>
+        <ViewModelPropertyTrigger name="authSubmitTrigger" id="0:264"/>
+
+        <!-- 5. Onboarding & Live Theme Selection (onbGoal 0..3 drives global 4-color theme!) -->
+        <ViewModelPropertyNumber name="onbStep" id="0:270"/>
+        <ViewModelPropertyNumber name="onbDarkMode" id="0:271"/>
+        <ViewModelPropertyNumber name="onbGoal" id="0:272"/>
+        <ViewModelPropertyNumber name="onbSex" id="0:273"/>
+        <ViewModelPropertyNumber name="onbAge" id="0:274"/>
+        <ViewModelPropertyNumber name="onbHeight" id="0:275"/>
+        <ViewModelPropertyNumber name="onbWeight" id="0:276"/>
+        <ViewModelPropertyNumber name="onbLevel" id="0:277"/>
+        <ViewModelPropertyNumber name="onbGearGym" id="0:278"/>
+        <ViewModelPropertyNumber name="onbGearDb" id="0:279"/>
+        <ViewModelPropertyNumber name="onbGearBb" id="0:280"/>
+        <ViewModelPropertyNumber name="onbGearMach" id="0:281"/>
+        <ViewModelPropertyNumber name="onbGearBw" id="0:282"/>
+        <ViewModelPropertyBoolean name="onbCtaHover" id="0:283"/>
+        <ViewModelPropertyBoolean name="onbCtaDown" id="0:284"/>
+
+        <!-- 6. Personalization: 5 Focus Muscles, Gimo Coach Vibe, Weekly Rhythm & Social -->
+        <ViewModelPropertyNumber name="focusChest" id="0:285"/>
+        <ViewModelPropertyNumber name="focusArms" id="0:286"/>
+        <ViewModelPropertyNumber name="focusAbs" id="0:287"/>
+        <ViewModelPropertyNumber name="focusBack" id="0:288"/>
+        <ViewModelPropertyNumber name="focusLegs" id="0:289"/>
+        <ViewModelPropertyNumber name="coachVibe" id="0:290"/>
+        <ViewModelPropertyNumber name="dayMon" id="0:291"/>
+        <ViewModelPropertyNumber name="dayTue" id="0:292"/>
+        <ViewModelPropertyNumber name="dayWed" id="0:293"/>
+        <ViewModelPropertyNumber name="dayThu" id="0:294"/>
+        <ViewModelPropertyNumber name="dayFri" id="0:295"/>
+        <ViewModelPropertyNumber name="daySat" id="0:296"/>
+        <ViewModelPropertyNumber name="daySun" id="0:297"/>
+        <ViewModelPropertyNumber name="remindEnabled" id="0:298"/>
+        <ViewModelPropertyNumber name="trainSocial" id="0:299"/>
+
+        <!-- 7. Main AppShell State (appTab: 0=Home, 1=Plan, 2=Coach, 3=Progress) -->
+        <ViewModelPropertyNumber name="appTab" id="0:350"/>
+        <ViewModelPropertyNumber name="planSelectedDay" id="0:351"/>
+        <ViewModelPropertyNumber name="coachChatOpen" id="0:352"/>
+        <ViewModelPropertyNumber name="coachReplyShown" id="0:353"/>
+        <ViewModelPropertyNumber name="jointInviteSent" id="0:354"/>
+        <ViewModelPropertyNumber name="studioTab" id="0:355"/>
+        <ViewModelPropertyNumber name="sideRunState" id="0:380"/>
+
+        <!-- 7B. Progress & Transformation Studio State (0:356..0:376) -->
+        <ViewModelPropertyNumber name="trSubTab" id="0:356"/>
+        <ViewModelPropertyNumber name="trPose" id="0:357"/>
+        <ViewModelPropertyNumber name="trViewMode" id="0:358"/>
+        <ViewModelPropertyNumber name="trSplit" id="0:359"/>
+        <ViewModelPropertyNumber name="trAlignOn" id="0:360"/>
+        <ViewModelPropertyNumber name="trLightMode" id="0:361"/>
+        <ViewModelPropertyNumber name="trSwapped" id="0:362"/>
+        <ViewModelPropertyNumber name="trBeforeHasPhoto" id="0:363"/>
+        <ViewModelPropertyNumber name="trAfterHasPhoto" id="0:364"/>
+        <ViewModelPropertyNumber name="trBeforeDay" id="0:365"/>
+        <ViewModelPropertyNumber name="trAfterDay" id="0:366"/>
+        <ViewModelPropertyNumber name="trBeforeWeight" id="0:367"/>
+        <ViewModelPropertyNumber name="trAfterWeight" id="0:368"/>
+        <ViewModelPropertyNumber name="trBeforeBF" id="0:369"/>
+        <ViewModelPropertyNumber name="trAfterBF" id="0:370"/>
+        <ViewModelPropertyNumber name="trAfterScore" id="0:371"/>
+        <ViewModelPropertyNumber name="trEditorSlot" id="0:372"/>
+        <ViewModelPropertyNumber name="trShareOpen" id="0:373"/>
+        <ViewModelPropertyTrigger name="trUploadFlash" id="0:374"/>
+        <ViewModelPropertyTrigger name="trAutoSweep" id="0:375"/>
+        <ViewModelPropertyNumber name="trShareSaved" id="0:376"/>
+
+        <!-- 7C. Gamified Progress Studio State (0:381..0:390) -->
+        <ViewModelPropertyNumber name="prView" id="0:381"/>
+        <ViewModelPropertyNumber name="prPeriod" id="0:382"/>
+        <ViewModelPropertyNumber name="prRepsWeighted" id="0:383"/>
+        <ViewModelPropertyNumber name="prRecordReps" id="0:384"/>
+        <ViewModelPropertyNumber name="prSheetMode" id="0:385"/>
+        <ViewModelPropertyNumber name="prSelectedLift" id="0:386"/>
+        <ViewModelPropertyNumber name="prSelectedSession" id="0:387"/>
+        <ViewModelPropertyNumber name="prRadarDetailed" id="0:388"/>
+        <ViewModelPropertyNumber name="prSyncPending" id="0:389"/>
+        <ViewModelPropertyNumber name="prGimoInsight" id="0:390"/>
+
+        <!-- 8. Six Nested Exercise Set ViewModels -->
+        <ViewModelPropertyViewModel viewModelReferenceId="0:100" name="set1" id="0:211"/>
+        <ViewModelPropertyViewModel viewModelReferenceId="0:100" name="set2" id="0:212"/>
+        <ViewModelPropertyViewModel viewModelReferenceId="0:100" name="set3" id="0:213"/>
+        <ViewModelPropertyViewModel viewModelReferenceId="0:100" name="set4" id="0:214"/>
+        <ViewModelPropertyViewModel viewModelReferenceId="0:100" name="set5" id="0:215"/>
+        <ViewModelPropertyViewModel viewModelReferenceId="0:100" name="set6" id="0:216"/>
+
+        <ViewModelInstance exports="true" name="Default" id="0:210">
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:201"/>
+            <ViewModelInstanceTrigger viewModelPropertyId="0:202"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:203"/>
+            <ViewModelInstanceTrigger viewModelPropertyId="0:204"/>
+            <ViewModelInstanceTrigger viewModelPropertyId="0:205"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:206"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:207"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:208"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:209"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:217"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:218"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:219"/>
+            <ViewModelInstanceTrigger viewModelPropertyId="0:230"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:231"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:232"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:233"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:234"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:235"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:236"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:237"/>
+            <ViewModelInstanceTrigger viewModelPropertyId="0:238"/>
+            <ViewModelInstanceTrigger viewModelPropertyId="0:239"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:240"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:241"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:242"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:243"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:244"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:250"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:251"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:252"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:253"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:254"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:255"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:256"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:257"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:258"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:259"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:260"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:261"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:262"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:263"/>
+            <ViewModelInstanceTrigger viewModelPropertyId="0:264"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:270"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:271"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:272"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:273"/>
+            <ViewModelInstanceNumber propertyValue="25" viewModelPropertyId="0:274"/>
+            <ViewModelInstanceNumber propertyValue="175" viewModelPropertyId="0:275"/>
+            <ViewModelInstanceNumber propertyValue="75" viewModelPropertyId="0:276"/>
+            <ViewModelInstanceNumber propertyValue="1" viewModelPropertyId="0:277"/>
+            <ViewModelInstanceNumber propertyValue="1" viewModelPropertyId="0:278"/>
+            <ViewModelInstanceNumber propertyValue="1" viewModelPropertyId="0:279"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:280"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:281"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:282"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:283"/>
+            <ViewModelInstanceBoolean propertyValue="false" viewModelPropertyId="0:284"/>
+            <ViewModelInstanceNumber propertyValue="1" viewModelPropertyId="0:285"/>
+            <ViewModelInstanceNumber propertyValue="1" viewModelPropertyId="0:286"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:287"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:288"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:289"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:290"/>
+            <ViewModelInstanceNumber propertyValue="1" viewModelPropertyId="0:291"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:292"/>
+            <ViewModelInstanceNumber propertyValue="1" viewModelPropertyId="0:293"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:294"/>
+            <ViewModelInstanceNumber propertyValue="1" viewModelPropertyId="0:295"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:296"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:297"/>
+            <ViewModelInstanceNumber propertyValue="1" viewModelPropertyId="0:298"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:299"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:350"/>
+            <ViewModelInstanceNumber propertyValue="2" viewModelPropertyId="0:351"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:352"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:353"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:354"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:355"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:380"/>
+            <ViewModelInstanceNumber propertyValue="1" viewModelPropertyId="0:356"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:357"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:358"/>
+            <ViewModelInstanceNumber propertyValue="50" viewModelPropertyId="0:359"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:360"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:361"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:362"/>
+            <ViewModelInstanceNumber propertyValue="1" viewModelPropertyId="0:363"/>
+            <ViewModelInstanceNumber propertyValue="1" viewModelPropertyId="0:364"/>
+            <ViewModelInstanceNumber propertyValue="1" viewModelPropertyId="0:365"/>
+            <ViewModelInstanceNumber propertyValue="85" viewModelPropertyId="0:366"/>
+            <ViewModelInstanceNumber propertyValue="82.5" viewModelPropertyId="0:367"/>
+            <ViewModelInstanceNumber propertyValue="78" viewModelPropertyId="0:368"/>
+            <ViewModelInstanceNumber propertyValue="19.2" viewModelPropertyId="0:369"/>
+            <ViewModelInstanceNumber propertyValue="14.8" viewModelPropertyId="0:370"/>
+            <ViewModelInstanceNumber propertyValue="88" viewModelPropertyId="0:371"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:372"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:373"/>
+            <ViewModelInstanceTrigger viewModelPropertyId="0:374"/>
+            <ViewModelInstanceTrigger viewModelPropertyId="0:375"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:376"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:381"/>
+            <ViewModelInstanceNumber propertyValue="1" viewModelPropertyId="0:382"/>
+            <ViewModelInstanceNumber propertyValue="1" viewModelPropertyId="0:383"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:384"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:385"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:386"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:387"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:388"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:389"/>
+            <ViewModelInstanceNumber propertyValue="0" viewModelPropertyId="0:390"/>
+            <ViewModelInstanceViewModel propertyValue="0:111" viewModelPropertyId="0:211"/>
+            <ViewModelInstanceViewModel propertyValue="0:112" viewModelPropertyId="0:212"/>
+            <ViewModelInstanceViewModel propertyValue="0:113" viewModelPropertyId="0:213"/>
+            <ViewModelInstanceViewModel propertyValue="0:114" viewModelPropertyId="0:214"/>
+            <ViewModelInstanceViewModel propertyValue="0:115" viewModelPropertyId="0:215"/>
+            <ViewModelInstanceViewModel propertyValue="0:116" viewModelPropertyId="0:216"/>
+        </ViewModelInstance>
+    </ViewModel>
+</Rive>

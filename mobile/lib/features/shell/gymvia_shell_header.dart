@@ -33,133 +33,130 @@ class GymViaShellHeader extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
-    return ColoredBox(
-      color: colors.background,
-      child: SafeArea(
-        bottom: false,
-        child: SizedBox(
-          height: 48,
-          child: Padding(
-            padding: const EdgeInsets.only(left: 18, right: 10),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TactilePressable(
-                    key: const Key('shell-brand-home'),
-                    onTap: onTapHome,
-                    haptic: TactileHaptic.selection,
-                    semanticLabel: 'GymVia Home',
-                    child: ExcludeSemantics(
-                      child: SizedBox(
-                        height: 48,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 28,
-                              height: 28,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: colors.accent,
-                                borderRadius: BorderRadius.circular(9),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: colors.accent.withValues(alpha: 0.28),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                              child: const Text(
-                                'G',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 15.5,
-                                  fontWeight: FontWeight.w900,
-                                  color: Colors.white,
-                                  height: 1.0,
+    return SafeArea(
+      bottom: false,
+      child: SizedBox(
+        height: 48,
+        child: Padding(
+          padding: const EdgeInsets.only(left: 18, right: 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: TactilePressable(
+                  key: const Key('shell-brand-home'),
+                  onTap: onTapHome,
+                  haptic: TactileHaptic.selection,
+                  semanticLabel: 'GymVia Home',
+                  child: ExcludeSemantics(
+                    child: SizedBox(
+                      height: 48,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 28,
+                            height: 28,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: colors.accent,
+                              borderRadius: BorderRadius.circular(9),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: colors.accent.withValues(alpha: 0.28),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 2),
                                 ),
+                              ],
+                            ),
+                            child: const Text(
+                              'G',
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white,
+                                height: 1.0,
                               ),
                             ),
-                            const SizedBox(width: 9),
-                            Flexible(
-                              child: ClipRect(
-                                child: AnimatedSwitcher(
-                                  duration: reduceMotion
-                                      ? Duration.zero
-                                      : const Duration(milliseconds: 200),
-                                  switchInCurve: kGymViaEaseOut,
-                                  switchOutCurve: Curves.easeIn,
-                                  layoutBuilder: (currentChild, previousChildren) =>
-                                      Stack(
-                                        alignment: Alignment.centerLeft,
-                                        children: [
-                                          ...previousChildren,
-                                          ?currentChild,
-                                        ],
-                                      ),
-                                  transitionBuilder: (child, animation) {
-                                    final slide = Tween<Offset>(
-                                      begin: const Offset(0, 0.35),
-                                      end: Offset.zero,
-                                    ).animate(animation);
-                                    return FadeTransition(
-                                      opacity: animation,
-                                      child: SlideTransition(
-                                        position: slide,
-                                        child: child,
-                                      ),
-                                    );
-                                  },
-                                  child: Text(
-                                    title,
-                                    key: ValueKey<String>(title),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontFamily: 'Inter',
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.w900,
-                                      letterSpacing: -0.5,
-                                      color: colors.text,
-                                      height: 1.1,
+                          ),
+                          const SizedBox(width: 9),
+                          Flexible(
+                            child: ClipRect(
+                              child: AnimatedSwitcher(
+                                duration: reduceMotion
+                                    ? Duration.zero
+                                    : const Duration(milliseconds: 200),
+                                switchInCurve: kGymViaEaseOut,
+                                switchOutCurve: Curves.easeIn,
+                                layoutBuilder:
+                                    (currentChild, previousChildren) => Stack(
+                                      alignment: Alignment.centerLeft,
+                                      children: [
+                                        ...previousChildren,
+                                        ?currentChild,
+                                      ],
                                     ),
+                                transitionBuilder: (child, animation) {
+                                  final slide = Tween<Offset>(
+                                    begin: const Offset(0, 0.35),
+                                    end: Offset.zero,
+                                  ).animate(animation);
+                                  return FadeTransition(
+                                    opacity: animation,
+                                    child: SlideTransition(
+                                      position: slide,
+                                      child: child,
+                                    ),
+                                  );
+                                },
+                                child: Text(
+                                  title,
+                                  key: ValueKey<String>(title),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: -0.5,
+                                    color: colors.text,
+                                    height: 1.1,
                                   ),
                                 ),
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 4),
-                const SizedBox(
-                  width: 44,
-                  height: 48,
-                  child: Center(child: RiveThemeOrbButton(size: 34)),
-                ),
-                _HeaderCircleAction(
-                  buttonKey: const Key('dashboard-nav-Friends'),
-                  semanticLabel: 'Friends',
-                  selected: isFriendsSelected,
-                  icon: Icons.people_outline_rounded,
-                  selectedIcon: Icons.people_rounded,
-                  isDark: isDark,
-                  onTap: onTapFriends,
-                ),
-                _HeaderCircleAction(
-                  buttonKey: const Key('dashboard-nav-Profile'),
-                  semanticLabel: 'Profile',
-                  selected: isProfileSelected,
-                  icon: Icons.person_outline_rounded,
-                  selectedIcon: Icons.person_rounded,
-                  isDark: isDark,
-                  onTap: onTapProfile,
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 4),
+              const SizedBox(
+                width: 44,
+                height: 48,
+                child: Center(child: RiveThemeOrbButton(size: 34)),
+              ),
+              _HeaderCircleAction(
+                buttonKey: const Key('dashboard-nav-Friends'),
+                semanticLabel: 'Friends',
+                selected: isFriendsSelected,
+                icon: Icons.people_outline_rounded,
+                selectedIcon: Icons.people_rounded,
+                isDark: isDark,
+                onTap: onTapFriends,
+              ),
+              _HeaderCircleAction(
+                buttonKey: const Key('dashboard-nav-Profile'),
+                semanticLabel: 'Profile',
+                selected: isProfileSelected,
+                icon: Icons.person_outline_rounded,
+                selectedIcon: Icons.person_rounded,
+                isDark: isDark,
+                onTap: onTapProfile,
+              ),
+            ],
           ),
         ),
       ),

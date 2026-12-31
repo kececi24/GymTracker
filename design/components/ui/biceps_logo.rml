@@ -1,0 +1,190 @@
+<Rive version="1" kind="fragment">
+    <!-- =========================================================================
+         REUSABLE UI COMPONENT: ANIMATED BICEPS BRAND LOGO (120 x 120)
+         ID RANGE: 0:9300..0:9399
+         Uses images/biceps_logo.webp (ImageAsset 0:11) with a smooth Duolingo-
+         style rhythmic flex-pump idle loop, twinkling gold sparks, and tap pop!
+         Drop into any screen:
+           <NestedArtboardLayout artboardId="0:9300" instanceWidth="120" instanceHeight="120" name="BicepsLogo">
+               <NestedStateMachine animationId="0:9310" name="BicepsLogoSM"/>
+           </NestedArtboardLayout>
+         ========================================================================= -->
+    <Artboard isComponent="true" defaultStateMachineId="0:9310" styleId="0:9301"
+              x="1880" y="1020" width="120" height="120" clip="false" name="BicepsLogo" id="0:9300">
+        <LayoutComponentStyle layoutTypeValue="stack" name="BicepsLogo Style" id="0:9301"/>
+
+        <StateMachine name="BicepsLogoSM" id="0:9310">
+            <!-- Clicking the logo fires a playful flex pop -->
+            <StateMachineListenerSingle targetId="0:9302" listenerTypeValue="click" name="BicepsTapClick" id="0:9315">
+                <ListenerViewModelChange>
+                    <BindablePropertyTrigger propertyValue="1">
+                        <DataBindContext sourcePathIds="0:200-0:202" propertyKey="686" direction="true"/>
+                    </BindablePropertyTrigger>
+                </ListenerViewModelChange>
+            </StateMachineListenerSingle>
+
+            <!-- Layer 1: Continuous Idle Float + Flex Pump + Twinkle Sparks (with tap-pop transition) -->
+            <StateMachineLayer name="BicepsMotionL" id="0:9311">
+                <AnyState x="360" y="-100"/><ExitState x="520" y="-100"/>
+                <EntryState x="0" y="0"><StateTransition stateToId="0:9312"/></EntryState>
+                <AnimationState animationId="0:9320" x="140" y="0" id="0:9312">
+                    <StateTransition stateToId="0:9313" duration="90" enableEarlyExit="true">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyTrigger><DataBindContext sourcePathIds="0:200-0:202" propertyKey="686"/></BindablePropertyTrigger>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueTriggerComparator/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+                <AnimationState animationId="0:9321" reset="true" x="340" y="0" id="0:9313">
+                    <StateTransition stateToId="0:9312" duration="180" exitTime="100" enableExitTime="true"/>
+                </AnimationState>
+            </StateMachineLayer>
+        </StateMachine>
+
+        <!-- Foreground Twinkling Gold Sparks (drawn on top of biceps) -->
+        <Node x="60" y="60" name="SparkLayer">
+            <Shape x="36" y="-34" opacity="0" scaleX="0.4" scaleY="0.4" rotation="0" name="SparkTopRight" id="0:9306">
+                <Star width="16" height="16" points="4" innerRadius="0.34" cornerRadius="1" name="P"/>
+                <Fill name="F"><SolidColor colorValue="FFFFD54F" name="C"/></Fill>
+            </Shape>
+            <Shape x="-38" y="-26" opacity="0" scaleX="0.35" scaleY="0.35" rotation="0" name="SparkTopLeft" id="0:9307">
+                <Star width="11" height="11" points="4" innerRadius="0.36" cornerRadius="1" name="P"/>
+                <Fill name="F"><SolidColor colorValue="FF6EF7A9" name="C"><DataBindContext sourcePathIds="0:60-0:66" propertyKey="37"/></SolidColor></Fill>
+            </Shape>
+        </Node>
+
+        <!-- Animated Biceps Artwork Container (120x120 centered hit area) -->
+        <LayoutComponent width="120" height="120" clip="false" styleId="0:9303" name="BicepsHitBox" id="0:9302">
+            <LayoutComponentStyle positionTypeValue="absolute" layoutAlignmentType="center"
+                                  layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:9303"/>
+            <Fill name="Hit"><SolidColor colorValue="00000000" name="C"/></Fill>
+            <LayoutComponent width="96" height="96" clip="false" styleId="0:93041" name="BicepsAnimWrap" id="0:9304">
+                <LayoutComponentStyle layoutAlignmentType="center" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:93041"/>
+                <Image assetId="0:11" fit="contain" originX="0.5" originY="0.5" x="0" y="0" scaleX="1" scaleY="1" rotation="0" name="BicepsImg" id="0:9305">
+                    <LayoutParticipant layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" width="96" height="96" name="LP"/>
+                </Image>
+            </LayoutComponent>
+        </LayoutComponent>
+
+        <!-- Soft Ambient Gold Aura Behind Biceps -->
+        <Shape x="60" y="64" opacity="0.22" scaleX="1" scaleY="1" name="BicepsGlow" id="0:9308">
+            <Ellipse width="88" height="88" name="P"/>
+            <Fill fillRule="clockwise" name="F">
+                <SolidColor colorValue="FFFFD54F" name="C"/>
+                <Feather strength="24" name="Fe"/>
+            </Fill>
+        </Shape>
+
+        <!-- ==================== TIMELINES ==================== -->
+        <!-- Smooth 2.4s Idle Loop: Buoyant float + proud rhythmic biceps flex pump + subtle spark twinkle -->
+        <LinearAnimation fps="60" duration="144" loopValue="loop" name="BicepsIdle" id="0:9320">
+            <KeyedObject objectId="0:9304">
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble value="1.0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.08" frame="36" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.985" frame="64" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.03" frame="102" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="144" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="1.0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.06" frame="36" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.99" frame="64" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.02" frame="102" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="144" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="0.0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.085" frame="36" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.035" frame="78" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.0" frame="144" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9308">
+                <KeyedProperty property="opacity">
+                    <KeyFrameDouble value="0.18" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.38" frame="36" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.18" frame="144" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble value="0.96" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.12" frame="36" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.96" frame="144" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="0.96" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.12" frame="36" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.96" frame="144" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9306">
+                <KeyedProperty property="opacity">
+                    <KeyFrameDouble value="0" frame="16" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.95" frame="36" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0" frame="64" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble value="0.35" frame="16" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.05" frame="36" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.4" frame="64" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="0.35" frame="16" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.05" frame="36" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.4" frame="64" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="0" frame="16" interpolationType="linear"/>
+                    <KeyFrameDouble value="0.55" frame="64" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9307">
+                <KeyedProperty property="opacity">
+                    <KeyFrameDouble value="0" frame="78" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.85" frame="98" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0" frame="124" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble value="0.3" frame="78" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="98" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.35" frame="124" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="0.3" frame="78" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="98" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.35" frame="124" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+
+        <!-- Tactile Tap-Flex Pop Burst (0.55s oneShot) -->
+        <LinearAnimation fps="60" duration="34" loopValue="oneShot" name="BicepsTapFlex" id="0:9321">
+            <KeyedObject objectId="0:9304">
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble value="0.90" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.20" frame="12" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="34" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="0.90" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.18" frame="12" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="34" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="0.06" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.14" frame="12" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.0" frame="34" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:9306">
+                <KeyedProperty property="opacity"><KeyFrameDouble value="1" frame="8" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble><KeyFrameDouble value="0" frame="32" interpolationType="hold"/></KeyedProperty>
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="0.5" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble><KeyFrameDouble value="1.35" frame="12" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble><KeyFrameDouble value="0.4" frame="32" interpolationType="hold"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="0.5" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble><KeyFrameDouble value="1.35" frame="12" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble><KeyFrameDouble value="0.4" frame="32" interpolationType="hold"/></KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+    </Artboard>
+
+    <ComponentAsset artboardId="0:9300" name="BicepsLogo"/>
+</Rive>

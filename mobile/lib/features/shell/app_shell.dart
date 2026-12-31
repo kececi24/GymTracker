@@ -241,58 +241,118 @@ class _AppShellState extends State<AppShell>
       ),
     ];
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
       key: const ValueKey('app-shell'),
       backgroundColor: colors.background,
-      body: Column(
+      body: Stack(
+        fit: StackFit.expand,
         children: [
-          GymViaShellHeader(
-            title: _headerTitleFor(_selectedIndex),
-            isFriendsSelected: _selectedIndex == _friendsIndex,
-            isProfileSelected: _selectedIndex == _profileIndex,
-            onTapHome: () => _selectIndex(_homeIndex),
-            onTapFriends: () => _selectIndex(_friendsIndex),
-            onTapProfile: () => _selectIndex(_profileIndex),
-          ),
-          Expanded(
-            child: ClipRect(
-              child: MediaQuery.removePadding(
-                context: context,
-                removeTop: true,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    for (var index = 0; index < pages.length; index++)
-                      Offstage(
-                        offstage: index != _selectedIndex,
-                        child: TickerMode(
-                          enabled: index == _selectedIndex,
-                          child: AnimatedBuilder(
-                            animation: index == _selectedIndex
-                                ? _tabCurve
-                                : kAlwaysCompleteAnimation,
-                            child: pages[index],
-                            builder: (context, child) {
-                              final t = index == _selectedIndex
-                                  ? _tabCurve.value
-                                  : 1.0;
-                              final dy = (1.0 - t) * 28.0;
-                              final opacity = (0.15 + 0.85 * t).clamp(
-                                0.0,
-                                1.0,
-                              );
-                              return Transform.translate(
-                                offset: Offset(0, dy),
-                                child: Opacity(opacity: opacity, child: child),
-                              );
-                            },
-                          ),
-                        ),
+          // Ambient live theme-synced radial glow auras (`app_shell.rml`)
+          IgnorePointer(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Positioned(
+                  top: -48,
+                  right: -72,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 260),
+                    curve: kGymViaEaseOut,
+                    width: 310,
+                    height: 310,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [
+                          colors.accent.withValues(alpha: isDark ? 0.14 : 0.20),
+                          colors.accent.withValues(alpha: 0.0),
+                        ],
+                        stops: const [0.0, 0.72],
                       ),
-                  ],
+                    ),
+                  ),
+                ),
+                Positioned(
+                  bottom: -64,
+                  left: -76,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 260),
+                    curve: kGymViaEaseOut,
+                    width: 300,
+                    height: 300,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [
+                          colors.accentBright.withValues(
+                            alpha: isDark ? 0.10 : 0.18,
+                          ),
+                          colors.accentBright.withValues(alpha: 0.0),
+                        ],
+                        stops: const [0.0, 0.72],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Column(
+            children: [
+              GymViaShellHeader(
+                title: _headerTitleFor(_selectedIndex),
+                isFriendsSelected: _selectedIndex == _friendsIndex,
+                isProfileSelected: _selectedIndex == _profileIndex,
+                onTapHome: () => _selectIndex(_homeIndex),
+                onTapFriends: () => _selectIndex(_friendsIndex),
+                onTapProfile: () => _selectIndex(_profileIndex),
+              ),
+              Expanded(
+                child: ClipRect(
+                  child: MediaQuery.removePadding(
+                    context: context,
+                    removeTop: true,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        for (var index = 0; index < pages.length; index++)
+                          Offstage(
+                            offstage: index != _selectedIndex,
+                            child: TickerMode(
+                              enabled: index == _selectedIndex,
+                              child: AnimatedBuilder(
+                                animation: index == _selectedIndex
+                                    ? _tabCurve
+                                    : kAlwaysCompleteAnimation,
+                                child: pages[index],
+                                builder: (context, child) {
+                                  final t = index == _selectedIndex
+                                      ? _tabCurve.value
+                                      : 1.0;
+                                  final dy = (1.0 - t) * 28.0;
+                                  final opacity = (0.15 + 0.85 * t).clamp(
+                                    0.0,
+                                    1.0,
+                                  );
+                                  return Transform.translate(
+                                    offset: Offset(0, dy),
+                                    child: Opacity(
+                                      opacity: opacity,
+                                      child: child,
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
         ],
       ),

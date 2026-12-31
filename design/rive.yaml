@@ -1,0 +1,17 @@
+name: gymvia-workout
+main: WorkoutScreen
+
+output:
+  dir: build
+
+logs:
+  file: build/rive.log
+  problems: build/problems.log
+
+exclude:
+  - DESIGN_SYSTEM.md
+
+window:
+  icon:
+    color: "#18C973"
+    label: GV
