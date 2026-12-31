@@ -31,6 +31,7 @@ class GymViaShellHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.gym;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return ColoredBox(
       color: colors.background,
@@ -78,17 +79,48 @@ class GymViaShellHeader extends StatelessWidget {
                             ),
                             const SizedBox(width: 9),
                             Flexible(
-                              child: Text(
-                                title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: -0.5,
-                                  color: colors.text,
-                                  height: 1.1,
+                              child: ClipRect(
+                                child: AnimatedSwitcher(
+                                  duration: reduceMotion
+                                      ? Duration.zero
+                                      : const Duration(milliseconds: 200),
+                                  switchInCurve: kGymViaEaseOut,
+                                  switchOutCurve: Curves.easeIn,
+                                  layoutBuilder: (currentChild, previousChildren) =>
+                                      Stack(
+                                        alignment: Alignment.centerLeft,
+                                        children: [
+                                          ...previousChildren,
+                                          ?currentChild,
+                                        ],
+                                      ),
+                                  transitionBuilder: (child, animation) {
+                                    final slide = Tween<Offset>(
+                                      begin: const Offset(0, 0.35),
+                                      end: Offset.zero,
+                                    ).animate(animation);
+                                    return FadeTransition(
+                                      opacity: animation,
+                                      child: SlideTransition(
+                                        position: slide,
+                                        child: child,
+                                      ),
+                                    );
+                                  },
+                                  child: Text(
+                                    title,
+                                    key: ValueKey<String>(title),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: -0.5,
+                                      color: colors.text,
+                                      height: 1.1,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),

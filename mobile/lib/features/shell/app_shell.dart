@@ -14,6 +14,7 @@ import '../progress/presentation/progress_screen.dart';
 import '../workouts/domain/training_programs.dart';
 import '../workouts/presentation/screens/workout_screen.dart';
 import '../workouts/presentation/workouts_page.dart';
+import '../../shared/widgets/gymvia/tactile_pressable.dart';
 import 'dashboard_bottom_navigation.dart';
 import 'gymvia_shell_header.dart';
 
@@ -31,7 +32,8 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell>
+    with SingleTickerProviderStateMixin {
   static const int _homeIndex = 0;
   static const int _progressIndex = 1;
   static const int _workoutIndex = 2;
@@ -46,7 +48,34 @@ class _AppShellState extends State<AppShell> {
   final _planKey = GlobalKey<PlanPageState>();
   final _workoutKey = GlobalKey<WorkoutScreenState>();
 
+  late final AnimationController _tabTransition = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+    value: 1.0,
+  );
+  late final Animation<double> _tabCurve = CurvedAnimation(
+    parent: _tabTransition,
+    curve: kGymViaEaseOut,
+  );
+
   int _selectedIndex = _homeIndex;
+
+  @override
+  void dispose() {
+    _tabTransition.dispose();
+    super.dispose();
+  }
+
+  void _setSelectedIndex(int index) {
+    final changed = index != _selectedIndex;
+    setState(() => _selectedIndex = index);
+    if (!changed) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _tabTransition.value = 1.0;
+    } else {
+      _tabTransition.forward(from: 0.0);
+    }
+  }
 
   Future<void> _waitForNextFrame() {
     final completer = Completer<void>();
@@ -57,14 +86,14 @@ class _AppShellState extends State<AppShell> {
   }
 
   Future<void> _createProgramFromPlan(DateTime selectedDate) async {
-    setState(() => _selectedIndex = _workoutIndex);
+    _setSelectedIndex(_workoutIndex);
     await _waitForNextFrame();
     if (!mounted) return;
     final workoutState = _workoutKey.currentState;
     if (workoutState == null) return;
     final created = await workoutState.openCreateProgramEditor();
     if (!created || !mounted) return;
-    setState(() => _selectedIndex = _planIndex);
+    _setSelectedIndex(_planIndex);
     await _waitForNextFrame();
     if (!mounted) return;
     await _planKey.currentState?.openScheduleAfterProgramCreated(selectedDate);
@@ -79,7 +108,7 @@ class _AppShellState extends State<AppShell> {
     }
     if (index == _profileIndex) _profileKey.currentState?.refresh();
     if (index == _workoutIndex) _workoutKey.currentState?.showHub();
-    setState(() => _selectedIndex = index);
+    _setSelectedIndex(index);
   }
 
   String _headerTitleFor(int index) => switch (index) {
@@ -101,7 +130,7 @@ class _AppShellState extends State<AppShell> {
       HomePage(
         key: _homeKey,
         onStartScheduled: (TrainingProgram program, String sessionId) {
-          setState(() => _selectedIndex = _workoutIndex);
+          _setSelectedIndex(_workoutIndex);
           WidgetsBinding.instance.addPostFrameCallback(
             (_) => _workoutKey.currentState?.loadScheduledProgram(
               program,
@@ -110,23 +139,23 @@ class _AppShellState extends State<AppShell> {
           );
         },
         onStartProgram: (TrainingProgram program) {
-          setState(() => _selectedIndex = _workoutIndex);
+          _setSelectedIndex(_workoutIndex);
           WidgetsBinding.instance.addPostFrameCallback(
             (_) => _workoutKey.currentState?.loadProgram(program),
           );
         },
         onOpenWorkouts: () {
           _workoutKey.currentState?.showPreferredLanding();
-          setState(() => _selectedIndex = _workoutIndex);
+          _setSelectedIndex(_workoutIndex);
         },
         onOpenPlan: () {
           _planKey.currentState?.refresh();
-          setState(() => _selectedIndex = _planIndex);
+          _setSelectedIndex(_planIndex);
         },
         onOpenProgress: () {
           _progressKey.currentState?.closeDetail();
           _progressKey.currentState?.refresh();
-          setState(() => _selectedIndex = _progressIndex);
+          _setSelectedIndex(_progressIndex);
         },
       ),
       // 1: Progress
@@ -134,7 +163,7 @@ class _AppShellState extends State<AppShell> {
         key: _progressKey,
         onOpenWorkouts: () {
           _workoutKey.currentState?.showPreferredLanding();
-          setState(() => _selectedIndex = _workoutIndex);
+          _setSelectedIndex(_workoutIndex);
         },
       ),
       // 2: Train (Workouts)
@@ -148,7 +177,7 @@ class _AppShellState extends State<AppShell> {
         key: _planKey,
         onCreateProgram: _createProgramFromPlan,
         onStart: (TrainingProgram program, String sessionId) {
-          setState(() => _selectedIndex = _workoutIndex);
+          _setSelectedIndex(_workoutIndex);
           WidgetsBinding.instance.addPostFrameCallback(
             (_) => _workoutKey.currentState?.loadScheduledProgram(
               program,
@@ -163,7 +192,7 @@ class _AppShellState extends State<AppShell> {
           showBackButton: false,
           catalogue: _workoutKey.currentState?.exerciseCatalogue ?? const [],
           onReviewProgram: (proposal) {
-            setState(() => _selectedIndex = _workoutIndex);
+            _setSelectedIndex(_workoutIndex);
             WidgetsBinding.instance.addPostFrameCallback((_) {
               _workoutKey.currentState?.reviewCoachProgram(proposal);
             });
@@ -219,10 +248,43 @@ class _AppShellState extends State<AppShell> {
             onTapProfile: () => _selectIndex(_profileIndex),
           ),
           Expanded(
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: true,
-              child: IndexedStack(index: _selectedIndex, children: pages),
+            child: ClipRect(
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    for (var index = 0; index < pages.length; index++)
+                      Offstage(
+                        offstage: index != _selectedIndex,
+                        child: TickerMode(
+                          enabled: index == _selectedIndex,
+                          child: AnimatedBuilder(
+                            animation: index == _selectedIndex
+                                ? _tabCurve
+                                : kAlwaysCompleteAnimation,
+                            child: pages[index],
+                            builder: (context, child) {
+                              final t = index == _selectedIndex
+                                  ? _tabCurve.value
+                                  : 1.0;
+                              final dy = (1.0 - t) * 28.0;
+                              final opacity = (0.15 + 0.85 * t).clamp(
+                                0.0,
+                                1.0,
+                              );
+                              return Transform.translate(
+                                offset: Offset(0, dy),
+                                child: Opacity(opacity: opacity, child: child),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
         ],

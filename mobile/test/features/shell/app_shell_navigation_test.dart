@@ -180,5 +180,62 @@ void main() {
 
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'gliding dock pill tracks active tab and hides cleanly on Profile/Friends',
+      (tester) async {
+        tester.view.physicalSize = const Size(393, 852);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        var selected = 0;
+        await tester.pumpWidget(
+          _shellTestFrame(
+            child: StatefulBuilder(
+              builder: (context, setState) => Scaffold(
+                extendBody: true,
+                body: const SizedBox.expand(),
+                bottomNavigationBar: DashboardBottomNavigationBar(
+                  selectedIndex: selected,
+                  onDestinationSelected: (i) => setState(() => selected = i),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        AnimatedPositioned pill() =>
+            tester.widget<AnimatedPositioned>(find.byType(AnimatedPositioned));
+        AnimatedOpacity pillOpacity() =>
+            tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity));
+
+        expect(pill().left, 0.0);
+        expect(pillOpacity().opacity, 1.0);
+
+        // Tap Coach (index 4) -> pill glides to rightmost slot
+        await tester.tap(find.byKey(const Key('dashboard-nav-Coach')));
+        await tester.pumpAndSettle();
+        expect(selected, 4);
+        expect(pill().left, greaterThan(200));
+        expect(pillOpacity().opacity, 1.0);
+
+        // Simulate switching to Profile (index 6) -> pill fades out cleanly
+        await tester.pumpWidget(
+          _shellTestFrame(
+            child: Scaffold(
+              extendBody: true,
+              body: const SizedBox.expand(),
+              bottomNavigationBar: DashboardBottomNavigationBar(
+                selectedIndex: 6,
+                onDestinationSelected: (_) {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(pillOpacity().opacity, 0.0);
+      },
+    );
   });
 }

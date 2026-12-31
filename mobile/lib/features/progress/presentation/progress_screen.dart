@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/sync/workout_sync_service.dart';
 import '../../../core/theme/gym_theme.dart';
 import '../../../core/theme/gym_typography.dart';
 import '../../../shared/training/muscle_map_screen.dart';
+import '../../../shared/widgets/gymvia/tactile_pressable.dart';
 import '../../auth/presentation/controllers/auth_controller.dart';
 import '../../profile/presentation/unit_preference.dart';
 import '../../workouts/data/workout_repository.dart';
@@ -215,13 +217,16 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
                 slivers: [
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.only(bottom: 20),
+                      padding: const EdgeInsets.only(bottom: 18),
                       child: Container(
                         padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
-                          color: colors.surface,
-                          border: Border.all(color: colors.hairline),
-                          borderRadius: BorderRadius.circular(15),
+                          color: colors.card,
+                          border: Border.all(
+                            color: colors.hairline,
+                            width: 1.2,
+                          ),
+                          borderRadius: BorderRadius.circular(28),
                         ),
                         child: Row(
                           children: [
@@ -302,29 +307,33 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
 
   Widget _switchButton(String label, bool active, VoidCallback onTap) {
     final colors = context.gym;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final activeFill = isDark ? const Color(0xFFC93000) : colors.accent;
+    final activeFill = colors.accent;
     return Expanded(
       child: Semantics(
         selected: active,
         button: true,
         child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(11),
+          onTap: () {
+            if (!active) HapticFeedback.selectionClick();
+            onTap();
+          },
+          borderRadius: BorderRadius.circular(24),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
-            child: Container(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              curve: kGymViaEaseOut,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: active ? activeFill : Colors.transparent,
-                borderRadius: BorderRadius.circular(11),
+                borderRadius: BorderRadius.circular(24),
                 boxShadow: active
                     ? [
                         BoxShadow(
-                          color: activeFill.withValues(alpha: .25),
-                          blurRadius: 18,
-                          offset: const Offset(0, 5),
+                          color: activeFill.withValues(alpha: .28),
+                          blurRadius: 14,
+                          offset: const Offset(0, 4),
                         ),
                       ]
                     : null,
@@ -332,9 +341,11 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
               child: Text(
                 label,
                 textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: GymTypography.display(
                   fontSize: 12,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                   letterSpacing: .8,
                   color: active ? Colors.white : colors.muted,
                 ),

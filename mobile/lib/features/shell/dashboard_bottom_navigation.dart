@@ -15,7 +15,7 @@ enum DashboardNavIcon { home, chart, fire, calendar, coach, friends, user }
 /// Preserves `Key('dashboard-nav-Workout')` and `Semantics(label: 'Workout')`
 /// on the center `Train` tab so all existing accessibility and navigation tests
 /// continue to pass without modification.
-class DashboardBottomNavigationBar extends StatelessWidget {
+class DashboardBottomNavigationBar extends StatefulWidget {
   const DashboardBottomNavigationBar({
     required this.selectedIndex,
     required this.onDestinationSelected,
@@ -38,62 +38,153 @@ class DashboardBottomNavigationBar extends StatelessWidget {
   ];
 
   @override
+  State<DashboardBottomNavigationBar> createState() =>
+      _DashboardBottomNavigationBarState();
+}
+
+class _DashboardBottomNavigationBarState
+    extends State<DashboardBottomNavigationBar> {
+  int _lastDockIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.selectedIndex >= 0 &&
+        widget.selectedIndex < DashboardBottomNavigationBar.destinations.length) {
+      _lastDockIndex = widget.selectedIndex;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant DashboardBottomNavigationBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.selectedIndex >= 0 &&
+        widget.selectedIndex < DashboardBottomNavigationBar.destinations.length) {
+      _lastDockIndex = widget.selectedIndex;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colors = context.gym;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final bottomInset = math.max(10.0, MediaQuery.paddingOf(context).bottom);
     final textScale = MediaQuery.textScalerOf(context).scale(1);
     final pillHeight = 60 + math.max(0.0, textScale - 1) * 14;
+    const destinations = DashboardBottomNavigationBar.destinations;
+    final isDockActive =
+        widget.selectedIndex >= 0 && widget.selectedIndex < destinations.length;
+    final pillIndex = isDockActive ? widget.selectedIndex : _lastDockIndex;
+    final glideDuration = reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 240);
 
-    return ColoredBox(
-      color: colors.background,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(14, 4, 14, bottomInset),
-        child: Container(
-          height: pillHeight,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(32),
-            boxShadow: dark
-                ? null
-                : [
-                    BoxShadow(
-                      color: const Color(0xFF11161A).withValues(alpha: 0.11),
-                      blurRadius: 18,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(32),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: dark
-                      ? const Color(0xEB10101E)
-                      : const Color(0xF7FFFFFF),
-                  borderRadius: BorderRadius.circular(32),
-                  border: Border.all(color: colors.hairline, width: 1.2),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                    vertical: 5,
+    return Padding(
+      padding: EdgeInsets.fromLTRB(14, 4, 14, bottomInset),
+      child: Container(
+        height: pillHeight,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(32),
+          boxShadow: dark
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.42),
+                    blurRadius: 20,
+                    offset: const Offset(0, 8),
                   ),
-                  child: Row(
-                    children: [
-                      for (var index = 0; index < destinations.length; index++)
-                        Expanded(
-                          child: _FloatingDockItem(
-                            icon: destinations[index].icon,
-                            keyLabel: destinations[index].keyLabel,
-                            displayLabel: destinations[index].displayLabel,
-                            selected: selectedIndex == index,
-                            onTap: () => onDestinationSelected(index),
+                ]
+              : [
+                  BoxShadow(
+                    color: const Color(0xFF11161A).withValues(alpha: 0.13),
+                    blurRadius: 22,
+                    offset: const Offset(0, 7),
+                  ),
+                ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(32),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: dark
+                    ? const Color(0xE010101E)
+                    : const Color(0xECFFFFFF),
+                borderRadius: BorderRadius.circular(32),
+                border: Border.all(color: colors.hairline, width: 1.2),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 5,
+                  vertical: 5,
+                ),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final slotWidth =
+                        constraints.maxWidth / destinations.length;
+                    return Stack(
+                      children: [
+                        // Gliding active pill + bottom indicator bar
+                        AnimatedPositioned(
+                          duration: glideDuration,
+                          curve: kGymViaEaseOut,
+                          left: pillIndex * slotWidth,
+                          top: 0,
+                          bottom: 0,
+                          width: slotWidth,
+                          child: IgnorePointer(
+                            child: AnimatedOpacity(
+                              opacity: isDockActive ? 1.0 : 0.0,
+                              duration: reduceMotion
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 160),
+                              curve: kGymViaEaseOut,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: colors.accentSoft,
+                                  borderRadius: BorderRadius.circular(26),
+                                  border: Border.all(
+                                    color: colors.accent,
+                                    width: 1.4,
+                                  ),
+                                ),
+                                alignment: Alignment.bottomCenter,
+                                padding: const EdgeInsets.only(bottom: 3),
+                                child: Container(
+                                  width: 14,
+                                  height: 2.4,
+                                  decoration: BoxDecoration(
+                                    color: colors.accent,
+                                    borderRadius: BorderRadius.circular(1.2),
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                    ],
-                  ),
+                        // 5 interactive tab buttons on top of the gliding pill
+                        Row(
+                          children: [
+                            for (var index = 0;
+                                index < destinations.length;
+                                index++)
+                              Expanded(
+                                child: _FloatingDockItem(
+                                  icon: destinations[index].icon,
+                                  keyLabel: destinations[index].keyLabel,
+                                  displayLabel:
+                                      destinations[index].displayLabel,
+                                  selected: widget.selectedIndex == index,
+                                  onTap: () =>
+                                      widget.onDestinationSelected(index),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ),
@@ -156,63 +247,49 @@ class _FloatingDockItemState extends State<_FloatingDockItem> {
           highlightColor: Colors.transparent,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              curve: kGymViaEaseOut,
-              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
+            child: DecoratedBox(
               decoration: BoxDecoration(
-                color: widget.selected ? colors.accentSoft : Colors.transparent,
                 borderRadius: BorderRadius.circular(26),
                 border: _focused
                     ? Border.all(color: colors.accent, width: 2)
-                    : widget.selected
-                    ? Border.all(color: colors.accent, width: 1.4)
                     : null,
               ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  SizedBox.square(
-                    dimension: 20,
-                    child: CustomPaint(
-                      key: Key('dashboard-nav-icon-${widget.keyLabel}'),
-                      painter: DashboardNavIconPainter(
-                        widget.icon,
-                        iconColor,
-                        filled: widget.selected,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        widget.displayLabel,
-                        maxLines: 1,
-                        softWrap: false,
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          color: labelColor,
-                          height: 1.05,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(2, 2, 2, 6),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    SizedBox.square(
+                      dimension: 20,
+                      child: CustomPaint(
+                        key: Key('dashboard-nav-icon-${widget.keyLabel}'),
+                        painter: DashboardNavIconPainter(
+                          widget.icon,
+                          iconColor,
+                          filled: widget.selected,
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    curve: kGymViaEaseOut,
-                    width: widget.selected ? 12 : 0,
-                    height: 2.4,
-                    decoration: BoxDecoration(
-                      color: colors.accent,
-                      borderRadius: BorderRadius.circular(1.2),
+                    const SizedBox(height: 2),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          widget.displayLabel,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: labelColor,
+                            height: 1.05,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
