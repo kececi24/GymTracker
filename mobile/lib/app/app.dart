@@ -21,6 +21,7 @@ import '../features/profile/data/profile_repository.dart';
 import '../features/profile/presentation/unit_preference.dart';
 import '../features/progress/presentation/exercise_record_selection.dart';
 import '../features/shell/app_shell.dart';
+import '../shared/rive/gymvia_rive_loader.dart';
 import 'startup_screen.dart';
 
 class GymTrackerApp extends ConsumerStatefulWidget {
@@ -234,6 +235,8 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
 
     final authState = ref.watch(authControllerProvider);
     final palette = ref.watch(gymPaletteProvider);
+    // Warm up the shared Rive animation bundle once during startup.
+    ref.watch(gymViaRiveBundleProvider);
     final status = authState.status;
 
     final Widget screen = switch (status) {
