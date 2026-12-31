@@ -831,6 +831,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          inMemoryWorkoutDatabaseOverride(),
           coachLinkStoreProvider.overrideWithValue(store),
           coachRepositoryProvider.overrideWithValue(
             _buildRepo(_FakeCoachServer(), store),
@@ -860,13 +861,15 @@ void main() {
       {'id': 'bench', 'name': 'Bench Press'},
     ];
     pending.complete(exercises);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(
       tester.widget<CoachChatScreen>(find.byType(CoachChatScreen)).catalogue,
       exercises,
     );
-    await tester.pageBack();
-    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('chat-back')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(purpose, findsOneWidget);
   });
 
