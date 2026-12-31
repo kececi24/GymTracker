@@ -14,6 +14,7 @@ class GymStoryStepScreen extends StatefulWidget {
     required this.scale,
     required this.onPromptSelected,
     required this.onStoryChanged,
+    this.enabled = true,
     super.key,
   });
 
@@ -21,6 +22,7 @@ class GymStoryStepScreen extends StatefulWidget {
   final double scale;
   final ValueChanged<String> onPromptSelected;
   final ValueChanged<String> onStoryChanged;
+  final bool enabled;
 
   @override
   State<GymStoryStepScreen> createState() => _GymStoryStepScreenState();
@@ -82,8 +84,11 @@ class _GymStoryStepScreenState extends State<GymStoryStepScreen> {
                 index: i,
                 label: gymStoryPromptChips[i].$1,
                 added: trimmedStory.contains(gymStoryPromptChips[i].$2),
+                enabled: widget.enabled,
                 scale: s,
-                onTap: () => widget.onPromptSelected(gymStoryPromptChips[i].$2),
+                onTap: widget.enabled
+                    ? () => widget.onPromptSelected(gymStoryPromptChips[i].$2)
+                    : null,
               ),
           ],
         ),
@@ -114,6 +119,7 @@ class _GymStoryStepScreenState extends State<GymStoryStepScreen> {
         TextField(
           key: const ValueKey('onboarding-gym-story'),
           controller: _controller,
+          enabled: widget.enabled,
           minLines: 4,
           maxLines: 6,
           maxLength: 1500,
@@ -163,6 +169,7 @@ class _PromptChip extends StatelessWidget {
     required this.index,
     required this.label,
     required this.added,
+    required this.enabled,
     required this.scale,
     required this.onTap,
   });
@@ -170,57 +177,67 @@ class _PromptChip extends StatelessWidget {
   final int index;
   final String label;
   final bool added;
+  final bool enabled;
   final double scale;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final palette = OnboardingPalette.of(context);
     final s = scale;
-    return Semantics(
-      button: true,
-      selected: added,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          key: ValueKey('onboarding-story-chip-$index'),
-          onTap: () {
-            HapticFeedback.selectionClick();
-            onTap();
-          },
-          borderRadius: BorderRadius.circular(12 * s),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            constraints: const BoxConstraints(minHeight: 48),
-            padding: EdgeInsets.symmetric(horizontal: 13 * s, vertical: 10 * s),
-            decoration: BoxDecoration(
-              color: added ? palette.accentTint : palette.card,
-              borderRadius: BorderRadius.circular(12 * s),
-              border: Border.all(
-                color: added ? palette.accentBorder : palette.border,
-                width: added ? 1.4 : 1,
+    return Opacity(
+      opacity: enabled ? 1.0 : 0.55,
+      child: Semantics(
+        button: true,
+        selected: added,
+        enabled: enabled,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: ValueKey('onboarding-story-chip-$index'),
+            onTap: onTap == null
+                ? null
+                : () {
+                    HapticFeedback.selectionClick();
+                    onTap!();
+                  },
+            borderRadius: BorderRadius.circular(12 * s),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: EdgeInsets.symmetric(
+                horizontal: 13 * s,
+                vertical: 10 * s,
               ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  added ? Icons.check_rounded : Icons.add_rounded,
-                  size: 16 * s,
-                  color: palette.accent,
+              decoration: BoxDecoration(
+                color: added ? palette.accentTint : palette.card,
+                borderRadius: BorderRadius.circular(12 * s),
+                border: Border.all(
+                  color: added ? palette.accentBorder : palette.border,
+                  width: added ? 1.4 : 1,
                 ),
-                SizedBox(width: 6 * s),
-                Flexible(
-                  child: Text(
-                    label,
-                    style: GymTypography.body(
-                      color: palette.text,
-                      fontSize: 13 * s,
-                      fontWeight: FontWeight.w600,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    added ? Icons.check_rounded : Icons.add_rounded,
+                    size: 16 * s,
+                    color: palette.accent,
+                  ),
+                  SizedBox(width: 6 * s),
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: GymTypography.body(
+                        color: palette.text,
+                        fontSize: 13 * s,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

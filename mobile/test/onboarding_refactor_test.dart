@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/core/theme/gym_theme.dart';
 import 'package:gymtracker/features/onboarding/data/onboarding_draft_store.dart';
 import 'package:gymtracker/features/onboarding/data/onboarding_options.dart';
 import 'package:gymtracker/features/onboarding/domain/onboarding_state.dart';
 import 'package:gymtracker/features/onboarding/presentation/onboarding_controller.dart';
+import 'package:gymtracker/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:gymtracker/features/onboarding/presentation/screens/age_and_sex_step_screen.dart';
 import 'package:gymtracker/features/onboarding/presentation/screens/goal_step_screen.dart';
 import 'package:gymtracker/features/onboarding/presentation/screens/gym_story_step_screen.dart';
@@ -19,15 +23,19 @@ import 'package:gymtracker/features/profile/data/goals_preferences_repository.da
 import 'package:gymtracker/features/profile/data/profile_repository.dart';
 
 class _StubProfileRepository extends ProfileRepository {
-  _StubProfileRepository({this.errorToThrow}) : super(Dio());
+  _StubProfileRepository({this.errorToThrow, this.pendingGate}) : super(Dio());
 
   Object? errorToThrow;
+  Completer<void>? pendingGate;
   Map<String, Object?>? lastPayload;
 
   @override
   Future<Map<String, dynamic>> completeOnboarding(
     Map<String, Object?> onboarding,
   ) async {
+    if (pendingGate != null) {
+      await pendingGate!.future;
+    }
     if (errorToThrow != null) throw errorToThrow!;
     lastPayload = Map<String, Object?>.from(onboarding);
     return {...onboarding, 'onboardingCompleted': true};
@@ -120,6 +128,72 @@ void main() {
       expect(restored.state.bodyWeight, 550);
       expect(restored.state.equipment, {'full-gym', 'dumbbells'});
       expect(restored.restoredTheme, ThemeMode.light);
+    });
+
+    test('applyDraft migrates unversioned legacy step 4 (Age) to ageAndSex while preserving saved answers', () {
+      final initial = OnboardingState.fromInitialProfile(
+        uid: 'u-legacy-age',
+        initialProfile: const {},
+        fallbackDisplayName: 'Alex',
+        currentTheme: ThemeMode.dark,
+        localeCountryCode: 'TR',
+      );
+
+      // Legacy main order: step 4 was Age (not yet confirmed).
+      final restored = initial.applyDraft({
+        'stepIndex': 4,
+        'goalType': 'Hypertrophy',
+        'sex': 'female',
+        'experienceLevel': 'intermediate',
+        'heightCm': 168,
+        'bodyWeight': 62,
+        'gymStory': 'Returning after a break.',
+      });
+
+      expect(restored.state.step, OnboardingStep.ageAndSex);
+      expect(restored.state.goalType, 'Hypertrophy');
+      expect(restored.state.sex, 'female');
+      expect(restored.state.experienceLevel, 'intermediate');
+      expect(restored.state.heightCm, 168);
+      expect(restored.state.bodyWeight, 62);
+      expect(restored.state.gymStory, 'Returning after a break.');
+    });
+
+    test('applyDraft maps unversioned legacy step 5 (Equipment) to setup and respects draftVersion 2 step indices', () {
+      final initial = OnboardingState.fromInitialProfile(
+        uid: 'u-legacy-equip',
+        initialProfile: const {},
+        fallbackDisplayName: 'Alex',
+        currentTheme: ThemeMode.dark,
+        localeCountryCode: 'TR',
+      );
+
+      final legacyEquip = initial.applyDraft({
+        'stepIndex': 5,
+        'goalType': 'Strength',
+        'sex': 'male',
+        'experienceLevel': 'beginner',
+        'age': 31,
+      });
+      expect(legacyEquip.state.step, OnboardingStep.setup);
+      expect(legacyEquip.state.age, 31);
+
+      final legacyMissingSex = initial.applyDraft({
+        'stepIndex': 5,
+        'goalType': 'Strength',
+        'experienceLevel': 'beginner',
+      });
+      expect(legacyMissingSex.state.step, OnboardingStep.ageAndSex);
+
+      final v2Draft = initial.applyDraft({
+        'draftVersion': OnboardingState.currentDraftVersion,
+        'stepIndex': OnboardingStep.weight.index,
+        'goalType': 'Strength',
+        'sex': 'male',
+        'age': 31,
+      });
+      expect(v2Draft.state.step, OnboardingStep.weight);
+      expect(v2Draft.state.toDraftJson()['draftVersion'], 2);
     });
 
     test('applyDraft sanitizes unknown/corrupt equipment, style, and goal IDs and enforces max 3 styles', () {
@@ -307,6 +381,152 @@ void main() {
       expect(controller.state.error, isNull);
       expect(completed?['onboardingCompleted'], isTrue);
     });
+
+    test('skipStep on gymStory omits typed and restored story from outgoing payload and skips AI review', () async {
+      // 1. Typed story then Skip
+      final typedProfileRepo = _StubProfileRepository();
+      final typedGoalsRepo = _StubGoalsRepository();
+      final typedCtrl = OnboardingController(
+        initialState:
+            OnboardingState.fromInitialProfile(
+              uid: 'u-skip-typed',
+              initialProfile: const {'displayName': 'Can'},
+              fallbackDisplayName: 'Can',
+              currentTheme: ThemeMode.dark,
+              localeCountryCode: 'TR',
+            ).copyWith(
+              stepIndex: OnboardingStep.gymStory.index,
+              goalType: 'Strength',
+              sex: 'male',
+              experienceLevel: 'beginner',
+              equipment: const {'full-gym'},
+            ),
+        draftStore: _memoryDraftStore({}),
+        profileRepository: typedProfileRepo,
+        goalsPreferencesRepository: typedGoalsRepo,
+        onThemePreview: (_) {},
+        useFrameNavigationLock: false,
+      );
+      addTearDown(typedCtrl.dispose);
+
+      typedCtrl.setGymStory('Typed story that user decided to skip.');
+      Map<String, dynamic>? typedCompleted;
+      await typedCtrl.skipStep(
+        onComplete: (profile) => typedCompleted = profile,
+      );
+
+      expect(typedCompleted?['onboardingCompleted'], isTrue);
+      expect(typedProfileRepo.lastPayload, isNotNull);
+      expect(typedProfileRepo.lastPayload!.containsKey('gymStory'), isFalse);
+      expect(typedGoalsRepo.reviewedStories, isEmpty);
+
+      // 2. Restored nonempty draft then Skip
+      final storage = <String, String>{
+        'onboarding_draft_u-skip-draft.json':
+            '{"draftVersion":2,"stepIndex":${OnboardingStep.gymStory.index},"goalType":"Hypertrophy","sex":"female","experienceLevel":"intermediate","equipment":["dumbbells"],"gymStory":"Restored draft story that must not be sent."}',
+      };
+      final draftProfileRepo = _StubProfileRepository();
+      final draftGoalsRepo = _StubGoalsRepository();
+      final draftCtrl = OnboardingController(
+        initialState: OnboardingState.fromInitialProfile(
+          uid: 'u-skip-draft',
+          initialProfile: const {'displayName': 'Ada'},
+          fallbackDisplayName: 'Ada',
+          currentTheme: ThemeMode.dark,
+          localeCountryCode: 'TR',
+        ),
+        draftStore: _memoryDraftStore(storage),
+        profileRepository: draftProfileRepo,
+        goalsPreferencesRepository: draftGoalsRepo,
+        onThemePreview: (_) {},
+        useFrameNavigationLock: false,
+      );
+      addTearDown(draftCtrl.dispose);
+
+      await draftCtrl.restoreDraft();
+      expect(draftCtrl.state.step, OnboardingStep.gymStory);
+      expect(
+        draftCtrl.state.gymStory,
+        'Restored draft story that must not be sent.',
+      );
+
+      Map<String, dynamic>? draftCompleted;
+      await draftCtrl.skipStep(
+        onComplete: (profile) => draftCompleted = profile,
+      );
+
+      expect(draftCompleted?['onboardingCompleted'], isTrue);
+      expect(draftProfileRepo.lastPayload, isNotNull);
+      expect(draftProfileRepo.lastPayload!.containsKey('gymStory'), isFalse);
+      expect(draftGoalsRepo.reviewedStories, isEmpty);
+      expect(storage, isEmpty);
+    });
+
+    testWidgets(
+      'in-flight submission freezes story snapshot and disables editor and prompt chips',
+      (tester) async {
+        final gate = Completer<void>();
+        final profileRepo = _StubProfileRepository(pendingGate: gate);
+        final goalsRepo = _StubGoalsRepository();
+        final storage = <String, String>{
+          'onboarding_draft_u-inflight.json':
+              '{"draftVersion":2,"stepIndex":${OnboardingStep.gymStory.index},"goalType":"Strength","sex":"male","experienceLevel":"intermediate","equipment":["full-gym"],"gymStory":"Story A"}',
+        };
+
+        Map<String, dynamic>? completed;
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              onboardingDraftStoreProvider.overrideWithValue(
+                _memoryDraftStore(storage),
+              ),
+              profileRepositoryProvider.overrideWithValue(profileRepo),
+              goalsPreferencesRepositoryProvider.overrideWithValue(goalsRepo),
+            ],
+            child: MaterialApp(
+              theme: buildGymTheme(Brightness.dark),
+              home: OnboardingScreen(
+                uid: 'u-inflight',
+                initialProfile: const {'displayName': 'Can'},
+                fallbackDisplayName: 'Can',
+                currentTheme: ThemeMode.dark,
+                onThemePreview: (_) {},
+                onComplete: (p) => completed = p,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final storyFieldFinder = find.byKey(
+          const ValueKey('onboarding-gym-story'),
+        );
+        expect(tester.widget<TextField>(storyFieldFinder).enabled, isTrue);
+
+        // Tap Save & finish while backend call stays pending.
+        await tester.tap(find.byKey(const ValueKey('onboarding-finish')));
+        await tester.pump();
+
+        // Editor and chips must be disabled during pending submission.
+        expect(tester.widget<TextField>(storyFieldFinder).enabled, isFalse);
+        await tester.tap(
+          find.byKey(const ValueKey('onboarding-story-chip-0')),
+          warnIfMissed: false,
+        );
+        await tester.pump();
+        expect(
+          tester.widget<TextField>(storyFieldFinder).controller!.text,
+          'Story A',
+        );
+
+        gate.complete();
+        await tester.pumpAndSettle();
+
+        expect(completed?['onboardingCompleted'], isTrue);
+        expect(profileRepo.lastPayload?['gymStory'], 'Story A');
+        expect(goalsRepo.reviewedStories, ['Story A']);
+      },
+    );
   });
 
   group('Isolated onboarding step screens', () {

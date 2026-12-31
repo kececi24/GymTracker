@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/time/device_timezone.dart';
 import '../../profile/data/goals_preferences_repository.dart';
 import '../../profile/data/profile_repository.dart';
 import '../data/onboarding_draft_store.dart';
@@ -71,12 +72,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
       draftStore: ref.read(onboardingDraftStoreProvider),
       profileRepository: ref.read(profileRepositoryProvider),
       goalsPreferencesRepository: ref.read(goalsPreferencesRepositoryProvider),
+      readDeviceTimezone: ref.read(deviceTimezoneReaderProvider),
       onThemePreview: (mode) {
         if (mounted) widget.onThemePreview(mode);
       },
     );
     WidgetsBinding.instance.addObserver(this);
     unawaited(_controller.restoreDraft());
+    unawaited(_controller.syncDeviceTimezone());
   }
 
   @override
@@ -172,6 +175,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
         ),
         OnboardingStep.gymStory => GymStoryStepScreen(
           story: state.gymStory,
+          enabled: !state.saving,
           scale: s,
           onPromptSelected: _controller.toggleStoryPrompt,
           onStoryChanged: _controller.setGymStory,

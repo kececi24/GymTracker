@@ -120,8 +120,9 @@ class FirebaseAuthRepository implements AuthRepository {
 
       if (idToken == null || idToken.isEmpty) {
         throw const AuthFailure(
-          'Google did not return an ID token. Check the SHA fingerprints '
-          'registered for the Android app in Firebase.',
+          'Google did not return an ID token. Check the Firebase Google '
+          'Sign-In configuration (Android SHA fingerprints or iOS OAuth '
+          'client ID and URL scheme).',
         );
       }
 
@@ -445,7 +446,8 @@ class FirebaseAuthRepository implements AuthRepository {
     if (error.code == GoogleSignInExceptionCode.clientConfigurationError ||
         error.code == GoogleSignInExceptionCode.providerConfigurationError) {
       return 'Google sign-in is not configured correctly. Check the Firebase '
-          'Google provider and the Android SHA fingerprints.';
+          'Google provider, Android SHA fingerprints, or iOS GIDClientID / '
+          'CFBundleURLTypes.';
     }
     return error.description ?? 'Google sign-in failed. Please try again.';
   }

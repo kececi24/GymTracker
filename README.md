@@ -109,10 +109,10 @@ export PATH="$PATH:$HOME/.pub-cache/bin"
 # Windows PowerShell:
 # $env:PATH += ";$env:LOCALAPPDATA\Pub\Cache\bin"
 
-flutterfire configure project=gymtracker-dd0d6 platforms=android,web android-package-name=com.gymtracker.app yes
+flutterfire configure --project=gymtracker-dd0d6 --platforms=android,ios,web --android-package-name=com.gymtracker.app --ios-bundle-id=com.gymtracker.app --yes
 ```
 
-This writes both `mobile/lib/firebase_options.dart` and `mobile/android/app/google-services.json` with the current active API keys.
+This writes `mobile/lib/firebase_options.dart`, `mobile/android/app/google-services.json`, and `mobile/ios/Runner/GoogleService-Info.plist` with the current active API keys.
 
 **Option B — Place the files manually:**
 
@@ -162,7 +162,36 @@ If you just replaced `google-services.json`, run `flutter clean` first so Gradle
 
 `10.0.2.2` reaches the host from the standard Android emulator. Local HTTP is enabled in debug builds. The auth and navigation widget tests use a fake auth repository, so they need neither Firebase nor an API URL. Run `flutter build apk --debug` to build the same APK variant as CI.
 
-Mobile CI checks Dart formatting, runs Flutter analysis, and runs widget tests on pull requests and pushes to `main` or `dev`. It builds and uploads the debug APK on pushes to `main`.
+Mobile CI checks Dart formatting, runs Flutter analysis, and runs widget tests on pull requests and pushes to `main` or `dev`. It builds and uploads the debug APK on pushes to `main`, and verifies the iOS simulator build on `macos-15`.
+
+## Start the iOS app
+
+Use macOS with Xcode 16+ (iOS 15.0+ deployment target) and the [project Flutter SDK](#flutter-sdk).
+
+1. **Generate Firebase configuration for bundle ID `com.gymtracker.app`:**
+   Run the `flutterfire configure` command above (which writes `mobile/lib/firebase_options.dart` and `mobile/ios/Runner/GoogleService-Info.plist` — both gitignored). For a simulator smoke test without live Firebase credentials, copy the inert placeholders instead:
+   ```sh
+   cd mobile
+   cp tool/firebase/firebase_options.ci.dart lib/firebase_options.dart
+   cp tool/firebase/GoogleService-Info.ci.plist ios/Runner/GoogleService-Info.plist
+   ```
+2. **Wire per-environment Google Sign-In OAuth client ID & return URL scheme:**
+   `mobile/ios/Runner/Info.plist` binds `GIDClientID` (`$(GOOGLE_IOS_CLIENT_ID)`) and `CFBundleURLTypes` (`$(GOOGLE_REVERSED_CLIENT_ID)`) via `mobile/ios/Flutter/GoogleSignIn.xcconfig`. Sync your local values from the gitignored `GoogleService-Info.plist` into the gitignored `GoogleSignIn.local.xcconfig`:
+   ```sh
+   bash mobile/tool/firebase/sync_ios_google_signin.sh
+   ```
+3. **Verify simulator build and launch:**
+   ```sh
+   cd mobile
+   flutter pub get --enforce-lockfile
+   flutter build ios --simulator --debug --no-codesign
+   open -a Simulator
+   flutter run -d ios --dart-define=API_BASE_URL=http://127.0.0.1:8080
+   ```
+4. **Push reminders (APNs) & App Check on a signed iPhone:**
+   - `Runner.entitlements` enables `aps-environment` and `Info.plist` enables `UIBackgroundModes` (`fetch`, `remote-notification`), with `UNUserNotificationCenter` delegate setup in `AppDelegate.swift`.
+   - In Xcode (**Signing & Capabilities**), select your Apple Development Team for `com.gymtracker.app` and upload your Apple APNs Auth Key (`.p8`) under **Firebase Console → Project Settings → Cloud Messaging → Apple app configuration**.
+   - In debug builds, copy the Apple App Check debug token printed in Xcode/Flutter logs and register it under **Firebase Console → App Check → Apps → iOS app (`com.gymtracker.app`) → Manage debug tokens**.
 
 ### Run Flutter against the Azure staging API
 

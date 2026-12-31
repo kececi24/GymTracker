@@ -42,6 +42,7 @@ class OnboardingController extends ChangeNotifier {
     required this._profileRepository,
     required this._goalsPreferencesRepository,
     required this._onThemePreview,
+    this.readDeviceTimezone,
     this._useFrameNavigationLock = true,
   }) : _state = initialState;
 
@@ -50,6 +51,7 @@ class OnboardingController extends ChangeNotifier {
   final ProfileRepository _profileRepository;
   final GoalsPreferencesRepository _goalsPreferencesRepository;
   final ValueChanged<ThemeMode> _onThemePreview;
+  final Future<String?> Function()? readDeviceTimezone;
   final bool _useFrameNavigationLock;
 
   bool _navigationLocked = false;
@@ -85,6 +87,22 @@ class OnboardingController extends ChangeNotifier {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!_disposed) _onThemePreview(restoredTheme);
       });
+    }
+  }
+
+  /// Resolves the device's IANA timezone so first-time users outside UTC submit
+  /// their real timezone rather than falling back to `UTC`.
+  Future<void> syncDeviceTimezone() async {
+    final reader = readDeviceTimezone;
+    if (reader == null) return;
+    try {
+      final tz = (await reader())?.trim();
+      if (_disposed || tz == null || tz.isEmpty) return;
+      if (_state.deviceTimezone != tz) {
+        _update(_state.copyWith(deviceTimezone: tz));
+      }
+    } catch (_) {
+      // Fall back cleanly to profile/UTC if platform lookup is unavailable.
     }
   }
 
@@ -164,10 +182,10 @@ class OnboardingController extends ChangeNotifier {
 
   /// Toggles a quick-prompt sentence inside the gym story.
   ///
-  /// Returns `true` when the sentence was added (signaling the caller to open
-  /// the full-screen editor), or `false` when it was removed or ignored due to
-  /// the 1500-character limit.
+  /// Returns `true` when the sentence was added, or `false` when it was removed
+  /// or ignored (e.g., while saving or exceeding the 1500-character limit).
   bool toggleStoryPrompt(String sentence) {
+    if (_state.saving) return false;
     final current = _state.gymStory.trim();
     final index = current.indexOf(sentence);
     final added = index < 0;
@@ -186,6 +204,7 @@ class OnboardingController extends ChangeNotifier {
   }
 
   void setGymStory(String story) {
+    if (_state.saving) return;
     _update(_state.copyWith(gymStory: story));
     unawaited(persistDraft());
   }
@@ -326,7 +345,8 @@ class OnboardingController extends ChangeNotifier {
   }
 
   /// Skips an optional step (Training Styles or AI Coach Story).
-  /// Skipping the final optional step submits onboarding immediately.
+  /// Skipping the final Coach Story step submits onboarding without `gymStory`
+  /// and does not trigger AI story review, even if text was typed or restored.
   Future<void> skipStep({
     required ValueChanged<Map<String, dynamic>> onComplete,
   }) async {
@@ -334,7 +354,7 @@ class OnboardingController extends ChangeNotifier {
     _navigationDirection = 1;
 
     if (_state.step == OnboardingStep.gymStory) {
-      await submit(onComplete: onComplete);
+      await submit(onComplete: onComplete, includeGymStory: false);
       return;
     }
 
@@ -348,28 +368,35 @@ class OnboardingController extends ChangeNotifier {
 
   Future<void> submit({
     required ValueChanged<Map<String, dynamic>> onComplete,
+    bool includeGymStory = true,
   }) async {
+    if (_state.saving) return;
+    // Capture one immutable submission snapshot before awaiting so the saved
+    // profile payload and async AI story review can never diverge.
+    final submission = _state;
+    final payload = submission.toOnboardingPayload(
+      includeGymStory: includeGymStory,
+    );
+    final submittedStory = includeGymStory ? submission.gymStory.trim() : '';
+
     _update(_state.copyWith(saving: true, clearError: true));
     try {
-      final saved = await _profileRepository.completeOnboarding(
-        _state.toOnboardingPayload(),
-      );
-      final trimmedStory = _state.gymStory.trim();
-      if (trimmedStory.isNotEmpty) {
+      final saved = await _profileRepository.completeOnboarding(payload);
+      if (submittedStory.isNotEmpty) {
         // Trigger private server-side AI review asynchronously without blocking
         // manual onboarding if AI is unavailable.
         unawaited(
           _goalsPreferencesRepository
-              .reviewGymStory(gymStory: trimmedStory)
+              .reviewGymStory(gymStory: submittedStory)
               .catchError((_) {}),
         );
       }
-      final uid = _state.cacheUid;
+      final uid = submission.cacheUid;
       if (uid.isNotEmpty) {
         await _draftStore.clear(uid);
       }
       if (_disposed) return;
-      final finalProfile = _state.buildCompletedProfile(saved);
+      final finalProfile = submission.buildCompletedProfile(saved);
       _update(_state.copyWith(saving: false));
       onComplete(finalProfile);
     } catch (error) {
