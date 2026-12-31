@@ -349,6 +349,30 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
     return _editProgram(null, openLibraryOnSave: false);
   }
 
+  /// Exercise catalogue loaded for workouts and shared with the AI Coach tab.
+  Future<List<Map<String, dynamic>>> coachCatalogue() async {
+    await _initialLoad;
+    return _library.catalogue;
+  }
+
+  /// Opens the existing program-proposal review flow from the AI Coach tab.
+  void reviewCoachProgram(Map<String, dynamic> proposal) =>
+      _reviewProgramProposal(proposal);
+
+  /// Refreshes local workout/program data after the AI Coach saves changes.
+  void refreshFromCoach({bool reloadLibrary = false}) {
+    if (reloadLibrary) {
+      unawaited(_load());
+    }
+    unawaited(_refreshAfterSync());
+  }
+
+  /// Registers a custom exercise created via the AI Coach tab.
+  void addCustomExercise(Map<String, dynamic> exercise) {
+    if (!mounted) return;
+    setState(() => _library.addExercise(exercise));
+  }
+
   Future<void> _openCoach() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(

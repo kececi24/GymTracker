@@ -1,59 +1,96 @@
 import 'dart:async';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../../../core/storage/collage_export.dart';
 import '../../../../core/theme/gym_theme.dart';
-import '../../../../core/theme/gym_typography.dart';
-import '../../../profile/domain/weight_formatters.dart';
+import '../../../../shared/widgets/gymvia/tactile_pressable.dart';
 import '../../../profile/presentation/unit_preference.dart';
 import '../../data/transformation_photo_repository.dart';
 import '../../domain/transformation_photo.dart';
+import 'studio_route_owner.dart';
+import 'transformation_delta_scorecard.dart';
 import 'transformation_photo_comparison.dart';
 import 'transformation_photo_editor.dart';
 import 'transformation_photo_formatter.dart';
+import 'transformation_share_poster_sheet.dart';
 
 class TransformationView extends ConsumerStatefulWidget {
-  const TransformationView({super.key});
+  const TransformationView({
+    this.sliderView,
+    this.onSliderViewChanged,
+    super.key,
+  });
+
+  /// Controlled by [ProgressScreen] when mounted inside the single-row top bar
+  /// (`[ PROGRESS | TRANSFORMATION ]  [ Side | Reveal ]`); falls back to local
+  /// state when rendered standalone in widget tests.
+  final bool? sliderView;
+  final ValueChanged<bool>? onSliderViewChanged;
 
   @override
   ConsumerState<TransformationView> createState() => _TransformationViewState();
 }
 
+enum _PhotoLoad { loading, ready, failed }
+
 class _TransformationViewState extends ConsumerState<TransformationView> {
-  static const poses = [
-    'All Poses',
-    'Front',
-    'Back',
-    'Left Side',
-    'Front Flexed',
+  /// 4 sleek pose pills matching `01_side_by_side_front.png` while preserving
+  /// canonical backend `slot.pose` keys for account photo sync.
+  static const _poses = <({String key, String label})>[
+    (key: 'Front', label: 'Front'),
+    (key: 'Back', label: 'Back'),
+    (key: 'Left Side', label: 'Side'),
+    (key: 'Front Flexed', label: 'Flexed'),
   ];
-  final _collageKey = GlobalKey();
+
+  final _routes = StudioRouteOwner();
+  final _sheetNotifier = ValueNotifier<int>(0);
   Map<TransformationPhotoSlot, TransformationPhoto> _photos = {};
-  final _editedSlots = <TransformationPhotoSlot>{};
+  var _photoLoad = _PhotoLoad.loading;
   final _failedSlots = <TransformationPhotoSlot>{};
   final _saves = <TransformationPhotoSlot, Future<bool>>{};
-  String _pose = 'Front';
-  String _pairing = 'Largest BF difference';
-  String _notice = '';
-  bool _sliderView = false;
-  bool _aligned = false;
-  bool _lighting = false;
-  bool _collage = false;
-  bool _compare = false;
-  double _split = 50;
-  double _brightness = 100;
-  int? _editor;
 
-  String get _activePose => _pose == 'All Poses' ? 'Front' : _pose;
+  String _pose = 'Front';
+  String _notice = '';
+  bool _latestFirst = false;
+  bool _localSliderView = false;
+  bool _aligned = false;
+  TransformationLighting _lighting = TransformationLighting.natural;
+  bool _showTips = false;
+  double _split = 50;
+  int _gimoFlexSignal = 0;
+
+  @override
+  void dispose() {
+    _routes.dispose();
+    _sheetNotifier.dispose();
+    super.dispose();
+  }
+
+  void _notifySheet() {
+    if (mounted) _sheetNotifier.value++;
+  }
+
+  bool get _sliderView => widget.sliderView ?? _localSliderView;
+
+  void _setSliderView(bool value) {
+    if (widget.onSliderViewChanged != null) {
+      widget.onSliderViewChanged!(value);
+    } else {
+      setState(() => _localSliderView = value);
+    }
+  }
+
+  String get _poseLabel => _poses
+      .firstWhere((item) => item.key == _pose, orElse: () => _poses.first)
+      .label;
+
   List<TransformationPhoto> get _pair => [
     for (var index = 0; index < 2; index++)
-      _photoAt((pose: _activePose, index: index)),
+      _photoAt((pose: _pose, index: index)),
   ];
 
   TransformationPhoto _photoAt(TransformationPhotoSlot slot) =>
@@ -72,15 +109,12 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
           .load();
       if (!mounted) return;
       setState(() {
-        _photos = {
-          ...photos,
-          for (final slot in _editedSlots) slot: _photos[slot]!,
-        };
-        if (_notice == 'Could not load photos. Tap to retry.') _notice = '';
+        _photos = Map.of(photos);
+        _photoLoad = _PhotoLoad.ready;
       });
     } catch (_) {
       if (mounted) {
-        setState(() => _notice = 'Could not load photos. Tap to retry.');
+        setState(() => _photoLoad = _PhotoLoad.failed);
       }
     }
   }
@@ -89,12 +123,22 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
     TransformationPhotoSlot slot,
     TransformationPhoto photo,
   ) async {
+    final before = _photoAt((pose: slot.pose, index: 0));
+    final after = slot.index == 1
+        ? photo
+        : _photoAt((pose: slot.pose, index: 1));
+    final shouldCelebrate =
+        photo.imageBytes != _photoAt(slot).imageBytes ||
+        (before.fat > 0 && after.fat > 0 && after.fat < before.fat) ||
+        (before.score > 0 && after.score > 0 && after.score > before.score);
+
     setState(() {
       _photos[slot] = photo;
-      _editedSlots.add(slot);
       _failedSlots.remove(slot);
       _notice = 'Syncing changes...';
+      if (shouldCelebrate) _gimoFlexSignal++;
     });
+    _notifySheet();
 
     final save = _save(slot, photo);
     _saves[slot] = save;
@@ -110,6 +154,7 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
             : 'Could not sync changes.';
       }
     });
+    _notifySheet();
   }
 
   Future<bool> _save(
@@ -131,10 +176,13 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
     ]);
   }
 
-  Future<void> _pickImage(TransformationPhotoSlot slot) async {
+  Future<void> _pickImage(
+    TransformationPhotoSlot slot,
+    ImageSource source,
+  ) async {
     try {
       final image = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
+        source: source,
         imageQuality: 80,
         maxWidth: 1000,
         maxHeight: 1000,
@@ -147,575 +195,377 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
       if (!mounted) return;
       await _update(slot, _photoAt(slot).copyWith(imageBytes: bytes));
     } catch (_) {
-      if (mounted) setState(() => _notice = 'This image could not be added.');
+      if (!mounted) return;
+      setState(() => _notice = 'This image could not be added.');
+      _notifySheet();
     }
   }
 
-  Future<void> _share() async {
-    if (!_pair.every((photo) => photo.isSaved)) {
-      setState(() => _notice = 'Add both photos before sharing a summary.');
-      return;
-    }
-    final pair = _pair;
-    final days = pair[1].date.difference(pair[0].date).inDays.abs();
-    final details = <String>[];
-    if (pair.every((photo) => photo.weight > 0)) {
-      final imperial = ref.read(useImperialUnitsProvider);
-      final delta = weightForDisplay(
-        pair[1].weight - pair[0].weight,
-        imperial: imperial,
-      );
-      details.add('${_signed(delta)} ${weightUnit(imperial: imperial)}');
-    }
-    if (pair.every((photo) => photo.fat > 0)) {
-      details.add('${_signed(pair[1].fat - pair[0].fat)} body-fat points');
-    }
-    await Clipboard.setData(
-      ClipboardData(
-        text:
-            'My GymVia progress over $days days${details.isEmpty ? '.' : ': ${details.join(', ')}.'}',
+  Future<void> _clearImage(TransformationPhotoSlot slot) async {
+    final current = _photoAt(slot);
+    final cleared = TransformationPhoto(
+      date: current.date,
+      weight: current.weight,
+      fat: current.fat,
+      score: current.score,
+      imageBytes: null,
+      // Clear removes the image, not the dated check-in persisted by PUT.
+      isSaved: current.isSaved,
+    );
+    await _update(slot, cleared);
+  }
+
+  Future<void> _openSharePoster() async {
+    HapticFeedback.lightImpact();
+    final notice = await showTransformationSharePosterSheet(
+      context,
+      routes: _routes,
+      pair: _pair,
+      poseLabel: _poseLabel,
+      imperial: ref.read(useImperialUnitsProvider),
+      latestFirst: _latestFirst,
+      aligned: _aligned,
+      lighting: _lighting,
+    );
+    if (!mounted || notice == null) return;
+    setState(() => _notice = notice);
+  }
+
+  Future<void> _openCheckInSheet(int initialIndex) async {
+    var activeIndex = initialIndex;
+    final pose = _pose;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.45),
+      builder: (routeContext) => _routes.guard(
+        routeContext,
+        StatefulBuilder(
+          builder: (sheetContext, setSheetState) => ValueListenableBuilder<int>(
+            valueListenable: _sheetNotifier,
+            builder: (sheetContext, _, _) {
+              if (!_routes.active) return const SizedBox.shrink();
+              final slot = (pose: pose, index: activeIndex);
+              return TransformationPhotoEditor(
+                routes: _routes,
+                imperial: ref.read(useImperialUnitsProvider),
+                slot: slot,
+                photo: _photoAt(slot),
+                statusNotice: _notice,
+                onRetrySync: _failedSlots.isNotEmpty
+                    ? () => unawaited(_retry())
+                    : null,
+                onClose: () => Navigator.of(sheetContext).pop(),
+                onSwitchSlot: (nextIndex) =>
+                    setSheetState(() => activeIndex = nextIndex),
+                onPickImage: (source) => unawaited(_pickImage(slot, source)),
+                onClearImage: () => unawaited(_clearImage(slot)),
+                onEdit: (edit) {
+                  if (mounted) unawaited(_update(slot, edit(_photoAt(slot))));
+                },
+                onError: (notice) {
+                  if (!mounted) return;
+                  setState(() => _notice = notice);
+                  _notifySheet();
+                },
+              );
+            },
+          ),
+        ),
       ),
     );
-    if (mounted) setState(() => _notice = 'Progress summary copied.');
   }
-
-  Future<void> _exportCollage() async {
-    if (_pair.any((photo) => photo.imageBytes == null)) {
-      setState(() => _notice = 'Add both photos before exporting a collage.');
-      return;
-    }
-    try {
-      final boundary =
-          _collageKey.currentContext?.findRenderObject()
-              as RenderRepaintBoundary?;
-      if (boundary == null) throw StateError('Collage is not visible');
-      final image = await boundary.toImage(pixelRatio: 3);
-      final ByteData? data;
-      try {
-        data = await image.toByteData(format: ui.ImageByteFormat.png);
-      } finally {
-        image.dispose();
-      }
-      if (data == null) throw StateError('Could not encode image');
-      final notice = await saveCollage(
-        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
-      );
-      if (mounted) {
-        setState(() => _notice = notice);
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(
-          () => _notice =
-              'Could not export these photos. Try uploading them again.',
-        );
-      }
-    }
-  }
-
-  String _signed(num value) =>
-      '${value > 0 ? '+' : ''}${formatPhotoNumber(value)}';
-  Future<void> _showScanAlert() => showDialog<void>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: const Text('Scan'),
-      content: const Text('We are developing this feature.'),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(),
-          child: const Text('OK'),
-        ),
-      ],
-    ),
-  );
 
   @override
   Widget build(BuildContext context) {
     final imperial = ref.watch(useImperialUnitsProvider);
     final c = context.gym;
+    // A save replaces the entire server record (including its image). Never
+    // allow an empty placeholder to become the source of a PUT while GET is
+    // outstanding or failed.
+    if (_photoLoad != _PhotoLoad.ready) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        child: _photoLoad == _PhotoLoad.loading
+            ? const Center(
+                child: CircularProgressIndicator(
+                  semanticsLabel: 'Loading transformation photos',
+                ),
+              )
+            : Column(
+                children: [
+                  const Text('Could not load photos.'),
+                  TextButton.icon(
+                    onPressed: () {
+                      if (_photoLoad != _PhotoLoad.failed) return;
+                      setState(() => _photoLoad = _PhotoLoad.loading);
+                      unawaited(_load());
+                    },
+                    icon: const Icon(Icons.refresh_rounded, size: 16),
+                    label: const Text('Retry loading photos'),
+                  ),
+                ],
+              ),
+      );
+    }
     final pair = _pair;
-    final hasPair = pair.every((photo) => photo.isSaved);
-    final editor = _editor;
-    final days = pair[1].date.difference(pair[0].date).inDays.abs();
-    final scoreDelta = pair[1].score - pair[0].score;
-    final fatDelta = pair[1].fat - pair[0].fat;
-    final weightDelta = weightForDisplay(
-      pair[1].weight - pair[0].weight,
-      imperial: imperial,
-    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Row 2: Exact 32dp 4-Pose Capsules (Front · Back · Side · Flexed)
         Row(
           children: [
-            Expanded(
-              child: Text(
-                'TRANSFORMATION',
-                style: GymTypography.display(
-                  fontSize: 25,
-                  fontWeight: FontWeight.w700,
-                  height: 1,
-                  color: c.text,
+            for (var i = 0; i < _poses.length; i++) ...[
+              if (i > 0) const SizedBox(width: 7),
+              Expanded(
+                child: _PosePill(
+                  key: ValueKey('transformation-pose-${_poses[i].key}'),
+                  label: _poses[i].label,
+                  active: _pose == _poses[i].key,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _pose = _poses[i].key);
+                  },
                 ),
               ),
-            ),
-            Semantics(
-              button: true,
-              label: 'Scan',
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: _showScanAlert,
-                  borderRadius: BorderRadius.circular(14),
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: c.accent.withValues(alpha: .1),
-                      border: Border.all(color: c.accent.withValues(alpha: .3)),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Icon(Icons.crop_free, size: 20, color: c.accent),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 17),
-        SizedBox(
-          height: 48,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: [
-              for (final pose in poses)
-                Padding(
-                  padding: const EdgeInsets.only(right: 5),
-                  child: _tab(
-                    pose,
-                    pose == _pose,
-                    () => setState(() {
-                      _pose = pose;
-                      _editor = null;
-                    }),
-                  ),
-                ),
             ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 48),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                decoration: BoxDecoration(
-                  color: c.card,
-                  border: Border.all(color: c.hairline),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    isExpanded: true,
-                    value: _pairing,
-                    dropdownColor: c.card,
-                    style: GymTypography.display(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w600,
-                      color: c.text,
-                    ),
-                    items:
-                        const [
-                              'Largest BF difference',
-                              'Oldest first',
-                              'Latest first',
-                            ]
-                            .map(
-                              (value) => DropdownMenuItem(
-                                value: value,
-                                child: Text(
-                                  value,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            )
-                            .toList(),
-                    onChanged: (value) =>
-                        setState(() => _pairing = value ?? _pairing),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                color: c.surface,
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: Row(
-                children: [
-                  _viewButton(
-                    'Side by Side',
-                    !_sliderView,
-                    () => setState(() => _sliderView = false),
-                  ),
-                  _viewButton(
-                    'Slider',
-                    _sliderView,
-                    () => setState(() => _sliderView = true),
-                  ),
-                ],
-              ),
-            ),
           ],
         ),
         const SizedBox(height: 11),
-        if (_pose == 'All Poses')
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Text(
-              'Showing Front. Choose another pose to add its comparison pair.',
-              style: GymTypography.body(fontSize: 10, color: c.muted),
-            ),
-          ),
-        RepaintBoundary(
-          key: _collageKey,
-          child: TransformationPhotoComparison(
-            imperial: imperial,
-            photos: pair,
-            pose: _activePose,
-            latestFirst: _pairing == 'Latest first',
-            showSlider: _sliderView,
-            showCollage: _collage,
-            aligned: _aligned,
-            split: _split,
-            brightness: _brightness,
-            onSplitChanged: (value) => setState(() => _split = value),
-            onEdit: (index) => setState(() => _editor = index),
-          ),
+        // Row 3: 310dp Hero Comparison Stage (Side-by-Side or Curtain Reveal)
+        TransformationPhotoComparison(
+          imperial: imperial,
+          photos: pair,
+          pose: _pose,
+          latestFirst: _latestFirst,
+          showSlider: _sliderView,
+          aligned: _aligned,
+          split: _split,
+          lighting: _lighting,
+          onSplitChanged: (value) => setState(() => _split = value),
+          onSwapOrder: () => setState(() => _latestFirst = !_latestFirst),
+          onEdit: (index) => unawaited(_openCheckInSheet(index)),
         ),
-        if (hasPair)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 15),
-            child: Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 14,
-              runSpacing: 5,
-              children: [
-                Text('$days days', style: _deltaStyle(c)),
-                if (pair.every((photo) => photo.score > 0))
-                  Text('Score ${_signed(scoreDelta)}', style: _deltaStyle(c)),
-                if (pair.every((photo) => photo.fat > 0))
-                  Text('BF ${_signed(fatDelta)} pp', style: _deltaStyle(c)),
-              ],
-            ),
-          ),
-        Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () => setState(() => _compare = !_compare),
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [c.accent.withValues(alpha: .14), c.card],
-                ),
-                border: Border.all(color: c.accent.withValues(alpha: .25)),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.crop_free, size: 20, color: c.accent),
-                  const SizedBox(width: 11),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Compare my progress',
-                          style: GymTypography.display(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w600,
-                            color: c.text,
-                          ),
-                        ),
-                        const SizedBox(height: 5),
-                        Text(
-                          'Measurements, photo consistency,\nand your next focus',
-                          style: GymTypography.body(
-                            fontSize: 9,
-                            height: 1.4,
-                            color: c.muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    width: 38,
-                    height: 38,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: c.accent,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      _compare ? '−' : '→',
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        const SizedBox(height: 11),
+        // Row 4: White Delta Scorecard Card (ABOVE the 4-action toolbar!)
+        TransformationDeltaScorecard(
+          pair: pair,
+          imperial: imperial,
+          gimoFlexSignal: _gimoFlexSignal,
+          showTips: _showTips,
+          onTapGimo: () => setState(() => _gimoFlexSignal++),
+          onToggleTips: () => setState(() => _showTips = !_showTips),
         ),
-        if (_compare && hasPair)
-          Container(
-            margin: const EdgeInsets.only(top: 9),
-            padding: const EdgeInsets.all(13),
-            decoration: BoxDecoration(
-              color: c.surface,
-              border: Border.all(color: c.hairline),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'YOUR COMPARISON NOTES',
-                  style: GymTypography.display(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: c.text,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Weight change: ${pair.every((photo) => photo.weight > 0) ? '${_signed(weightDelta)} ${weightUnit(imperial: imperial)}' : 'not recorded'}. Body-fat change: ${pair.every((photo) => photo.fat > 0) ? '${_signed(fatDelta)} percentage points' : 'not recorded'}.',
-                  style: GymTypography.body(
-                    fontSize: 10,
-                    height: 1.45,
-                    color: c.muted,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'For a fair comparison, use the same pose, distance, camera height, and lighting.',
-                  style: GymTypography.body(
-                    fontSize: 10,
-                    height: 1.45,
-                    color: c.muted,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Measurements and scores are manually entered, not image analysis.',
-                  style: GymTypography.body(fontSize: 9, color: c.accent),
-                ),
-              ],
-            ),
-          ),
         const SizedBox(height: 10),
+        // Row 5: 4-Action Bottom Studio Toolbar (3 white cards + SOLID accent Share CTA)
         Row(
           children: [
-            _tool('Share', Icons.ios_share_outlined, false, _share),
-            const SizedBox(width: 5),
-            _tool(
-              'Collage',
-              Icons.grid_view_rounded,
-              _collage,
-              () => setState(() {
-                _collage = !_collage;
-                if (_collage) _sliderView = false;
-              }),
+            _StudioToolButton(
+              key: const Key('transformation-tool-reveal'),
+              label: 'Reveal',
+              icon: Icons.compare_rounded,
+              active: _sliderView,
+              onTap: () => _setSliderView(!_sliderView),
             ),
-            const SizedBox(width: 5),
-            _tool(
-              'Align',
-              Icons.align_vertical_center,
-              _aligned,
-              () => setState(() => _aligned = !_aligned),
+            const SizedBox(width: 8),
+            _StudioToolButton(
+              key: const Key('transformation-tool-align'),
+              label: 'Align',
+              icon: Icons.grid_on_rounded,
+              active: _aligned,
+              onTap: () => setState(() => _aligned = !_aligned),
             ),
-            const SizedBox(width: 5),
-            _tool(
-              'Lighting',
-              Icons.wb_sunny_outlined,
-              _lighting,
-              () => setState(() => _lighting = !_lighting),
+            const SizedBox(width: 8),
+            _StudioToolButton(
+              key: const Key('transformation-tool-lighting'),
+              label: _lighting.label,
+              icon: Icons.wb_sunny_outlined,
+              active: _lighting.isEnhanced,
+              onTap: () => setState(() => _lighting = _lighting.next),
+            ),
+            const SizedBox(width: 8),
+            _StudioToolButton(
+              key: const Key('transformation-tool-share'),
+              label: 'Share',
+              icon: Icons.ios_share_rounded,
+              active: false,
+              solidPrimary: true,
+              onTap: _openSharePoster,
             ),
           ],
         ),
-        if (_lighting)
-          Container(
-            margin: const EdgeInsets.only(top: 9),
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              color: c.card,
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: Row(
-              children: [
-                Text(
-                  'Lighting',
-                  style: GymTypography.body(fontSize: 10, color: c.muted),
-                ),
-                Expanded(
-                  child: Slider(
-                    value: _brightness,
-                    min: 60,
-                    max: 150,
-                    activeColor: c.accent,
-                    onChanged: (value) => setState(() => _brightness = value),
-                  ),
-                ),
-                Text(
-                  '${_brightness.round()}%',
-                  style: GymTypography.body(fontSize: 10, color: c.muted),
-                ),
-              ],
-            ),
-          ),
-        if (_collage)
+        // Offline Retry & Sync Notice
+        if (_failedSlots.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(top: 9),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: FilledButton(
-                onPressed: _exportCollage,
-                style: FilledButton.styleFrom(
-                  backgroundColor: c.accent,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                ),
-                child: Text(
-                  'Download comparison collage',
-                  style: GymTypography.display(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+            padding: const EdgeInsets.only(top: 6),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _retry,
+                icon: const Icon(Icons.refresh_rounded, size: 16),
+                label: const Text('Retry sync'),
               ),
             ),
           ),
-        if (editor != null) _buildEditor((pose: _activePose, index: editor)),
-        if (_failedSlots.isNotEmpty)
-          TextButton(onPressed: _retry, child: const Text('Retry sync')),
-        if (_notice == 'Could not load photos. Tap to retry.')
-          TextButton(
-            onPressed: _load,
-            child: const Text('Retry loading photos'),
-          ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(2, 10, 2, 0),
-          child: Text(
-            _notice.isEmpty
-                ? 'Tap a pencil to add photos and measurements. Synced to your account.'
-                : _notice,
-            style: GymTypography.body(
-              fontSize: 10,
-              height: 1.45,
-              color: c.muted,
+        if (_notice.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+            child: Text(
+              _notice,
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 11.5,
+                height: 1.35,
+                color: c.muted,
+              ),
             ),
           ),
-        ),
       ],
     );
   }
+}
 
-  TextStyle _deltaStyle(GymColors c) => GymTypography.display(
-    fontSize: 10,
-    fontWeight: FontWeight.w600,
-    letterSpacing: .4,
-    color: c.accent,
-  );
+/// Exact `32dp` visual pose capsule matching `01_side_by_side_front.png`:
+/// white inactive pill -> soft `accentSoft` fill + `1.5px` `accent` border + dark bold ink active.
+class _PosePill extends StatelessWidget {
+  const _PosePill({
+    required this.label,
+    required this.active,
+    required this.onTap,
+    super.key,
+  });
 
-  Widget _tab(String label, bool active, VoidCallback onTap) {
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.gym;
-    return InkWell(
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return TactilePressable(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(11),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 48),
+      haptic: TactileHaptic.selection,
+      semanticLabel: '$label pose',
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: kGymViaEaseOut,
+        height: 34,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
         alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: active ? c.accent : c.surface,
-          borderRadius: BorderRadius.circular(11),
-        ),
-        child: Text(
-          label,
-          style: GymTypography.display(
-            fontSize: 10,
-            fontWeight: FontWeight.w600,
-            letterSpacing: .4,
-            color: active ? Colors.white : c.muted,
+          color: active ? c.accentSoft : (isDark ? c.card : Colors.white),
+          borderRadius: BorderRadius.circular(17),
+          border: Border.all(
+            color: active ? c.accent : c.hairline,
+            width: active ? 1.5 : 1.1,
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _viewButton(String label, bool active, VoidCallback onTap) {
-    final c = context.gym;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 48),
-        alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        decoration: BoxDecoration(
-          color: active ? c.accent : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Text(
-          label,
-          style: GymTypography.display(
-            fontSize: 9,
-            fontWeight: FontWeight.w600,
-            color: active ? Colors.white : c.muted,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _tool(String label, IconData icon, bool active, VoidCallback onTap) {
-    final c = context.gym;
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(11),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 62),
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-          decoration: BoxDecoration(
-            color: active ? c.accent.withValues(alpha: .14) : c.card,
-            border: Border.all(
-              color: active ? c.accent.withValues(alpha: .55) : c.hairline,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            maxLines: 1,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: active ? c.text : c.muted,
             ),
-            borderRadius: BorderRadius.circular(11),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StudioToolButton extends StatelessWidget {
+  const _StudioToolButton({
+    required this.label,
+    required this.icon,
+    required this.active,
+    required this.onTap,
+    this.solidPrimary = false,
+    super.key,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool active;
+  final bool solidPrimary;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.gym;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final Color bg;
+    final Color border;
+    final Color iconColor;
+    final Color labelColor;
+
+    if (solidPrimary) {
+      bg = c.accent;
+      border = c.accent;
+      iconColor = Colors.white;
+      labelColor = Colors.white;
+    } else if (active) {
+      bg = c.accentSoft;
+      border = c.accent;
+      iconColor = c.accent;
+      labelColor = c.text;
+    } else {
+      bg = isDark ? c.card : Colors.white;
+      border = c.hairline;
+      iconColor = c.text;
+      labelColor = c.text;
+    }
+
+    return Expanded(
+      child: TactilePressable(
+        onTap: onTap,
+        haptic: solidPrimary ? TactileHaptic.medium : TactileHaptic.selection,
+        semanticLabel: label,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: kGymViaEaseOut,
+          constraints: const BoxConstraints(minHeight: 58),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: border, width: active ? 1.5 : 1.1),
+            boxShadow: !isDark
+                ? [
+                    BoxShadow(
+                      color: solidPrimary
+                          ? c.accent.withValues(alpha: 0.25)
+                          : const Color(0xFF11161A).withValues(alpha: 0.05),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ]
+                : null,
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 20, color: active ? c.accent : c.text),
-              const SizedBox(height: 5),
-              Text(
-                label,
-                style: GymTypography.display(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w600,
-                  color: active ? c.accent : c.text,
+              Icon(icon, size: 19, color: iconColor),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: labelColor,
+                  ),
                 ),
               ),
             ],
@@ -724,17 +574,4 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
       ),
     );
   }
-
-  Widget _buildEditor(TransformationPhotoSlot slot) =>
-      TransformationPhotoEditor(
-        imperial: ref.watch(useImperialUnitsProvider),
-        slot: slot,
-        photo: _photoAt(slot),
-        onClose: () => setState(() => _editor = null),
-        onPickImage: () => unawaited(_pickImage(slot)),
-        onEdit: (edit) {
-          if (mounted) unawaited(_update(slot, edit(_photoAt(slot))));
-        },
-        onError: (notice) => setState(() => _notice = notice),
-      );
 }

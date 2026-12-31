@@ -823,6 +823,56 @@ void main() {
     },
   );
 
+  testWidgets('direct Coach opens one chat with the fully loaded catalogue', (
+    tester,
+  ) async {
+    final pending = Completer<List<Map<String, dynamic>>>();
+    final store = CoachConversationLinkStore.inMemory();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          inMemoryWorkoutDatabaseOverride(),
+          coachLinkStoreProvider.overrideWithValue(store),
+          coachRepositoryProvider.overrideWithValue(
+            _buildRepo(_FakeCoachServer(), store),
+          ),
+        ],
+        child: MaterialApp(
+          theme: buildGymTheme(Brightness.dark),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: CoachHubScreen(
+            showBackButton: false,
+            readCatalogue: () => pending.future,
+            onReviewProgram: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final purpose = find.byKey(const Key('coach-hub-logging'));
+    await tester.tap(purpose);
+    await tester.tap(purpose);
+    await tester.pump();
+    expect(find.byType(CoachChatScreen), findsNothing);
+    const exercises = [
+      {'id': 'bench', 'name': 'Bench Press'},
+    ];
+    pending.complete(exercises);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(
+      tester.widget<CoachChatScreen>(find.byType(CoachChatScreen)).catalogue,
+      exercises,
+    );
+    await tester.tap(find.byKey(const Key('chat-back')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(purpose, findsOneWidget);
+  });
+
   testWidgets('WorkoutScreen hub and logger entry points open CoachHubScreen', (
     tester,
   ) async {

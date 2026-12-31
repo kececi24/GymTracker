@@ -35,14 +35,11 @@ class PlanScreenLayout extends StatelessWidget {
     return Scaffold(
       backgroundColor: colors.background,
       body: SafeArea(
-        child: RefreshIndicator(
-          key: const PageStorageKey<String>('plan-scroll-position'),
-          onRefresh: onRefresh,
-          child: ListView(
-            key: const Key('plan-overview-screen'),
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 110),
-            children: [
-              Row(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+              child: Row(
                 children: [
                   if (monthly) ...[
                     planIconButton(
@@ -66,7 +63,7 @@ class PlanScreenLayout extends StatelessWidget {
                             weight: FontWeight.w700,
                           ),
                         ),
-                        const SizedBox(height: 5),
+                        const SizedBox(height: 4),
                         Text(
                           monthly
                               ? 'Make time. Build consistency.'
@@ -104,10 +101,19 @@ class PlanScreenLayout extends StatelessWidget {
                     ),
                 ],
               ),
-              SizedBox(height: monthly ? 17 : 21),
-              ...children,
-            ],
-          ),
+            ),
+            Expanded(
+              child: RefreshIndicator(
+                key: const PageStorageKey<String>('plan-scroll-position'),
+                onRefresh: onRefresh,
+                child: ListView(
+                  key: const Key('plan-overview-screen'),
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 110),
+                  children: children,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

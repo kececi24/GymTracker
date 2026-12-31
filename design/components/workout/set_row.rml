@@ -1,0 +1,272 @@
+<Rive version="1" kind="fragment">
+    <!-- ==================== REUSABLE COMPONENT: INTERACTIVE SET ROW ==================== -->
+    <Artboard isComponent="true" defaultStateMachineId="0:3600" viewModelId="0:100" viewModelInstanceId="0:110"
+              styleId="0:3501" x="1100" y="1020" width="325" height="44" clip="false" name="SetRow" id="0:3500">
+        <LayoutComponentStyle name="SetRow Style" id="0:3501"/>
+
+        <StateMachine name="SetRowSM" id="0:3600">
+            <!-- Weight Minus Click (-2.5 kg) -->
+            <StateMachineListenerSingle targetId="0:3522" listenerTypeValue="click" name="WeightMinusClick" id="0:3650">
+                <ListenerViewModelChange fromViewModelProperty="true" fromDataBindId="0:3651">
+                    <BindablePropertyNumber>
+                        <DataBindContext sourcePathIds="0:100-0:102" propertyKey="636" id="0:3651" converterId="0:303"/>
+                        <DataBindContext sourcePathIds="0:100-0:102" propertyKey="636" direction="true"/>
+                    </BindablePropertyNumber>
+                </ListenerViewModelChange>
+            </StateMachineListenerSingle>
+
+            <!-- Weight Plus Click (+2.5 kg) -->
+            <StateMachineListenerSingle targetId="0:3526" listenerTypeValue="click" name="WeightPlusClick" id="0:3652">
+                <ListenerViewModelChange fromViewModelProperty="true" fromDataBindId="0:3653">
+                    <BindablePropertyNumber>
+                        <DataBindContext sourcePathIds="0:100-0:102" propertyKey="636" id="0:3653" converterId="0:302"/>
+                        <DataBindContext sourcePathIds="0:100-0:102" propertyKey="636" direction="true"/>
+                    </BindablePropertyNumber>
+                </ListenerViewModelChange>
+            </StateMachineListenerSingle>
+
+            <!-- Reps Minus Click (-1 rep) -->
+            <StateMachineListenerSingle targetId="0:3532" listenerTypeValue="click" name="RepsMinusClick" id="0:3654">
+                <ListenerViewModelChange fromViewModelProperty="true" fromDataBindId="0:3655">
+                    <BindablePropertyNumber>
+                        <DataBindContext sourcePathIds="0:100-0:103" propertyKey="636" id="0:3655" converterId="0:305"/>
+                        <DataBindContext sourcePathIds="0:100-0:103" propertyKey="636" direction="true"/>
+                    </BindablePropertyNumber>
+                </ListenerViewModelChange>
+            </StateMachineListenerSingle>
+
+            <!-- Reps Plus Click (+1 rep) -->
+            <StateMachineListenerSingle targetId="0:3536" listenerTypeValue="click" name="RepsPlusClick" id="0:3656">
+                <ListenerViewModelChange fromViewModelProperty="true" fromDataBindId="0:3657">
+                    <BindablePropertyNumber>
+                        <DataBindContext sourcePathIds="0:100-0:103" propertyKey="636" id="0:3657" converterId="0:304"/>
+                        <DataBindContext sourcePathIds="0:100-0:103" propertyKey="636" direction="true"/>
+                    </BindablePropertyNumber>
+                </ListenerViewModelChange>
+            </StateMachineListenerSingle>
+
+            <!-- Set Check Slot Click (toggles done 0 <-> 1) -->
+            <StateMachineListenerSingle targetId="0:3540" listenerTypeValue="click" name="ToggleDoneClick" id="0:3658">
+                <ListenerViewModelChange fromViewModelProperty="true" fromDataBindId="0:3659">
+                    <BindablePropertyNumber>
+                        <DataBindContext sourcePathIds="0:100-0:104" propertyKey="636" id="0:3659" converterId="0:301"/>
+                        <DataBindContext sourcePathIds="0:100-0:104" propertyKey="636" direction="true"/>
+                    </BindablePropertyNumber>
+                </ListenerViewModelChange>
+            </StateMachineListenerSingle>
+
+            <!-- Layer 1: Row Completion Highlight -->
+            <StateMachineLayer name="RowDoneState" id="0:3601">
+                <AnyState x="380" y="-120"/>
+                <ExitState x="540" y="-120"/>
+                <EntryState x="0" y="0"><StateTransition stateToId="0:3610"/></EntryState>
+
+                <AnimationState animationId="0:3701" x="150" y="0" id="0:3610">
+                    <StateTransition stateToId="0:3611" duration="180" enableEarlyExit="true" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/>
+                        <TransitionViewModelCondition opValue="equal">
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyNumber><DataBindContext sourcePathIds="0:100-0:104" propertyKey="636"/></BindablePropertyNumber>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueNumberComparator value="1"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+
+                <AnimationState animationId="0:3702" x="360" y="0" id="0:3611">
+                    <StateTransition stateToId="0:3610" duration="180" enableEarlyExit="true" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/>
+                        <TransitionViewModelCondition opValue="equal">
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyNumber><DataBindContext sourcePathIds="0:100-0:104" propertyKey="636"/></BindablePropertyNumber>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueNumberComparator value="0"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+            </StateMachineLayer>
+        </StateMachine>
+
+        <!-- ==================== ROW LAYOUT (325x44) ==================== -->
+        <LayoutComponent width="325" height="44" clip="false" styleId="0:3503" name="RowBox" id="0:3502">
+            <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="spaceBetweenCenter"
+                                  paddingLeft="8" paddingRight="6" gapHorizontal="8"
+                                  cornerRadiusTL="14"
+                                  layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"
+                                  name="RowBox Style" id="0:3503"/>
+            <Fill name="RowBg"><SolidColor colorValue="FFF8FAF9" name="RowBgColor" id="0:3504"/></Fill>
+            <Stroke thickness="1" name="RowBorder"><SolidColor colorValue="FFECEFED" name="RowBorderColor" id="0:3505"/></Stroke>
+
+            <!-- Col 1: Set Index Badge (26x26) -->
+            <LayoutComponent width="26" height="26" clip="false" styleId="0:3511" name="SetBadge" id="0:3510">
+                <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="9"
+                                      layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"
+                                      name="SetBadge Style" id="0:3511"/>
+                <Fill name="BadgeBg"><SolidColor colorValue="FFECF1EE" name="BadgeBgColor" id="0:3512"/></Fill>
+                <Text name="SetNumText">
+                    <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                    <TextStylePaint fontSize="12" fontAssetId="0:10" name="S" id="0:3513">
+                        <Fill name="F"><SolidColor colorValue="FF475460" name="BadgeTxtColor" id="0:3514"/></Fill>
+                        <TextStyleAxis tag="2003265652" axisValue="700" name="Weight"/>
+                        <TextStyleFeature tag="1953396077" featureValue="1" name="tnum"/>
+                    </TextStylePaint>
+                    <TextValueRun styleId="0:3513" text="1" name="SetRun">
+                        <DataBindContext sourcePathIds="0:100-0:101" propertyKey="268"/>
+                    </TextValueRun>
+                </Text>
+                <Node x="13" y="13" name="BadgeThemeNode">
+                    <Shape x="0" y="0" opacity="0" name="BadgeDonePlate" id="0:3515">
+                        <Rectangle width="26" height="26" cornerRadiusTL="9" originX="0.5" originY="0.5" name="P"/>
+                        <Fill name="F"><SolidColor colorValue="FF18C973" name="C"><DataBindContext sourcePathIds="0:60-0:65" propertyKey="37"/></SolidColor></Fill>
+                    </Shape>
+                </Node>
+            </LayoutComponent>
+
+            <!-- Col 2: Weight Stepper Pill (- 80.0 +) (112x32) -->
+            <LayoutComponent width="112" height="32" clip="false" styleId="0:3521" name="WeightStepper" id="0:3520">
+                <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="spaceBetweenCenter"
+                                      paddingLeft="3" paddingRight="3" cornerRadiusTL="10"
+                                      layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"
+                                      name="WeightStepper Style" id="0:3521"/>
+                <Fill name="PillBg"><SolidColor colorValue="FFFFFFFF" name="WeightPillBg" id="0:3528"/></Fill>
+                <Stroke thickness="1" name="PillBorder"><SolidColor colorValue="FFE1E8E4" name="C"/></Stroke>
+
+                <!-- Minus Button -->
+                <LayoutComponent width="26" height="26" clip="false" styleId="0:3523" name="WMinusBtn" id="0:3522">
+                    <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="7"
+                                          layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"
+                                          name="WMinus Style" id="0:3523"/>
+                    <Fill name="F"><SolidColor colorValue="FFF1F5F3" name="C"/></Fill>
+                    <Text name="MinusGlyph">
+                        <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                        <TextStylePaint fontSize="14" fontAssetId="0:10" name="S" id="0:3524">
+                            <Fill name="F"><SolidColor colorValue="FF4B5964" name="C"/></Fill>
+                            <TextStyleAxis tag="2003265652" axisValue="700" name="Weight"/>
+                        </TextStylePaint>
+                        <TextValueRun styleId="0:3524" text="−" name="R"/>
+                    </Text>
+                </LayoutComponent>
+
+                <!-- Live Weight Value (tnum) -->
+                <Text name="WeightValText">
+                    <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                    <TextStylePaint fontSize="13.5" fontAssetId="0:10" name="S" id="0:3525">
+                        <Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill>
+                        <TextStyleAxis tag="2003265652" axisValue="700" name="Weight"/>
+                        <TextStyleFeature tag="1953396077" featureValue="1" name="tnum"/>
+                    </TextStylePaint>
+                    <TextValueRun styleId="0:3525" text="80" name="WRun">
+                        <DataBindContext sourcePathIds="0:100-0:102" propertyKey="268" converterId="0:312"/>
+                    </TextValueRun>
+                </Text>
+
+                <!-- Plus Button -->
+                <LayoutComponent width="26" height="26" clip="false" styleId="0:3527" name="WPlusBtn" id="0:3526">
+                    <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="7"
+                                          layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"
+                                          name="WPlus Style" id="0:3527"/>
+                    <Fill name="F"><SolidColor colorValue="FFF1F5F3" name="C"/></Fill>
+                    <Text name="PlusGlyph">
+                        <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                        <TextStylePaint fontSize="14" fontAssetId="0:10" name="S" id="0:3529">
+                            <Fill name="F"><SolidColor colorValue="FF4B5964" name="C"/></Fill>
+                            <TextStyleAxis tag="2003265652" axisValue="700" name="Weight"/>
+                        </TextStylePaint>
+                        <TextValueRun styleId="0:3529" text="+" name="R"/>
+                    </Text>
+                </LayoutComponent>
+            </LayoutComponent>
+
+            <!-- Col 3: Reps Stepper Pill (- 10 +) (102x32) -->
+            <LayoutComponent width="102" height="32" clip="false" styleId="0:3531" name="RepsStepper" id="0:3530">
+                <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="spaceBetweenCenter"
+                                      paddingLeft="3" paddingRight="3" cornerRadiusTL="10"
+                                      layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"
+                                      name="RepsStepper Style" id="0:3531"/>
+                <Fill name="PillBg"><SolidColor colorValue="FFFFFFFF" name="RepsPillBg" id="0:3538"/></Fill>
+                <Stroke thickness="1" name="PillBorder"><SolidColor colorValue="FFE1E8E4" name="C"/></Stroke>
+
+                <!-- Minus Button -->
+                <LayoutComponent width="26" height="26" clip="false" styleId="0:3533" name="RMinusBtn" id="0:3532">
+                    <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="7"
+                                          layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"
+                                          name="RMinus Style" id="0:3533"/>
+                    <Fill name="F"><SolidColor colorValue="FFF1F5F3" name="C"/></Fill>
+                    <Text name="RMinusGlyph">
+                        <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                        <TextStylePaint fontSize="14" fontAssetId="0:10" name="S" id="0:3534">
+                            <Fill name="F"><SolidColor colorValue="FF4B5964" name="C"/></Fill>
+                            <TextStyleAxis tag="2003265652" axisValue="700" name="Weight"/>
+                        </TextStylePaint>
+                        <TextValueRun styleId="0:3534" text="−" name="R"/>
+                    </Text>
+                </LayoutComponent>
+
+                <!-- Live Reps Value (tnum) -->
+                <Text name="RepsValText">
+                    <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                    <TextStylePaint fontSize="13.5" fontAssetId="0:10" name="S" id="0:3535">
+                        <Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill>
+                        <TextStyleAxis tag="2003265652" axisValue="700" name="Weight"/>
+                        <TextStyleFeature tag="1953396077" featureValue="1" name="tnum"/>
+                    </TextStylePaint>
+                    <TextValueRun styleId="0:3535" text="10" name="RRun">
+                        <DataBindContext sourcePathIds="0:100-0:103" propertyKey="268" converterId="0:311"/>
+                    </TextValueRun>
+                </Text>
+
+                <!-- Plus Button -->
+                <LayoutComponent width="26" height="26" clip="false" styleId="0:3537" name="RPlusBtn" id="0:3536">
+                    <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="7"
+                                          layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"
+                                          name="RPlus Style" id="0:3537"/>
+                    <Fill name="F"><SolidColor colorValue="FFF1F5F3" name="C"/></Fill>
+                    <Text name="RPlusGlyph">
+                        <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                        <TextStylePaint fontSize="14" fontAssetId="0:10" name="S" id="0:3539">
+                            <Fill name="F"><SolidColor colorValue="FF4B5964" name="C"/></Fill>
+                            <TextStyleAxis tag="2003265652" axisValue="700" name="Weight"/>
+                        </TextStylePaint>
+                        <TextValueRun styleId="0:3539" text="+" name="R"/>
+                    </Text>
+                </LayoutComponent>
+            </LayoutComponent>
+
+            <!-- Col 4: Set Completion Button Slot (38x38) — hosts SetCheckButton component! -->
+            <LayoutComponent width="38" height="38" clip="false" styleId="0:3541" name="CheckSlot" id="0:3540">
+                <LayoutComponentStyle layoutAlignmentType="center"
+                                      layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"
+                                      name="CheckSlot Style" id="0:3541"/>
+                <Fill name="HitArea"><SolidColor colorValue="00000000" name="C"/></Fill>
+                <NestedArtboardLeaf artboardId="0:2000" fit="contain" name="CheckBtnLeaf" id="0:3542">
+                    <NestedStateMachine animationId="0:2100" name="SetCheckSM"/>
+                </NestedArtboardLeaf>
+            </LayoutComponent>
+        </LayoutComponent>
+
+        <!-- Theme-Bound Completed Row Backdrop (revealed smoothly when RowBg fades transparent!) -->
+        <Node x="162.5" y="22" name="RowThemeBackdrop">
+            <Shape x="0" y="0" name="RowThemePlate">
+                <Rectangle width="325" height="44" cornerRadiusTL="14" originX="0.5" originY="0.5" name="P"/>
+                <Fill name="F"><SolidColor colorValue="FFEAFBF1" name="C"><DataBindContext sourcePathIds="0:60-0:64" propertyKey="37"/></SolidColor></Fill>
+                <Stroke thickness="1.2" name="S"><SolidColor colorValue="FFA8EBC2" name="C"><DataBindContext sourcePathIds="0:60-0:70" propertyKey="37"/></SolidColor></Stroke>
+            </Shape>
+        </Node>
+
+        <!-- ==================== TIMELINES ==================== -->
+        <LinearAnimation fps="60" duration="10" name="RowIncomplete" id="0:3701">
+            <KeyedObject objectId="0:3504"><KeyedProperty property="colorValue"><KeyFrameColor value="FFF8FAF9" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:3505"><KeyedProperty property="colorValue"><KeyFrameColor value="FFECEFED" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:3515"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:3514"><KeyedProperty property="colorValue"><KeyFrameColor value="FF475460" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="RowComplete" id="0:3702">
+            <KeyedObject objectId="0:3504"><KeyedProperty property="colorValue"><KeyFrameColor value="00F8FAF9" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:3505"><KeyedProperty property="colorValue"><KeyFrameColor value="00ECEFED" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:3515"><KeyedProperty property="opacity"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:3514"><KeyedProperty property="colorValue"><KeyFrameColor value="FFFFFFFF" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+    </Artboard>
+
+    <ComponentAsset artboardId="0:3500" name="SetRow"/>
+</Rive>

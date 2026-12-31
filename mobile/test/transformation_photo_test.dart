@@ -49,7 +49,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.bySemanticsLabel('Edit photo').last);
+    tester.semantics.tap(find.semantics.byLabel('Edit after photo'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('Front-1-weight')),
@@ -57,7 +57,10 @@ void main() {
     );
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(find.text('Could not sync changes.'), findsOneWidget);
+    expect(find.text('Could not sync changes.'), findsWidgets);
+
+    await tester.tap(find.byKey(const Key('checkin-done-cta')));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Back'));
     await tester.pumpAndSettle();

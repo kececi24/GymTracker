@@ -1,0 +1,464 @@
+<Rive version="1" kind="fragment">
+    <!-- =========================================================================
+         GIMO ANIMATION STUDIO SCREEN (393 x 852, activeScreen == 8)
+         ID RANGE: 0:9500..0:9699
+         Dedicated playground with 2-Tab Switcher (New Poses / Core Poses)!
+         ========================================================================= -->
+    <Artboard isComponent="true" defaultStateMachineId="0:9505" styleId="0:9501"
+              x="2760" y="0" width="393" height="852" clip="true" name="GimoStudio" id="0:9500">
+        <LayoutComponentStyle layoutTypeValue="stack" name="GimoStudio Style" id="0:9501"/>
+
+        <StateMachine name="GimoStudioSM" id="0:9505">
+            <!-- Back to Train / Workout Screen (activeScreen=5, reset Gimo to Idle) -->
+            <StateMachineListenerSingle targetId="0:9510" listenerTypeValue="click" name="StudioBackClick" id="0:9550">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="0"><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="5"><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+
+            <!-- 2-Tab Switcher Listeners (studioTab: 0 = New Poses, 1 = Core Poses) -->
+            <StateMachineListenerSingle targetId="0:9540" listenerTypeValue="click" name="StudioTabNewClick" id="0:9567">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="0"><DataBindContext sourcePathIds="0:200-0:355" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:9541" listenerTypeValue="click" name="StudioTabCoreClick" id="0:9568">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="1"><DataBindContext sourcePathIds="0:200-0:355" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+
+            <!-- Tab 1: New Poses (8) -->
+            <StateMachineListenerSingle targetId="0:9520" listenerTypeValue="click" name="TriggerWaveClick" id="0:9551">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="6"><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:9529" listenerTypeValue="click" name="TriggerChestPoundClick" id="0:9560">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="7"><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:9535" listenerTypeValue="click" name="TriggerThinkingClick" id="0:9561">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="8"><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:9536" listenerTypeValue="click" name="TriggerSleepyClick" id="0:9562">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="9"><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:9546" listenerTypeValue="click" name="TriggerThumbsUpClick" id="0:9563">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="10"><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:9547" listenerTypeValue="click" name="TriggerDumbbellClick" id="0:9564">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="11"><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:9548" listenerTypeValue="click" name="TriggerTrophyClick" id="0:9565">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="12"><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:9549" listenerTypeValue="click" name="TriggerPointClick" id="0:9566">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="13"><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:9571" listenerTypeValue="click" name="TriggerSadSlumpClick" id="0:9569">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="14"><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:9572" listenerTypeValue="click" name="TriggerFireOverdriveClick" id="0:9573">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="15"><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:9575" listenerTypeValue="click" name="TriggerDumbbellCurlClick" id="0:9576">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="16"><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:9577" listenerTypeValue="click" name="TriggerHSPUKnuckleClick" id="0:9578">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="17"><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:9579" listenerTypeValue="click" name="TriggerHSPUPalmsClick" id="0:9580">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="18"><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <!-- Open Dedicated Side Runner Screen (activeScreen = 9, starts in Side Idle = 0!) -->
+            <StateMachineListenerSingle targetId="0:9581" listenerTypeValue="click" name="OpenSideRunClick" id="0:9582">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="0"><DataBindContext sourcePathIds="0:200-0:380" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="9"><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+
+            <!-- Tab 2: Core Workout Poses (8) -->
+            <StateMachineListenerSingle targetId="0:9521" listenerTypeValue="click" name="TriggerIdleClick" id="0:9552">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="0"><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:9522" listenerTypeValue="click" name="TriggerFlexClick" id="0:9553">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="1"><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyTrigger propertyValue="1"><DataBindContext sourcePathIds="0:200-0:202" propertyKey="686" direction="true"/></BindablePropertyTrigger></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:9523" listenerTypeValue="click" name="TriggerRestClick" id="0:9554">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="3"><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:9524" listenerTypeValue="click" name="TriggerCelebrateClick" id="0:9555">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="4"><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:9525" listenerTypeValue="click" name="TriggerBackflipClick" id="0:9556">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="0"><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyTrigger propertyValue="1"><DataBindContext sourcePathIds="0:200-0:230" propertyKey="686" direction="true"/></BindablePropertyTrigger></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:9526" listenerTypeValue="click" name="TriggerRunClick" id="0:9557">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="0"><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyTrigger propertyValue="1"><DataBindContext sourcePathIds="0:200-0:238" propertyKey="686" direction="true"/></BindablePropertyTrigger></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:9527" listenerTypeValue="click" name="TriggerHeavyPRClick" id="0:9558">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="0"><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyTrigger propertyValue="1"><DataBindContext sourcePathIds="0:200-0:239" propertyKey="686" direction="true"/></BindablePropertyTrigger></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:9528" listenerTypeValue="click" name="TriggerGetReadyClick" id="0:9559">
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="5"><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+
+            <!-- Layer 1: Visibility (activeScreen == 8) -->
+            <StateMachineLayer name="StudioVisLayer" id="0:9506">
+                <AnyState x="360" y="-120"/><ExitState x="520" y="-120"/>
+                <EntryState x="0" y="0"><StateTransition stateToId="0:95060"/></EntryState>
+                <AnimationState animationId="0:9600" x="140" y="0" id="0:95060">
+                    <StateTransition stateToId="0:95061" duration="180" enableEarlyExit="true" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="8"/></TransitionViewModelCondition></StateTransition>
+                </AnimationState>
+                <AnimationState animationId="0:9601" x="340" y="0" id="0:95061">
+                    <StateTransition stateToId="0:95060" duration="160" enableEarlyExit="true" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/><TransitionViewModelCondition opValue="notEqual"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:250" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="8"/></TransitionViewModelCondition></StateTransition>
+                </AnimationState>
+            </StateMachineLayer>
+
+            <!-- Layer 2: Active Pose Label Synced to gimoState -->
+            <StateMachineLayer name="StudioBadgeLayer" id="0:9507">
+                <AnyState x="440" y="-120">
+                    <StateTransition stateToId="0:95070" duration="0"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="0"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:95071" duration="0"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="1"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:95072" duration="0"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="3"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:95073" duration="0"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="4"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:95074" duration="0"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="5"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:95075" duration="0"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="6"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:95076" duration="0"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="7"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:95077" duration="0"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="8"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:95078" duration="0"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="9"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:95079" duration="0"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="10"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:95082" duration="0"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="11"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:95083" duration="0"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="12"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:95084" duration="0"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="13"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:95085" duration="0"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="14"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:95086" duration="0"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="15"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:95087" duration="0"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="16"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:95088" duration="0"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="17"/></TransitionViewModelCondition></StateTransition>
+                    <StateTransition stateToId="0:95089" duration="0"><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="18"/></TransitionViewModelCondition></StateTransition>
+                </AnyState>
+                <ExitState x="600" y="-120"/><EntryState x="0" y="0"><StateTransition stateToId="0:95070"/></EntryState>
+                <AnimationState animationId="0:9610" x="120" y="0" id="0:95070"/>
+                <AnimationState animationId="0:9611" x="240" y="0" id="0:95071"/>
+                <AnimationState animationId="0:9612" x="360" y="0" id="0:95072"/>
+                <AnimationState animationId="0:9613" x="120" y="100" id="0:95073"/>
+                <AnimationState animationId="0:9614" x="240" y="100" id="0:95074"/>
+                <AnimationState animationId="0:9615" x="360" y="100" id="0:95075"/>
+                <AnimationState animationId="0:9616" x="120" y="200" id="0:95076"/>
+                <AnimationState animationId="0:9617" x="240" y="200" id="0:95077"/>
+                <AnimationState animationId="0:9618" x="360" y="200" id="0:95078"/>
+                <AnimationState animationId="0:9619" x="120" y="300" id="0:95079"/>
+                <AnimationState animationId="0:9620" x="240" y="300" id="0:95082"/>
+                <AnimationState animationId="0:9621" x="360" y="300" id="0:95083"/>
+                <AnimationState animationId="0:9622" x="480" y="300" id="0:95084"/>
+                <AnimationState animationId="0:9623" x="120" y="400" id="0:95085"/>
+                <AnimationState animationId="0:9624" x="240" y="400" id="0:95086"/>
+                <AnimationState animationId="0:9625" x="360" y="400" id="0:95087"/>
+                <AnimationState animationId="0:9626" x="480" y="400" id="0:95088"/>
+                <AnimationState animationId="0:9627" x="600" y="400" id="0:95089"/>
+            </StateMachineLayer>
+
+            <!-- Layer 3: 2-Tab Switcher (0 = New Poses (8), 1 = Core Poses (8)) -->
+            <StateMachineLayer name="StudioTabLayer" id="0:9508">
+                <AnyState x="360" y="-120"/><ExitState x="520" y="-120"/>
+                <EntryState x="0" y="0"><StateTransition stateToId="0:95080"/></EntryState>
+                <AnimationState animationId="0:9630" x="140" y="0" id="0:95080">
+                    <StateTransition stateToId="0:95081" duration="150" enableEarlyExit="true" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:355" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="1"/></TransitionViewModelCondition></StateTransition>
+                </AnimationState>
+                <AnimationState animationId="0:9631" x="340" y="0" id="0:95081">
+                    <StateTransition stateToId="0:95080" duration="150" enableEarlyExit="true" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/><TransitionViewModelCondition opValue="equal"><TransitionPropertyViewModelComparator><BindablePropertyNumber><DataBindContext sourcePathIds="0:200-0:355" propertyKey="636"/></BindablePropertyNumber></TransitionPropertyViewModelComparator><TransitionValueNumberComparator value="0"/></TransitionViewModelCondition></StateTransition>
+                </AnimationState>
+            </StateMachineLayer>
+        </StateMachine>
+
+        <!-- ==================== ROOT (Parks at y=1200 when activeScreen != 8) ==================== -->
+        <Node x="0" y="1200" opacity="0" name="GimoStudioRoot" id="0:9502">
+            <!-- Foreground Screen Layout -->
+            <LayoutComponent width="393" height="852" clip="false" styleId="0:9503" name="StudioCol">
+                <LayoutComponentStyle positionTypeValue="absolute" flexDirectionValue="column" layoutAlignmentType="topCenter"
+                                      gapVertical="7" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:9503"/>
+
+                <!-- 1. Reusable iOS Status Bar -->
+                <NestedArtboardLayout artboardId="0:9000" instanceWidth="393" instanceHeight="48" name="StudioStatusBar">
+                    <NestedStateMachine animationId="0:9010" name="IosStatusBarSM"/>
+                </NestedArtboardLayout>
+
+                <!-- 2. Top Header: < Back + Gimo Studio + Theme Orb -->
+                <LayoutComponent width="393" height="44" clip="false" styleId="0:9509" name="StudioTopBar">
+                    <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="spaceBetweenCenter"
+                                          paddingLeft="20" paddingRight="20" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:9509"/>
+                    <LayoutComponent height="36" clip="false" styleId="0:95101" name="StudioBackBtn" id="0:9510">
+                        <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="center" gapHorizontal="6" paddingLeft="11" paddingRight="13" cornerRadiusTL="18" layoutWidthScaleType="hug" layoutHeightScaleType="fixed" name="S" id="0:95101"/>
+                        <Fill name="Bg"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill>
+                        <Stroke thickness="1.2" name="Bd"><SolidColor colorValue="FFA8EBC2" name="C"><DataBindContext sourcePathIds="0:60-0:70" propertyKey="37"/></SolidColor></Stroke>
+                        <Text name="BT"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="13" fontAssetId="0:10" name="S" id="0:95102"><Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:95102" text="← Train" name="R"/></Text>
+                    </LayoutComponent>
+
+                    <Text name="StudioTitle"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="17" fontAssetId="0:10" letterSpacing="-0.4" name="S" id="0:9511"><Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="900" name="W"/></TextStylePaint><TextValueRun styleId="0:9511" text="Gimo Studio" name="R"/></Text>
+
+                    <LayoutComponent clip="false" styleId="0:9583" name="StudioHeaderRight">
+                        <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="centerRight" gapHorizontal="6" layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="S" id="0:9583"/>
+                        <LayoutComponent height="32" clip="false" styleId="0:95811" name="OpenSideRunBtn" id="0:9581">
+                            <LayoutComponentStyle layoutAlignmentType="center" paddingLeft="10" paddingRight="10" cornerRadiusTL="16" layoutWidthScaleType="hug" layoutHeightScaleType="fixed" name="S" id="0:95811"/>
+                            <Fill name="Bg"><SolidColor colorValue="FF18C973" name="C"><DataBindContext sourcePathIds="0:60-0:65" propertyKey="37"/></SolidColor></Fill>
+                            <Text name="SRT"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="11.5" fontAssetId="0:10" name="S" id="0:95812"><Fill name="F"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:95812" text="Side Run →" name="R"/></Text>
+                        </LayoutComponent>
+                        <NestedArtboardLayout artboardId="0:9100" instanceWidth="34" instanceHeight="34" name="StudioThemeOrb">
+                            <NestedStateMachine animationId="0:9110" name="ThemeOrbSM"/>
+                        </NestedArtboardLayout>
+                    </LayoutComponent>
+                </LayoutComponent>
+
+                <!-- 3. Large Mascot Preview Stage Card (276pt) -->
+                <LayoutComponent width="353" height="276" clip="false" styleId="0:9512" name="StudioStageCard">
+                    <LayoutComponentStyle flexDirectionValue="column" layoutAlignmentType="spaceBetweenCenter"
+                                          paddingTop="6" paddingBottom="6" cornerRadiusTL="26"
+                                          layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:9512"/>
+                    <Fill fillRule="clockwise" name="Sh"><SolidColor colorValue="1811161A" name="C"/><Feather strength="18" offsetY="6" name="F"/></Fill>
+                    <Fill name="Bg"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill>
+                    <Stroke thickness="1.4" name="Bd"><SolidColor colorValue="FFA8EBC2" name="C"><DataBindContext sourcePathIds="0:60-0:70" propertyKey="37"/></SolidColor></Stroke>
+
+                    <!-- Active Animation State Pill -->
+                    <LayoutComponent height="26" clip="false" styleId="0:9514" name="StudioPoseBadge">
+                        <LayoutComponentStyle layoutAlignmentType="center" paddingLeft="13" paddingRight="13" cornerRadiusTL="13" layoutWidthScaleType="hug" layoutHeightScaleType="fixed" name="S" id="0:9514"/>
+                        <Fill name="Bg"><SolidColor colorValue="FFEAFBF1" name="C"><DataBindContext sourcePathIds="0:60-0:64" propertyKey="37"/></SolidColor></Fill>
+                        <Text name="PT"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="11" fontAssetId="0:10" letterSpacing="1.3" name="S" id="0:95151"><Fill name="F"><SolidColor colorValue="FF0D7A44" name="C"><DataBindContext sourcePathIds="0:60-0:67" propertyKey="37"/></SolidColor></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:95151" text="POSE · IDLE" name="StudioPoseRun" id="0:9515"/></Text>
+                    </LayoutComponent>
+
+                    <!-- Big Live GimoMascot Stage (240x240) -->
+                    <LayoutComponent width="240" height="240" clip="false" styleId="0:9516" name="StudioGimoStage">
+                        <LayoutComponentStyle layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:9516"/>
+                        <Node x="0" y="0" name="GimoBigWrap">
+                            <NestedArtboard artboardId="0:1000" x="0" y="0" name="StudioGimo">
+                                <NestedStateMachine animationId="0:1100" name="GimoSM"/>
+                            </NestedArtboard>
+                        </Node>
+                    </LayoutComponent>
+                </LayoutComponent>
+
+                <!-- 4. Segmented 2-Tab Switcher: New Poses (8) | Core Poses (8) -->
+                <LayoutComponent width="353" height="44" clip="false" styleId="0:9539" name="StudioTabBar">
+                    <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="spaceBetweenCenter"
+                                          paddingLeft="4" paddingRight="4" cornerRadiusTL="22"
+                                          layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:9539"/>
+                    <Fill name="Bg"><SolidColor colorValue="FFE6EEEA" name="C"/></Fill>
+                    <Stroke thickness="1" name="Bd"><SolidColor colorValue="FFD3E0D9" name="C"/></Stroke>
+
+                    <LayoutComponent width="171" height="36" clip="false" styleId="0:95401" name="TabNewPosesBtn" id="0:9540">
+                        <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="18" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:95401"/>
+                        <Fill name="Bg"><SolidColor colorValue="FF11161A" name="TabNewBg" id="0:95402"/></Fill>
+                        <Text name="T"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="13" fontAssetId="0:10" name="S" id="0:95403"><Fill name="F"><SolidColor colorValue="FFFFFFFF" name="TabNewCol" id="0:95404"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:95403" text="New Poses (13)" name="R"/></Text>
+                    </LayoutComponent>
+                    <LayoutComponent width="171" height="36" clip="false" styleId="0:95411" name="TabCorePosesBtn" id="0:9541">
+                        <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="18" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:95411"/>
+                        <Fill name="Bg"><SolidColor colorValue="0011161A" name="TabCoreBg" id="0:95412"/></Fill>
+                        <Text name="T"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="13" fontAssetId="0:10" name="S" id="0:95413"><Fill name="F"><SolidColor colorValue="FF4B5C54" name="TabCoreCol" id="0:95414"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:95413" text="Core Poses (8)" name="R"/></Text>
+                    </LayoutComponent>
+                </LayoutComponent>
+
+                <!-- 5. Stacked 2-Tab Button Grids (inactive tab parks at y=900 so zero click bleed!) -->
+                <LayoutComponent width="353" height="352" clip="false" styleId="0:9543" name="StudioGridStack">
+                    <LayoutComponentStyle layoutTypeValue="stack" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:9543"/>
+
+                    <!-- TAB 0: NEW POSES (13) -->
+                    <Node x="0" y="0" opacity="1" name="NewPosesGridWrap" id="0:9545">
+                        <LayoutComponent width="353" clip="false" styleId="0:9519" name="NewPosesCol">
+                            <LayoutComponentStyle flexDirectionValue="column" layoutAlignmentType="topCenter" gapVertical="6"
+                                                  layoutWidthScaleType="fixed" layoutHeightScaleType="hug" name="S" id="0:9519"/>
+
+                            <!-- Row A: Wave Hello / Chest Pound -->
+                            <LayoutComponent width="353" clip="false" styleId="0:9534" name="RowNewA"><LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="spaceBetweenCenter" gapHorizontal="11" layoutWidthScaleType="fixed" layoutHeightScaleType="hug" name="S" id="0:9534"/>
+                                <LayoutComponent width="171" height="44" clip="false" styleId="0:95201" name="BtnWaveHello" id="0:9520">
+                                    <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="15" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:95201"/>
+                                    <Fill fillRule="clockwise" name="Sh"><SolidColor colorValue="2E18C973" name="C"/><Feather strength="10" offsetY="2" name="F"/></Fill>
+                                    <Fill name="Bg"><SolidColor colorValue="FF18C973" name="C"><DataBindContext sourcePathIds="0:60-0:65" propertyKey="37"/></SolidColor></Fill>
+                                    <Text name="WT"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="13.5" fontAssetId="0:10" name="S" id="0:95204"><Fill name="F"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:95204" text="Wave Hello" name="R"/></Text>
+                                </LayoutComponent>
+                                <LayoutComponent width="171" height="44" clip="false" styleId="0:95291" name="BtnChestPound" id="0:9529">
+                                    <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="15" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:95291"/>
+                                    <Fill name="Bg"><SolidColor colorValue="FF11161A" name="C"/></Fill>
+                                    <Stroke thickness="1.3" name="Bd"><SolidColor colorValue="FF6EF7A9" name="C"><DataBindContext sourcePathIds="0:60-0:66" propertyKey="37"/></SolidColor></Stroke>
+                                    <Text name="T"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="13.5" fontAssetId="0:10" name="S" id="0:95292"><Fill name="F"><SolidColor colorValue="FF6EF7A9" name="C"><DataBindContext sourcePathIds="0:60-0:66" propertyKey="37"/></SolidColor></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:95292" text="Chest Pound" name="R"/></Text>
+                                </LayoutComponent>
+                            </LayoutComponent>
+
+                            <!-- Row B: Thinking / Sleepy Recovery -->
+                            <LayoutComponent width="353" clip="false" styleId="0:9537" name="RowNewB"><LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="spaceBetweenCenter" gapHorizontal="11" layoutWidthScaleType="fixed" layoutHeightScaleType="hug" name="S" id="0:9537"/>
+                                <LayoutComponent width="171" height="44" clip="false" styleId="0:95351" name="BtnThinking" id="0:9535">
+                                    <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="15" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:95351"/>
+                                    <Fill name="Bg"><SolidColor colorValue="FFFFF8E5" name="C"/></Fill>
+                                    <Stroke thickness="1.3" name="Bd"><SolidColor colorValue="FFF59E0B" name="C"/></Stroke>
+                                    <Text name="T"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="13.5" fontAssetId="0:10" name="S" id="0:95352"><Fill name="F"><SolidColor colorValue="FFB46900" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:95352" text="Thinking" name="R"/></Text>
+                                </LayoutComponent>
+                                <LayoutComponent width="171" height="44" clip="false" styleId="0:95361" name="BtnSleepy" id="0:9536">
+                                    <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="15" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:95361"/>
+                                    <Fill name="Bg"><SolidColor colorValue="FFEBF7FE" name="C"/></Fill>
+                                    <Stroke thickness="1.3" name="Bd"><SolidColor colorValue="FF38BDF8" name="C"/></Stroke>
+                                    <Text name="T"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="13.5" fontAssetId="0:10" name="S" id="0:95362"><Fill name="F"><SolidColor colorValue="FF0369A1" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:95362" text="Sleepy Recovery" name="R"/></Text>
+                                </LayoutComponent>
+                            </LayoutComponent>
+
+                            <!-- Row C: Thumbs Up / Trophy Hold -->
+                            <LayoutComponent width="353" clip="false" styleId="0:9538" name="RowNewC"><LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="spaceBetweenCenter" gapHorizontal="11" layoutWidthScaleType="fixed" layoutHeightScaleType="hug" name="S" id="0:9538"/>
+                                <LayoutComponent width="171" height="44" clip="false" styleId="0:95461" name="BtnThumbsUp" id="0:9546">
+                                    <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="15" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:95461"/>
+                                    <Fill name="Bg"><SolidColor colorValue="FFEAFBF1" name="C"><DataBindContext sourcePathIds="0:60-0:64" propertyKey="37"/></SolidColor></Fill>
+                                    <Stroke thickness="1.3" name="Bd"><SolidColor colorValue="FF18C973" name="C"><DataBindContext sourcePathIds="0:60-0:65" propertyKey="37"/></SolidColor></Stroke>
+                                    <Text name="T"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="13.5" fontAssetId="0:10" name="S" id="0:95462"><Fill name="F"><SolidColor colorValue="FF0D7A44" name="C"><DataBindContext sourcePathIds="0:60-0:67" propertyKey="37"/></SolidColor></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:95462" text="Thumbs Up" name="R"/></Text>
+                                </LayoutComponent>
+                                <LayoutComponent width="171" height="44" clip="false" styleId="0:95481" name="BtnTrophy" id="0:9548">
+                                    <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="15" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:95481"/>
+                                    <Fill name="Bg"><SolidColor colorValue="FFFFF3CC" name="C"/></Fill>
+                                    <Stroke thickness="1.3" name="Bd"><SolidColor colorValue="FFD97706" name="C"/></Stroke>
+                                    <Text name="T"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="13.5" fontAssetId="0:10" name="S" id="0:95482"><Fill name="F"><SolidColor colorValue="FF92400E" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:95482" text="Trophy Hold" name="R"/></Text>
+                                </LayoutComponent>
+                            </LayoutComponent>
+
+                            <!-- Row D: Dumbbell Press / Dumbbell Curl (side-by-side comparison!) -->
+                            <LayoutComponent width="353" clip="false" styleId="0:9542" name="RowNewD"><LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="spaceBetweenCenter" gapHorizontal="11" layoutWidthScaleType="fixed" layoutHeightScaleType="hug" name="S" id="0:9542"/>
+                                <LayoutComponent width="171" height="44" clip="false" styleId="0:95471" name="BtnDumbbell" id="0:9547">
+                                    <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="15" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:95471"/>
+                                    <Fill name="Bg"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill>
+                                    <Stroke thickness="1.3" name="Bd"><SolidColor colorValue="FF11161A" name="C"/></Stroke>
+                                    <Text name="T"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="13.5" fontAssetId="0:10" name="S" id="0:95472"><Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:95472" text="Dumbbell Press" name="R"/></Text>
+                                </LayoutComponent>
+                                <LayoutComponent width="171" height="44" clip="false" styleId="0:95751" name="BtnDumbbellCurl" id="0:9575">
+                                    <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="15" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:95751"/>
+                                    <Fill name="Bg"><SolidColor colorValue="FFEFFAF6" name="C"/></Fill>
+                                    <Stroke thickness="1.3" name="Bd"><SolidColor colorValue="FF0EA5E9" name="C"/></Stroke>
+                                    <Text name="T"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="13.5" fontAssetId="0:10" name="S" id="0:95752"><Fill name="F"><SolidColor colorValue="FF0369A1" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:95752" text="Dumbbell Curl" name="R"/></Text>
+                                </LayoutComponent>
+                            </LayoutComponent>
+
+                            <!-- Row E: Point Below-Right / Sad Slump -->
+                            <LayoutComponent width="353" clip="false" styleId="0:9570" name="RowNewE"><LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="spaceBetweenCenter" gapHorizontal="11" layoutWidthScaleType="fixed" layoutHeightScaleType="hug" name="S" id="0:9570"/>
+                                <LayoutComponent width="171" height="44" clip="false" styleId="0:95491" name="BtnPointBelow" id="0:9549">
+                                    <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="15" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:95491"/>
+                                    <Fill name="Bg"><SolidColor colorValue="FFF3EEFF" name="C"/></Fill>
+                                    <Stroke thickness="1.3" name="Bd"><SolidColor colorValue="FF7C3AED" name="C"/></Stroke>
+                                    <Text name="T"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="13.5" fontAssetId="0:10" name="S" id="0:95492"><Fill name="F"><SolidColor colorValue="FF5B21B6" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:95492" text="Point Below ↘" name="R"/></Text>
+                                </LayoutComponent>
+                                <LayoutComponent width="171" height="44" clip="false" styleId="0:95711" name="BtnSadSlump" id="0:9571">
+                                    <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="15" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:95711"/>
+                                    <Fill name="Bg"><SolidColor colorValue="FFF1F5F9" name="C"/></Fill>
+                                    <Stroke thickness="1.3" name="Bd"><SolidColor colorValue="FF64748B" name="C"/></Stroke>
+                                    <Text name="T"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="13.5" fontAssetId="0:10" name="S" id="0:95712"><Fill name="F"><SolidColor colorValue="FF334155" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:95712" text="Sad Slump" name="R"/></Text>
+                                </LayoutComponent>
+                            </LayoutComponent>
+
+                            <!-- Row F: NEW Handstand Push-Up (Knuckles vs Flat Palms side-by-side!) -->
+                            <LayoutComponent width="353" clip="false" styleId="0:9574" name="RowNewF"><LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="spaceBetweenCenter" gapHorizontal="11" layoutWidthScaleType="fixed" layoutHeightScaleType="hug" name="S" id="0:9574"/>
+                                <LayoutComponent width="171" height="44" clip="false" styleId="0:95771" name="BtnHSPUKnuckle" id="0:9577">
+                                    <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="15" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:95771"/>
+                                    <Fill name="Bg"><SolidColor colorValue="FF11161A" name="C"/></Fill>
+                                    <Stroke thickness="1.3" name="Bd"><SolidColor colorValue="FF18C973" name="C"><DataBindContext sourcePathIds="0:60-0:65" propertyKey="37"/></SolidColor></Stroke>
+                                    <Text name="T"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="13" fontAssetId="0:10" name="S" id="0:95772"><Fill name="F"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:95772" text="HSPU Knuckles" name="R"/></Text>
+                                </LayoutComponent>
+                                <LayoutComponent width="171" height="44" clip="false" styleId="0:95791" name="BtnHSPUPalms" id="0:9579">
+                                    <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="15" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:95791"/>
+                                    <Fill name="Bg"><SolidColor colorValue="FFEAFBF1" name="C"><DataBindContext sourcePathIds="0:60-0:64" propertyKey="37"/></SolidColor></Fill>
+                                    <Stroke thickness="1.3" name="Bd"><SolidColor colorValue="FF18C973" name="C"><DataBindContext sourcePathIds="0:60-0:65" propertyKey="37"/></SolidColor></Stroke>
+                                    <Text name="T"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="13" fontAssetId="0:10" name="S" id="0:95792"><Fill name="F"><SolidColor colorValue="FF0D7A44" name="C"><DataBindContext sourcePathIds="0:60-0:67" propertyKey="37"/></SolidColor></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:95792" text="HSPU Palms" name="R"/></Text>
+                                </LayoutComponent>
+                            </LayoutComponent>
+
+                            <!-- Row G: Full-Width Showcase — Fire Press 🔥 -->
+                            <LayoutComponent width="353" height="44" clip="false" styleId="0:95721" name="BtnFireOverdrive" id="0:9572">
+                                <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="16" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:95721"/>
+                                <Fill fillRule="clockwise" name="Sh"><SolidColor colorValue="38FF5500" name="C"/><Feather strength="12" offsetY="3" name="F"/></Fill>
+                                <Fill name="Bg"><SolidColor colorValue="FFFF4D00" name="C"/></Fill>
+                                <Stroke thickness="1.4" name="Bd"><SolidColor colorValue="FFFFC845" name="C"/></Stroke>
+                                <Text name="T"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="14" fontAssetId="0:10" name="S" id="0:95722"><Fill name="F"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="900" name="W"/></TextStylePaint><TextValueRun styleId="0:95722" text="Fire Press 🔥 (Overhead Barbell)" name="R"/></Text>
+                            </LayoutComponent>
+                        </LayoutComponent>
+                    </Node>
+
+                    <!-- TAB 1: CORE WORKOUT POSES (8) -->
+                    <Node x="0" y="900" opacity="0" name="CorePosesGridWrap" id="0:9544">
+                        <LayoutComponent width="353" clip="false" styleId="0:9518" name="CorePosesCol">
+                            <LayoutComponentStyle flexDirectionValue="column" layoutAlignmentType="topCenter" gapVertical="10"
+                                                  layoutWidthScaleType="fixed" layoutHeightScaleType="hug" name="S" id="0:9518"/>
+
+                            <!-- Row 1: Idle / Flex -->
+                            <LayoutComponent width="353" clip="false" styleId="0:9530" name="Row1"><LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="spaceBetweenCenter" gapHorizontal="11" layoutWidthScaleType="fixed" layoutHeightScaleType="hug" name="S" id="0:9530"/>
+                                <LayoutComponent width="171" height="52" clip="false" styleId="0:95211" name="BtnIdle" id="0:9521"><LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="18" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:95211"/><Fill name="Bg"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill><Stroke thickness="1.2" name="Bd"><SolidColor colorValue="FFE3EAE6" name="C"/></Stroke><Text name="T"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="14" fontAssetId="0:10" name="S" id="0:95212"><Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:95212" text="Idle" name="R"/></Text></LayoutComponent>
+                                <LayoutComponent width="171" height="52" clip="false" styleId="0:95221" name="BtnFlex" id="0:9522"><LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="18" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:95221"/><Fill name="Bg"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill><Stroke thickness="1.2" name="Bd"><SolidColor colorValue="FFE3EAE6" name="C"/></Stroke><Text name="T"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="14" fontAssetId="0:10" name="S" id="0:95222"><Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:95222" text="Double Biceps Flex" name="R"/></Text></LayoutComponent>
+                            </LayoutComponent>
+
+                            <!-- Row 2: Rest / Celebrate -->
+                            <LayoutComponent width="353" clip="false" styleId="0:9531" name="Row2"><LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="spaceBetweenCenter" gapHorizontal="11" layoutWidthScaleType="fixed" layoutHeightScaleType="hug" name="S" id="0:9531"/>
+                                <LayoutComponent width="171" height="52" clip="false" styleId="0:95231" name="BtnRest" id="0:9523"><LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="18" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:95231"/><Fill name="Bg"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill><Stroke thickness="1.2" name="Bd"><SolidColor colorValue="FFE3EAE6" name="C"/></Stroke><Text name="T"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="14" fontAssetId="0:10" name="S" id="0:95232"><Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:95232" text="Resting" name="R"/></Text></LayoutComponent>
+                                <LayoutComponent width="171" height="52" clip="false" styleId="0:95241" name="BtnCelebrate" id="0:9524"><LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="18" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:95241"/><Fill name="Bg"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill><Stroke thickness="1.2" name="Bd"><SolidColor colorValue="FFE3EAE6" name="C"/></Stroke><Text name="T"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="14" fontAssetId="0:10" name="S" id="0:95242"><Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:95242" text="Celebration" name="R"/></Text></LayoutComponent>
+                            </LayoutComponent>
+
+                            <!-- Row 3: Backflip / Run Goal -->
+                            <LayoutComponent width="353" clip="false" styleId="0:9532" name="Row3"><LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="spaceBetweenCenter" gapHorizontal="11" layoutWidthScaleType="fixed" layoutHeightScaleType="hug" name="S" id="0:9532"/>
+                                <LayoutComponent width="171" height="52" clip="false" styleId="0:95251" name="BtnBackflip" id="0:9525"><LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="18" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:95251"/><Fill name="Bg"><SolidColor colorValue="FF11161A" name="C"/></Fill><Text name="T"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="14" fontAssetId="0:10" name="S" id="0:95252"><Fill name="F"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:95252" text="Backflip" name="R"/></Text></LayoutComponent>
+                                <LayoutComponent width="171" height="52" clip="false" styleId="0:95261" name="BtnRunGoal" id="0:9526"><LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="18" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:95261"/><Fill name="Bg"><SolidColor colorValue="FFEAFBF1" name="C"><DataBindContext sourcePathIds="0:60-0:64" propertyKey="37"/></SolidColor></Fill><Stroke thickness="1.3" name="Bd"><SolidColor colorValue="FF18C973" name="C"><DataBindContext sourcePathIds="0:60-0:65" propertyKey="37"/></SolidColor></Stroke><Text name="T"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="14" fontAssetId="0:10" name="S" id="0:95262"><Fill name="F"><SolidColor colorValue="FF0D7A44" name="C"><DataBindContext sourcePathIds="0:60-0:67" propertyKey="37"/></SolidColor></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:95262" text="Run to Goal" name="R"/></Text></LayoutComponent>
+                            </LayoutComponent>
+
+                            <!-- Row 4: Heavy PR / Get Ready -->
+                            <LayoutComponent width="353" clip="false" styleId="0:9533" name="Row4"><LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="spaceBetweenCenter" gapHorizontal="11" layoutWidthScaleType="fixed" layoutHeightScaleType="hug" name="S" id="0:9533"/>
+                                <LayoutComponent width="171" height="52" clip="false" styleId="0:95271" name="BtnHeavyPR" id="0:9527"><LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="18" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:95271"/><Fill name="Bg"><SolidColor colorValue="FFFFF7E3" name="C"/></Fill><Stroke thickness="1.3" name="Bd"><SolidColor colorValue="FFF59E0B" name="C"/></Stroke><Text name="T"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="14" fontAssetId="0:10" name="S" id="0:95272"><Fill name="F"><SolidColor colorValue="FFB46900" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:95272" text="Heavy PR" name="R"/></Text></LayoutComponent>
+                                <LayoutComponent width="171" height="52" clip="false" styleId="0:95281" name="BtnGetReady" id="0:9528"><LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="18" layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="S" id="0:95281"/><Fill name="Bg"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill><Stroke thickness="1.2" name="Bd"><SolidColor colorValue="FFE3EAE6" name="C"/></Stroke><Text name="T"><LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/><TextStylePaint fontSize="14" fontAssetId="0:10" name="S" id="0:95282"><Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill><TextStyleAxis tag="2003265652" axisValue="800" name="W"/></TextStylePaint><TextValueRun styleId="0:95282" text="Get Ready!" name="R"/></Text></LayoutComponent>
+                            </LayoutComponent>
+                        </LayoutComponent>
+                    </Node>
+                </LayoutComponent>
+            </LayoutComponent>
+
+            <!-- iOS Home Indicator -->
+            <Shape x="196.5" y="841" name="StudioHomeBar">
+                <Rectangle width="134" height="5" cornerRadiusTL="2.5" originX="0.5" originY="0.5" name="P"/>
+                <Fill name="F"><SolidColor colorValue="3011161A" name="C"/></Fill>
+            </Shape>
+
+            <!-- Backdrop (draws behind everything) -->
+            <Node x="0" y="0" name="StudioBackdrop">
+                <Shape x="330" y="95" opacity="0.14" name="TopAura"><Ellipse width="250" height="250" name="P"/><Fill fillRule="clockwise" name="F"><SolidColor colorValue="FF18C973" name="C"><DataBindContext sourcePathIds="0:60-0:65" propertyKey="37"/></SolidColor><Feather strength="76" name="Fe"/></Fill></Shape>
+                <Shape x="60" y="720" opacity="0.11" name="BotAura"><Ellipse width="230" height="230" name="P"/><Fill fillRule="clockwise" name="F"><SolidColor colorValue="FF6EF7A9" name="C"><DataBindContext sourcePathIds="0:60-0:66" propertyKey="37"/></SolidColor><Feather strength="72" name="Fe"/></Fill></Shape>
+                <Shape x="196.5" y="426" isTargetOpaque="true" name="StudioCanvas"><Rectangle width="393" height="852" originX="0.5" originY="0.5" name="P"/><Fill name="F"><SolidColor colorValue="FFF4F7F5" name="C"><DataBindContext sourcePathIds="0:60-0:62" propertyKey="37"/></SolidColor></Fill></Shape>
+            </Node>
+        </Node>
+
+        <!-- ==================== TIMELINES ==================== -->
+        <LinearAnimation fps="60" duration="10" name="StudioHidden" id="0:9600"><KeyedObject objectId="0:9502"><KeyedProperty property="y"><KeyFrameDouble value="1200" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="StudioVisible" id="0:9601"><KeyedObject objectId="0:9502"><KeyedProperty property="y"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+
+        <!-- Pose Badge Labels -->
+        <LinearAnimation fps="60" duration="10" name="BadgeIdle" id="0:9610"><KeyedObject objectId="0:9515"><KeyedProperty property="text"><KeyFrameString value="POSE · IDLE" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="BadgeFlex" id="0:9611"><KeyedObject objectId="0:9515"><KeyedProperty property="text"><KeyFrameString value="POSE · DOUBLE BICEPS FLEX" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="BadgeRest" id="0:9612"><KeyedObject objectId="0:9515"><KeyedProperty property="text"><KeyFrameString value="POSE · RESTING" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="BadgeCeleb" id="0:9613"><KeyedObject objectId="0:9515"><KeyedProperty property="text"><KeyFrameString value="POSE · CELEBRATION" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="BadgeReady" id="0:9614"><KeyedObject objectId="0:9515"><KeyedProperty property="text"><KeyFrameString value="POSE · GET READY!" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="BadgeWave" id="0:9615"><KeyedObject objectId="0:9515"><KeyedProperty property="text"><KeyFrameString value="POSE · WAVE HELLO!" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="BadgeChestPound" id="0:9616"><KeyedObject objectId="0:9515"><KeyedProperty property="text"><KeyFrameString value="POSE · CHEST POUND!" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="BadgeThinking" id="0:9617"><KeyedObject objectId="0:9515"><KeyedProperty property="text"><KeyFrameString value="POSE · THINKING (AI COACH)" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="BadgeSleepy" id="0:9618"><KeyedObject objectId="0:9515"><KeyedProperty property="text"><KeyFrameString value="POSE · SLEEPY RECOVERY" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="BadgeThumbsUp" id="0:9619"><KeyedObject objectId="0:9515"><KeyedProperty property="text"><KeyFrameString value="POSE · THUMBS UP!" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="BadgeDumbbell" id="0:9620"><KeyedObject objectId="0:9515"><KeyedProperty property="text"><KeyFrameString value="POSE · DUMBBELL PRESS" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="BadgeTrophy" id="0:9621"><KeyedObject objectId="0:9515"><KeyedProperty property="text"><KeyFrameString value="POSE · TROPHY CHAMPION" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="BadgePoint" id="0:9622"><KeyedObject objectId="0:9515"><KeyedProperty property="text"><KeyFrameString value="POSE · POINTING BELOW ↘" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="BadgeSadSlump" id="0:9623"><KeyedObject objectId="0:9515"><KeyedProperty property="text"><KeyFrameString value="POSE · STREAK AT RISK (SAD)" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="BadgeFirePress" id="0:9624"><KeyedObject objectId="0:9515"><KeyedProperty property="text"><KeyFrameString value="POSE · FIRE OVERDRIVE PRESS!" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="BadgeDumbbellCurl" id="0:9625"><KeyedObject objectId="0:9515"><KeyedProperty property="text"><KeyFrameString value="POSE · DUMBBELL CURL" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="BadgeHSPUKnuckle" id="0:9626"><KeyedObject objectId="0:9515"><KeyedProperty property="text"><KeyFrameString value="POSE · HANDSTAND KNUCKLES!" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="BadgeHSPUPalms" id="0:9627"><KeyedObject objectId="0:9515"><KeyedProperty property="text"><KeyFrameString value="POSE · HANDSTAND FLAT PALMS!" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject></LinearAnimation>
+
+        <!-- 2-Tab Switcher Timelines (Tab 0 = New Poses, Tab 1 = Core Poses) -->
+        <LinearAnimation fps="60" duration="10" name="TabNewActive" id="0:9630">
+            <KeyedObject objectId="0:95402"><KeyedProperty property="colorValue"><KeyFrameColor value="FF11161A" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:95404"><KeyedProperty property="colorValue"><KeyFrameColor value="FFFFFFFF" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:95412"><KeyedProperty property="colorValue"><KeyFrameColor value="0011161A" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:95414"><KeyedProperty property="colorValue"><KeyFrameColor value="FF4B5C54" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9545"><KeyedProperty property="y"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9544"><KeyedProperty property="y"><KeyFrameDouble value="900" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="TabCoreActive" id="0:9631">
+            <KeyedObject objectId="0:95402"><KeyedProperty property="colorValue"><KeyFrameColor value="0011161A" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:95404"><KeyedProperty property="colorValue"><KeyFrameColor value="FF4B5C54" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:95412"><KeyedProperty property="colorValue"><KeyFrameColor value="FF11161A" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:95414"><KeyedProperty property="colorValue"><KeyFrameColor value="FFFFFFFF" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9545"><KeyedProperty property="y"><KeyFrameDouble value="900" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:9544"><KeyedProperty property="y"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty><KeyedProperty property="opacity"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+    </Artboard>
+
+    <ComponentAsset artboardId="0:9500" name="GimoStudio"/>
+</Rive>

@@ -1,0 +1,349 @@
+<Rive version="1" kind="fragment">
+    <!-- =========================================================================
+         GYMVIA DATA CONVERTERS & FORMULAS (ID RANGE: 0:301..0:349)
+         =========================================================================
+         Reusable math, toggle, stepper, progress, volume, and string formatters.
+         ========================================================================= -->
+
+    <!-- Toggle 0 <-> 1 -->
+    <DataConverterFormula name="Toggle01" id="0:301">
+        <FormulaTokenValue operationValue="1"/>
+        <FormulaTokenOperation operationType="subtract"/>
+        <FormulaTokenInput/>
+    </DataConverterFormula>
+
+    <!-- Weight +2.5 kg (clamped 0..300) -->
+    <DataConverterFormula name="WeightPlus" id="0:302">
+        <FormulaTokenFunction functionType="min"/>
+        <FormulaTokenValue operationValue="300"/>
+        <FormulaTokenArgumentSeparator/>
+        <FormulaTokenInput/>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenValue operationValue="2.5"/>
+        <FormulaTokenParenthesisClose/>
+    </DataConverterFormula>
+
+    <!-- Weight -2.5 kg (clamped 0..300) -->
+    <DataConverterFormula name="WeightMinus" id="0:303">
+        <FormulaTokenFunction functionType="max"/>
+        <FormulaTokenValue operationValue="0"/>
+        <FormulaTokenArgumentSeparator/>
+        <FormulaTokenInput/>
+        <FormulaTokenOperation operationType="subtract"/>
+        <FormulaTokenValue operationValue="2.5"/>
+        <FormulaTokenParenthesisClose/>
+    </DataConverterFormula>
+
+    <!-- Reps +1 (clamped 1..50) -->
+    <DataConverterFormula name="RepsPlus" id="0:304">
+        <FormulaTokenFunction functionType="min"/>
+        <FormulaTokenValue operationValue="50"/>
+        <FormulaTokenArgumentSeparator/>
+        <FormulaTokenInput/>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenValue operationValue="1"/>
+        <FormulaTokenParenthesisClose/>
+    </DataConverterFormula>
+
+    <!-- Reps -1 (clamped 1..50) -->
+    <DataConverterFormula name="RepsMinus" id="0:305">
+        <FormulaTokenFunction functionType="max"/>
+        <FormulaTokenValue operationValue="1"/>
+        <FormulaTokenArgumentSeparator/>
+        <FormulaTokenInput/>
+        <FormulaTokenOperation operationType="subtract"/>
+        <FormulaTokenValue operationValue="1"/>
+        <FormulaTokenParenthesisClose/>
+    </DataConverterFormula>
+
+    <!-- Sum of all 6 completed sets (0..6) -->
+    <DataConverterFormula name="CompletedSetsFormula" id="0:306">
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:211-0:104" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:212-0:104" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:213-0:104" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:214-0:104" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:215-0:104" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:216-0:104" propertyKey="777"/></FormulaTokenValue>
+    </DataConverterFormula>
+
+    <!-- Progress bar width (0..294pt) -->
+    <DataConverterFormula name="ProgressWidthFormula" id="0:307">
+        <FormulaTokenParenthesisOpen/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:211-0:104" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:212-0:104" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:213-0:104" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:214-0:104" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:215-0:104" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:216-0:104" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenParenthesisClose/>
+        <FormulaTokenOperation operationType="multiply"/>
+        <FormulaTokenValue operationValue="49"/>
+    </DataConverterFormula>
+
+    <!-- Smooth ease-out interpolator for progress bar (0.28s) -->
+    <DataConverterInterpolator interpolationType="cubic" duration="0.28" name="ProgressEase" id="0:308">
+        <CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/>
+    </DataConverterInterpolator>
+
+    <DataConverterGroup name="ProgressWidthEased" id="0:309">
+        <DataConverterGroupItem converterId="0:307"/>
+        <DataConverterGroupItem converterId="0:308"/>
+    </DataConverterGroup>
+
+    <!-- Progress Percentage (0..100) -->
+    <DataConverterFormula name="ProgressPctFormula" id="0:310">
+        <FormulaTokenFunction functionType="round"/>
+        <FormulaTokenParenthesisOpen/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:211-0:104" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:212-0:104" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:213-0:104" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:214-0:104" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:215-0:104" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:216-0:104" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenParenthesisClose/>
+        <FormulaTokenOperation operationType="multiply"/>
+        <FormulaTokenValue operationValue="16.6667"/>
+        <FormulaTokenParenthesisClose/>
+    </DataConverterFormula>
+
+    <!-- Number formatters -->
+    <DataConverterToString decimals="0" round="true" name="IntToString" id="0:311"/>
+    <DataConverterToString decimals="1" round="true" trailingZeros="true" name="WeightToString" id="0:312"/>
+
+    <DataConverterGroup name="CompletedSetsString" id="0:313">
+        <DataConverterGroupItem converterId="0:306"/>
+        <DataConverterGroupItem converterId="0:311"/>
+    </DataConverterGroup>
+
+    <DataConverterGroup name="ProgressPctString" id="0:314">
+        <DataConverterGroupItem converterId="0:310"/>
+        <DataConverterGroupItem converterId="0:311"/>
+    </DataConverterGroup>
+
+    <!-- Live Total Volume (kg) across completed sets: sum(done_i * weight_i * reps_i) -->
+    <DataConverterFormula name="TotalVolumeFormula" id="0:315">
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:211-0:104" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="multiply"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:211-0:102" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="multiply"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:211-0:103" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:212-0:104" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="multiply"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:212-0:102" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="multiply"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:212-0:103" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:213-0:104" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="multiply"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:213-0:102" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="multiply"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:213-0:103" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:214-0:104" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="multiply"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:214-0:102" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="multiply"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:214-0:103" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:215-0:104" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="multiply"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:215-0:102" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="multiply"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:215-0:103" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:216-0:104" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="multiply"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:216-0:102" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="multiply"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:216-0:103" propertyKey="777"/></FormulaTokenValue>
+    </DataConverterFormula>
+
+    <DataConverterGroup name="TotalVolumeString" id="0:316">
+        <DataConverterGroupItem converterId="0:315"/>
+        <DataConverterGroupItem converterId="0:311"/>
+    </DataConverterGroup>
+
+    <!-- Toggle Rest Active (1) <-> Paused (2); if Ready (0) or Done (3), starts Active (1) -->
+    <DataConverterFormula name="RestPlayPauseToggle" id="0:317">
+        <FormulaTokenFunction functionType="min"/>
+        <FormulaTokenValue operationValue="2"/>
+        <FormulaTokenArgumentSeparator/>
+        <FormulaTokenFunction functionType="max"/>
+        <FormulaTokenValue operationValue="1"/>
+        <FormulaTokenArgumentSeparator/>
+        <FormulaTokenValue operationValue="1"/>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenParenthesisOpen/>
+        <FormulaTokenInput/>
+        <FormulaTokenOperation operationType="modulo"/>
+        <FormulaTokenValue operationValue="2"/>
+        <FormulaTokenParenthesisClose/>
+        <FormulaTokenParenthesisClose/>
+        <FormulaTokenParenthesisClose/>
+    </DataConverterFormula>
+
+    <!-- Onboarding Steppers: Age (16..80), Height cm (140..215), Weight kg (45..160) -->
+    <DataConverterFormula name="AgePlus" id="0:320">
+        <FormulaTokenFunction functionType="min"/><FormulaTokenValue operationValue="80"/><FormulaTokenArgumentSeparator/><FormulaTokenInput/><FormulaTokenOperation operationType="add"/><FormulaTokenValue operationValue="1"/><FormulaTokenParenthesisClose/>
+    </DataConverterFormula>
+    <DataConverterFormula name="AgeMinus" id="0:321">
+        <FormulaTokenFunction functionType="max"/><FormulaTokenValue operationValue="16"/><FormulaTokenArgumentSeparator/><FormulaTokenInput/><FormulaTokenOperation operationType="subtract"/><FormulaTokenValue operationValue="1"/><FormulaTokenParenthesisClose/>
+    </DataConverterFormula>
+    <DataConverterFormula name="HeightPlus" id="0:322">
+        <FormulaTokenFunction functionType="min"/><FormulaTokenValue operationValue="215"/><FormulaTokenArgumentSeparator/><FormulaTokenInput/><FormulaTokenOperation operationType="add"/><FormulaTokenValue operationValue="1"/><FormulaTokenParenthesisClose/>
+    </DataConverterFormula>
+    <DataConverterFormula name="HeightMinus" id="0:323">
+        <FormulaTokenFunction functionType="max"/><FormulaTokenValue operationValue="140"/><FormulaTokenArgumentSeparator/><FormulaTokenInput/><FormulaTokenOperation operationType="subtract"/><FormulaTokenValue operationValue="1"/><FormulaTokenParenthesisClose/>
+    </DataConverterFormula>
+    <DataConverterFormula name="OnbWeightPlus" id="0:324">
+        <FormulaTokenFunction functionType="min"/><FormulaTokenValue operationValue="160"/><FormulaTokenArgumentSeparator/><FormulaTokenInput/><FormulaTokenOperation operationType="add"/><FormulaTokenValue operationValue="1"/><FormulaTokenParenthesisClose/>
+    </DataConverterFormula>
+    <DataConverterFormula name="OnbWeightMinus" id="0:325">
+        <FormulaTokenFunction functionType="max"/><FormulaTokenValue operationValue="45"/><FormulaTokenArgumentSeparator/><FormulaTokenInput/><FormulaTokenOperation operationType="subtract"/><FormulaTokenValue operationValue="1"/><FormulaTokenParenthesisClose/>
+    </DataConverterFormula>
+
+    <!-- Cycle 4 App Color Themes: (input + 1) % 4 -> 0=Mint, 1=Coral, 2=Gold, 3=Sky -->
+    <DataConverterFormula name="CycleTheme03" id="0:326">
+        <FormulaTokenParenthesisOpen/>
+        <FormulaTokenInput/>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenValue operationValue="1"/>
+        <FormulaTokenParenthesisClose/>
+        <FormulaTokenOperation operationType="modulo"/>
+        <FormulaTokenValue operationValue="4"/>
+    </DataConverterFormula>
+
+    <!-- Live Weekly Training Days Counter (sum of Mon..Sun, 0..7) -->
+    <DataConverterFormula name="WeeklyDaysFormula" id="0:327">
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:291" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:292" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:293" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:294" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:295" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:296" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="add"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:297" propertyKey="777"/></FormulaTokenValue>
+    </DataConverterFormula>
+
+    <DataConverterGroup name="WeeklyDaysString" id="0:328">
+        <DataConverterGroupItem converterId="0:327"/>
+        <DataConverterGroupItem converterId="0:311"/>
+    </DataConverterGroup>
+
+    <!-- ==================== TRANSFORMATION LIVE DIFF FORMULAS & STEPPERS (0:329..0:345) ==================== -->
+    <!-- Live Days Elapsed: max(afterDay - beforeDay, beforeDay - afterDay) -->
+    <DataConverterFormula name="TrDaysDiffFormula" id="0:329">
+        <FormulaTokenFunction functionType="max"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:366" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="subtract"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:365" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenArgumentSeparator/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:365" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="subtract"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:366" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenParenthesisClose/>
+    </DataConverterFormula>
+    <DataConverterGroup name="TrDaysDiffString" id="0:330">
+        <DataConverterGroupItem converterId="0:329"/>
+        <DataConverterGroupItem converterId="0:311"/>
+    </DataConverterGroup>
+
+    <!-- Live Weight Delta (kg): afterWeight - beforeWeight -->
+    <DataConverterFormula name="TrWeightDeltaFormula" id="0:331">
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:368" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="subtract"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:367" propertyKey="777"/></FormulaTokenValue>
+    </DataConverterFormula>
+    <DataConverterGroup name="TrWeightDeltaString" id="0:332">
+        <DataConverterGroupItem converterId="0:331"/>
+        <DataConverterGroupItem converterId="0:312"/>
+    </DataConverterGroup>
+
+    <!-- Live Body Fat Delta (%): afterBF - beforeBF -->
+    <DataConverterFormula name="TrBFDeltaFormula" id="0:333">
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:370" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="subtract"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:369" propertyKey="777"/></FormulaTokenValue>
+    </DataConverterFormula>
+    <DataConverterGroup name="TrBFDeltaString" id="0:334">
+        <DataConverterGroupItem converterId="0:333"/>
+        <DataConverterGroupItem converterId="0:312"/>
+    </DataConverterGroup>
+
+    <!-- Live Estimated Fat Lost (kg): max(0, ((beforeW * beforeBF) - (afterW * afterBF)) * 0.01) -->
+    <DataConverterFormula name="TrFatLostKgFormula" id="0:335">
+        <FormulaTokenFunction functionType="max"/>
+        <FormulaTokenValue operationValue="0"/>
+        <FormulaTokenArgumentSeparator/>
+        <FormulaTokenParenthesisOpen/>
+        <FormulaTokenParenthesisOpen/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:367" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="multiply"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:369" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenParenthesisClose/>
+        <FormulaTokenOperation operationType="subtract"/>
+        <FormulaTokenParenthesisOpen/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:368" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenOperation operationType="multiply"/>
+        <FormulaTokenValue><DataBindContext sourcePathIds="0:200-0:370" propertyKey="777"/></FormulaTokenValue>
+        <FormulaTokenParenthesisClose/>
+        <FormulaTokenParenthesisClose/>
+        <FormulaTokenOperation operationType="multiply"/>
+        <FormulaTokenValue operationValue="0.01"/>
+        <FormulaTokenParenthesisClose/>
+    </DataConverterFormula>
+    <DataConverterGroup name="TrFatLostKgString" id="0:336">
+        <DataConverterGroupItem converterId="0:335"/>
+        <DataConverterGroupItem converterId="0:312"/>
+    </DataConverterGroup>
+
+    <!-- Transformation Quick Check-In Steppers -->
+    <DataConverterFormula name="TrWeightPlus" id="0:337">
+        <FormulaTokenFunction functionType="min"/><FormulaTokenValue operationValue="200"/><FormulaTokenArgumentSeparator/><FormulaTokenInput/><FormulaTokenOperation operationType="add"/><FormulaTokenValue operationValue="0.5"/><FormulaTokenParenthesisClose/>
+    </DataConverterFormula>
+    <DataConverterFormula name="TrWeightMinus" id="0:338">
+        <FormulaTokenFunction functionType="max"/><FormulaTokenValue operationValue="35"/><FormulaTokenArgumentSeparator/><FormulaTokenInput/><FormulaTokenOperation operationType="subtract"/><FormulaTokenValue operationValue="0.5"/><FormulaTokenParenthesisClose/>
+    </DataConverterFormula>
+    <DataConverterFormula name="TrBFPlus" id="0:339">
+        <FormulaTokenFunction functionType="min"/><FormulaTokenValue operationValue="55"/><FormulaTokenArgumentSeparator/><FormulaTokenInput/><FormulaTokenOperation operationType="add"/><FormulaTokenValue operationValue="0.5"/><FormulaTokenParenthesisClose/>
+    </DataConverterFormula>
+    <DataConverterFormula name="TrBFMinus" id="0:340">
+        <FormulaTokenFunction functionType="max"/><FormulaTokenValue operationValue="4"/><FormulaTokenArgumentSeparator/><FormulaTokenInput/><FormulaTokenOperation operationType="subtract"/><FormulaTokenValue operationValue="0.5"/><FormulaTokenParenthesisClose/>
+    </DataConverterFormula>
+    <DataConverterFormula name="TrDayPlus7" id="0:341">
+        <FormulaTokenFunction functionType="min"/><FormulaTokenValue operationValue="365"/><FormulaTokenArgumentSeparator/><FormulaTokenInput/><FormulaTokenOperation operationType="add"/><FormulaTokenValue operationValue="7"/><FormulaTokenParenthesisClose/>
+    </DataConverterFormula>
+    <DataConverterFormula name="TrDayMinus7" id="0:342">
+        <FormulaTokenFunction functionType="max"/><FormulaTokenValue operationValue="1"/><FormulaTokenArgumentSeparator/><FormulaTokenInput/><FormulaTokenOperation operationType="subtract"/><FormulaTokenValue operationValue="7"/><FormulaTokenParenthesisClose/>
+    </DataConverterFormula>
+    <DataConverterFormula name="TrLightCycle" id="0:343">
+        <FormulaTokenParenthesisOpen/><FormulaTokenInput/><FormulaTokenOperation operationType="add"/><FormulaTokenValue operationValue="1"/><FormulaTokenParenthesisClose/><FormulaTokenOperation operationType="modulo"/><FormulaTokenValue operationValue="3"/>
+    </DataConverterFormula>
+    <DataConverterFormula name="TrScorePlus" id="0:344">
+        <FormulaTokenFunction functionType="min"/><FormulaTokenValue operationValue="100"/><FormulaTokenArgumentSeparator/><FormulaTokenInput/><FormulaTokenOperation operationType="add"/><FormulaTokenValue operationValue="2"/><FormulaTokenParenthesisClose/>
+    </DataConverterFormula>
+    <DataConverterFormula name="TrScoreMinus" id="0:345">
+        <FormulaTokenFunction functionType="max"/><FormulaTokenValue operationValue="0"/><FormulaTokenArgumentSeparator/><FormulaTokenInput/><FormulaTokenOperation operationType="subtract"/><FormulaTokenValue operationValue="2"/><FormulaTokenParenthesisClose/>
+    </DataConverterFormula>
+</Rive>

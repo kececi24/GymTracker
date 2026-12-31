@@ -1,0 +1,503 @@
+<Rive version="1" kind="fragment">
+    <!-- ==================== REUSABLE COMPONENT: WORKOUT COMPLETION CELEBRATION ==================== -->
+    <Artboard isComponent="true" defaultStateMachineId="0:3100" viewModelId="0:200" viewModelInstanceId="0:210" styleId="0:3001"
+              x="1840" y="0" width="393" height="852" clip="true" name="CelebrationOverlay" id="0:3000">
+        <LayoutComponentStyle name="CelebrationOverlay Style" id="0:3001"/>
+
+        <StateMachine name="CelebrationSM" id="0:3100">
+            <!-- Primary CTA: Start Fresh Session (resets all 6 sets, timer, Gimo, and hides modal) -->
+            <StateMachineListenerSingle targetId="0:3060" listenerTypeValue="click" name="ResetWorkout" id="0:3150">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="false"><DataBindContext sourcePathIds="0:200-0:206" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="0"><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="0"><DataBindContext sourcePathIds="0:200-0:203" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="0"><DataBindContext sourcePathIds="0:200-0:211-0:104" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="0"><DataBindContext sourcePathIds="0:200-0:212-0:104" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="0"><DataBindContext sourcePathIds="0:200-0:213-0:104" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="0"><DataBindContext sourcePathIds="0:200-0:214-0:104" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="0"><DataBindContext sourcePathIds="0:200-0:215-0:104" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="0"><DataBindContext sourcePathIds="0:200-0:216-0:104" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="0"><DataBindContext sourcePathIds="0:200-0:244" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="false"><DataBindContext sourcePathIds="0:200-0:243" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:3060" listenerTypeValue="enter" name="CtaHoverIn" id="0:3152">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="true"><DataBindContext sourcePathIds="0:200-0:209" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:3060" listenerTypeValue="exit" name="CtaHoverOut" id="0:3153">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="false"><DataBindContext sourcePathIds="0:200-0:209" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="false"><DataBindContext sourcePathIds="0:200-0:217" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:3060" listenerTypeValue="down" name="CtaDown" id="0:3154">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="true"><DataBindContext sourcePathIds="0:200-0:217" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:3060" listenerTypeValue="up" name="CtaUp" id="0:3155">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="false"><DataBindContext sourcePathIds="0:200-0:217" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+
+            <!-- Secondary CTA: Back to Log (closes modal, keeps progress) -->
+            <StateMachineListenerSingle targetId="0:3065" listenerTypeValue="click" name="CloseModal" id="0:3151">
+                <ListenerViewModelChange><BindablePropertyBoolean propertyValue="false"><DataBindContext sourcePathIds="0:200-0:206" propertyKey="634" direction="true"/></BindablePropertyBoolean></ListenerViewModelChange>
+                <ListenerViewModelChange><BindablePropertyNumber propertyValue="1"><DataBindContext sourcePathIds="0:200-0:201" propertyKey="636" direction="true"/></BindablePropertyNumber></ListenerViewModelChange>
+            </StateMachineListenerSingle>
+
+            <!-- Layer 1: Overlay Visibility + Confetti Burst -->
+            <StateMachineLayer name="ModalVisibility" id="0:3101">
+                <AnyState x="440" y="-120"/>
+                <ExitState x="600" y="-120"/>
+                <EntryState x="0" y="0"><StateTransition stateToId="0:3110"/></EntryState>
+
+                <!-- Hidden (off-artboard at y=1200 so zero pointer blocking!) -->
+                <AnimationState animationId="0:3201" x="160" y="0" id="0:3110">
+                    <StateTransition stateToId="0:3111" duration="0" enableEarlyExit="true">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:206" propertyKey="634"/></BindablePropertyBoolean>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="true"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+
+                <!-- Entrance Pop (Emil 0.92 -> 1.0 strong ease-out, 260ms) -->
+                <AnimationState animationId="0:3202" reset="true" x="360" y="-60" id="0:3111">
+                    <StateTransition stateToId="0:3110" duration="150" enableEarlyExit="true">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:206" propertyKey="634"/></BindablePropertyBoolean>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="false"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                    <StateTransition stateToId="0:3112" duration="100" enableExitTime="true" exitTimeIsPercetange="true" exitTime="100"/>
+                </AnimationState>
+
+                <!-- Open Idle + Looping Confetti -->
+                <AnimationState animationId="0:3203" x="580" y="40" id="0:3112">
+                    <StateTransition stateToId="0:3110" duration="160" enableEarlyExit="true">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:206" propertyKey="634"/></BindablePropertyBoolean>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="false"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+            </StateMachineLayer>
+
+            <!-- Layer 2: Primary CTA Hover & Press -->
+            <StateMachineLayer name="CtaTactile" id="0:3102">
+                <AnyState x="420" y="-120"/>
+                <ExitState x="580" y="-120"/>
+                <EntryState x="0" y="0"><StateTransition stateToId="0:3120"/></EntryState>
+                <AnimationState animationId="0:3204" x="150" y="0" id="0:3120">
+                    <StateTransition stateToId="0:3122" duration="80" enableEarlyExit="true">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:217" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="true"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                    <StateTransition stateToId="0:3121" duration="130" enableEarlyExit="true">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:209" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="true"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+                <AnimationState animationId="0:3205" x="320" y="-70" id="0:3121">
+                    <StateTransition stateToId="0:3122" duration="80" enableEarlyExit="true">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:217" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="true"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                    <StateTransition stateToId="0:3120" duration="140" enableEarlyExit="true">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:209" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="false"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+                <AnimationState animationId="0:3206" x="320" y="80" id="0:3122">
+                    <StateTransition stateToId="0:3120" duration="150" enableEarlyExit="true">
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator><BindablePropertyBoolean><DataBindContext sourcePathIds="0:200-0:217" propertyKey="634"/></BindablePropertyBoolean></TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="false"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+            </StateMachineLayer>
+        </StateMachine>
+
+        <!-- ==================== OVERLAY ROOT (moved off-artboard at y=1200 when hidden!) ==================== -->
+        <Node x="0" y="1200" name="OverlayRoot" id="0:3005">
+
+            <!-- Confetti Particles (frontmost layer!) -->
+            <Node x="196.5" y="210" opacity="0" name="ConfettiLayer" id="0:3080">
+                <Shape x="-135" y="-60" rotation="0.4" name="Conf1" id="0:3081">
+                    <Rectangle width="10" height="22" cornerRadiusTL="4" originX="0.5" originY="0.5" name="P"/>
+                    <Fill name="F"><SolidColor colorValue="FF18C973" name="C"/></Fill>
+                </Shape>
+                <Shape x="-85" y="-110" rotation="-0.5" name="Conf2" id="0:3082">
+                    <Star width="20" height="20" points="4" innerRadius="0.38" cornerRadius="2" name="P"/>
+                    <Fill name="F"><SolidColor colorValue="FFFFB830" name="C"/></Fill>
+                </Shape>
+                <Shape x="-25" y="-140" rotation="0.8" name="Conf3" id="0:3083">
+                    <Ellipse width="12" height="12" name="P"/>
+                    <Fill name="F"><SolidColor colorValue="FF6EF7A9" name="C"/></Fill>
+                </Shape>
+                <Shape x="40" y="-125" rotation="-0.3" name="Conf4" id="0:3084">
+                    <Rectangle width="9" height="20" cornerRadiusTL="4" originX="0.5" originY="0.5" name="P"/>
+                    <Fill name="F"><SolidColor colorValue="FFFF6B6B" name="C"/></Fill>
+                </Shape>
+                <Shape x="105" y="-95" rotation="0.6" name="Conf5" id="0:3085">
+                    <Star width="22" height="22" points="4" innerRadius="0.35" cornerRadius="2" name="P"/>
+                    <Fill name="F"><SolidColor colorValue="FF38BDF8" name="C"/></Fill>
+                </Shape>
+                <Shape x="145" y="-45" rotation="-0.7" name="Conf6" id="0:3086">
+                    <Rectangle width="10" height="18" cornerRadiusTL="4" originX="0.5" originY="0.5" name="P"/>
+                    <Fill name="F"><SolidColor colorValue="FFFFB830" name="C"/></Fill>
+                </Shape>
+                <Shape x="-150" y="30" rotation="0.9" name="Conf7" id="0:3087">
+                    <Ellipse width="11" height="11" name="P"/>
+                    <Fill name="F"><SolidColor colorValue="FFFF6B6B" name="C"/></Fill>
+                </Shape>
+                <Shape x="150" y="45" rotation="-0.4" name="Conf8" id="0:3088">
+                    <Ellipse width="13" height="13" name="P"/>
+                    <Fill name="F"><SolidColor colorValue="FF6EF7A9" name="C"/></Fill>
+                </Shape>
+            </Node>
+
+            <!-- Centered Celebration Card (pivots at center 196.5, 426 for Emil 0.92 -> 1.0 entrance!) -->
+            <Node x="196.5" y="426" scaleX="0.92" scaleY="0.92" opacity="0" name="ModalCardWrap" id="0:3010">
+                <LayoutComponent x="-172" y="-248" width="344" height="496" clip="false" styleId="0:3012" name="ModalCard" id="0:3011">
+                    <LayoutComponentStyle flexDirectionValue="column" layoutAlignmentType="topCenter"
+                                          paddingTop="20" paddingBottom="20" paddingLeft="22" paddingRight="22"
+                                          gapVertical="13" cornerRadiusTL="28"
+                                          layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"
+                                          name="ModalCard Style" id="0:3012"/>
+                    <Fill fillRule="clockwise" name="ModalShadow">
+                        <SolidColor colorValue="3811161A" name="C"/>
+                        <Feather strength="36" offsetY="16" name="F"/>
+                    </Fill>
+                    <Fill name="CardFill"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill>
+                    <Stroke thickness="1.2" name="CardStroke"><SolidColor colorValue="FFE3EAE6" name="C"/></Stroke>
+
+                    <!-- Mint Pill Badge -->
+                    <LayoutComponent clip="false" styleId="0:3016" name="WinBadge" id="0:3015">
+                        <LayoutComponentStyle layoutAlignmentType="center"
+                                              paddingTop="5" paddingBottom="5" paddingLeft="14" paddingRight="14"
+                                              cornerRadiusTL="14"
+                                              layoutWidthScaleType="hug" layoutHeightScaleType="hug"
+                                              name="WinBadge Style" id="0:3016"/>
+                        <Fill name="F"><SolidColor colorValue="FFE6FBF0" name="C"/></Fill>
+                        <Text name="BadgeText">
+                            <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="11" fontAssetId="0:10" letterSpacing="0.9" name="S" id="0:3017">
+                                <Fill name="F"><SolidColor colorValue="FF0D7A44" name="C"/></Fill>
+                                <TextStyleAxis tag="2003265652" axisValue="800" name="Weight"/>
+                            </TextStylePaint>
+                            <TextValueRun styleId="0:3017" text="WORKOUT COMPLETE" name="R"/>
+                        </Text>
+                    </LayoutComponent>
+
+                    <!-- Celebrating Gimo Stage -->
+                    <LayoutComponent width="176" height="168" clip="false" styleId="0:3021" name="GimoWinStage" id="0:3020">
+                        <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="24"
+                                              layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"
+                                              name="GimoWinStage Style" id="0:3021"/>
+                        <Fill name="F"><SolidColor colorValue="FFEAFBF1" name="C"/></Fill>
+                        <NestedArtboardLeaf artboardId="0:1000" fit="contain" name="GimoCelebLeaf" id="0:3022">
+                            <NestedStateMachine animationId="0:1100" name="GimoSM"/>
+                        </NestedArtboardLeaf>
+                    </LayoutComponent>
+
+                    <!-- Title & Subtitle -->
+                    <LayoutComponent clip="false" styleId="0:3026" name="TitleBlock" id="0:3025">
+                        <LayoutComponentStyle flexDirectionValue="column" layoutAlignmentType="topCenter"
+                                              gapVertical="4"
+                                              layoutWidthScaleType="fill" layoutHeightScaleType="hug"
+                                              name="TitleBlock Style" id="0:3026"/>
+                        <Text alignValue="center" name="WinTitle">
+                            <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="24" fontAssetId="0:10" name="S" id="0:3027">
+                                <Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill>
+                                <TextStyleAxis tag="2003265652" axisValue="800" name="Weight"/>
+                            </TextStylePaint>
+                            <TextValueRun styleId="0:3027" text="Session Crushed!" name="R"/>
+                        </Text>
+                        <Text alignValue="center" name="WinSub">
+                            <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                            <TextStylePaint fontSize="13" fontAssetId="0:10" name="S" id="0:3028">
+                                <Fill name="F"><SolidColor colorValue="FF64727D" name="C"/></Fill>
+                                <TextStyleAxis tag="2003265652" axisValue="500" name="Weight"/>
+                            </TextStylePaint>
+                            <TextValueRun styleId="0:3028" text="Gimo is proud — huge Push Day energy" name="R"/>
+                        </Text>
+                    </LayoutComponent>
+
+                    <!-- 3-Column Live Stats Strip -->
+                    <LayoutComponent clip="false" styleId="0:3031" name="StatsRow" id="0:3030">
+                        <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="spaceBetweenCenter"
+                                              gapHorizontal="8"
+                                              layoutWidthScaleType="fill" layoutHeightScaleType="hug"
+                                              name="StatsRow Style" id="0:3031"/>
+
+                        <!-- Stat 1: Sets -->
+                        <LayoutComponent clip="false" styleId="0:3033" name="StatSets" id="0:3032">
+                            <LayoutComponentStyle flexDirectionValue="column" layoutAlignmentType="center"
+                                                  paddingTop="12" paddingBottom="12" gapVertical="2" cornerRadiusTL="16"
+                                                  layoutWidthScaleType="fill" layoutHeightScaleType="hug"
+                                                  name="StatSets Style" id="0:3033"/>
+                            <Fill name="F"><SolidColor colorValue="FFF4F7F5" name="C"/></Fill>
+                            <Text name="SetsVal">
+                                <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                                <TextStylePaint fontSize="18" fontAssetId="0:10" name="S" id="0:3034">
+                                    <Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill>
+                                    <TextStyleAxis tag="2003265652" axisValue="800" name="Weight"/>
+                                    <TextStyleFeature tag="1953396077" featureValue="1" name="tnum"/>
+                                </TextStylePaint>
+                                <TextValueRun styleId="0:3034" text="6" name="R">
+                                    <DataBindContext sourcePathIds="0:200-0:211-0:104" propertyKey="268" converterId="0:313"/>
+                                </TextValueRun>
+                                <TextValueRun styleId="0:3034" text="/6" name="R2"/>
+                            </Text>
+                            <Text name="SetsLbl">
+                                <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                                <TextStylePaint fontSize="10.5" fontAssetId="0:10" name="S" id="0:3035">
+                                    <Fill name="F"><SolidColor colorValue="FF64727D" name="C"/></Fill>
+                                    <TextStyleAxis tag="2003265652" axisValue="600" name="Weight"/>
+                                </TextStylePaint>
+                                <TextValueRun styleId="0:3035" text="Sets Done" name="R"/>
+                            </Text>
+                        </LayoutComponent>
+
+                        <!-- Stat 2: Live Total Volume -->
+                        <LayoutComponent clip="false" styleId="0:3037" name="StatVol" id="0:3036">
+                            <LayoutComponentStyle flexDirectionValue="column" layoutAlignmentType="center"
+                                                  paddingTop="12" paddingBottom="12" gapVertical="2" cornerRadiusTL="16"
+                                                  layoutWidthScaleType="fill" layoutHeightScaleType="hug"
+                                                  name="StatVol Style" id="0:3037"/>
+                            <Fill name="F"><SolidColor colorValue="FFEAFBF1" name="C"/></Fill>
+                            <Text name="VolVal">
+                                <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                                <TextStylePaint fontSize="18" fontAssetId="0:10" name="S" id="0:3038">
+                                    <Fill name="F"><SolidColor colorValue="FF0D7A44" name="C"/></Fill>
+                                    <TextStyleAxis tag="2003265652" axisValue="800" name="Weight"/>
+                                    <TextStyleFeature tag="1953396077" featureValue="1" name="tnum"/>
+                                </TextStylePaint>
+                                <TextValueRun styleId="0:3038" text="2880" name="R">
+                                    <DataBindContext sourcePathIds="0:200-0:211-0:104" propertyKey="268" converterId="0:316"/>
+                                </TextValueRun>
+                            </Text>
+                            <Text name="VolLbl">
+                                <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                                <TextStylePaint fontSize="10.5" fontAssetId="0:10" name="S" id="0:3039">
+                                    <Fill name="F"><SolidColor colorValue="FF0D7A44" name="C"/></Fill>
+                                    <TextStyleAxis tag="2003265652" axisValue="600" name="Weight"/>
+                                </TextStylePaint>
+                                <TextValueRun styleId="0:3039" text="Total kg" name="R"/>
+                            </Text>
+                        </LayoutComponent>
+
+                        <!-- Stat 3: XP & Streak -->
+                        <LayoutComponent clip="false" styleId="0:3041" name="StatXP" id="0:3040">
+                            <LayoutComponentStyle flexDirectionValue="column" layoutAlignmentType="center"
+                                                  paddingTop="12" paddingBottom="12" gapVertical="2" cornerRadiusTL="16"
+                                                  layoutWidthScaleType="fill" layoutHeightScaleType="hug"
+                                                  name="StatXP Style" id="0:3041"/>
+                            <Fill name="F"><SolidColor colorValue="FFFFF8E6" name="C"/></Fill>
+                            <Text name="XpVal">
+                                <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                                <TextStylePaint fontSize="18" fontAssetId="0:10" name="S" id="0:3042">
+                                    <Fill name="F"><SolidColor colorValue="FFD97706" name="C"/></Fill>
+                                    <TextStyleAxis tag="2003265652" axisValue="800" name="Weight"/>
+                                    <TextStyleFeature tag="1953396077" featureValue="1" name="tnum"/>
+                                </TextStylePaint>
+                                <TextValueRun styleId="0:3042" text="+150" name="R"/>
+                            </Text>
+                            <Text name="XpLbl">
+                                <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                                <TextStylePaint fontSize="10.5" fontAssetId="0:10" name="S" id="0:3043">
+                                    <Fill name="F"><SolidColor colorValue="FFB45309" name="C"/></Fill>
+                                    <TextStyleAxis tag="2003265652" axisValue="600" name="Weight"/>
+                                </TextStylePaint>
+                                <TextValueRun styleId="0:3043" text="GymVia XP" name="R"/>
+                            </Text>
+                        </LayoutComponent>
+                    </LayoutComponent>
+
+                    <!-- Action Buttons -->
+                    <LayoutComponent clip="false" styleId="0:3056" name="ModalActions" id="0:3055">
+                        <LayoutComponentStyle flexDirectionValue="column" layoutAlignmentType="topCenter"
+                                              gapVertical="8"
+                                              layoutWidthScaleType="fill" layoutHeightScaleType="hug"
+                                              name="ModalActions Style" id="0:3056"/>
+
+                        <!-- Primary CTA: Start Fresh Session -->
+                        <LayoutComponent height="48" clip="false" styleId="0:3061" name="ResetCta" id="0:3060">
+                            <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="16"
+                                                  layoutWidthScaleType="fill" layoutHeightScaleType="fixed"
+                                                  name="ResetCta Style" id="0:3061"/>
+                            <Fill name="F"><SolidColor colorValue="FF18C973" name="CtaBg" id="0:3062"/></Fill>
+                            <Text name="CtaLbl">
+                                <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                                <TextStylePaint fontSize="15" fontAssetId="0:10" name="S" id="0:3063">
+                                    <Fill name="F"><SolidColor colorValue="FFFFFFFF" name="C"/></Fill>
+                                    <TextStyleAxis tag="2003265652" axisValue="700" name="Weight"/>
+                                </TextStylePaint>
+                                <TextValueRun styleId="0:3063" text="Start New Session" name="R"/>
+                            </Text>
+                        </LayoutComponent>
+
+                        <!-- Secondary CTA: Back to Workout Log -->
+                        <LayoutComponent height="40" clip="false" styleId="0:3066" name="BackCta" id="0:3065">
+                            <LayoutComponentStyle layoutAlignmentType="center" cornerRadiusTL="14"
+                                                  layoutWidthScaleType="fill" layoutHeightScaleType="fixed"
+                                                  name="BackCta Style" id="0:3066"/>
+                            <Fill name="F"><SolidColor colorValue="FFF4F7F5" name="C"/></Fill>
+                            <Text name="BackLbl">
+                                <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+                                <TextStylePaint fontSize="13.5" fontAssetId="0:10" name="S" id="0:3067">
+                                    <Fill name="F"><SolidColor colorValue="FF475460" name="C"/></Fill>
+                                    <TextStyleAxis tag="2003265652" axisValue="600" name="Weight"/>
+                                </TextStylePaint>
+                                <TextValueRun styleId="0:3067" text="Review Workout Log" name="R"/>
+                            </Text>
+                        </LayoutComponent>
+                    </LayoutComponent>
+                </LayoutComponent>
+            </Node>
+
+            <!-- Dimmed Translucent Backdrop (opaque hit blocker when open!) -->
+            <Shape x="196.5" y="426" opacity="0" isTargetOpaque="true" name="Scrim" id="0:3008">
+                <Rectangle width="393" height="852" originX="0.5" originY="0.5" name="Path"/>
+                <Fill name="F"><SolidColor colorValue="9411161A" name="C"/></Fill>
+            </Shape>
+        </Node>
+
+        <!-- ==================== TIMELINES ==================== -->
+        <!-- Hidden (off-artboard at y=1200) -->
+        <LinearAnimation fps="60" duration="10" name="ModalHidden" id="0:3201">
+            <KeyedObject objectId="0:3005"><KeyedProperty property="y"><KeyFrameDouble value="1200" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:3008"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:3010">
+                <KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty>
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="0.92" frame="0" interpolationType="hold"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="0.92" frame="0" interpolationType="hold"/></KeyedProperty>
+                <KeyedProperty property="y"><KeyFrameDouble value="446" frame="0" interpolationType="hold"/></KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:3080"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+
+        <!-- Entrance (Emil 0.92 -> 1.0 strong ease-out, 280ms!) -->
+        <LinearAnimation fps="60" duration="22" loopValue="oneShot" name="ModalEnter" id="0:3202">
+            <KeyedObject objectId="0:3005"><KeyedProperty property="y"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:3008">
+                <KeyedProperty property="opacity">
+                    <KeyFrameDouble value="0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1" frame="14" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:3010">
+                <KeyedProperty property="opacity">
+                    <KeyFrameDouble value="0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1" frame="12" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble value="0.92" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="18" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="0.92" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="18" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="y">
+                    <KeyFrameDouble value="446" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="426" frame="18" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:3080">
+                <KeyedProperty property="opacity">
+                    <KeyFrameDouble value="0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1" frame="12" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="y">
+                    <KeyFrameDouble value="260" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="190" frame="22" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+
+        <!-- Open & Celebratory Confetti Drift Loop -->
+        <LinearAnimation fps="60" duration="120" loopValue="loop" name="ModalOpenLoop" id="0:3203">
+            <KeyedObject objectId="0:3005"><KeyedProperty property="y"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:3008"><KeyedProperty property="opacity"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:3010">
+                <KeyedProperty property="opacity"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty>
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty>
+                <KeyedProperty property="y"><KeyFrameDouble value="426" frame="0" interpolationType="hold"/></KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:3080">
+                <KeyedProperty property="opacity">
+                    <KeyFrameDouble value="0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1" frame="16" interpolationType="linear"/>
+                    <KeyFrameDouble value="1" frame="90" interpolationType="cubic"><CubicEaseInterpolator x1="0.45" y1="0" x2="0.55" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0" frame="120" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="y">
+                    <KeyFrameDouble value="180" frame="0" interpolationType="linear"/>
+                    <KeyFrameDouble value="290" frame="120" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:3081">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="0.2" frame="0" interpolationType="linear"/>
+                    <KeyFrameDouble value="3.34" frame="120" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:3082">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="-0.5" frame="0" interpolationType="linear"/>
+                    <KeyFrameDouble value="2.64" frame="120" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:3084">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="-0.3" frame="0" interpolationType="linear"/>
+                    <KeyFrameDouble value="-3.44" frame="120" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:3085">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="0.6" frame="0" interpolationType="linear"/>
+                    <KeyFrameDouble value="3.74" frame="120" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+
+        <!-- Primary CTA Tactile States -->
+        <LinearAnimation fps="60" duration="10" name="CtaRest" id="0:3204">
+            <KeyedObject objectId="0:3062"><KeyedProperty property="colorValue"><KeyFrameColor value="FF18C973" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:3060">
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="CtaHover" id="0:3205">
+            <KeyedObject objectId="0:3062"><KeyedProperty property="colorValue"><KeyFrameColor value="FF14B968" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:3060">
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="1.015" frame="0" interpolationType="hold"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="1.015" frame="0" interpolationType="hold"/></KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="CtaPress" id="0:3206">
+            <KeyedObject objectId="0:3062"><KeyedProperty property="colorValue"><KeyFrameColor value="FF10A15A" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:3060">
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="0.97" frame="0" interpolationType="hold"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="0.97" frame="0" interpolationType="hold"/></KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+    </Artboard>
+
+    <ComponentAsset artboardId="0:3000" name="CelebrationOverlay"/>
+</Rive>

@@ -1,0 +1,78 @@
+<Rive version="1" kind="fragment">
+    <!-- =========================================================================
+         REUSABLE UI ATOM: iOS STATUS BAR & DYNAMIC ISLAND (393 x 48)
+         ID RANGE: 0:9000..0:9099
+         Drop into any screen:
+           <NestedArtboardLayout artboardId="0:9000" instanceWidth="393" instanceHeight="48" name="StatusBar">
+               <NestedStateMachine animationId="0:9010" name="IosStatusBarSM"/>
+           </NestedArtboardLayout>
+         ========================================================================= -->
+    <Artboard isComponent="true" defaultStateMachineId="0:9010" styleId="0:9001"
+              x="0" y="1020" width="393" height="48" clip="false" name="IosStatusBar" id="0:9000">
+        <LayoutComponentStyle flexDirectionValue="row" layoutAlignmentType="spaceBetweenCenter"
+                              paddingLeft="26" paddingRight="24" paddingTop="6"
+                              layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"
+                              name="IosStatusBar Style" id="0:9001"/>
+
+        <StateMachine name="IosStatusBarSM" id="0:9010">
+            <StateMachineLayer name="Idle" id="0:9011">
+                <AnyState x="260" y="-80"/><ExitState x="380" y="-80"/>
+                <EntryState x="0" y="0"><StateTransition stateToId="0:9012"/></EntryState>
+                <AnimationState animationId="0:9020" x="140" y="0" id="0:9012"/>
+            </StateMachineLayer>
+        </StateMachine>
+
+        <Text name="Clock941">
+            <LayoutParticipant layoutWidthScaleType="hug" layoutHeightScaleType="hug" name="LP"/>
+            <TextStylePaint fontSize="14.5" fontAssetId="0:10" name="S" id="0:9002">
+                <Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill>
+                <TextStyleAxis tag="2003265652" axisValue="700" name="Weight"/>
+                <TextStyleFeature tag="1953396077" featureValue="1" name="tnum"/>
+            </TextStylePaint>
+            <TextValueRun styleId="0:9002" text="9:41" name="R"/>
+        </Text>
+
+        <!-- Dynamic Island Pill -->
+        <LayoutComponent width="110" height="28" clip="false" styleId="0:9004" name="DynamicIsland" id="0:9003">
+            <LayoutComponentStyle layoutAlignmentType="centerRight" paddingRight="9" cornerRadiusTL="14"
+                                  layoutWidthScaleType="fixed" layoutHeightScaleType="fixed"
+                                  name="Island Style" id="0:9004"/>
+            <Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill>
+            <Shape name="CameraLens">
+                <LayoutParticipant layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" width="9" height="9" name="LP"/>
+                <Ellipse width="9" height="9" name="P"/>
+                <Fill name="F"><SolidColor colorValue="FF263038" name="C"/></Fill>
+            </Shape>
+        </LayoutComponent>
+
+        <!-- Signal + Theme-Bound Battery Vector Icons -->
+        <LayoutComponent width="56" height="16" clip="false" styleId="0:9006" name="SysIcons" id="0:9005">
+            <LayoutComponentStyle layoutWidthScaleType="fixed" layoutHeightScaleType="fixed" name="SysIcons Style" id="0:9006"/>
+            <Node x="0" y="8" name="StatusGlyphs">
+                <Shape x="6" y="0" name="Signal">
+                    <Rectangle x="-5" y="2.5" width="2.6" height="4.5" cornerRadiusTL="1" originX="0.5" originY="0.5" name="B1"/>
+                    <Rectangle x="-1" y="1.3" width="2.6" height="7" cornerRadiusTL="1" originX="0.5" originY="0.5" name="B2"/>
+                    <Rectangle x="3" y="0" width="2.6" height="9.5" cornerRadiusTL="1" originX="0.5" originY="0.5" name="B3"/>
+                    <Rectangle x="7" y="-1.2" width="2.6" height="12" cornerRadiusTL="1" originX="0.5" originY="0.5" name="B4"/>
+                    <Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill>
+                </Shape>
+                <Shape x="40" y="0" name="BattBody">
+                    <Rectangle width="22" height="11" cornerRadiusTL="3" originX="0.5" originY="0.5" name="P"/>
+                    <Stroke thickness="1.2" name="S"><SolidColor colorValue="FF11161A" name="C"/></Stroke>
+                </Shape>
+                <Shape x="39" y="0" name="BattFill">
+                    <Rectangle width="16" height="7" cornerRadiusTL="1.5" originX="0.5" originY="0.5" name="P"/>
+                    <Fill name="F"><SolidColor colorValue="FF18C973" name="C"><DataBindContext sourcePathIds="0:60-0:65" propertyKey="37"/></SolidColor></Fill>
+                </Shape>
+                <Shape x="52.5" y="0" name="BattCap">
+                    <Rectangle width="1.8" height="4.5" cornerRadiusTL="0.9" originX="0.5" originY="0.5" name="P"/>
+                    <Fill name="F"><SolidColor colorValue="FF11161A" name="C"/></Fill>
+                </Shape>
+            </Node>
+        </LayoutComponent>
+
+        <LinearAnimation fps="60" duration="10" name="Idle" id="0:9020"/>
+    </Artboard>
+
+    <ComponentAsset artboardId="0:9000" name="IosStatusBar"/>
+</Rive>

@@ -80,56 +80,6 @@ class ProgressOverview extends StatelessWidget {
     );
   }
 
-  Widget _periodChip(BuildContext context, int weeks) {
-    final colors = context.gym;
-    final selected = selectedWeeks == weeks;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final activeFill = isDark ? const Color(0xFFC93000) : colors.accent;
-    return Semantics(
-      selected: selected,
-      button: true,
-      label: '$weeks weeks',
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          key: Key('progress-period-$weeks'),
-          onTap: () => onSelectPeriod(weeks),
-          borderRadius: BorderRadius.circular(11),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: selected ? activeFill : Colors.transparent,
-                borderRadius: BorderRadius.circular(11),
-                boxShadow: selected
-                    ? [
-                        BoxShadow(
-                          color: activeFill.withValues(alpha: .24),
-                          blurRadius: 14,
-                          offset: const Offset(0, 4),
-                        ),
-                      ]
-                    : null,
-              ),
-              child: Text(
-                '${weeks}W',
-                textAlign: TextAlign.center,
-                style: GymTypography.display(
-                  fontSize: 11,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                  letterSpacing: .8,
-                  color: selected ? Colors.white : colors.muted,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   void _openTrendDetails(
     BuildContext context, {
     required String id,
@@ -450,50 +400,6 @@ class ProgressOverview extends StatelessWidget {
           );
     return SliverList.list(
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            Text(
-              'PROGRESS',
-              style: GymTypography.display(
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
-                color: colors.text,
-                height: 1,
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: colors.card,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: colors.hairline),
-                boxShadow: Theme.of(context).brightness == Brightness.light
-                    ? const [
-                        BoxShadow(
-                          color: Color(0x0A101020),
-                          blurRadius: 24,
-                          offset: Offset(0, 8),
-                        ),
-                      ]
-                    : null,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final (index, weeks) in const [4, 8, 12].indexed) ...[
-                    if (index > 0) const SizedBox(width: 4),
-                    _periodChip(context, weeks),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
         if (periodData != null) ...[
           ProgressMuscleRadar(
             muscles: periodData.muscles,

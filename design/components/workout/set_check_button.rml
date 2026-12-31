@@ -1,0 +1,316 @@
+<Rive version="1" kind="fragment">
+    <!-- ==================== REUSABLE COMPONENT: SET CHECK BUTTON ==================== -->
+    <Artboard isComponent="true" defaultStateMachineId="0:2100" viewModelId="0:100" viewModelInstanceId="0:110"
+              styleId="0:2001" x="1020" y="1020" width="38" height="38" clip="false" name="SetCheckButton" id="0:2000">
+        <LayoutComponentStyle name="SetCheckButton Style" id="0:2001"/>
+
+        <StateMachine name="SetCheckSM" id="0:2100">
+            <!-- Pointer Hover / Press Listeners -->
+            <StateMachineListenerSingle targetId="0:2010" listenerTypeValue="enter" name="HoverIn" id="0:2150">
+                <ListenerViewModelChange>
+                    <BindablePropertyBoolean propertyValue="true">
+                        <DataBindContext sourcePathIds="0:100-0:105" propertyKey="634" direction="true"/>
+                    </BindablePropertyBoolean>
+                </ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:2010" listenerTypeValue="exit" name="HoverOut" id="0:2151">
+                <ListenerViewModelChange>
+                    <BindablePropertyBoolean propertyValue="false">
+                        <DataBindContext sourcePathIds="0:100-0:105" propertyKey="634" direction="true"/>
+                    </BindablePropertyBoolean>
+                </ListenerViewModelChange>
+                <ListenerViewModelChange>
+                    <BindablePropertyBoolean propertyValue="false">
+                        <DataBindContext sourcePathIds="0:100-0:106" propertyKey="634" direction="true"/>
+                    </BindablePropertyBoolean>
+                </ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:2010" listenerTypeValue="down" name="PressDown" id="0:2152">
+                <ListenerViewModelChange>
+                    <BindablePropertyBoolean propertyValue="true">
+                        <DataBindContext sourcePathIds="0:100-0:106" propertyKey="634" direction="true"/>
+                    </BindablePropertyBoolean>
+                </ListenerViewModelChange>
+            </StateMachineListenerSingle>
+            <StateMachineListenerSingle targetId="0:2010" listenerTypeValue="up" name="PressUp" id="0:2153">
+                <ListenerViewModelChange>
+                    <BindablePropertyBoolean propertyValue="false">
+                        <DataBindContext sourcePathIds="0:100-0:106" propertyKey="634" direction="true"/>
+                    </BindablePropertyBoolean>
+                </ListenerViewModelChange>
+            </StateMachineListenerSingle>
+
+            <!-- Layer 1: Checked / Unchecked Visual & Success Animation -->
+            <StateMachineLayer name="CheckState" id="0:2101">
+                <AnyState x="420" y="-120"/>
+                <ExitState x="580" y="-120"/>
+                <EntryState x="0" y="0">
+                    <StateTransition stateToId="0:2110"/>
+                </EntryState>
+
+                <!-- Unchecked -->
+                <AnimationState animationId="0:2201" x="160" y="0" id="0:2110">
+                    <StateTransition stateToId="0:2111" duration="140" enableEarlyExit="true" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/>
+                        <TransitionViewModelCondition opValue="equal">
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyNumber>
+                                    <DataBindContext sourcePathIds="0:100-0:104" propertyKey="636"/>
+                                </BindablePropertyNumber>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueNumberComparator value="1"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+
+                <!-- Checked Pop (one-shot checkmark draw + ripple) -->
+                <AnimationState animationId="0:2202" reset="true" x="360" y="0" id="0:2111">
+                    <StateTransition stateToId="0:2110" duration="160" enableEarlyExit="true" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/>
+                        <TransitionViewModelCondition opValue="equal">
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyNumber>
+                                    <DataBindContext sourcePathIds="0:100-0:104" propertyKey="636"/>
+                                </BindablePropertyNumber>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueNumberComparator value="0"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+            </StateMachineLayer>
+
+            <!-- Layer 2: Tactile Hover & Press Feedback (Emil 0.93 active scale) -->
+            <StateMachineLayer name="Tactile" id="0:2102">
+                <AnyState x="420" y="-120"/>
+                <ExitState x="580" y="-120"/>
+                <EntryState x="0" y="0">
+                    <StateTransition stateToId="0:2120"/>
+                </EntryState>
+
+                <!-- Rest -->
+                <AnimationState animationId="0:2203" x="140" y="0" id="0:2120">
+                    <StateTransition stateToId="0:2122" duration="80" enableEarlyExit="true" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/>
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyBoolean><DataBindContext sourcePathIds="0:100-0:106" propertyKey="634"/></BindablePropertyBoolean>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="true"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                    <StateTransition stateToId="0:2121" duration="140" enableEarlyExit="true" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/>
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyBoolean><DataBindContext sourcePathIds="0:100-0:105" propertyKey="634"/></BindablePropertyBoolean>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="true"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+
+                <!-- Hover -->
+                <AnimationState animationId="0:2204" x="320" y="-80" id="0:2121">
+                    <StateTransition stateToId="0:2122" duration="80" enableEarlyExit="true" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/>
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyBoolean><DataBindContext sourcePathIds="0:100-0:106" propertyKey="634"/></BindablePropertyBoolean>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="true"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                    <StateTransition stateToId="0:2120" duration="150" enableEarlyExit="true" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/>
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyBoolean><DataBindContext sourcePathIds="0:100-0:105" propertyKey="634"/></BindablePropertyBoolean>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="false"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+
+                <!-- Pressed -->
+                <AnimationState animationId="0:2205" x="320" y="90" id="0:2122">
+                    <StateTransition stateToId="0:2121" duration="160" enableEarlyExit="true" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/>
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyBoolean><DataBindContext sourcePathIds="0:100-0:106" propertyKey="634"/></BindablePropertyBoolean>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="false"/>
+                        </TransitionViewModelCondition>
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyBoolean><DataBindContext sourcePathIds="0:100-0:105" propertyKey="634"/></BindablePropertyBoolean>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="true"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                    <StateTransition stateToId="0:2120" duration="160" enableEarlyExit="true" interpolationType="cubic">
+                        <CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/>
+                        <TransitionViewModelCondition>
+                            <TransitionPropertyViewModelComparator>
+                                <BindablePropertyBoolean><DataBindContext sourcePathIds="0:100-0:106" propertyKey="634"/></BindablePropertyBoolean>
+                            </TransitionPropertyViewModelComparator>
+                            <TransitionValueBooleanComparator value="false"/>
+                        </TransitionViewModelCondition>
+                    </StateTransition>
+                </AnimationState>
+            </StateMachineLayer>
+        </StateMachine>
+
+        <!-- ==================== VISUAL GEOMETRY ==================== -->
+        <Node x="19" y="19" scaleX="1" scaleY="1" name="TactileWrap" id="0:2005">
+            <Node x="0" y="0" scaleX="1" scaleY="1" name="PopWrap" id="0:2006">
+                <!-- Animated White Checkmark (front) -->
+                <Shape x="0" y="0" name="CheckActive" id="0:2015">
+                    <PointsPath isClosed="false" name="Path">
+                        <StraightVertex x="-6.5" y="0.5"/>
+                        <StraightVertex x="-1.8" y="5.2"/>
+                        <StraightVertex x="7.0" y="-4.8"/>
+                    </PointsPath>
+                    <Stroke thickness="2.6" cap="round" join="round" name="Stroke">
+                        <SolidColor colorValue="FFFFFFFF" name="Color"/>
+                        <TrimPath start="0" end="0" offset="0" name="Trim" id="0:2016"/>
+                    </Stroke>
+                </Shape>
+
+                <!-- Subtle Idle Checkmark Hint -->
+                <Shape x="0" y="0" opacity="1" name="CheckIdle" id="0:2014">
+                    <PointsPath isClosed="false" name="Path">
+                        <StraightVertex x="-6.0" y="0.5"/>
+                        <StraightVertex x="-1.6" y="4.8"/>
+                        <StraightVertex x="6.4" y="-4.4"/>
+                    </PointsPath>
+                    <Stroke thickness="2.1" cap="round" join="round" name="Stroke">
+                        <SolidColor colorValue="FFADB9B2" name="Color"/>
+                    </Stroke>
+                </Shape>
+
+                <!-- Hover Ring Highlight (live theme bound!) -->
+                <Shape x="0" y="0" opacity="0" name="HoverRing" id="0:2012">
+                    <Rectangle width="34" height="34" cornerRadiusTL="12" originX="0.5" originY="0.5" name="Path"/>
+                    <Stroke thickness="1.8" name="Stroke">
+                        <SolidColor colorValue="FF18C973" name="Color">
+                            <DataBindContext sourcePathIds="0:60-0:65" propertyKey="37"/>
+                        </SolidColor>
+                    </Stroke>
+                </Shape>
+
+                <!-- Active Theme Checked Plate (opacity 0->1, live bound to GymViaTheme accent!) -->
+                <Shape x="0" y="0" opacity="0" name="CheckedPlate" id="0:2018">
+                    <Rectangle width="34" height="34" cornerRadiusTL="12" originX="0.5" originY="0.5" name="Path"/>
+                    <Fill name="Fill">
+                        <SolidColor colorValue="FF18C973" name="ActiveBg">
+                            <DataBindContext sourcePathIds="0:60-0:65" propertyKey="37"/>
+                        </SolidColor>
+                    </Fill>
+                    <Stroke thickness="1.5" name="Stroke">
+                        <SolidColor colorValue="FF0D7A44" name="ActiveStroke">
+                            <DataBindContext sourcePathIds="0:60-0:67" propertyKey="37"/>
+                        </SolidColor>
+                    </Stroke>
+                </Shape>
+
+                <!-- Main Button Pill (also hit target 0:2010) -->
+                <Shape x="0" y="0" name="ButtonPlate" id="0:2010">
+                    <Rectangle width="34" height="34" cornerRadiusTL="12" originX="0.5" originY="0.5" name="Path"/>
+                    <Fill name="Fill">
+                        <SolidColor colorValue="FFF1F5F3" name="BgColor" id="0:2011"/>
+                    </Fill>
+                    <Stroke thickness="1.5" name="Stroke">
+                        <SolidColor colorValue="FFD5DFDA" name="StrokeColor" id="0:2013"/>
+                    </Stroke>
+                </Shape>
+
+                <!-- Success Ripple Ring (behind button, live theme bound!) -->
+                <Shape x="0" y="0" opacity="0" scaleX="1" scaleY="1" name="SuccessRipple" id="0:2017">
+                    <Rectangle width="34" height="34" cornerRadiusTL="12" originX="0.5" originY="0.5" name="Path"/>
+                    <Stroke thickness="2.4" name="Stroke">
+                        <SolidColor colorValue="FF18C973" name="Color">
+                            <DataBindContext sourcePathIds="0:60-0:65" propertyKey="37"/>
+                        </SolidColor>
+                    </Stroke>
+                </Shape>
+            </Node>
+        </Node>
+
+        <!-- ==================== TIMELINES ==================== -->
+        <!-- Unchecked -->
+        <LinearAnimation fps="60" duration="10" name="Unchecked" id="0:2201">
+            <KeyedObject objectId="0:2018"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2014"><KeyedProperty property="opacity"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2016"><KeyedProperty property="end"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2006">
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:2017"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+
+        <!-- Checked Success Pop (Checkmark TrimPath draw-on + springy scale + active-theme ripple!) -->
+        <LinearAnimation fps="60" duration="28" loopValue="oneShot" name="CheckedPop" id="0:2202">
+            <KeyedObject objectId="0:2018"><KeyedProperty property="opacity"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2014"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+            <KeyedObject objectId="0:2016">
+                <KeyedProperty property="end">
+                    <KeyFrameDouble value="0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1" frame="14" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:2006">
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble value="0.92" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.12" frame="8" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="20" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="0.92" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.12" frame="8" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.0" frame="20" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:2017">
+                <KeyedProperty property="opacity">
+                    <KeyFrameDouble value="0.7" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0" frame="22" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleX">
+                    <KeyFrameDouble value="1.0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.42" frame="22" interpolationType="hold"/>
+                </KeyedProperty>
+                <KeyedProperty property="scaleY">
+                    <KeyFrameDouble value="1.0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.23" y1="1" x2="0.32" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="1.42" frame="22" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+
+        <!-- Tactile Rest / Hover / Pressed -->
+        <LinearAnimation fps="60" duration="10" name="TactileRest" id="0:2203">
+            <KeyedObject objectId="0:2005">
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:2012"><KeyedProperty property="opacity"><KeyFrameDouble value="0" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="TactileHover" id="0:2204">
+            <KeyedObject objectId="0:2005">
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="1.05" frame="0" interpolationType="hold"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="1.05" frame="0" interpolationType="hold"/></KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:2012"><KeyedProperty property="opacity"><KeyFrameDouble value="0.7" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+        <LinearAnimation fps="60" duration="10" name="TactilePress" id="0:2205">
+            <KeyedObject objectId="0:2005">
+                <KeyedProperty property="scaleX"><KeyFrameDouble value="0.91" frame="0" interpolationType="hold"/></KeyedProperty>
+                <KeyedProperty property="scaleY"><KeyFrameDouble value="0.91" frame="0" interpolationType="hold"/></KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:2012"><KeyedProperty property="opacity"><KeyFrameDouble value="1" frame="0" interpolationType="hold"/></KeyedProperty></KeyedObject>
+        </LinearAnimation>
+    </Artboard>
+
+    <ComponentAsset artboardId="0:2000" name="SetCheckButton"/>
+</Rive>

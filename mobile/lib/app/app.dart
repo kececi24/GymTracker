@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/sync/workout_sync_service.dart';
+import '../core/theme/gym_palette_provider.dart';
 import '../core/theme/gym_theme.dart';
 import '../core/theme/gym_typography.dart';
 import '../core/time/device_timezone.dart';
@@ -20,6 +21,7 @@ import '../features/profile/data/profile_repository.dart';
 import '../features/profile/presentation/unit_preference.dart';
 import '../features/progress/presentation/exercise_record_selection.dart';
 import '../features/shell/app_shell.dart';
+import '../shared/rive/gymvia_rive_loader.dart';
 import 'startup_screen.dart';
 
 class GymTrackerApp extends ConsumerStatefulWidget {
@@ -232,6 +234,9 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
     });
 
     final authState = ref.watch(authControllerProvider);
+    final palette = ref.watch(gymPaletteProvider);
+    // Warm up the shared Rive animation bundle once during startup.
+    ref.watch(gymViaRiveBundleProvider);
     final status = authState.status;
 
     final Widget screen = switch (status) {
@@ -280,8 +285,8 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
       title: 'GymVia',
       debugShowCheckedModeBanner: false,
       themeMode: _themeMode,
-      theme: buildGymTheme(Brightness.light),
-      darkTheme: buildGymTheme(Brightness.dark),
+      theme: buildGymTheme(Brightness.light, palette: palette),
+      darkTheme: buildGymTheme(Brightness.dark, palette: palette),
       home: AnimatedSwitcher(
         duration: const Duration(milliseconds: 250),
         child: screen,

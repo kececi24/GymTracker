@@ -21,17 +21,21 @@ class CoachHubScreen extends ConsumerStatefulWidget {
   const CoachHubScreen({
     required this.onReviewProgram,
     this.catalogue = const [],
+    this.readCatalogue,
     this.onWorkoutSaved,
     this.onProgramSaved,
     this.onCustomExerciseCreated,
+    this.showBackButton = true,
     super.key,
   });
 
   final ValueChanged<Map<String, dynamic>> onReviewProgram;
   final List<Map<String, dynamic>> catalogue;
+  final Future<List<Map<String, dynamic>>> Function()? readCatalogue;
   final VoidCallback? onWorkoutSaved;
   final VoidCallback? onProgramSaved;
   final ValueChanged<Map<String, dynamic>>? onCustomExerciseCreated;
+  final bool showBackButton;
 
   @override
   ConsumerState<CoachHubScreen> createState() => _CoachHubScreenState();
@@ -50,6 +54,7 @@ class _CoachHubScreenState extends ConsumerState<CoachHubScreen>
   Map<CoachPurpose, String> _linkedConversations = {};
   bool? _available;
   bool _loading = true;
+  bool _openingPurpose = false;
 
   @override
   void initState() {
@@ -112,22 +117,30 @@ class _CoachHubScreenState extends ConsumerState<CoachHubScreen>
   }
 
   Future<void> _openPurpose(CoachPurpose purpose) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => CoachChatScreen(
-          purpose: purpose,
-          onReviewProgram: widget.onReviewProgram,
-          catalogue: _catalogue,
-          onWorkoutSaved: widget.onWorkoutSaved,
-          onProgramSaved: widget.onProgramSaved,
-          onCustomExerciseCreated: (created) {
-            _catalogue = [..._catalogue, created];
-            widget.onCustomExerciseCreated?.call(created);
-          },
+    if (_openingPurpose) return;
+    _openingPurpose = true;
+    try {
+      final catalogue = await widget.readCatalogue?.call() ?? _catalogue;
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => CoachChatScreen(
+            purpose: purpose,
+            onReviewProgram: widget.onReviewProgram,
+            catalogue: catalogue,
+            onWorkoutSaved: widget.onWorkoutSaved,
+            onProgramSaved: widget.onProgramSaved,
+            onCustomExerciseCreated: (created) {
+              _catalogue = [..._catalogue, created];
+              widget.onCustomExerciseCreated?.call(created);
+            },
+          ),
         ),
-      ),
-    );
-    if (mounted) unawaited(_syncHubState());
+      );
+      if (mounted) unawaited(_syncHubState());
+    } finally {
+      _openingPurpose = false;
+    }
   }
 
   // Previous coach chats remain available in LegacyCoachChatsScreen. Restore
@@ -196,37 +209,39 @@ class _CoachHubScreenState extends ConsumerState<CoachHubScreen>
                                 children: [
                                   Row(
                                     children: [
-                                      Semantics(
-                                        button: true,
-                                        container: true,
-                                        excludeSemantics: true,
-                                        label: 'Back to workout',
-                                        child: InkWell(
-                                          key: const Key('coach-hub-back'),
-                                          onTap: () =>
-                                              Navigator.of(context).pop(),
-                                          customBorder: const CircleBorder(),
-                                          child: Container(
-                                            width: 48,
-                                            height: 48,
-                                            decoration: BoxDecoration(
-                                              shape: BoxShape.circle,
-                                              color: colors.card,
-                                              border: Border.all(
-                                                color: colors.text.withValues(
-                                                  alpha: .12,
+                                      if (widget.showBackButton) ...[
+                                        Semantics(
+                                          button: true,
+                                          container: true,
+                                          excludeSemantics: true,
+                                          label: 'Back to workout',
+                                          child: InkWell(
+                                            key: const Key('coach-hub-back'),
+                                            onTap: () =>
+                                                Navigator.of(context).pop(),
+                                            customBorder: const CircleBorder(),
+                                            child: Container(
+                                              width: 48,
+                                              height: 48,
+                                              decoration: BoxDecoration(
+                                                shape: BoxShape.circle,
+                                                color: colors.card,
+                                                border: Border.all(
+                                                  color: colors.text.withValues(
+                                                    alpha: .12,
+                                                  ),
                                                 ),
                                               ),
-                                            ),
-                                            child: Icon(
-                                              Icons.chevron_left,
-                                              size: 24,
-                                              color: colors.text,
+                                              child: Icon(
+                                                Icons.chevron_left,
+                                                size: 24,
+                                                color: colors.text,
+                                              ),
                                             ),
                                           ),
                                         ),
-                                      ),
-                                      const SizedBox(width: 12),
+                                        const SizedBox(width: 12),
+                                      ],
                                       Expanded(
                                         child: Column(
                                           crossAxisAlignment:

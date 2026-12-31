@@ -61,7 +61,9 @@ void main() {
         const UserPreferences(friendRequestsPromptAnswered: true),
       );
     await pumpAccount(tester, server, 'bob');
-    for (final label in ['Friends', 'Group chats', 'Runners']) {
+    await tester.tap(find.byKey(const Key('dashboard-nav-Friends')));
+    await tester.pumpAndSettle();
+    for (final label in ['Group chats', 'Runners']) {
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
     }
@@ -113,7 +115,9 @@ void main() {
         tokenProvider: (uid) async => uid == 'bob' ? 'test-token' : null,
       ),
     );
-    for (final label in ['Friends', 'Group chats', 'Runners']) {
+    await tester.tap(find.byKey(const Key('dashboard-nav-Friends')));
+    await tester.pumpAndSettle();
+    for (final label in ['Group chats', 'Runners']) {
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
     }
@@ -157,7 +161,7 @@ void main() {
   });
 
   Future<void> openFriends(WidgetTester tester) async {
-    await tester.tap(find.text('Profile'));
+    await tester.tap(find.byKey(const Key('dashboard-nav-Profile')));
     await tester.pumpAndSettle();
     final link = find.byKey(const ValueKey('profile-open-friends'));
     await tester.scrollUntilVisible(link.hitTestable(), 200);
@@ -167,7 +171,7 @@ void main() {
   }
 
   Future<void> openWorkoutShare(WidgetTester tester) async {
-    await tester.tap(find.text('Progress'));
+    await tester.tap(find.byKey(const Key('dashboard-nav-Progress')));
     await tester.pumpAndSettle();
     final date = find.text('2026-12-05');
     await tester.scrollUntilVisible(date.hitTestable(), 200);
