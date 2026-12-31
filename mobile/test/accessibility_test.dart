@@ -1412,7 +1412,7 @@ void main() {
         await tester.tap(find.byKey(const Key('dashboard-nav-Progress')));
         await tester.pumpAndSettle();
 
-        for (final label in ['PROGRESS', 'TRANSFORMATION']) {
+        for (final label in ['Progress', 'Transform']) {
           final switchFinder = find
               .ancestor(of: find.text(label), matching: find.byType(InkWell))
               .first;

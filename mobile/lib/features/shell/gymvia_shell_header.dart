@@ -58,22 +58,26 @@ class GymViaShellHeader extends StatelessWidget {
                             Container(
                               width: 28,
                               height: 28,
-                              padding: const EdgeInsets.all(3),
+                              alignment: Alignment.center,
                               decoration: BoxDecoration(
-                                color: colors.accentSoft,
+                                color: colors.accent,
                                 borderRadius: BorderRadius.circular(9),
-                                border: Border.all(
-                                  color: colors.accentHairline,
-                                  width: 1.2,
-                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: colors.accent.withValues(alpha: 0.28),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
                               ),
-                              child: Image.asset(
-                                'assets/images/biceps_logo.webp',
-                                fit: BoxFit.contain,
-                                errorBuilder: (_, _, _) => Icon(
-                                  Icons.fitness_center_rounded,
-                                  size: 16,
-                                  color: colors.accent,
+                              child: const Text(
+                                'G',
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.white,
+                                  height: 1.0,
                                 ),
                               ),
                             ),

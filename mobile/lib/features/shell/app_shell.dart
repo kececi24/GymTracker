@@ -59,6 +59,7 @@ class _AppShellState extends State<AppShell>
   );
 
   int _selectedIndex = _homeIndex;
+  bool _progressShowsTransformation = false;
 
   @override
   void dispose() {
@@ -113,7 +114,8 @@ class _AppShellState extends State<AppShell>
 
   String _headerTitleFor(int index) => switch (index) {
     _homeIndex => 'GymVia',
-    _progressIndex => 'Progress',
+    _progressIndex =>
+      _progressShowsTransformation ? 'Transformation' : 'Progress',
     _workoutIndex => 'Train',
     _planIndex => 'My Plan',
     _coachIndex => 'AI Coach',
@@ -161,6 +163,11 @@ class _AppShellState extends State<AppShell>
       // 1: Progress
       ProgressScreen(
         key: _progressKey,
+        onTransformationModeChanged: (isTransform) {
+          if (_progressShowsTransformation != isTransform) {
+            setState(() => _progressShowsTransformation = isTransform);
+          }
+        },
         onOpenWorkouts: () {
           _workoutKey.currentState?.showPreferredLanding();
           _setSelectedIndex(_workoutIndex);

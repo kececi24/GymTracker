@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -7,12 +9,14 @@ import '../../../profile/domain/weight_formatters.dart';
 import '../../domain/transformation_photo.dart';
 import 'transformation_photo_formatter.dart';
 
-/// Interactive Before/After comparison stage supporting:
-///   - Side-by-Side cards with centered `<->` Swap button, tap-anywhere editing,
-///     and crisp empty upload prompts (`01_side_by_side_front.png`, `05_empty_upload_state.png`).
-///   - Direct drag-to-reveal Curtain Slider with `< >` handle, 5 quick-snap stops,
-///     and 1-tap animated `Sweep` (`03_curtain_reveal.png`).
-///   - Theme-synced `Align` 3×2 crosshair reticle and 3-preset `Lighting` filters.
+/// Pixel-faithful Transformation Comparison Stage matching `01_side_by_side_front.png`,
+/// `03_curtain_reveal.png`, and `05_empty_upload_state.png`:
+///   - Side-by-Side (`310dp`): slate Before card + theme-glowing After card with
+///     bottom frosted inset stat box + inline `Edit` pill, dashed theme-tinted
+///     empty upload cards (`+` circle), and centered `38dp` white `<->` Swap circle.
+///   - Curtain Reveal (`310dp`): direct drag-to-reveal curtain, single-line
+///     BEFORE / AFTER top pills, 5 separate white stop pills (`15%..85%`),
+///     and solid theme-accent `▶ Sweep` pill.
 class TransformationPhotoComparison extends StatefulWidget {
   const TransformationPhotoComparison({
     required this.photos,
@@ -49,7 +53,7 @@ class TransformationPhotoComparison extends StatefulWidget {
 class _TransformationPhotoComparisonState
     extends State<TransformationPhotoComparison>
     with SingleTickerProviderStateMixin {
-  static const _stops = <double>[0, 25, 50, 75, 100];
+  static const _stops = <double>[15, 35, 50, 65, 85];
 
   late final AnimationController _sweepController = AnimationController(
     vsync: this,
@@ -57,19 +61,19 @@ class _TransformationPhotoComparisonState
   );
   late final Animation<double> _sweepAnimation = TweenSequence<double>([
     TweenSequenceItem(
-      tween: Tween(begin: 50.0, end: 8.0).chain(
+      tween: Tween(begin: 50.0, end: 15.0).chain(
         CurveTween(curve: kGymViaEaseOut),
       ),
       weight: 22,
     ),
     TweenSequenceItem(
-      tween: Tween(begin: 8.0, end: 92.0).chain(
+      tween: Tween(begin: 15.0, end: 85.0).chain(
         CurveTween(curve: Curves.easeInOutCubic),
       ),
       weight: 48,
     ),
     TweenSequenceItem(
-      tween: Tween(begin: 92.0, end: 50.0).chain(
+      tween: Tween(begin: 85.0, end: 50.0).chain(
         CurveTween(curve: kGymViaEaseOut),
       ),
       weight: 30,
@@ -158,7 +162,7 @@ class _TransformationPhotoComparisonState
                 context,
                 widget.photos[firstIndex],
                 firstIndex,
-                height: 292,
+                height: 310,
                 isAfterAccent: firstIndex == 1,
               ),
             ),
@@ -168,13 +172,13 @@ class _TransformationPhotoComparisonState
                 context,
                 widget.photos[secondIndex],
                 secondIndex,
-                height: 292,
+                height: 310,
                 isAfterAccent: secondIndex == 1,
               ),
             ),
           ],
         ),
-        // Centered circular Swap (<->) button matching 01_side_by_side_front.png
+        // Floating centered Swap (<->) circle matching 01_side_by_side_front.png
         TactilePressable(
           key: const Key('transformation-swap-order'),
           onTap: widget.onSwapOrder,
@@ -185,16 +189,16 @@ class _TransformationPhotoComparisonState
             height: 48,
             child: Center(
               child: Container(
-                width: 36,
-                height: 36,
+                width: 38,
+                height: 38,
                 decoration: BoxDecoration(
-                  color: c.card,
+                  color: Colors.white,
                   shape: BoxShape.circle,
-                  border: Border.all(color: c.accent, width: 1.5),
+                  border: Border.all(color: c.accent, width: 1.6),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF11161A).withValues(alpha: 0.18),
-                      blurRadius: 10,
+                      color: const Color(0xFF11161A).withValues(alpha: 0.22),
+                      blurRadius: 12,
                       offset: const Offset(0, 3),
                     ),
                   ],
@@ -223,8 +227,34 @@ class _TransformationPhotoComparisonState
     final c = context.gym;
     final imageBytes = photo.imageBytes;
     final hasImage = imageBytes != null;
+    final showEmptyCard = !hasImage && !photo.isSaved;
+
+    if (showEmptyCard) {
+      return _buildEmptyUploadCard(
+        context,
+        index,
+        height: height,
+        interactive: interactive,
+      );
+    }
+
     final filter = widget.lighting.colorFilter;
     final unit = weightUnit(imperial: widget.imperial);
+
+    final bgGradient = isAfterAccent
+        ? LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color.lerp(const Color(0xFF0D1715), c.accentDeep, 0.45)!,
+              const Color(0xFF09120F),
+            ],
+          )
+        : const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF1B242E), Color(0xFF10151B)],
+          );
 
     Widget media;
     if (hasImage) {
@@ -240,48 +270,30 @@ class _TransformationPhotoComparisonState
         media = ColorFiltered(colorFilter: filter, child: media);
       }
     } else {
-      media = ColoredBox(
-        color: c.surface,
+      media = DecoratedBox(
+        decoration: BoxDecoration(gradient: bgGradient),
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.only(bottom: 42),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: c.accentSoft,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: c.accentHairline, width: 1.3),
-                  ),
-                  child: Icon(
-                    Icons.add_a_photo_outlined,
-                    size: 24,
-                    color: c.accent,
-                  ),
+                Icon(
+                  Icons.add_a_photo_outlined,
+                  size: 30,
+                  color: isAfterAccent
+                      ? c.accentBright.withValues(alpha: 0.72)
+                      : Colors.white.withValues(alpha: 0.45),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 6),
                 Text(
                   'Add ${widget.pose.toLowerCase()} photo',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontFamily: 'Inter',
-                    fontSize: 12,
+                    fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: c.text,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Tap to upload & log stats',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w500,
-                    color: c.muted,
+                    color: Colors.white.withValues(alpha: 0.72),
                   ),
                 ),
               ],
@@ -291,20 +303,16 @@ class _TransformationPhotoComparisonState
       );
     }
 
-    final borderColor = isAfterAccent && photo.isSaved
-        ? c.accentHairline
-        : c.hairline;
-
     return Container(
       height: height,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: c.surface,
-        border: Border.all(
-          color: borderColor,
-          width: isAfterAccent && photo.isSaved ? 1.4 : 1.2,
-        ),
+        gradient: bgGradient,
         borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: isAfterAccent ? c.accent : Colors.white.withValues(alpha: 0.12),
+          width: isAfterAccent ? 1.8 : 1.2,
+        ),
       ),
       child: Stack(
         fit: StackFit.expand,
@@ -321,8 +329,7 @@ class _TransformationPhotoComparisonState
             )
           else
             media,
-          // Scrim only when image or saved stats exist so empty state stays bright & clean
-          if (hasImage || photo.isSaved)
+          if (hasImage)
             const IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -332,7 +339,7 @@ class _TransformationPhotoComparisonState
                     colors: [
                       Color(0x52000000),
                       Colors.transparent,
-                      Color(0xE0000000),
+                      Color(0xD8000000),
                     ],
                     stops: [0, 0.42, 1],
                   ),
@@ -340,169 +347,356 @@ class _TransformationPhotoComparisonState
               ),
             ),
           if (widget.aligned)
-            IgnorePointer(child: _AlignReticleOverlay(color: c.accent)),
-          // Top-left BEFORE / AFTER pill
+            IgnorePointer(child: _AlignReticleOverlay(color: c.accentBright)),
+          // Top row: BEFORE (dark) / AFTER (solid accent) + Date pill
           Positioned(
             top: 10,
             left: 10,
+            right: 10,
             child: IgnorePointer(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xCC0D1216),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: isAfterAccent
-                        ? c.accent.withValues(alpha: 0.6)
-                        : Colors.white.withValues(alpha: 0.14),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (isAfterAccent) ...[
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: c.accentBright,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 5),
-                    ],
-                    Text(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isAfterAccent
+                          ? c.accent
+                          : const Color(0xCC0D1216),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Text(
                       index == 0 ? 'BEFORE' : 'AFTER',
                       style: const TextStyle(
                         fontFamily: 'Inter',
                         fontSize: 9.5,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w900,
                         letterSpacing: 0.7,
                         color: Colors.white,
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                  if (photo.isSaved)
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isAfterAccent
+                              ? const Color(0x9E142822)
+                              : const Color(0x99121820),
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(
+                            color: isAfterAccent
+                                ? c.accentBright.withValues(alpha: 0.35)
+                                : Colors.white.withValues(alpha: 0.18),
+                          ),
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            formatShortPhotoDate(photo.date),
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFFEAFBF1),
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
-          // Top-right accessible 48x48 Edit photo button (preserved contract)
-          if (interactive)
-            Positioned(
-              top: 4,
-              right: 4,
-              child: Semantics(
-                button: true,
-                container: true,
-                excludeSemantics: true,
-                label: 'Edit photo',
-                child: InkWell(
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    widget.onEdit(index);
-                  },
-                  borderRadius: BorderRadius.circular(24),
-                  child: SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: Center(
-                      child: Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: const Color(0xCC0D1216),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.16),
+          // Bottom Frosted Inset Stat Footer + inline Edit pill (01_side_by_side_front.png)
+          Positioned(
+            left: 8,
+            right: 8,
+            bottom: 8,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+              decoration: BoxDecoration(
+                color: isAfterAccent
+                    ? const Color(0xD4091210)
+                    : const Color(0xD410161C),
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(
+                  color: isAfterAccent
+                      ? c.accent.withValues(alpha: 0.45)
+                      : Colors.white.withValues(alpha: 0.12),
+                  width: 1.2,
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FittedBox(
+                          alignment: Alignment.centerLeft,
+                          fit: BoxFit.scaleDown,
+                          child: photo.weight > 0
+                              ? Text.rich(
+                                  TextSpan(
+                                    children: [
+                                      TextSpan(
+                                        text: formatWeightNumber(
+                                          weightForDisplay(
+                                            photo.weight,
+                                            imperial: widget.imperial,
+                                          ),
+                                          decimals: 1,
+                                        ),
+                                        style: const TextStyle(
+                                          fontFamily: 'Inter',
+                                          fontSize: 16.5,
+                                          fontWeight: FontWeight.w900,
+                                          color: Colors.white,
+                                          fontFeatures: [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                      ),
+                                      TextSpan(
+                                        text: ' $unit',
+                                        style: TextStyle(
+                                          fontFamily: 'Inter',
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: isAfterAccent
+                                              ? c.accentBright
+                                              : const Color(0xFFB4C0CA),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              : const Text(
+                                  'Log stats',
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                        ),
+                      ),
+                      if (interactive) ...[
+                        const SizedBox(width: 4),
+                        Semantics(
+                          button: true,
+                          container: true,
+                          excludeSemantics: true,
+                          label: 'Edit photo',
+                          child: InkWell(
+                            onTap: () {
+                              HapticFeedback.lightImpact();
+                              widget.onEdit(index);
+                            },
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isAfterAccent
+                                    ? c.accent
+                                    : Colors.white.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Text(
+                                'Edit',
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                        child: Icon(
-                          Icons.edit_outlined,
-                          size: 15,
-                          color: c.accentBright,
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  FittedBox(
+                    alignment: Alignment.centerLeft,
+                    fit: BoxFit.scaleDown,
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          const TextSpan(
+                            text: 'Body Fat  ',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: Color(0xFFB4C6C0),
+                            ),
+                          ),
+                          TextSpan(
+                            text: photo.fat > 0
+                                ? '${formatPhotoNumber(photo.fat)}%'
+                                : '—',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              color: isAfterAccent
+                                  ? c.accentBright
+                                  : Colors.white,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Dashed theme-tinted empty upload card matching `05_empty_upload_state.png`.
+  Widget _buildEmptyUploadCard(
+    BuildContext context,
+    int index, {
+    required double height,
+    required bool interactive,
+  }) {
+    final c = context.gym;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final content = SizedBox(
+      height: height,
+      child: CustomPaint(
+        painter: _DashedRRectPainter(
+          color: c.accent,
+          radius: 22,
+          strokeWidth: 1.6,
+        ),
+        child: Container(
+          decoration: BoxDecoration(
+            color: c.accentSoft,
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Stack(
+            children: [
+              if (interactive)
+                Positioned.fill(
+                  child: GestureDetector(
+                    key: ValueKey('transformation-photo-slot-$index'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      widget.onEdit(index);
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      child: Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: SizedBox(
+                            width: 142,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                  width: 54,
+                                  height: 54,
+                                  decoration: BoxDecoration(
+                                    color: isDark ? c.card : Colors.white,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: c.accent,
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    Icons.add_rounded,
+                                    size: 28,
+                                    color: c.accent,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  'Add ${widget.pose.toLowerCase()} photo',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: c.text,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Tap to upload instantly',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark ? c.accentBright : c.accentDeep,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ),
-          // Bottom stats scrim overlay
-          if (photo.isSaved)
-            Positioned(
-              left: 11,
-              right: 11,
-              bottom: 11,
-              child: IgnorePointer(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      formatShortPhotoDate(photo.date),
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFFD6DDE3),
-                      ),
+              // Accessible Edit photo semantics target for existing tests
+              if (interactive)
+                Positioned(
+                  top: 4,
+                  right: 4,
+                  child: Semantics(
+                    button: true,
+                    container: true,
+                    excludeSemantics: true,
+                    label: 'Edit photo',
+                    child: InkWell(
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        widget.onEdit(index);
+                      },
+                      borderRadius: BorderRadius.circular(24),
+                      child: const SizedBox(width: 48, height: 48),
                     ),
-                    if (photo.weight > 0) ...[
-                      const SizedBox(height: 1),
-                      Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: formatWeightNumber(
-                                weightForDisplay(
-                                  photo.weight,
-                                  imperial: widget.imperial,
-                                ),
-                                decimals: widget.imperial ? 1 : 1,
-                              ),
-                              style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 20,
-                                fontWeight: FontWeight.w900,
-                                color: Colors.white,
-                                fontFeatures: [FontFeature.tabularFigures()],
-                              ),
-                            ),
-                            TextSpan(
-                              text: ' $unit',
-                              style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFFD6DDE3),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    if (photo.fat > 0 || photo.score > 0) ...[
-                      const SizedBox(height: 3),
-                      Wrap(
-                        spacing: 5,
-                        runSpacing: 4,
-                        children: [
-                          if (photo.fat > 0)
-                            _DarkStatChip(
-                              label: '${formatPhotoNumber(photo.fat)}% BF',
-                              highlight: isAfterAccent ? c.accentBright : null,
-                            ),
-                          if (photo.score > 0)
-                            _DarkStatChip(label: 'Score ${photo.score}'),
-                        ],
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
-              ),
-            ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
+    return content;
   }
 
   Widget _buildCurtainReveal(
@@ -511,6 +705,7 @@ class _TransformationPhotoComparisonState
     int secondIndex,
   ) {
     final c = context.gym;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final leftPhoto = widget.photos[firstIndex];
     final rightPhoto = widget.photos[secondIndex];
     final sweeping = _sweepController.isAnimating;
@@ -528,7 +723,7 @@ class _TransformationPhotoComparisonState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
-          height: 332,
+          height: 310,
           child: LayoutBuilder(
             builder: (context, constraints) {
               final width = constraints.maxWidth;
@@ -545,18 +740,16 @@ class _TransformationPhotoComparisonState
                   borderRadius: BorderRadius.circular(22),
                   child: Stack(
                     children: [
-                      // Full-frame AFTER (right) image underneath
                       Positioned.fill(
                         child: _photoCard(
                           context,
                           rightPhoto,
                           secondIndex,
-                          height: 332,
+                          height: 310,
                           isAfterAccent: secondIndex == 1,
                           interactive: false,
                         ),
                       ),
-                      // Clipped BEFORE (left) image on top
                       Positioned.fill(
                         child: ClipRect(
                           clipper: _SplitClipper(widget.split / 100),
@@ -564,20 +757,22 @@ class _TransformationPhotoComparisonState
                             context,
                             leftPhoto,
                             firstIndex,
-                            height: 332,
+                            height: 310,
                             isAfterAccent: firstIndex == 1,
                             interactive: false,
                           ),
                         ),
                       ),
-                      // Single-line top BEFORE & AFTER frosted badges
+                      // Top single-line BEFORE (dark) & AFTER (solid accent) pills
                       Positioned(
                         top: 10,
                         left: 10,
                         child: IgnorePointer(
                           child: _CurtainTagPill(
                             text: badgeText(leftPhoto, firstIndex),
-                            accentDot: firstIndex == 1 ? c.accentBright : null,
+                            solidColor: firstIndex == 1
+                                ? c.accent
+                                : const Color(0xCC0D1216),
                           ),
                         ),
                       ),
@@ -587,26 +782,25 @@ class _TransformationPhotoComparisonState
                         child: IgnorePointer(
                           child: _CurtainTagPill(
                             text: badgeText(rightPhoto, secondIndex),
-                            accentDot: secondIndex == 1 ? c.accentBright : null,
+                            solidColor: secondIndex == 1
+                                ? c.accent
+                                : const Color(0xCC0D1216),
                           ),
                         ),
                       ),
-                      // Vertical curtain divider line
+                      // Vertical divider line
                       Positioned(
                         left: (dividerX - 1.25).clamp(0.0, width - 2.5),
                         top: 0,
                         bottom: 0,
                         child: IgnorePointer(
-                          child: Container(
-                            width: 2.5,
-                            color: c.accent,
-                          ),
+                          child: Container(width: 2.5, color: c.accent),
                         ),
                       ),
                       // Handle knob with crisp < > chevrons
                       Positioned(
                         left: (dividerX - 20).clamp(0.0, width - 40),
-                        top: 146,
+                        top: 135,
                         child: IgnorePointer(
                           child: Container(
                             width: 40,
@@ -652,77 +846,67 @@ class _TransformationPhotoComparisonState
           ),
         ),
         const SizedBox(height: 10),
-        // 5 Quick-Snap Stops + Animated Sweep Control Bar (03_curtain_reveal.png)
+        // 5 Separate White Stop Pills (15%..85%) + Solid Green Sweep Pill (03_curtain_reveal.png)
         Row(
           children: [
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(
-                  color: c.card,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: c.hairline, width: 1.2),
-                ),
-                child: Row(
-                  children: [
-                    for (final stop in _stops)
-                      Expanded(
-                        child: TactilePressable(
-                          key: ValueKey('curtain-stop-${stop.toInt()}'),
-                          onTap: () {
-                            if (_sweepController.isAnimating) {
-                              _sweepController.stop();
-                            }
-                            widget.onSplitChanged(stop);
-                          },
-                          haptic: TactileHaptic.selection,
-                          child: Container(
-                            height: 36,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: (widget.split - stop).abs() <= 6
-                                  ? c.accentSoft
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(14),
-                              border: (widget.split - stop).abs() <= 6
-                                  ? Border.all(color: c.accent, width: 1.2)
-                                  : null,
-                            ),
-                            child: Text(
-                              '${stop.toInt()}%',
-                              maxLines: 1,
-                              style: TextStyle(
-                                fontFamily: 'Inter',
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
-                                color: (widget.split - stop).abs() <= 6
-                                    ? c.text
-                                    : c.muted,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                            ),
-                          ),
+            for (final stop in _stops) ...[
+              Expanded(
+                child: TactilePressable(
+                  key: ValueKey('curtain-stop-${stop.toInt()}'),
+                  onTap: () {
+                    if (_sweepController.isAnimating) {
+                      _sweepController.stop();
+                    }
+                    widget.onSplitChanged(stop);
+                  },
+                  haptic: TactileHaptic.selection,
+                  child: Container(
+                    height: 36,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: (widget.split - stop).abs() <= 6
+                          ? c.accentSoft
+                          : (isDark ? c.card : Colors.white),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: (widget.split - stop).abs() <= 6
+                            ? c.accent
+                            : c.hairline,
+                        width: (widget.split - stop).abs() <= 6 ? 1.4 : 1.1,
+                      ),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '${stop.toInt()}%',
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: (widget.split - stop).abs() <= 6
+                              ? c.text
+                              : c.muted,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
-                  ],
+                    ),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
+              const SizedBox(width: 5),
+            ],
             TactilePressable(
               key: const Key('transformation-curtain-sweep'),
               onTap: _toggleSweep,
               haptic: TactileHaptic.light,
               semanticLabel: sweeping ? 'Stop sweep' : 'Sweep reveal',
               child: Container(
-                height: 44,
+                height: 36,
                 padding: const EdgeInsets.symmetric(horizontal: 13),
                 decoration: BoxDecoration(
-                  color: sweeping ? c.accent : c.accentSoft,
+                  color: c.accent,
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: c.accent, width: 1.3),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -731,17 +915,17 @@ class _TransformationPhotoComparisonState
                       sweeping
                           ? Icons.stop_rounded
                           : Icons.play_arrow_rounded,
-                      size: 18,
-                      color: sweeping ? Colors.white : c.accent,
+                      size: 16,
+                      color: Colors.white,
                     ),
                     const SizedBox(width: 3),
                     Text(
                       sweeping ? 'Stop' : 'Sweep',
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontFamily: 'Inter',
-                        fontSize: 12,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w800,
-                        color: sweeping ? Colors.white : c.text,
+                        color: Colors.white,
                       ),
                     ),
                   ],
@@ -755,83 +939,78 @@ class _TransformationPhotoComparisonState
   }
 }
 
-class _DarkStatChip extends StatelessWidget {
-  const _DarkStatChip({required this.label, this.highlight});
+class _CurtainTagPill extends StatelessWidget {
+  const _CurtainTagPill({required this.text, required this.solidColor});
 
-  final String label;
-  final Color? highlight;
+  final String text;
+  final Color solidColor;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2.5),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.56),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: (highlight ?? Colors.white).withValues(alpha: 0.25),
-        ),
+        color: solidColor,
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
-        label,
-        style: TextStyle(
+        text,
+        maxLines: 1,
+        style: const TextStyle(
           fontFamily: 'Inter',
-          fontSize: 9.5,
-          fontWeight: FontWeight.w700,
-          color: highlight ?? const Color(0xFFE6ECF0),
-          fontFeatures: const [FontFeature.tabularFigures()],
+          fontSize: 10,
+          fontWeight: FontWeight.w800,
+          color: Colors.white,
+          fontFeatures: [FontFeature.tabularFigures()],
         ),
       ),
     );
   }
 }
 
-class _CurtainTagPill extends StatelessWidget {
-  const _CurtainTagPill({required this.text, this.accentDot});
+class _DashedRRectPainter extends CustomPainter {
+  const _DashedRRectPainter({
+    required this.color,
+    required this.radius,
+    required this.strokeWidth,
+  });
 
-  final String text;
-  final Color? accentDot;
+  final Color color;
+  final double radius;
+  final double strokeWidth;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: const Color(0xCC0D1216),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: (accentDot ?? Colors.white).withValues(alpha: 0.3),
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = strokeWidth
+      ..style = PaintingStyle.stroke;
+
+    final path = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          Offset.zero & size,
+          Radius.circular(radius),
         ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (accentDot != null) ...[
-            Container(
-              width: 6,
-              height: 6,
-              decoration: BoxDecoration(
-                color: accentDot,
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 5),
-          ],
-          Text(
-            text,
-            maxLines: 1,
-            style: const TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
-              fontFeatures: [FontFeature.tabularFigures()],
-            ),
-          ),
-        ],
-      ),
-    );
+      );
+
+    const dashWidth = 7.0;
+    const dashSpace = 5.0;
+    for (final ui.PathMetric metric in path.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        final next = (distance + dashWidth).clamp(0.0, metric.length);
+        canvas.drawPath(metric.extractPath(distance, next), paint);
+        distance += dashWidth + dashSpace;
+      }
+    }
   }
+
+  @override
+  bool shouldRepaint(covariant _DashedRRectPainter old) =>
+      old.color != color ||
+      old.radius != radius ||
+      old.strokeWidth != strokeWidth;
 }
 
 class _AlignReticleOverlay extends StatelessWidget {
@@ -856,28 +1035,25 @@ class _AlignReticlePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final guide = Paint()
-      ..color = color.withValues(alpha: 0.45)
-      ..strokeWidth = 1.0
+      ..color = color.withValues(alpha: 0.55)
+      ..strokeWidth = 1.1
       ..style = PaintingStyle.stroke;
 
-    // Horizontal shoulder & waist alignment lines
     canvas.drawLine(
       Offset(0, size.height * 0.28),
       Offset(size.width, size.height * 0.28),
       guide,
     );
     canvas.drawLine(
-      Offset(0, size.height * 0.62),
-      Offset(size.width, size.height * 0.62),
+      Offset(0, size.height * 0.54),
+      Offset(size.width, size.height * 0.54),
       guide,
     );
-    // Center vertical plumb line
     canvas.drawLine(
       Offset(size.width / 2, 0),
       Offset(size.width / 2, size.height),
       guide,
     );
-    // Center alignment crosshair ring
     canvas.drawCircle(
       Offset(size.width / 2, size.height * 0.28),
       7,

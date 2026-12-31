@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/theme/gym_theme.dart';
-import '../../../../shared/widgets/gymvia/gymvia_segmented_pill.dart';
 import '../../../../shared/widgets/gymvia/tactile_pressable.dart';
 import '../../../profile/presentation/unit_preference.dart';
 import '../../data/transformation_photo_repository.dart';
@@ -18,15 +17,25 @@ import 'transformation_photo_formatter.dart';
 import 'transformation_share_poster_sheet.dart';
 
 class TransformationView extends ConsumerStatefulWidget {
-  const TransformationView({super.key});
+  const TransformationView({
+    this.sliderView,
+    this.onSliderViewChanged,
+    super.key,
+  });
+
+  /// Controlled by [ProgressScreen] when mounted inside the single-row top bar
+  /// (`[ PROGRESS | TRANSFORMATION ]  [ Side | Reveal ]`); falls back to local
+  /// state when rendered standalone in widget tests.
+  final bool? sliderView;
+  final ValueChanged<bool>? onSliderViewChanged;
 
   @override
   ConsumerState<TransformationView> createState() => _TransformationViewState();
 }
 
 class _TransformationViewState extends ConsumerState<TransformationView> {
-  /// 4 sleek pose pills matching `gymvia-rive`'s Transformation Studio while
-  /// preserving canonical backend `slot.pose` keys for account photo sync.
+  /// 4 sleek pose pills matching `01_side_by_side_front.png` while preserving
+  /// canonical backend `slot.pose` keys for account photo sync.
   static const _poses = <({String key, String label})>[
     (key: 'Front', label: 'Front'),
     (key: 'Back', label: 'Back'),
@@ -34,6 +43,7 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
     (key: 'Front Flexed', label: 'Flexed'),
   ];
 
+  final _sheetNotifier = ValueNotifier<int>(0);
   Map<TransformationPhotoSlot, TransformationPhoto> _photos = {};
   final _editedSlots = <TransformationPhotoSlot>{};
   final _failedSlots = <TransformationPhotoSlot>{};
@@ -42,13 +52,32 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
   String _pose = 'Front';
   String _notice = '';
   bool _latestFirst = false;
-  bool _sliderView = false;
+  bool _localSliderView = false;
   bool _aligned = false;
   TransformationLighting _lighting = TransformationLighting.natural;
   bool _showTips = false;
   double _split = 50;
-  int? _editor;
   int _gimoFlexSignal = 0;
+
+  @override
+  void dispose() {
+    _sheetNotifier.dispose();
+    super.dispose();
+  }
+
+  void _notifySheet() {
+    if (mounted) _sheetNotifier.value++;
+  }
+
+  bool get _sliderView => widget.sliderView ?? _localSliderView;
+
+  void _setSliderView(bool value) {
+    if (widget.onSliderViewChanged != null) {
+      widget.onSliderViewChanged!(value);
+    } else {
+      setState(() => _localSliderView = value);
+    }
+  }
 
   String get _poseLabel => _poses
       .firstWhere((item) => item.key == _pose, orElse: () => _poses.first)
@@ -61,10 +90,6 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
 
   TransformationPhoto _photoAt(TransformationPhotoSlot slot) =>
       _photos[slot] ?? TransformationPhoto.empty();
-
-  bool _poseHasSavedData(String poseKey) =>
-      _photoAt((pose: poseKey, index: 0)).isSaved ||
-      _photoAt((pose: poseKey, index: 1)).isSaved;
 
   @override
   void initState() {
@@ -110,6 +135,7 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
       _notice = 'Syncing changes...';
       if (shouldCelebrate) _gimoFlexSignal++;
     });
+    _notifySheet();
 
     final save = _save(slot, photo);
     _saves[slot] = save;
@@ -125,6 +151,7 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
             : 'Could not sync changes.';
       }
     });
+    _notifySheet();
   }
 
   Future<bool> _save(
@@ -169,6 +196,19 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
     }
   }
 
+  Future<void> _clearImage(TransformationPhotoSlot slot) async {
+    final current = _photoAt(slot);
+    final cleared = TransformationPhoto(
+      date: current.date,
+      weight: current.weight,
+      fat: current.fat,
+      score: current.score,
+      imageBytes: null,
+      isSaved: current.weight > 0 || current.fat > 0 || current.score > 0,
+    );
+    await _update(slot, cleared);
+  }
+
   Future<void> _openSharePoster() async {
     HapticFeedback.lightImpact();
     final notice = await showTransformationSharePosterSheet(
@@ -184,82 +224,77 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
     setState(() => _notice = notice);
   }
 
+  Future<void> _openCheckInSheet(int initialIndex) async {
+    var activeIndex = initialIndex;
+    final pose = _pose;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.45),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) => ValueListenableBuilder<int>(
+          valueListenable: _sheetNotifier,
+          builder: (sheetContext, _, _) {
+            final slot = (pose: pose, index: activeIndex);
+            return TransformationPhotoEditor(
+              imperial: ref.read(useImperialUnitsProvider),
+              slot: slot,
+              photo: _photoAt(slot),
+              statusNotice: _notice,
+              onRetrySync: _failedSlots.isNotEmpty
+                  ? () => unawaited(_retry())
+                  : null,
+              onClose: () => Navigator.of(sheetContext).pop(),
+              onSwitchSlot: (nextIndex) =>
+                  setSheetState(() => activeIndex = nextIndex),
+              onPickImage: (source) => unawaited(_pickImage(slot, source)),
+              onClearImage: () => unawaited(_clearImage(slot)),
+              onEdit: (edit) {
+                if (mounted) unawaited(_update(slot, edit(_photoAt(slot))));
+              },
+              onError: (notice) {
+                if (!mounted) return;
+                setState(() => _notice = notice);
+                _notifySheet();
+              },
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final imperial = ref.watch(useImperialUnitsProvider);
     final c = context.gym;
     final pair = _pair;
-    final editor = _editor;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 1. Compact Header + Side | Reveal Segmented Pill
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'TRANSFORMATION',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.5,
-                  color: c.text,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            GymViaSegmentedPill<bool>(
-              height: 36,
-              fontSize: 11.5,
-              horizontalPadding: 11,
-              style: GymViaPillStyle.softTinted,
-              selected: _sliderView,
-              onSelected: (reveal) => setState(() => _sliderView = reveal),
-              options: const [
-                GymViaPillOption(
-                  value: false,
-                  label: 'Side',
-                  key: Key('transformation-mode-side'),
-                ),
-                GymViaPillOption(
-                  value: true,
-                  label: 'Reveal',
-                  key: Key('transformation-mode-reveal'),
-                ),
-              ],
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        // 2. 4-Pose Pill Bar (Front · Back · Side · Flexed)
+        // Row 2: Exact 32dp 4-Pose Capsules (Front · Back · Side · Flexed)
         Row(
           children: [
             for (var i = 0; i < _poses.length; i++) ...[
-              if (i > 0) const SizedBox(width: 6),
+              if (i > 0) const SizedBox(width: 7),
               Expanded(
                 child: _PosePill(
                   key: ValueKey('transformation-pose-${_poses[i].key}'),
                   label: _poses[i].label,
                   active: _pose == _poses[i].key,
-                  hasSavedData: _poseHasSavedData(_poses[i].key),
                   onTap: () {
                     HapticFeedback.selectionClick();
-                    setState(() {
-                      _pose = _poses[i].key;
-                      _editor = null;
-                    });
+                    setState(() => _pose = _poses[i].key);
                   },
                 ),
               ),
             ],
           ],
         ),
-        const SizedBox(height: 12),
-        // 3. Interactive Side-by-Side / Curtain Reveal Photo Stage
+        const SizedBox(height: 11),
+        // Row 3: 310dp Hero Comparison Stage (Side-by-Side or Curtain Reveal)
         TransformationPhotoComparison(
           imperial: imperial,
           photos: pair,
@@ -271,47 +306,10 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
           lighting: _lighting,
           onSplitChanged: (value) => setState(() => _split = value),
           onSwapOrder: () => setState(() => _latestFirst = !_latestFirst),
-          onEdit: (index) => setState(() => _editor = index),
+          onEdit: (index) => unawaited(_openCheckInSheet(index)),
         ),
-        const SizedBox(height: 12),
-        // 4. 4-Action Studio Toolbar (Reveal · Align · Natural/Bright/Studio+ · Share)
-        Row(
-          children: [
-            _StudioToolButton(
-              key: const Key('transformation-tool-reveal'),
-              label: 'Reveal',
-              icon: Icons.compare_rounded,
-              active: _sliderView,
-              onTap: () => setState(() => _sliderView = !_sliderView),
-            ),
-            const SizedBox(width: 7),
-            _StudioToolButton(
-              key: const Key('transformation-tool-align'),
-              label: 'Align',
-              icon: Icons.grid_on_rounded,
-              active: _aligned,
-              onTap: () => setState(() => _aligned = !_aligned),
-            ),
-            const SizedBox(width: 7),
-            _StudioToolButton(
-              key: const Key('transformation-tool-lighting'),
-              label: _lighting.label,
-              icon: Icons.wb_sunny_outlined,
-              active: _lighting.isEnhanced,
-              onTap: () => setState(() => _lighting = _lighting.next),
-            ),
-            const SizedBox(width: 7),
-            _StudioToolButton(
-              key: const Key('transformation-tool-share'),
-              label: 'Share',
-              icon: Icons.ios_share_rounded,
-              active: false,
-              onTap: _openSharePoster,
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        // 5. Reactive Mini Gimo + Live Delta Scorecard
+        const SizedBox(height: 11),
+        // Row 4: White Delta Scorecard Card (ABOVE the 4-action toolbar!)
         TransformationDeltaScorecard(
           pair: pair,
           imperial: imperial,
@@ -320,30 +318,45 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
           onTapGimo: () => setState(() => _gimoFlexSignal++),
           onToggleTips: () => setState(() => _showTips = !_showTips),
         ),
-        // 6. Animated Inline Quick Check-In Panel
-        AnimatedSize(
-          duration: const Duration(milliseconds: 220),
-          curve: kGymViaEaseOut,
-          alignment: Alignment.topCenter,
-          child: editor == null
-              ? const SizedBox.shrink()
-              : TransformationPhotoEditor(
-                  imperial: imperial,
-                  slot: (pose: _pose, index: editor),
-                  photo: _photoAt((pose: _pose, index: editor)),
-                  onClose: () => setState(() => _editor = null),
-                  onSwitchSlot: (nextIndex) =>
-                      setState(() => _editor = nextIndex),
-                  onPickImage: (source) =>
-                      unawaited(_pickImage((pose: _pose, index: editor), source)),
-                  onEdit: (edit) {
-                    final slot = (pose: _pose, index: editor);
-                    if (mounted) unawaited(_update(slot, edit(_photoAt(slot))));
-                  },
-                  onError: (notice) => setState(() => _notice = notice),
-                ),
+        const SizedBox(height: 10),
+        // Row 5: 4-Action Bottom Studio Toolbar (3 white cards + SOLID accent Share CTA)
+        Row(
+          children: [
+            _StudioToolButton(
+              key: const Key('transformation-tool-reveal'),
+              label: 'Reveal',
+              icon: Icons.compare_rounded,
+              active: _sliderView,
+              onTap: () => _setSliderView(!_sliderView),
+            ),
+            const SizedBox(width: 8),
+            _StudioToolButton(
+              key: const Key('transformation-tool-align'),
+              label: 'Align',
+              icon: Icons.grid_on_rounded,
+              active: _aligned,
+              onTap: () => setState(() => _aligned = !_aligned),
+            ),
+            const SizedBox(width: 8),
+            _StudioToolButton(
+              key: const Key('transformation-tool-lighting'),
+              label: _lighting.label,
+              icon: Icons.wb_sunny_outlined,
+              active: _lighting.isEnhanced,
+              onTap: () => setState(() => _lighting = _lighting.next),
+            ),
+            const SizedBox(width: 8),
+            _StudioToolButton(
+              key: const Key('transformation-tool-share'),
+              label: 'Share',
+              icon: Icons.ios_share_rounded,
+              active: false,
+              solidPrimary: true,
+              onTap: _openSharePoster,
+            ),
+          ],
         ),
-        // 7. Offline Retry & Sync Status Footer
+        // Offline Retry & Sync Notice
         if (_failedSlots.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 6),
@@ -368,42 +381,42 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
               ),
             ),
           ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
-          child: Text(
-            _notice.isEmpty
-                ? 'Tap either photo card to upload photos, pick dates, or log weight & body fat. Synced to your account.'
-                : _notice,
-            style: TextStyle(
-              fontFamily: 'Inter',
-              fontSize: 11.5,
-              height: 1.4,
-              color: c.muted,
+        if (_notice.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+            child: Text(
+              _notice,
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 11.5,
+                height: 1.35,
+                color: c.muted,
+              ),
             ),
           ),
-        ),
       ],
     );
   }
 }
 
+/// Exact `32dp` visual pose capsule matching `01_side_by_side_front.png`:
+/// white inactive pill -> soft `accentSoft` fill + `1.5px` `accent` border + dark bold ink active.
 class _PosePill extends StatelessWidget {
   const _PosePill({
     required this.label,
     required this.active,
-    required this.hasSavedData,
     required this.onTap,
     super.key,
   });
 
   final String label;
   final bool active;
-  final bool hasSavedData;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.gym;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return TactilePressable(
       onTap: onTap,
       haptic: TactileHaptic.selection,
@@ -411,46 +424,29 @@ class _PosePill extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         curve: kGymViaEaseOut,
-        constraints: const BoxConstraints(minHeight: 48),
+        height: 34,
         padding: const EdgeInsets.symmetric(horizontal: 6),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: active ? c.accent : c.card,
-          borderRadius: BorderRadius.circular(16),
+          color: active ? c.accentSoft : (isDark ? c.card : Colors.white),
+          borderRadius: BorderRadius.circular(17),
           border: Border.all(
             color: active ? c.accent : c.hairline,
-            width: 1.2,
+            width: active ? 1.5 : 1.1,
           ),
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  color: active ? Colors.white : c.text,
-                ),
-              ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            maxLines: 1,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: active ? c.text : c.muted,
             ),
-            if (hasSavedData) ...[
-              const SizedBox(width: 4),
-              Container(
-                width: 5.5,
-                height: 5.5,
-                decoration: BoxDecoration(
-                  color: active ? Colors.white : c.accent,
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ],
-          ],
+          ),
         ),
       ),
     );
@@ -463,43 +459,76 @@ class _StudioToolButton extends StatelessWidget {
     required this.icon,
     required this.active,
     required this.onTap,
+    this.solidPrimary = false,
     super.key,
   });
 
   final String label;
   final IconData icon;
   final bool active;
+  final bool solidPrimary;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.gym;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final Color bg;
+    final Color border;
+    final Color iconColor;
+    final Color labelColor;
+
+    if (solidPrimary) {
+      bg = c.accent;
+      border = c.accent;
+      iconColor = Colors.white;
+      labelColor = Colors.white;
+    } else if (active) {
+      bg = c.accentSoft;
+      border = c.accent;
+      iconColor = c.accent;
+      labelColor = c.text;
+    } else {
+      bg = isDark ? c.card : Colors.white;
+      border = c.hairline;
+      iconColor = c.text;
+      labelColor = c.text;
+    }
+
     return Expanded(
       child: TactilePressable(
         onTap: onTap,
-        haptic: TactileHaptic.selection,
+        haptic: solidPrimary ? TactileHaptic.medium : TactileHaptic.selection,
         semanticLabel: label,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
           curve: kGymViaEaseOut,
-          constraints: const BoxConstraints(minHeight: 60),
+          constraints: const BoxConstraints(minHeight: 58),
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
           decoration: BoxDecoration(
-            color: active ? c.accentSoft : c.card,
+            color: bg,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: active ? c.accent : c.hairline,
-              width: active ? 1.4 : 1.2,
+              color: border,
+              width: active ? 1.5 : 1.1,
             ),
+            boxShadow: !isDark
+                ? [
+                    BoxShadow(
+                      color: solidPrimary
+                          ? c.accent.withValues(alpha: 0.25)
+                          : const Color(0xFF11161A).withValues(alpha: 0.05),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ]
+                : null,
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                icon,
-                size: 19,
-                color: active ? c.accent : c.text,
-              ),
+              Icon(icon, size: 19, color: iconColor),
               const SizedBox(height: 4),
               FittedBox(
                 fit: BoxFit.scaleDown,
@@ -510,7 +539,7 @@ class _StudioToolButton extends StatelessWidget {
                     fontFamily: 'Inter',
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
-                    color: c.text,
+                    color: labelColor,
                   ),
                 ),
               ),

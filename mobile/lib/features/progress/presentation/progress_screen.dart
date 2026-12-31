@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/sync/workout_sync_service.dart';
 import '../../../core/theme/gym_theme.dart';
-import '../../../core/theme/gym_typography.dart';
 import '../../../shared/training/muscle_map_screen.dart';
 import '../../../shared/widgets/gymvia/tactile_pressable.dart';
 import '../../auth/presentation/controllers/auth_controller.dart';
@@ -26,9 +25,14 @@ import 'workout_history/workout_history_card.dart';
 import 'workout_history/workout_history_detail.dart';
 
 class ProgressScreen extends ConsumerStatefulWidget {
-  const ProgressScreen({this.onOpenWorkouts, super.key});
+  const ProgressScreen({
+    this.onOpenWorkouts,
+    this.onTransformationModeChanged,
+    super.key,
+  });
 
   final VoidCallback? onOpenWorkouts;
+  final ValueChanged<bool>? onTransformationModeChanged;
 
   @override
   ProgressScreenState createState() => ProgressScreenState();
@@ -38,6 +42,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
   final _exerciseRepsSelected = <String>{};
   bool _showWeightedReps = false;
   bool transformation = false;
+  bool _transformationSliderView = false;
   bool _showMuscleMap = false;
   bool _detailedRadar = false;
   WorkoutHistory? _selectedWorkout;
@@ -163,6 +168,12 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
     }
   }
 
+  void _setTransformation(bool next) {
+    if (transformation == next) return;
+    setState(() => transformation = next);
+    widget.onTransformationModeChanged?.call(next);
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen<WorkoutSyncState>(workoutSyncStateProvider, (previous, next) {
@@ -212,41 +223,34 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
           key: const Key('progress-screen'),
           slivers: [
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
               sliver: SliverMainAxisGroup(
                 slivers: [
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.only(bottom: 18),
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          color: colors.card,
-                          border: Border.all(
-                            color: colors.hairline,
-                            width: 1.2,
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(
+                        children: [
+                          Expanded(child: _buildSubTabPill(colors)),
+                          const SizedBox(width: 8),
+                          SizedBox(
+                            width: 150,
+                            child: transformation
+                                ? _buildViewModePill(colors)
+                                : _buildPeriodPill(colors, selectedWeeks),
                           ),
-                          borderRadius: BorderRadius.circular(28),
-                        ),
-                        child: Row(
-                          children: [
-                            _switchButton(
-                              'PROGRESS',
-                              !transformation,
-                              () => setState(() => transformation = false),
-                            ),
-                            _switchButton(
-                              'TRANSFORMATION',
-                              transformation,
-                              () => setState(() => transformation = true),
-                            ),
-                          ],
-                        ),
+                        ],
                       ),
                     ),
                   ),
                   if (transformation)
-                    const SliverToBoxAdapter(child: TransformationView())
+                    SliverToBoxAdapter(
+                      child: TransformationView(
+                        sliderView: _transformationSliderView,
+                        onSliderViewChanged: (value) =>
+                            setState(() => _transformationSliderView = value),
+                      ),
+                    )
                   else ...[
                     ProgressOverview(
                       controller: _controller,
@@ -305,6 +309,217 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
     );
   }
 
+  Widget _buildSubTabPill(GymColors colors) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Container(
+          height: 36,
+          decoration: BoxDecoration(
+            color: isDark ? colors.card : Colors.white,
+            border: Border.all(color: colors.hairline, width: 1.2),
+            borderRadius: BorderRadius.circular(18),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: Row(
+            children: [
+              _switchButton(
+                'Progress',
+                !transformation,
+                () => _setTransformation(false),
+              ),
+              _switchButton(
+                'Transform',
+                transformation,
+                () => _setTransformation(true),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPeriodPill(GymColors colors, int selectedWeeks) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Container(
+          height: 36,
+          decoration: BoxDecoration(
+            color: isDark ? colors.card : Colors.white,
+            border: Border.all(color: colors.hairline, width: 1.2),
+            borderRadius: BorderRadius.circular(18),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: Row(
+            children: [
+              for (final weeks in const [4, 8, 12])
+                Expanded(
+                  child: Semantics(
+                    selected: selectedWeeks == weeks,
+                    button: true,
+                    label: '$weeks weeks',
+                    child: InkWell(
+                      key: Key('progress-period-$weeks'),
+                      onTap: () {
+                        if (selectedWeeks != weeks) {
+                          HapticFeedback.selectionClick();
+                        }
+                        unawaited(refresh(weeks: weeks));
+                      },
+                      borderRadius: BorderRadius.circular(16),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        child: Center(
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            curve: kGymViaEaseOut,
+                            height: 30,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: selectedWeeks == weeks
+                                  ? colors.accent
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(15),
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                '${weeks}W',
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 11.5,
+                                  fontWeight: selectedWeeks == weeks
+                                      ? FontWeight.w800
+                                      : FontWeight.w700,
+                                  color: selectedWeeks == weeks
+                                      ? Colors.white
+                                      : colors.muted,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildViewModePill(GymColors colors) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Container(
+          height: 36,
+          decoration: BoxDecoration(
+            color: isDark ? colors.card : Colors.white,
+            border: Border.all(color: colors.hairline, width: 1.2),
+            borderRadius: BorderRadius.circular(18),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: Row(
+            children: [
+              _viewModeSegment(
+                key: const Key('transformation-mode-side'),
+                label: 'Side',
+                active: !_transformationSliderView,
+                isDark: isDark,
+                colors: colors,
+                onTap: () => setState(() => _transformationSliderView = false),
+              ),
+              _viewModeSegment(
+                key: const Key('transformation-mode-reveal'),
+                label: 'Reveal',
+                active: _transformationSliderView,
+                isDark: isDark,
+                colors: colors,
+                onTap: () => setState(() => _transformationSliderView = true),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _viewModeSegment({
+    required Key key,
+    required String label,
+    required bool active,
+    required bool isDark,
+    required GymColors colors,
+    required VoidCallback onTap,
+  }) {
+    final activeBg = isDark ? colors.accentSoft : const Color(0xFF11161A);
+    final activeInk = isDark ? colors.text : Colors.white;
+    return Expanded(
+      child: Semantics(
+        selected: active,
+        button: true,
+        child: InkWell(
+          key: key,
+          onTap: () {
+            if (!active) HapticFeedback.selectionClick();
+            onTap();
+          },
+          borderRadius: BorderRadius.circular(16),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Center(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                curve: kGymViaEaseOut,
+                height: 30,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: active ? activeBg : Colors.transparent,
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: active ? activeInk : colors.muted,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _switchButton(String label, bool active, VoidCallback onTap) {
     final colors = context.gym;
     final activeFill = colors.accent;
@@ -317,37 +532,34 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
             if (!active) HapticFeedback.selectionClick();
             onTap();
           },
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(16),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              curve: kGymViaEaseOut,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: active ? activeFill : Colors.transparent,
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: active
-                    ? [
-                        BoxShadow(
-                          color: activeFill.withValues(alpha: .28),
-                          blurRadius: 14,
-                          offset: const Offset(0, 4),
-                        ),
-                      ]
-                    : null,
-              ),
-              child: Text(
-                label,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: GymTypography.display(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: .8,
-                  color: active ? Colors.white : colors.muted,
+            child: Center(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                curve: kGymViaEaseOut,
+                height: 30,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: active ? activeFill : Colors.transparent,
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 11,
+                      fontWeight: active ? FontWeight.w800 : FontWeight.w700,
+                      letterSpacing: 0.2,
+                      color: active ? Colors.white : colors.muted,
+                    ),
+                  ),
                 ),
               ),
             ),

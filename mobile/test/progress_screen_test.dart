@@ -587,6 +587,7 @@ void main() {
       greaterThan(tester.getBottomLeft(find.text('12 reps')).dy),
     );
     await tester.ensureVisible(find.text('80 kg'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('80 kg'));
     await tester.pumpAndSettle();
 
@@ -857,9 +858,9 @@ void main() {
     tester,
   ) async {
     await pump(tester, LoadedProgressRepository());
-    await tester.tap(find.text('TRANSFORMATION'));
+    await tester.tap(find.text('Transform'));
     await tester.pumpAndSettle();
-    expect(find.text('TRANSFORMATION'), findsWidgets);
+    expect(find.text('Transform'), findsWidgets);
     expect(find.text('Add front photo'), findsNWidgets(2));
     expect(find.textContaining('251'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -1408,11 +1409,11 @@ void main() {
     await pump(tester, LoadedProgressRepository(), size: const Size(360, 800));
 
     final progressSwitch = tester.getSize(
-      find.ancestor(of: find.text('PROGRESS'), matching: find.byType(InkWell)),
+      find.ancestor(of: find.text('Progress'), matching: find.byType(InkWell)),
     );
     final transformationSwitch = tester.getSize(
       find.ancestor(
-        of: find.text('TRANSFORMATION'),
+        of: find.text('Transform'),
         matching: find.byType(InkWell),
       ),
     );
