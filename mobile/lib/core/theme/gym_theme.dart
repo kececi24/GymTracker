@@ -1,5 +1,82 @@
 import 'package:flutter/material.dart';
 
+/// The 4 live GymVia accent palettes, matching `gymvia-rive/data/theme_tokens.rml`.
+///
+/// The enum order (`0..3`) intentionally mirrors `WorkoutVM.onbGoal` in Rive so
+/// Flutter and Rive Data Binding stay 1:1 synced.
+enum GymViaPalette {
+  electricMint(
+    riveIndex: 0,
+    label: 'Electric Mint',
+    primary: Color(0xFF18C973),
+    bright: Color(0xFF6EF7A9),
+    deep: Color(0xFF0D7A44),
+    soft: Color(0xFFEAFBF1),
+    canvas: Color(0xFFF4F7F5),
+    hairline: Color(0xFFA8EBC2),
+  ),
+  coralFlame(
+    riveIndex: 1,
+    label: 'Coral Flame',
+    primary: Color(0xFFFF6B35),
+    bright: Color(0xFFFFA982),
+    deep: Color(0xFFC93D10),
+    soft: Color(0xFFFFEFE8),
+    canvas: Color(0xFFFCF6F3),
+    hairline: Color(0xFFFFCBB4),
+  ),
+  championshipGold(
+    riveIndex: 2,
+    label: 'Championship Gold',
+    primary: Color(0xFFF59E0B),
+    bright: Color(0xFFFCD34D),
+    deep: Color(0xFFB46900),
+    soft: Color(0xFFFFF7E3),
+    canvas: Color(0xFFFCF9F1),
+    hairline: Color(0xFFFCE0A2),
+  ),
+  skyCyan(
+    riveIndex: 3,
+    label: 'Sky Cyan',
+    primary: Color(0xFF0EA5E9),
+    bright: Color(0xFF7DD3FC),
+    deep: Color(0xFF0369A1),
+    soft: Color(0xFFE8F6FE),
+    canvas: Color(0xFFF3F9FD),
+    hairline: Color(0xFFBAE6FD),
+  );
+
+  const GymViaPalette({
+    required this.riveIndex,
+    required this.label,
+    required this.primary,
+    required this.bright,
+    required this.deep,
+    required this.soft,
+    required this.canvas,
+    required this.hairline,
+  });
+
+  final int riveIndex;
+  final String label;
+  final Color primary;
+  final Color bright;
+  final Color deep;
+  final Color soft;
+  final Color canvas;
+  final Color hairline;
+
+  GymViaPalette get next =>
+      GymViaPalette.values[(index + 1) % GymViaPalette.values.length];
+
+  static GymViaPalette fromRiveIndex(int index) {
+    final normalized = index % GymViaPalette.values.length;
+    return GymViaPalette.values[normalized < 0
+        ? normalized + GymViaPalette.values.length
+        : normalized];
+  }
+}
+
 @immutable
 class GymColors extends ThemeExtension<GymColors> {
   const GymColors({
@@ -24,6 +101,11 @@ class GymColors extends ThemeExtension<GymColors> {
     required this.chip,
     required this.track,
     required this.radarLabel,
+    this.palette = GymViaPalette.electricMint,
+    this.accentBright = const Color(0xFF6EF7A9),
+    this.accentSoft = const Color(0xFFEAFBF1),
+    this.accentDeep = const Color(0xFF0D7A44),
+    this.accentHairline = const Color(0xFFA8EBC2),
   });
 
   final Color page;
@@ -48,6 +130,13 @@ class GymColors extends ThemeExtension<GymColors> {
   final Color track;
   final Color radarLabel;
 
+  /// Active 4-color GymVia palette and additive Rive design-system tokens.
+  final GymViaPalette palette;
+  final Color accentBright;
+  final Color accentSoft;
+  final Color accentDeep;
+  final Color accentHairline;
+
   static const dark = GymColors(
     page: Color(0xFF050508),
     background: Color(0xFF080810),
@@ -57,7 +146,7 @@ class GymColors extends ThemeExtension<GymColors> {
     card: Color(0xFF13131F),
     text: Color(0xFFF0F0F8),
     muted: Color(0xFF9292AE),
-    accent: Color(0xFFFF3D00),
+    accent: Color(0xFF18C973),
     electric: Color(0xFF00E5FF),
     purple: Color(0xFFA855F7),
     green: Color(0xFF22C55E),
@@ -70,31 +159,66 @@ class GymColors extends ThemeExtension<GymColors> {
     chip: Color(0x8C0C0C14),
     track: Color(0x0DFFFFFF),
     radarLabel: Color(0xB3FFFFFF),
+    palette: GymViaPalette.electricMint,
+    accentBright: Color(0xFF6EF7A9),
+    accentSoft: Color(0x2918C973),
+    accentDeep: Color(0xFF6EF7A9),
+    accentHairline: Color(0x5718C973),
   );
 
   static const light = GymColors(
-    page: Color(0xFFE4E4EC),
-    background: Color(0xFFF3F3F7),
-    heroStart: Color(0xFFFBFBFC),
-    heroEnd: Color(0xFFEEF0F5),
+    page: Color(0xFFF4F7F5),
+    background: Color(0xFFF4F7F5),
+    heroStart: Color(0xFFFFFFFF),
+    heroEnd: Color(0xFFEAFBF1),
     surface: Color(0xFFFFFFFF),
     card: Color(0xFFFFFFFF),
-    text: Color(0xFF14141C),
-    muted: Color(0xFF58586E),
-    accent: Color(0xFFCC2E00),
-    electric: Color(0xFF097B8A),
+    text: Color(0xFF11161A),
+    muted: Color(0xFF64727D),
+    accent: Color(0xFF18C973),
+    electric: Color(0xFF0EA5E9),
     purple: Color(0xFF7C3AED),
-    green: Color(0xFF15803D),
-    amber: Color(0xFFC2410C),
-    peach: Color(0xFFB84810),
-    yellow: Color(0xFF8F5A00),
-    red: Color(0xFFC81E32),
-    hairline: Color(0x1A141424),
-    fill: Color(0x0A141424),
-    chip: Color(0xE0FFFFFF),
-    track: Color(0x14141424),
-    radarLabel: Color(0xB3141424),
+    green: Color(0xFF18C973),
+    amber: Color(0xFFF59E0B),
+    peach: Color(0xFFFF6B35),
+    yellow: Color(0xFFB46900),
+    red: Color(0xFFDC2626),
+    hairline: Color(0xFFE3EAE6),
+    fill: Color(0xFFF3F6F4),
+    chip: Color(0xF5FFFFFF),
+    track: Color(0xFFEDF2EF),
+    radarLabel: Color(0xB311161A),
+    palette: GymViaPalette.electricMint,
+    accentBright: Color(0xFF6EF7A9),
+    accentSoft: Color(0xFFEAFBF1),
+    accentDeep: Color(0xFF0D7A44),
+    accentHairline: Color(0xFFA8EBC2),
   );
+
+  /// Builds a light or dark [GymColors] instance tinted with [palette].
+  static GymColors forPalette(Brightness brightness, GymViaPalette palette) {
+    if (brightness == Brightness.dark) {
+      return dark.copyWith(
+        palette: palette,
+        accent: palette.primary,
+        accentBright: palette.bright,
+        accentSoft: palette.primary.withValues(alpha: 0.16),
+        accentDeep: palette.bright,
+        accentHairline: palette.primary.withValues(alpha: 0.34),
+      );
+    }
+    return light.copyWith(
+      palette: palette,
+      page: palette.canvas,
+      background: palette.canvas,
+      heroEnd: palette.soft,
+      accent: palette.primary,
+      accentBright: palette.bright,
+      accentSoft: palette.soft,
+      accentDeep: palette.deep,
+      accentHairline: palette.hairline,
+    );
+  }
 
   @override
   GymColors copyWith({
@@ -119,6 +243,11 @@ class GymColors extends ThemeExtension<GymColors> {
     Color? chip,
     Color? track,
     Color? radarLabel,
+    GymViaPalette? palette,
+    Color? accentBright,
+    Color? accentSoft,
+    Color? accentDeep,
+    Color? accentHairline,
   }) => GymColors(
     page: page ?? this.page,
     background: background ?? this.background,
@@ -141,6 +270,11 @@ class GymColors extends ThemeExtension<GymColors> {
     chip: chip ?? this.chip,
     track: track ?? this.track,
     radarLabel: radarLabel ?? this.radarLabel,
+    palette: palette ?? this.palette,
+    accentBright: accentBright ?? this.accentBright,
+    accentSoft: accentSoft ?? this.accentSoft,
+    accentDeep: accentDeep ?? this.accentDeep,
+    accentHairline: accentHairline ?? this.accentHairline,
   );
 
   @override
@@ -168,6 +302,11 @@ class GymColors extends ThemeExtension<GymColors> {
       chip: Color.lerp(chip, other.chip, t)!,
       track: Color.lerp(track, other.track, t)!,
       radarLabel: Color.lerp(radarLabel, other.radarLabel, t)!,
+      palette: t < 0.5 ? palette : other.palette,
+      accentBright: Color.lerp(accentBright, other.accentBright, t)!,
+      accentSoft: Color.lerp(accentSoft, other.accentSoft, t)!,
+      accentDeep: Color.lerp(accentDeep, other.accentDeep, t)!,
+      accentHairline: Color.lerp(accentHairline, other.accentHairline, t)!,
     );
   }
 }
@@ -176,10 +315,11 @@ extension GymThemeContext on BuildContext {
   GymColors get gym => Theme.of(this).extension<GymColors>()!;
 }
 
-ThemeData buildGymTheme(Brightness brightness) {
-  final colors = brightness == Brightness.dark
-      ? GymColors.dark
-      : GymColors.light;
+ThemeData buildGymTheme(
+  Brightness brightness, {
+  GymViaPalette palette = GymViaPalette.electricMint,
+}) {
+  final colors = GymColors.forPalette(brightness, palette);
   final scheme = ColorScheme.fromSeed(
     seedColor: colors.accent,
     brightness: brightness,

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/sync/workout_sync_service.dart';
+import '../core/theme/gym_palette_provider.dart';
 import '../core/theme/gym_theme.dart';
 import '../core/theme/gym_typography.dart';
 import '../core/time/device_timezone.dart';
@@ -232,6 +233,7 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
     });
 
     final authState = ref.watch(authControllerProvider);
+    final palette = ref.watch(gymPaletteProvider);
     final status = authState.status;
 
     final Widget screen = switch (status) {
@@ -280,8 +282,8 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
       title: 'GymVia',
       debugShowCheckedModeBanner: false,
       themeMode: _themeMode,
-      theme: buildGymTheme(Brightness.light),
-      darkTheme: buildGymTheme(Brightness.dark),
+      theme: buildGymTheme(Brightness.light, palette: palette),
+      darkTheme: buildGymTheme(Brightness.dark, palette: palette),
       home: AnimatedSwitcher(
         duration: const Duration(milliseconds: 250),
         child: screen,
