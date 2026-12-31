@@ -5,11 +5,69 @@ import 'package:flutter/foundation.dart';
 import '../../domain/live_workout.dart';
 import '../../domain/training_programs.dart';
 import '../../domain/workout_set_validation.dart';
+import 'workout_feedback.dart';
 
 enum WorkoutFinishResult { saved, invalidSet, noCompletedSets, ignored }
 
 class WorkoutSessionController extends ChangeNotifier {
-  WorkoutSessionController(this._repository);
+  WorkoutSessionController(this._repository, {DateTime Function()? now})
+    : _now = now,
+      feedback = WorkoutFeedback(now: now);
+  final DateTime Function()? _now;
+  WorkoutFeedback feedback;
+  List<Map<String, dynamic>>? _history;
+
+  void useHistory(List<Map<String, dynamic>>? history) {
+    _history = history;
+    feedback.useHistory(history, editingId: _editId);
+  }
+
+  void _clearFeedback() {
+    feedback = WorkoutFeedback(now: _now)
+      ..useHistory(_history, editingId: _editId);
+  }
+
+  /// Rest is a presentation preference of the program, not a new draft field.
+  void applyRestPrescription(Iterable<TrainingProgram> programs) {
+    if (_versionId == null) return;
+    final found = programs.where((p) => p.versionId == _versionId).firstOrNull;
+    if (found == null) return;
+    for (final e in exercises) {
+      // A restored draft can have removed or added moves. For repeated IDs
+      // with ambiguous prescriptions do not guess which occurrence survived.
+      final matches = found.exerciseIds.indexed
+          .where((entry) => entry.$2 == e.id)
+          .toList();
+      if (matches.length == 1) {
+        final seconds = found.restSeconds.elementAtOrNull(matches.single.$1);
+        if (seconds != null && seconds >= 0) {
+          feedback.prescribedRest.putIfAbsent(e, () => seconds);
+        }
+      }
+    }
+  }
+
+  void toggleRest() {
+    if (!running || saving || finished) return;
+    if (feedback.rest.phase == RestPhase.paused) {
+      feedback.rest.resume();
+    } else if (feedback.rest.phase == RestPhase.active) {
+      feedback.rest.pause();
+    }
+    _changed();
+  }
+
+  void extendRest() {
+    if (!running || saving || finished) return;
+    feedback.rest.extend();
+    _changed();
+  }
+
+  void skipRest() {
+    if (saving || finished) return;
+    feedback.rest.skip();
+    _changed();
+  }
 
   final WorkoutSessionRepository _repository;
   final Stopwatch _stopwatch = Stopwatch();
@@ -55,6 +113,7 @@ class WorkoutSessionController extends ChangeNotifier {
     plannedMinutes = draft.plannedMinutes;
     _elapsedBase = draft.restoredElapsedSeconds(DateTime.now());
     exercises = draft.exercises;
+    _clearFeedback();
     return true;
   }
 
@@ -66,6 +125,13 @@ class WorkoutSessionController extends ChangeNotifier {
   }
 
   void _setRunning(bool value) {
+    if (!value && feedback.rest.phase == RestPhase.active) {
+      feedback.pausedWithWorkout = true;
+      feedback.rest.pause();
+    } else if (value && feedback.pausedWithWorkout) {
+      feedback.pausedWithWorkout = false;
+      feedback.rest.resume();
+    }
     running = value;
     finished = false;
     if (value) {
@@ -146,6 +212,13 @@ class WorkoutSessionController extends ChangeNotifier {
       _editId = null;
       _draftId = _newDraftId();
       exercises = nextExercises;
+      _clearFeedback();
+      for (final (i, exercise) in exercises.indexed) {
+        final seconds = program.restSeconds.elementAtOrNull(i);
+        if (seconds != null && seconds >= 0) {
+          feedback.prescribedRest[exercise] = seconds;
+        }
+      }
       unawaited(persist());
       return true;
     } catch (_) {
@@ -172,6 +245,7 @@ class WorkoutSessionController extends ChangeNotifier {
       _scheduledSessionId = null;
       _editId = null;
       _draftId = _newDraftId();
+      _clearFeedback();
     } catch (_) {
       notice = 'Could not reset local draft. Retry.';
     } finally {
@@ -201,7 +275,10 @@ class WorkoutSessionController extends ChangeNotifier {
   void addSet(LiveWorkoutExercise exercise, LiveWorkoutSet set) {
     if (saving || changingDraft || !exercises.contains(exercise)) return;
     exercise.sets.add(set);
-    if (set.completed && !running) _setRunning(true);
+    if (set.completed) {
+      if (!running) _setRunning(true);
+      feedback.complete(exercises, exercise, set);
+    }
     _persistChange();
   }
 
@@ -215,6 +292,11 @@ class WorkoutSessionController extends ChangeNotifier {
     if (index < 0) return;
     exercise.sets[index] = updated;
     if (updated.completed && !running) _setRunning(true);
+    if (!previous.completed && updated.completed) {
+      feedback.complete(exercises, exercise, updated);
+    } else {
+      feedback.lastWasPr = false;
+    }
     _persistChange();
   }
 
@@ -242,8 +324,11 @@ class WorkoutSessionController extends ChangeNotifier {
   void logSet() {
     final active = activeSet;
     if (active == null || saving || changingDraft) return;
-    exercises[active.$1].sets[active.$2].completed = true;
+    final exercise = exercises[active.$1];
+    final set = exercise.sets[active.$2];
+    set.completed = true;
     if (!running) _setRunning(true);
+    feedback.complete(exercises, exercise, set);
     _persistChange();
   }
 

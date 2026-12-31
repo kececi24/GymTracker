@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/core/storage/local_workout_repository.dart';
 import 'package:gymtracker/core/theme/gym_theme.dart';
+import 'package:gymtracker/shared/rive/rive_set_check_button.dart';
 import 'package:gymtracker/features/workouts/presentation/widgets/workout_move_card.dart';
 import 'package:gymtracker/features/workouts/data/workout_repository.dart';
 import 'package:gymtracker/features/workouts/presentation/screens/workout_screen.dart';
@@ -286,6 +287,7 @@ void main() {
       await pumpThroughExitAnimation(tester);
 
       // 1b. Clicking + SET opens the editor pre-filled with previous set (80 kg, 8 reps).
+      await tester.ensureVisible(find.byKey(const Key('set-0-add')));
       await tester.tap(find.byKey(const Key('set-0-add')));
       await tester.pumpAndSettle();
       final addedFields = find.byType(TextField);
@@ -297,44 +299,26 @@ void main() {
       await tester.tap(find.text('DONE'));
       await pumpThroughExitAnimation(tester);
 
-      // Set 2 appears uncompleted (neutral fill); set 1 is active (subtle orange tone).
-      BoxDecoration chipDecoration(String key) {
-        final container = tester.widget<Container>(
-          find.descendant(
-            of: find.byKey(Key(key)),
-            matching: find.byType(Container),
-          ),
-        );
-        return container.decoration! as BoxDecoration;
-      }
+      // Both rows remain independently editable and reflect the actual draft;
+      // the first incomplete set is highlighted even before it is checked.
+      RiveSetCheckButton checkbox(int i) =>
+          tester.widget<RiveSetCheckButton>(find.byKey(Key('set-0-$i-check')));
+      expect(checkbox(0).completed, isFalse);
+      expect(checkbox(1).completed, isFalse);
+      expect(find.text('Set 1 · Active'), findsOneWidget);
 
-      expect(
-        chipDecoration('set-0-0').color,
-        GymColors.dark.accent.withValues(alpha: .13),
-      );
-      expect(chipDecoration('set-0-1').color, GymColors.dark.fill);
-
-      // 1c. Tap set 1 again and press MARK SET COMPLETE -> immediately solid orange + persisted.
+      await tester.ensureVisible(find.byKey(const Key('set-0-0')));
       await tester.tap(find.byKey(const Key('set-0-0')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('set-editor-complete-toggle')));
       await pumpThroughExitAnimation(tester);
 
-      expect(chipDecoration('set-0-0').color, GymColors.dark.accent);
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('set-0-0')),
-          matching: find.text('✓'),
-        ),
-        findsOneWidget,
-      );
-      // Set 2 now becomes the active subtle-orange next set.
-      expect(
-        chipDecoration('set-0-1').color,
-        GymColors.dark.accent.withValues(alpha: .13),
-      );
-
+      expect(checkbox(0).completed, isTrue);
+      expect(checkbox(1).completed, isFalse);
+      expect(find.text('Set 2 · Active'), findsOneWidget);
       // Finishing workout sends the completed set to backend.
+      await tester.ensureVisible(find.byKey(const Key('finish-workout')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('finish-workout')));
       await tester.pumpAndSettle();
       expect(repo.finishedWorkouts, hasLength(1));
@@ -343,7 +327,13 @@ void main() {
       expect((sentSets.first as Map)['loadKg'], 80.0);
       expect((sentSets.first as Map)['repetitions'], 8);
 
+      expect(find.text('1/2 sets · 640 kg·reps'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('dismiss-workout-summary')));
+      await tester.pumpAndSettle();
+
       // 2. Rename workout dialog closes cleanly while focused.
+      await tester.ensureVisible(find.byTooltip('Rename workout'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Rename workout'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Push Day');
@@ -453,6 +443,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Rename dialog: keyboard visible when Save is pressed.
+      await tester.ensureVisible(find.byTooltip('Rename workout'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Rename workout'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Push Day');

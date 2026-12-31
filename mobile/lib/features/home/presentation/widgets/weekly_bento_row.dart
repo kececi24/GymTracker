@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../../shared/widgets/gymvia/gymvia_card.dart';
+
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
-import '../../../../core/widgets/dashboard_components.dart';
 import '../../../progress/domain/home_summary_models.dart';
 import '../../domain/home_metrics.dart';
 import 'home_widget_zoom_route.dart';
@@ -45,7 +46,7 @@ class WeeklyBentoRow extends StatelessWidget {
     final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
 
     final volumeCard = Builder(
-      builder: (cardContext) => DashboardCard(
+      builder: (cardContext) => GymViaCard(
         key: const Key('home-volume-card'),
         onTap: () {
           if (onOpenVolume != null) {
@@ -161,7 +162,7 @@ class WeeklyBentoRow extends StatelessWidget {
     );
 
     final kpiCard = Builder(
-      builder: (cardContext) => DashboardCard(
+      builder: (cardContext) => GymViaCard(
         key: const Key('home-kpi-card'),
         onTap: () {
           if (onOpenTrainingOutput != null) {
@@ -236,6 +237,39 @@ class WeeklyBentoRow extends StatelessWidget {
               ],
             ),
             if (!stacked) const Spacer(),
+            if (data != null && data.dailyActivity.length == 7) ...[
+              const SizedBox(height: 6),
+              Semantics(
+                label:
+                    'Weekly sets: ${data.dailyActivity.map((d) => "${d.label}: ${d.sets}").join(", ")}',
+                child: SizedBox(
+                  height: 15,
+                  child: Row(
+                    key: const Key('home-bento-week-bars'),
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      for (final bar in buildWeekActivityBars(data))
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 2),
+                            child: Container(
+                              height: bar.percent == 0
+                                  ? 1
+                                  : 15 * bar.percent / 100,
+                              decoration: BoxDecoration(
+                                color: bar.percent == 0
+                                    ? colors.hairline
+                                    : colors.accent,
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 10),
             _CompactKpiRow(
               label: 'Sets',

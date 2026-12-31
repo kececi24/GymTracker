@@ -7,7 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/sync/workout_sync_service.dart';
 import '../../../core/theme/gym_theme.dart';
 import '../../../shared/training/muscle_map_screen.dart';
-import '../../../shared/widgets/gymvia/tactile_pressable.dart';
+import '../../../shared/widgets/gymvia/gymvia_ui.dart';
 import '../../auth/presentation/controllers/auth_controller.dart';
 import '../../profile/presentation/unit_preference.dart';
 import '../../workouts/data/workout_repository.dart';
@@ -39,7 +39,9 @@ class ProgressScreen extends ConsumerStatefulWidget {
 }
 
 class ProgressScreenState extends ConsumerState<ProgressScreen> {
-  final _exerciseRepsSelected = <String>{};
+  final _recordModeOverrides = <String, bool>{};
+  bool _defaultRecordReps = false;
+  bool _showRecords = false;
   bool _showWeightedReps = false;
   bool transformation = false;
   bool _transformationSliderView = false;
@@ -229,17 +231,31 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
                   SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.only(bottom: 10),
-                      child: Row(
-                        children: [
-                          Expanded(child: _buildSubTabPill(colors)),
-                          const SizedBox(width: 8),
-                          SizedBox(
-                            width: 150,
-                            child: transformation
-                                ? _buildViewModePill(colors)
-                                : _buildPeriodPill(colors, selectedWeeks),
-                          ),
-                        ],
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final mode = _buildSubTabPill(colors);
+                          final range = transformation
+                              ? _buildViewModePill(colors)
+                              : _buildPeriodPill(colors, selectedWeeks);
+                          if (constraints.maxWidth < 300 ||
+                              MediaQuery.textScalerOf(context).scale(1) >=
+                                  1.5) {
+                            return Column(
+                              children: [
+                                mode,
+                                const SizedBox(height: 2),
+                                range,
+                              ],
+                            );
+                          }
+                          return Row(
+                            children: [
+                              Expanded(child: mode),
+                              const SizedBox(width: 8),
+                              SizedBox(width: 150, child: range),
+                            ],
+                          );
+                        },
                       ),
                     ),
                   ),
@@ -252,8 +268,40 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
                       ),
                     )
                   else ...[
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: GymViaSegmentedPill<bool>(
+                          expand: true,
+                          height: 58,
+                          horizontalPadding: 4,
+                          style: GymViaPillStyle.softTinted,
+                          options: const [
+                            GymViaPillOption(
+                              value: false,
+                              label: 'Overview',
+                              key: Key('progress-studio-overview'),
+                            ),
+                            GymViaPillOption(
+                              value: true,
+                              label: 'PRs & History',
+                              key: Key('progress-studio-history'),
+                            ),
+                          ],
+                          selected: _showRecords,
+                          onSelected: (value) =>
+                              setState(() => _showRecords = value),
+                        ),
+                      ),
+                    ),
                     ProgressOverview(
                       controller: _controller,
+                      recordsOnly: _showRecords,
+                      defaultRecordReps: _defaultRecordReps,
+                      onDefaultModeChanged: (reps) => setState(() {
+                        _defaultRecordReps = reps;
+                        _recordModeOverrides.clear();
+                      }),
                       imperial: imperial,
                       detailedRadar: _detailedRadar,
                       onRadarModeChanged: (value) =>
@@ -264,15 +312,10 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
                       onRepetitionModeChanged: (value) {
                         if (mounted) setState(() => _showWeightedReps = value);
                       },
-                      exerciseRepsSelected: _exerciseRepsSelected,
+                      recordModeOverrides: _recordModeOverrides,
                       onExerciseModeChanged: (id, reps) => setState(() {
-                        if (reps) {
-                          _exerciseRepsSelected.add(id);
-                        } else {
-                          _exerciseRepsSelected.remove(id);
-                        }
+                        _recordModeOverrides[id] = reps;
                       }),
-                      onSelectPeriod: (weeks) => refresh(weeks: weeks),
                       onRetry: refresh,
                       selectedExerciseIds: ref
                           .watch(exerciseRecordSelectionsProvider)
@@ -281,24 +324,28 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
                       onSelectExercises: _selectExerciseRecords,
                       selectionError: _selectionError,
                     ),
-                    SliverToBoxAdapter(
-                      child: WorkoutHistoryCard(
-                        imperial: imperial,
-                        workouts: data?.history ?? const [],
-                        pendingWorkouts: _controller.pendingWorkouts,
-                        syncState: ref.watch(workoutSyncStateProvider),
-                        isLoading: loading,
-                        hasError: error != null,
-                        hasProgress: data != null,
-                        notice: _historyNotice,
-                        onRetryPending: _retryPending,
-                        onOpenWorkouts: widget.onOpenWorkouts,
-                        onSelect: (workout) => setState(() {
-                          _selectedWorkout = workout;
-                          _historyNotice = null;
-                        }),
+                    if (_showRecords)
+                      SliverToBoxAdapter(
+                        child: WorkoutHistoryCard(
+                          imperial: imperial,
+                          workouts: loadedWeeks == selectedWeeks
+                              ? data?.history ?? const []
+                              : const [],
+                          pendingWorkouts: _controller.pendingWorkouts,
+                          syncState: ref.watch(workoutSyncStateProvider),
+                          isLoading: loading,
+                          hasError: error != null,
+                          hasProgress:
+                              loadedWeeks == selectedWeeks && data != null,
+                          notice: _historyNotice,
+                          onRetryPending: _retryPending,
+                          onOpenWorkouts: widget.onOpenWorkouts,
+                          onSelect: (workout) => setState(() {
+                            _selectedWorkout = workout;
+                            _historyNotice = null;
+                          }),
+                        ),
                       ),
-                    ),
                   ],
                 ],
               ),
@@ -404,7 +451,7 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
                                       ? FontWeight.w800
                                       : FontWeight.w700,
                                   color: selectedWeeks == weeks
-                                      ? Colors.white
+                                      ? Theme.of(context).colorScheme.onPrimary
                                       : colors.muted,
                                   fontFeatures: const [
                                     FontFeature.tabularFigures(),
@@ -557,7 +604,9 @@ class ProgressScreenState extends ConsumerState<ProgressScreen> {
                       fontSize: 11,
                       fontWeight: active ? FontWeight.w800 : FontWeight.w700,
                       letterSpacing: 0.2,
-                      color: active ? Colors.white : colors.muted,
+                      color: active
+                          ? Theme.of(context).colorScheme.onPrimary
+                          : colors.muted,
                     ),
                   ),
                 ),

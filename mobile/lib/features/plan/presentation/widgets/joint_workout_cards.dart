@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../shared/widgets/gymvia/gymvia_card.dart';
+
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/widgets/gym_mode_switch.dart';
 import '../../data/plan_timezone.dart';
@@ -25,55 +27,63 @@ class JointSessionPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     if (invitations.isEmpty && onInvite == null) return const SizedBox.shrink();
     final colors = context.gym;
-    return Container(
-      key: ValueKey('joint-session-$sessionId'),
-      margin: const EdgeInsets.only(top: 8, bottom: 9),
-      padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
-      decoration: planCard(context),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final invitation in invitations)
-            MergeSemantics(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(0, 8, 6, 8),
-                child: Row(
-                  children: [
-                    Icon(Icons.group_outlined, size: 17, color: colors.accent),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: Text(
-                        invitation.participantName,
-                        style: planBody(
-                          context,
-                          13,
-                          color: colors.text,
-                          weight: FontWeight.w500,
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 9),
+      child: GymViaCard(
+        key: ValueKey('joint-session-$sessionId'),
+        padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final invitation in invitations)
+              MergeSemantics(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 8, 6, 8),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.group_outlined,
+                        size: 17,
+                        color: colors.accent,
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Text(
+                          invitation.participantName,
+                          style: planBody(
+                            context,
+                            13,
+                            color: colors.text,
+                            weight: FontWeight.w500,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(invitation.statusLabel, style: planBody(context, 12)),
-                  ],
+                      const SizedBox(width: 8),
+                      Text(
+                        invitation.statusLabel,
+                        style: planBody(context, 12),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          if (onInvite != null)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
-                key: ValueKey('joint-invite-$sessionId'),
-                onPressed: onInvite,
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                  foregroundColor: colors.accent,
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
+            if (onInvite != null)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  key: ValueKey('joint-invite-$sessionId'),
+                  onPressed: onInvite,
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    foregroundColor: colors.accent,
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                  ),
+                  icon: const Icon(Icons.person_add_alt, size: 18),
+                  label: const Text('Invite a friend'),
                 ),
-                icon: const Icon(Icons.person_add_alt, size: 18),
-                label: const Text('Invite a friend'),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

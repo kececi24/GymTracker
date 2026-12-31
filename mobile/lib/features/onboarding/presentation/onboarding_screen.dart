@@ -5,6 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/time/device_timezone.dart';
+import '../../../core/theme/gym_palette_provider.dart';
+import '../../../core/theme/gym_theme.dart';
+import '../../../shared/rive/gimo_mascot_view.dart';
+import '../../../shared/widgets/gymvia/coaching_preferences.dart';
+import '../../../shared/widgets/gymvia/gymvia_card.dart';
 import '../../profile/data/goals_preferences_repository.dart';
 import '../../profile/data/profile_repository.dart';
 import '../data/onboarding_draft_store.dart';
@@ -54,6 +59,28 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     with WidgetsBindingObserver {
   late final OnboardingController _controller;
+  int _flex = 0;
+
+  GymViaPalette _goalPalette(String goal) => switch (goal) {
+    'FatLoss' => GymViaPalette.coralFlame,
+    'Strength' => GymViaPalette.championshipGold,
+    'Endurance' || 'OverallFitness' => GymViaPalette.skyCyan,
+    _ => GymViaPalette.electricMint,
+  };
+
+  void _chooseGoal(String goal) {
+    _controller.selectGoal(goal);
+    ref.read(gymPaletteProvider.notifier).setPalette(_goalPalette(goal));
+    setState(() => _flex++);
+  }
+
+  Future<void> _restorePaletteAndDraft() async {
+    await _controller.restoreDraft();
+    if (!mounted || _flex != 0 || _controller.state.goalType.isEmpty) return;
+    ref
+        .read(gymPaletteProvider.notifier)
+        .setPalette(_goalPalette(_controller.state.goalType));
+  }
 
   @override
   void initState() {
@@ -78,7 +105,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
       },
     );
     WidgetsBinding.instance.addObserver(this);
-    unawaited(_controller.restoreDraft());
+    unawaited(_restorePaletteAndDraft());
     unawaited(_controller.syncDeviceTimezone());
   }
 
@@ -119,75 +146,125 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     );
   }
 
-  Widget _buildSetupStepScreen(OnboardingState state, double s) =>
-      switch (state.step) {
-        OnboardingStep.welcome => const SizedBox.shrink(),
-        OnboardingStep.ageAndSex => AgeAndSexStepScreen(
-          age: state.age,
-          sex: state.sex,
-          scale: s,
-          onAgeChanged: _controller.setAge,
-          onSelectSex: _controller.selectSex,
+  Widget _buildSetupStepScreen(
+    OnboardingState state,
+    double s,
+  ) => switch (state.step) {
+    OnboardingStep.welcome => const SizedBox.shrink(),
+    OnboardingStep.ageAndSex => AgeAndSexStepScreen(
+      age: state.age,
+      sex: state.sex,
+      scale: s,
+      onAgeChanged: _controller.setAge,
+      onSelectSex: _controller.selectSex,
+    ),
+    OnboardingStep.goal => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GimoMascotView(
+          key: const Key('onboarding-goal-gimo'),
+          size: 58,
+          pose: state.goalType.isEmpty ? GimoPose.wave : GimoPose.flex,
+          flexSignal: _flex,
         ),
-        OnboardingStep.goal => GoalStepScreen(
+        GoalStepScreen(
           selectedGoalType: state.goalType,
           scale: s,
-          onSelectGoal: _controller.selectGoal,
+          onSelectGoal: _chooseGoal,
         ),
-        OnboardingStep.height => HeightStepScreen(
-          heightUnit: state.heightUnit,
-          heightCm: state.heightCm,
-          heightFeet: state.heightFeet,
-          heightInches: state.heightInches,
-          totalHeightInches: state.totalHeightInches,
-          scale: s,
-          onSelectHeightUnit: _controller.selectHeightUnit,
-          onHeightCmChanged: _controller.setHeightCm,
-          onHeightCmStep: (cm) => _controller.setHeightCm(cm, persist: true),
-          onImperialInchesChanged: _controller.setImperialTotalInches,
-          onImperialInchesStep: (inches) =>
-              _controller.setImperialTotalInches(inches, persist: true),
-          onMeasurementChangeEnd: () => unawaited(_controller.persistDraft()),
-        ),
-        OnboardingStep.weight => WeightStepScreen(
-          weightUnit: state.weightUnit,
-          bodyWeight: state.bodyWeight,
-          weightMin: state.weightMin,
-          weightMax: state.weightMax,
-          scale: s,
-          onSelectWeightUnit: _controller.selectWeightUnit,
-          onBodyWeightChanged: _controller.setBodyWeight,
-          onBodyWeightStep: (weight) =>
-              _controller.setBodyWeight(weight, persist: true),
-          onMeasurementChangeEnd: () => unawaited(_controller.persistDraft()),
-        ),
-        OnboardingStep.setup => SetupStepScreen(
-          selectedLevel: state.experienceLevel,
-          selectedEquipment: state.equipment,
-          scale: s,
-          onSelectLevel: _controller.selectExperienceLevel,
-          onToggleEquipment: _controller.toggleEquipment,
-        ),
-        OnboardingStep.trainingStyles => TrainingStylesStepScreen(
+      ],
+    ),
+    OnboardingStep.height => HeightStepScreen(
+      heightUnit: state.heightUnit,
+      heightCm: state.heightCm,
+      heightFeet: state.heightFeet,
+      heightInches: state.heightInches,
+      totalHeightInches: state.totalHeightInches,
+      scale: s,
+      onSelectHeightUnit: _controller.selectHeightUnit,
+      onHeightCmChanged: _controller.setHeightCm,
+      onHeightCmStep: (cm) => _controller.setHeightCm(cm, persist: true),
+      onImperialInchesChanged: _controller.setImperialTotalInches,
+      onImperialInchesStep: (inches) =>
+          _controller.setImperialTotalInches(inches, persist: true),
+      onMeasurementChangeEnd: () => unawaited(_controller.persistDraft()),
+    ),
+    OnboardingStep.weight => WeightStepScreen(
+      weightUnit: state.weightUnit,
+      bodyWeight: state.bodyWeight,
+      weightMin: state.weightMin,
+      weightMax: state.weightMax,
+      scale: s,
+      onSelectWeightUnit: _controller.selectWeightUnit,
+      onBodyWeightChanged: _controller.setBodyWeight,
+      onBodyWeightStep: (weight) =>
+          _controller.setBodyWeight(weight, persist: true),
+      onMeasurementChangeEnd: () => unawaited(_controller.persistDraft()),
+    ),
+    OnboardingStep.setup => SetupStepScreen(
+      selectedLevel: state.experienceLevel,
+      selectedEquipment: state.equipment,
+      scale: s,
+      onSelectLevel: _controller.selectExperienceLevel,
+      onToggleEquipment: _controller.toggleEquipment,
+    ),
+    OnboardingStep.trainingStyles => Column(
+      children: [
+        TrainingStylesStepScreen(
           selectedStyles: state.exercisePreferences,
           scale: s,
           onToggleStyle: _controller.toggleTrainingStyle,
         ),
-        OnboardingStep.gymStory => GymStoryStepScreen(
+        const SizedBox(height: 12),
+        CoachingPreferencesEditor(uid: widget.uid),
+      ],
+    ),
+    OnboardingStep.gymStory => Column(
+      children: [
+        GymViaCard(
+          key: const Key('onboarding-plan-ready'),
+          highlighted: true,
+          child: Row(
+            children: [
+              const GimoMascotView(size: 54, pose: GimoPose.thumbsUp),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Plan Ready!',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    Text(
+                      state.goalType.isEmpty
+                          ? 'Your setup is ready. Choose a program from Plan after onboarding.'
+                          : 'Your goal: ${onboardingGoalDisplayTitle(state.goalType)}. Choose a program from Plan after onboarding.',
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        GymStoryStepScreen(
           story: state.gymStory,
           enabled: !state.saving,
           scale: s,
           onPromptSelected: _controller.toggleStoryPrompt,
           onStoryChanged: _controller.setGymStory,
         ),
-        // OnboardingStep.summary => SummaryStepScreen(
-        //   state: state,
-        //   scale: s,
-        //   onBeginEdit: _controller.beginEdit,
-        //   onSelectReminderLead: _controller.setReminderLead,
-        //   onSelectTheme: _controller.setThemePreference,
-        // ),
-      };
+      ],
+    ),
+    // OnboardingStep.summary => SummaryStepScreen(
+    //   state: state,
+    //   scale: s,
+    //   onBeginEdit: _controller.beginEdit,
+    //   onSelectReminderLead: _controller.setReminderLead,
+    //   onSelectTheme: _controller.setThemePreference,
+    // ),
+  };
 
   @override
   Widget build(BuildContext context) {

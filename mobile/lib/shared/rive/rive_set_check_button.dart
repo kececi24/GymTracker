@@ -76,7 +76,9 @@ class _RiveSetCheckButtonState extends ConsumerState<RiveSetCheckButton> {
 
   @override
   Widget build(BuildContext context) {
-    final bundle = ref.watch(gymViaRiveBundleProvider).asData?.value;
+    final bundle = MediaQuery.disableAnimationsOf(context)
+        ? null
+        : ref.watch(gymViaRiveBundleProvider).asData?.value;
     _ensureController(bundle);
 
     final controller = _controller;
@@ -94,14 +96,58 @@ class _RiveSetCheckButtonState extends ConsumerState<RiveSetCheckButton> {
           height: widget.size,
           child: controller != null
               ? IgnorePointer(
-                  child: rive.RiveWidget(
-                    controller: controller,
-                    fit: rive.Fit.contain,
-                    keyboardFocus: false,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      rive.RiveWidget(
+                        controller: controller,
+                        fit: rive.Fit.contain,
+                        keyboardFocus: false,
+                      ),
+                      // Some software renderers may hold the neutral Rive plate
+                      // between frames. Keep the accessible, persisted selection
+                      // visible without covering the native spring/check burst.
+                      if (widget.completed)
+                        ExcludeSemantics(
+                          child: DecoratedBox(
+                            key: const Key('native-checked-mark'),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(
+                                widget.size * .32,
+                              ),
+                              border: Border.all(
+                                color: colors.accent,
+                                width: 2,
+                              ),
+                            ),
+                            child: Align(
+                              alignment: Alignment.bottomRight,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: colors.accent,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(1.5),
+                                  child: Icon(
+                                    Icons.check_rounded,
+                                    size: widget.size * .25,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onPrimary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 )
               : AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 160),
                   curve: const Cubic(0.23, 1, 0.32, 1),
                   decoration: BoxDecoration(
                     color: widget.completed ? colors.accent : colors.surface,

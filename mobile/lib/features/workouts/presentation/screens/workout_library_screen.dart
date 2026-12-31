@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
-import '../../../../core/widgets/gym_mode_switch.dart';
+import '../../../../shared/widgets/gymvia/gymvia_ui.dart';
 import '../../../progress/presentation/progress_formatters.dart';
 import '../../domain/training_programs.dart';
 import '../../domain/workout_library_rules.dart';
@@ -183,22 +183,25 @@ class _WorkoutLibraryScreenState extends State<WorkoutLibraryScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        GymModeSwitch(
-          first: const (
-            label: 'My Programs',
-            semanticLabel: 'My Programs',
-            key: Key('workout-library-my-programs'),
-            width: 111,
-          ),
-          second: const (
-            label: 'Templates',
-            semanticLabel: 'Templates',
-            key: Key('workout-library-templates'),
-            width: 95,
-          ),
-          secondSelected: _showTemplates,
-          onChanged: (showTemplates) =>
-              setState(() => _showTemplates = showTemplates),
+        GymViaSegmentedPill<bool>(
+          selected: _showTemplates,
+          onSelected: (value) => setState(() => _showTemplates = value),
+          height: 58,
+          expand: true,
+          horizontalPadding: 4,
+          style: GymViaPillStyle.softTinted,
+          options: const [
+            GymViaPillOption(
+              value: false,
+              label: 'My Programs',
+              key: Key('workout-library-my-programs'),
+            ),
+            GymViaPillOption(
+              value: true,
+              label: 'Templates',
+              key: Key('workout-library-templates'),
+            ),
+          ],
         ),
         if (widget.onBrowsePublicPlans != null) ...[
           const SizedBox(height: 8),
@@ -244,14 +247,37 @@ class _WorkoutLibraryScreenState extends State<WorkoutLibraryScreen> {
         else
           const SizedBox(height: 12),
         if (programs.isEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Text(
-              _showTemplates ? 'No templates available' : 'No programs yet',
-              textAlign: TextAlign.center,
-              style: GymTypography.body(color: colors.muted),
+          GymViaCard(
+            child: Column(
+              children: [
+                Icon(
+                  _showTemplates
+                      ? Icons.grid_view_rounded
+                      : Icons.fitness_center_rounded,
+                  color: colors.accent,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _showTemplates ? 'No templates available' : 'No programs yet',
+                  textAlign: TextAlign.center,
+                  style: GymTypography.display(
+                    fontSize: 16,
+                    color: colors.text,
+                  ),
+                ),
+                if (!_showTemplates)
+                  Text(
+                    'Create a routine or start from a template.',
+                    textAlign: TextAlign.center,
+                    style: GymTypography.body(
+                      fontSize: 13,
+                      color: colors.muted,
+                    ),
+                  ),
+              ],
             ),
           ),
+          const SizedBox(height: 8),
           if (!_showTemplates) ...[
             WorkoutLibraryButton(
               text: 'Create a program',
@@ -307,7 +333,7 @@ class _WorkoutLibraryScreenState extends State<WorkoutLibraryScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          height: 86,
+          constraints: const BoxConstraints(minHeight: 86),
           padding: const EdgeInsets.all(15),
           decoration: BoxDecoration(
             color: colors.accent.withValues(alpha: .09),
@@ -382,7 +408,7 @@ class _WorkoutLibraryScreenState extends State<WorkoutLibraryScreen> {
         const SizedBox(height: 10),
         for (var i = 0; i < history.length; i++)
           Container(
-            height: 62,
+            constraints: const BoxConstraints(minHeight: 62),
             margin: const EdgeInsets.only(bottom: 8),
             padding: const EdgeInsets.symmetric(horizontal: 13),
             decoration: BoxDecoration(

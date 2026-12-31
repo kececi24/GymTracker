@@ -19,6 +19,7 @@ import 'package:gymtracker/features/progress/data/progress_json.dart';
 import 'package:gymtracker/features/progress/presentation/progress_screen.dart';
 import 'package:gymtracker/features/workouts/data/workout_repository.dart';
 
+import 'support/progress_studio_navigation.dart';
 import 'support/test_harness.dart';
 
 class _RecordedWrite {
@@ -848,6 +849,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await openProgressHistory(tester);
       // Open the loaded workout while online, then lose connectivity before editing.
       await tester.scrollUntilVisible(find.text('1 set'), 250);
       await tester.pumpAndSettle();

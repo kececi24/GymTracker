@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../../shared/widgets/gymvia/gymvia_card.dart';
+
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
-import '../../../../core/widgets/dashboard_components.dart';
 import '../../../progress/domain/home_summary_models.dart';
 import '../../domain/home_metrics.dart';
 import 'home_widget_zoom_route.dart';
@@ -106,7 +107,7 @@ class ConsistencyCard extends StatelessWidget {
     );
 
     return Builder(
-      builder: (cardContext) => DashboardCard(
+      builder: (cardContext) => GymViaCard(
         key: const Key('home-consistency-card'),
         onTap: () {
           if (onOpenConsistency != null) {

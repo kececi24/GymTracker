@@ -17,6 +17,7 @@ import '../../../moderation/presentation/report_dialog.dart';
 import '../../../profile/presentation/unit_preference.dart';
 import '../../../profile/presentation/widgets/goals_preferences_fields.dart';
 import '../../../workouts/domain/workout_library_repository.dart';
+import '../../../workouts/domain/training_programs.dart';
 import '../../../workouts/presentation/controllers/workout_providers.dart';
 import '../../../workouts/presentation/screens/program_editor_screen.dart';
 import '../../application/coach_models.dart';
@@ -41,6 +42,8 @@ class CoachChatScreen extends ConsumerStatefulWidget {
   const CoachChatScreen({
     required this.onReviewProgram,
     this.purpose,
+    this.initialPrompt,
+    this.canStartSuggestedWorkout = false,
     this.legacyConversationId,
     this.catalogue = const [],
     this.onWorkoutSaved,
@@ -51,6 +54,10 @@ class CoachChatScreen extends ConsumerStatefulWidget {
 
   final ValueChanged<Map<String, dynamic>> onReviewProgram;
   final CoachPurpose? purpose;
+
+  /// An explicitly picked suggestion pre-fills the composer; it never transmits a message.
+  final String? initialPrompt;
+  final bool canStartSuggestedWorkout;
   final String? legacyConversationId;
   final List<Map<String, dynamic>> catalogue;
   final VoidCallback? onWorkoutSaved;
@@ -95,6 +102,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
   CoachLoggingSession? _loggingSession;
   bool _showExerciseConfirmation = true;
   bool _reviewOpen = false;
+  String? _startingProgram;
 
   CoachRepository get _repo => ref.read(coachRepositoryProvider);
   CoachPurposeConfig? get _config =>
@@ -109,6 +117,7 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
     super.initState();
     _catalogue = List<Map<String, dynamic>>.from(widget.catalogue);
     _conversationOwner = _repo.currentOwnerUid;
+    _draft.text = widget.initialPrompt ?? '';
     _open(restoreDraft: true);
   }
 
@@ -1685,6 +1694,47 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
     );
   }
 
+  Future<void> _startSuggested(CoachProgramReceipt receipt) async {
+    if (_startingProgram != null ||
+        _programOwner == null ||
+        _repo.currentOwnerUid != _programOwner) {
+      return;
+    }
+    setState(() => _startingProgram = receipt.id);
+    try {
+      // Receipts retain display text, not the executable workout. Re-read the
+      // signed-in owner's latest saved version; never reconstruct a deleted one.
+      final library = await ref.read(workoutLibraryRepositoryProvider).load();
+      if (!mounted ||
+          _repo.currentOwnerUid != _programOwner ||
+          ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
+      final program = library.programs
+          .where((p) => p.id == receipt.id)
+          .firstOrNull;
+      if (program == null || program.moves.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('This saved workout is no longer available.'),
+          ),
+        );
+      } else {
+        Navigator.of(context).pop<TrainingProgram>(program);
+      }
+    } catch (_) {
+      if (mounted && _repo.currentOwnerUid == _programOwner) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not load this workout. Try again.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _startingProgram = null);
+    }
+  }
+
   Widget _savedProgramCard(BuildContext context, CoachProgramReceipt receipt) {
     final colors = context.gym;
     final count = receipt.exercises.length;
@@ -1744,6 +1794,18 @@ class _CoachChatScreenState extends ConsumerState<CoachChatScreen> {
                   receipt.exercises.join(' · '),
                   style: GymTypography.body(fontSize: 13),
                 ),
+                if (widget.canStartSuggestedWorkout && _programOwner != null)
+                  FilledButton.icon(
+                    key: ValueKey('coach-start-suggested-${receipt.id}'),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: _startingProgram != null
+                        ? null
+                        : () => _startSuggested(receipt),
+                    icon: const Icon(Icons.play_arrow),
+                    label: const Text('Start suggested workout'),
+                  ),
               ],
             ),
           ),

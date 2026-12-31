@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../shared/widgets/gymvia/gymvia_card.dart';
+
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
 import '../../../../core/widgets/dashboard_components.dart';
@@ -33,7 +35,7 @@ class ThisWeekActivityCard extends StatelessWidget {
         : '${data.totalSets} sets · ${data.totalReps} reps';
 
     return Builder(
-      builder: (cardContext) => DashboardCard(
+      builder: (cardContext) => GymViaCard(
         key: const Key('home-week-activity-card'),
         onTap: onOpenWeekActivity == null
             ? null

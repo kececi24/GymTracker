@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../shared/widgets/gymvia/gymvia_card.dart';
+
 import '../../../../core/formatters/compact_volume.dart';
 import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
@@ -39,9 +41,11 @@ class TodayWorkoutCard extends StatelessWidget {
     final current = session;
 
     if (current != null && current.isCompleted) {
-      return DashboardCard(
+      return GymViaCard(
+        highlighted: true,
+        radius: 24,
         key: const Key('today-workout-card'),
-        color: colors.green.withValues(alpha: .08),
+        backgroundColor: colors.green.withValues(alpha: .08),
         borderColor: colors.green.withValues(alpha: .28),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -110,7 +114,9 @@ class TodayWorkoutCard extends StatelessWidget {
       final timeLabel = current.localStart == null
           ? null
           : _formatLocalTime(current.localStart!);
-      return DashboardCard(
+      return GymViaCard(
+        highlighted: true,
+        radius: 24,
         key: const Key('today-workout-card'),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -143,6 +149,15 @@ class TodayWorkoutCard extends StatelessWidget {
                 color: colors.text,
               ),
             ),
+            if (current.exercises.isNotEmpty)
+              Text(
+                '${current.exercises.fold<int>(0, (count, move) => count + move.targetSets)} planned sets',
+                key: const Key('home-today-set-count'),
+                style: TextStyle(
+                  color: colors.accent,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
             if (preview.isNotEmpty) ...[
               const SizedBox(height: 10),
               for (final exercise in preview)
@@ -210,7 +225,7 @@ class TodayWorkoutCard extends StatelessWidget {
                       : onStartProgram(current),
                   style: FilledButton.styleFrom(
                     backgroundColor: colors.accent,
-                    foregroundColor: Colors.white,
+                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
                     minimumSize: const Size(0, 48),
                   ),
                   icon: const Icon(Icons.play_arrow_rounded, size: 18),
@@ -219,7 +234,7 @@ class TodayWorkoutCard extends StatelessWidget {
                     style: GymTypography.display(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: Colors.white,
+                      color: Theme.of(context).colorScheme.onPrimary,
                       letterSpacing: 1,
                     ),
                   ),
@@ -276,7 +291,7 @@ class TodayWorkoutCard extends StatelessWidget {
       onPressed: onOpenWorkouts,
       style: FilledButton.styleFrom(
         backgroundColor: colors.accent,
-        foregroundColor: Colors.white,
+        foregroundColor: Theme.of(context).colorScheme.onPrimary,
         minimumSize: const Size(0, 48),
       ),
       icon: const Icon(Icons.play_arrow_rounded, size: 18),
@@ -285,7 +300,7 @@ class TodayWorkoutCard extends StatelessWidget {
         style: GymTypography.display(
           fontSize: 11,
           fontWeight: FontWeight.w700,
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.onPrimary,
           letterSpacing: .8,
         ),
       ),
@@ -311,7 +326,8 @@ class TodayWorkoutCard extends StatelessWidget {
       ),
     );
 
-    return DashboardCard(
+    return GymViaCard(
+      highlighted: true,
       key: const Key('today-workout-card'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

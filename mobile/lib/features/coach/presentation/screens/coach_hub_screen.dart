@@ -4,9 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/gym_theme.dart';
+import '../../../../shared/rive/gimo_mascot_view.dart';
+import '../../../../shared/widgets/gymvia/coaching_preferences.dart';
 import '../../../../core/theme/gym_typography.dart';
 import '../../../../shared/widgets/gym_hero_backdrop.dart';
 import '../../application/coach_purpose.dart';
+import '../../../workouts/domain/training_programs.dart';
 import '../../data/coach_repository.dart';
 import '../widgets/coach_hub_card.dart';
 import '../widgets/coach_permissions_sheet.dart';
@@ -24,6 +27,7 @@ class CoachHubScreen extends ConsumerStatefulWidget {
     this.readCatalogue,
     this.onWorkoutSaved,
     this.onProgramSaved,
+    this.onStartSuggestedWorkout,
     this.onCustomExerciseCreated,
     this.showBackButton = true,
     super.key,
@@ -34,6 +38,7 @@ class CoachHubScreen extends ConsumerStatefulWidget {
   final Future<List<Map<String, dynamic>>> Function()? readCatalogue;
   final VoidCallback? onWorkoutSaved;
   final VoidCallback? onProgramSaved;
+  final ValueChanged<TrainingProgram>? onStartSuggestedWorkout;
   final ValueChanged<Map<String, dynamic>>? onCustomExerciseCreated;
   final bool showBackButton;
 
@@ -53,6 +58,7 @@ class _CoachHubScreenState extends ConsumerState<CoachHubScreen>
   late List<Map<String, dynamic>> _catalogue;
   Map<CoachPurpose, String> _linkedConversations = {};
   bool? _available;
+  bool _shimmerStarted = false;
   bool _loading = true;
   bool _openingPurpose = false;
 
@@ -75,7 +81,11 @@ class _CoachHubScreenState extends ConsumerState<CoachHubScreen>
 
   void _updateAnimation() {
     if (!MediaQuery.disableAnimationsOf(context)) {
-      if (!_shineController.isAnimating) _shineController.repeat();
+      // A single staggered sweep on entry, never a perpetual background ticker.
+      if (!_shimmerStarted) {
+        _shimmerStarted = true;
+        _shineController.forward(from: 0);
+      }
     } else {
       _shineController.stop();
     }
@@ -116,16 +126,23 @@ class _CoachHubScreenState extends ConsumerState<CoachHubScreen>
     }
   }
 
-  Future<void> _openPurpose(CoachPurpose purpose) async {
+  Future<void> _openPurpose(CoachPurpose purpose, {String? prompt}) async {
     if (_openingPurpose) return;
     _openingPurpose = true;
     try {
+      final owner = ref.read(coachRepositoryProvider).currentOwnerUid;
       final catalogue = await widget.readCatalogue?.call() ?? _catalogue;
-      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
+      if (!mounted ||
+          ModalRoute.of(context)?.isCurrent != true ||
+          owner != ref.read(coachRepositoryProvider).currentOwnerUid) {
+        return;
+      }
+      final program = await Navigator.of(context).push<TrainingProgram>(
+        MaterialPageRoute<TrainingProgram>(
           builder: (_) => CoachChatScreen(
             purpose: purpose,
+            initialPrompt: prompt,
+            canStartSuggestedWorkout: widget.onStartSuggestedWorkout != null,
             onReviewProgram: widget.onReviewProgram,
             catalogue: catalogue,
             onWorkoutSaved: widget.onWorkoutSaved,
@@ -137,7 +154,21 @@ class _CoachHubScreenState extends ConsumerState<CoachHubScreen>
           ),
         ),
       );
-      if (mounted) unawaited(_syncHubState());
+      if (!mounted ||
+          owner != ref.read(coachRepositoryProvider).currentOwnerUid) {
+        return;
+      }
+      if (program != null && widget.onStartSuggestedWorkout != null) {
+        final start = widget.onStartSuggestedWorkout!;
+        // In the Train entry this hub is itself a pushed route. In the Coach
+        // tab it is embedded and the shell selects Train instead.
+        if (widget.showBackButton && Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+        }
+        start(program);
+      } else {
+        unawaited(_syncHubState());
+      }
     } finally {
       _openingPurpose = false;
     }
@@ -169,6 +200,10 @@ class _CoachHubScreenState extends ConsumerState<CoachHubScreen>
   Widget build(BuildContext context) {
     final colors = context.gym;
     final animationsEnabled = !MediaQuery.disableAnimationsOf(context);
+    final owner = ref.watch(coachRepositoryProvider).currentOwnerUid ?? '';
+    final preferences =
+        ref.watch(coachingPreferencesProvider.select((all) => all[owner])) ??
+        const CoachingPreferences();
 
     return Scaffold(
       backgroundColor: colors.background,
@@ -334,8 +369,8 @@ class _CoachHubScreenState extends ConsumerState<CoachHubScreen>
                                             ),
                                             onTap: _openPermissionsSheet,
                                             child: SizedBox(
-                                              width: 44,
-                                              height: 44,
+                                              width: 48,
+                                              height: 48,
                                               child: Icon(
                                                 Icons.more_horiz_rounded,
                                                 color: colors.text,
@@ -344,6 +379,38 @@ class _CoachHubScreenState extends ConsumerState<CoachHubScreen>
                                             ),
                                           ),
                                         ),
+                                      ),
+                                    ],
+                                  ),
+                                  Wrap(
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    spacing: 8,
+                                    children: [
+                                      GimoMascotView(
+                                        key: const Key('coach-hub-gimo'),
+                                        size: 54,
+                                        pose: preferences.vibe.pose,
+                                      ),
+                                      const Text('Gimo AI'),
+                                      ActionChip(
+                                        key: const Key('coach-hub-vibe'),
+                                        materialTapTargetSize:
+                                            MaterialTapTargetSize.padded,
+                                        label: Text(preferences.vibe.label),
+                                        onPressed: () =>
+                                            showModalBottomSheet<void>(
+                                              context: context,
+                                              useSafeArea: true,
+                                              isScrollControlled: true,
+                                              builder: (_) =>
+                                                  SingleChildScrollView(
+                                                    child:
+                                                        CoachingPreferencesEditor(
+                                                          uid: owner,
+                                                        ),
+                                                  ),
+                                            ),
                                       ),
                                     ],
                                   ),
@@ -383,6 +450,42 @@ class _CoachHubScreenState extends ConsumerState<CoachHubScreen>
                                     ],
                                   ),
                                   const SizedBox(height: 20),
+                                  Text(
+                                    'Instant prompts',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium,
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 4,
+                                    children: [
+                                      for (final purpose in [
+                                        CoachPurpose.insights,
+                                        CoachPurpose.nutrition,
+                                        CoachPurpose.programCreation,
+                                      ])
+                                        ActionChip(
+                                          key: ValueKey(
+                                            'coach-instant-${purpose.name}',
+                                          ),
+                                          label: Text(
+                                            coachConfigFor(purpose)
+                                                .prompts
+                                                .first,
+                                          ),
+                                          materialTapTargetSize:
+                                              MaterialTapTargetSize.padded,
+                                          onPressed: () => _openPurpose(
+                                            purpose,
+                                            prompt: coachConfigFor(purpose)
+                                                .prompts
+                                                .first,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                                   // Restore the legacy tile when previous chats are
                                   // ready to be shown on this hub again.
                                   // _HubSecondaryTile(

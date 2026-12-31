@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/gym_theme.dart';
+import '../../../../shared/widgets/gymvia/gymvia_ui.dart';
 import '../../../../core/theme/gym_typography.dart';
 import '../../../../core/widgets/detail_scaffold.dart';
 import '../../../../core/widgets/detail_sheet.dart';
@@ -405,6 +406,18 @@ class ExerciseRecordCard extends StatelessWidget {
       onTap: onRepetitionsTap,
       accent: colors.electric,
     );
+    final latest = preview.values.lastOrNull;
+    final previous = preview.values
+        .take(math.max(0, preview.values.length - 1))
+        .whereType<double>();
+    final previousBest = previous.isEmpty ? null : previous.reduce(math.max);
+    final gain =
+        latest != null &&
+            previousBest != null &&
+            latest > previousBest &&
+            latest == preview.best
+        ? latest - previousBest
+        : null;
     final title = Material(
       color: Colors.transparent,
       child: InkWell(
@@ -452,9 +465,8 @@ class ExerciseRecordCard extends StatelessWidget {
             ),
       ],
     );
-    return Container(
+    return GymViaCard(
       padding: const EdgeInsets.all(14),
-      decoration: progressChartDecoration(colors, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -470,6 +482,12 @@ class ExerciseRecordCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 records,
               ],
+            ),
+          if (gain != null)
+            GymViaDeltaBadge(
+              label:
+                  '+${formatProgressDecimal(gain)} ${preview.unit.trim()} period PR',
+              tone: GymViaBadgeTone.gold,
             ),
           const SizedBox(height: 10),
           Material(
@@ -612,111 +630,90 @@ class MetricCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.gym;
     final color = metric.color(colors);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final negativeColor = isDark
-        ? const Color(0xFFF87171)
-        : const Color(0xFFDC2626);
     final delta = metric.delta;
     final latest = metric.latest;
-    return Material(
-      color: colors.card,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colors.hairline),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    return GymViaCard(
+      semanticLabel: 'Open body weight details',
+      onTap: onTap,
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
             children: [
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  Text(
-                    metric.label,
-                    style: GymTypography.display(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: colors.text,
-                    ),
-                  ),
-                  Text(
-                    metric.formatValue(latest),
-                    style: GymTypography.display(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: color,
-                    ),
-                  ),
-                ],
+              Text(
+                metric.label,
+                style: GymTypography.display(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: colors.text,
+                ),
               ),
-              const SizedBox(height: 8),
-              if (metric.recorded.isNotEmpty)
-                Semantics(
-                  image: true,
-                  label: '${metric.label} trend chart',
-                  child: SizedBox(
-                    height: 58,
-                    width: double.infinity,
-                    child: CustomPaint(
-                      painter: MiniChartPainter(
-                        metric.values,
-                        color,
-                        pointDates: metric.pointDates,
-                        rangeStart: metric.rangeStart,
-                        rangeEnd: metric.rangeEnd,
-                        showSingleValueBaseline: true,
-                      ),
-                    ),
-                  ),
+              Text(
+                metric.formatValue(latest),
+                style: GymTypography.display(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: color,
                 ),
-              if (metric.recorded.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Text(
-                    'No trend yet',
-                    textAlign: TextAlign.center,
-                    style: GymTypography.body(color: colors.muted),
-                  ),
-                ),
-              const SizedBox(height: 6),
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  Text(
-                    '${metric.periodWeeks}-week window',
-                    style: GymTypography.body(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: colors.muted,
-                    ),
-                  ),
-                  Text(
-                    delta == null
-                        ? '—'
-                        : formatSignedProgressDelta(delta, metric.unit),
-                    style: GymTypography.body(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: delta == null || delta >= 0
-                          ? color
-                          : negativeColor,
-                    ),
-                  ),
-                ],
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 8),
+          if (metric.recorded.isNotEmpty)
+            Semantics(
+              image: true,
+              label: '${metric.label} trend chart',
+              child: SizedBox(
+                height: 58,
+                width: double.infinity,
+                child: CustomPaint(
+                  painter: MiniChartPainter(
+                    metric.values,
+                    color,
+                    pointDates: metric.pointDates,
+                    rangeStart: metric.rangeStart,
+                    rangeEnd: metric.rangeEnd,
+                    showSingleValueBaseline: true,
+                  ),
+                ),
+              ),
+            ),
+          if (metric.recorded.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Text(
+                'No trend yet',
+                textAlign: TextAlign.center,
+                style: GymTypography.body(color: colors.muted),
+              ),
+            ),
+          const SizedBox(height: 6),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              Text(
+                '${metric.periodWeeks}-week window',
+                style: GymTypography.body(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: colors.muted,
+                ),
+              ),
+              if (delta != null)
+                GymViaDeltaBadge(
+                  label: formatSignedProgressDelta(delta, metric.unit),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

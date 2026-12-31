@@ -120,7 +120,9 @@ class GymViaSegmentedPill<T> extends StatelessWidget {
           onSelected(option.value);
         },
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 180),
           curve: kGymViaEaseOut,
           alignment: Alignment.center,
           padding: EdgeInsets.symmetric(horizontal: horizontalPadding),

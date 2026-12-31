@@ -11,10 +11,15 @@ class RiveCelebrationOverlay extends ConsumerStatefulWidget {
     super.key,
     required this.visible,
     this.onDismiss,
+    this.summary,
   });
 
   final bool visible;
   final VoidCallback? onDismiss;
+
+  /// Live session summary. The exported prototype contains fictitious names,
+  /// volume and XP; use only its mascot artwork with real Flutter statistics.
+  final Widget? summary;
 
   @override
   ConsumerState<RiveCelebrationOverlay> createState() =>
@@ -62,11 +67,76 @@ class _RiveCelebrationOverlayState
   Widget build(BuildContext context) {
     if (!widget.visible) return const SizedBox.shrink();
 
-    final bundle = ref.watch(gymViaRiveBundleProvider).asData?.value;
+    final bundle = MediaQuery.disableAnimationsOf(context)
+        ? null
+        : ref.watch(gymViaRiveBundleProvider).asData?.value;
     _ensureController(bundle);
 
     final controller = _controller;
     final colors = context.gym;
+
+    if (widget.summary case final summary?) {
+      return Positioned.fill(
+        child: Dialog(
+          backgroundColor: colors.card,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 16,
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (controller != null &&
+                    !MediaQuery.disableAnimationsOf(context))
+                  // The mascot is above the prototype's text and sample stats on
+                  // the 393x852 artboard (ModalCardWrap -> GimoWinStage).
+                  ExcludeSemantics(
+                    child: ClipRect(
+                      child: SizedBox(
+                        width: 142,
+                        height: 132,
+                        child: OverflowBox(
+                          alignment: Alignment.topLeft,
+                          minWidth: 393,
+                          maxWidth: 393,
+                          minHeight: 852,
+                          maxHeight: 852,
+                          child: Transform.translate(
+                            offset: const Offset(-125, -253),
+                            child: IgnorePointer(
+                              child: rive.RiveWidget(
+                                controller: controller,
+                                fit: rive.Fit.contain,
+                                keyboardFocus: false,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  Icon(
+                    Icons.emoji_events_rounded,
+                    size: 52,
+                    color: colors.amber,
+                  ),
+                const SizedBox(height: 8),
+                summary,
+                const SizedBox(height: 12),
+                FilledButton(
+                  key: const Key('dismiss-workout-summary'),
+                  onPressed: widget.onDismiss,
+                  child: const Text('Done'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     return Positioned.fill(
       child: GestureDetector(

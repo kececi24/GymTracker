@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/core/theme/gym_theme.dart';
@@ -206,36 +207,66 @@ Future<void> pumpHome(
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(
-    MaterialApp(
-      theme: buildGymTheme(Brightness.light),
-      darkTheme: buildGymTheme(Brightness.dark),
-      themeMode: brightness == Brightness.dark
-          ? ThemeMode.dark
-          : ThemeMode.light,
-      home: Builder(
-        builder: (context) => MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(padding: EdgeInsets.only(top: topInset)),
-          child: Scaffold(
-            body: HomeTab(
-              onOpenMuscleMap: onOpenMuscleMap ?? () {},
-              onOpenProgress: onOpenProgress,
-              displayName: 'Ahmet',
-              motivation: "Ready for today's planned workout?",
-              streak: streak,
-              bodyMapUnavailable: bodyMapUnavailable,
-              bodyMap: bodyMap,
-              summary: summary,
-              summaryUnavailable: summaryUnavailable,
-              pendingSyncCount: pendingSyncCount,
-              now: now,
-              accountCreatedAtUtc: accountCreatedAtUtc,
-              bodyGender: bodyGender,
+    ProviderScope(
+      child: MaterialApp(
+        theme: buildGymTheme(Brightness.light),
+        darkTheme: buildGymTheme(Brightness.dark),
+        themeMode: brightness == Brightness.dark
+            ? ThemeMode.dark
+            : ThemeMode.light,
+        home: Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(padding: EdgeInsets.only(top: topInset)),
+            child: Scaffold(
+              body: HomeTab(
+                onOpenMuscleMap: onOpenMuscleMap ?? () {},
+                onOpenProgress: onOpenProgress,
+                displayName: 'Ahmet',
+                motivation: "Ready for today's planned workout?",
+                streak: streak,
+                bodyMapUnavailable: bodyMapUnavailable,
+                bodyMap: bodyMap,
+                summary: summary,
+                summaryUnavailable: summaryUnavailable,
+                pendingSyncCount: pendingSyncCount,
+                now: now,
+                accountCreatedAtUtc: accountCreatedAtUtc,
+                bodyGender: bodyGender,
+              ),
             ),
           ),
         ),
       ),
     ),
   );
+  await tester.pumpAndSettle();
+}
+
+/// The full front/back training map now sits underneath today's workout and focus
+/// card. Navigate there through the actual Home scroll view, not a fixture route.
+Future<void> revealHomeMap(WidgetTester tester) async {
+  final map = find.byKey(const Key('muscle-map-preview'));
+  final list = find
+      .descendant(
+        of: find.byKey(const Key('home-screen')),
+        matching: find.byType(Scrollable),
+      )
+      .first;
+  if (map.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(map, 180, scrollable: list);
+  }
+  await tester.ensureVisible(map);
+  await tester.pumpAndSettle();
+}
+
+Future<void> returnHomeToTop(WidgetTester tester) async {
+  final list = find
+      .descendant(
+        of: find.byKey(const Key('home-screen')),
+        matching: find.byType(Scrollable),
+      )
+      .first;
+  tester.state<ScrollableState>(list).position.jumpTo(0);
   await tester.pumpAndSettle();
 }

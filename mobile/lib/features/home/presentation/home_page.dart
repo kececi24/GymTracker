@@ -39,6 +39,7 @@ class HomePage extends ConsumerStatefulWidget {
     this.onStartProgram,
     this.onOpenWorkouts,
     this.onOpenPlan,
+    this.onOpenCoach,
     this.onOpenProgress,
     this.now = DateTime.now,
     super.key,
@@ -49,6 +50,7 @@ class HomePage extends ConsumerStatefulWidget {
   final ValueChanged<TrainingProgram>? onStartProgram;
   final VoidCallback? onOpenWorkouts;
   final VoidCallback? onOpenPlan;
+  final VoidCallback? onOpenCoach;
   final VoidCallback? onOpenProgress;
   final DateTime Function() now;
 
@@ -254,6 +256,8 @@ class HomePageState extends ConsumerState<HomePage>
         onStartProgram: _startProgram,
         onOpenWorkouts: widget.onOpenWorkouts,
         onOpenPlan: widget.onOpenPlan,
+        ownerUid: auth.uid ?? '',
+        onOpenCoach: widget.onOpenCoach,
         onOpenProgress: widget.onOpenProgress,
       ),
     );

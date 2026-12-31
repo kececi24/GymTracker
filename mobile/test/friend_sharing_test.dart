@@ -10,6 +10,7 @@ import 'package:gymtracker/features/progress/domain/progress_models.dart';
 import 'package:gymtracker/features/profile/data/friend_sharing_repository.dart';
 import 'package:gymtracker/features/profile/domain/friend_sharing_models.dart';
 
+import 'support/progress_studio_navigation.dart';
 import 'support/test_harness.dart';
 
 void main() {
@@ -173,6 +174,7 @@ void main() {
   Future<void> openWorkoutShare(WidgetTester tester) async {
     await tester.tap(find.byKey(const Key('dashboard-nav-Progress')));
     await tester.pumpAndSettle();
+    await openProgressHistory(tester);
     final date = find.text('2026-12-05');
     await tester.scrollUntilVisible(date.hitTestable(), 200);
     await tester.pumpAndSettle();

@@ -24,6 +24,9 @@ import 'package:gymtracker/features/moderation/data/moderation_repository.dart';
 import 'package:gymtracker/features/profile/presentation/unit_preference.dart';
 import 'package:gymtracker/features/workouts/data/local_workout_session_repository.dart';
 import 'package:gymtracker/features/workouts/data/workout_repository.dart';
+import 'package:gymtracker/features/workouts/domain/training_programs.dart';
+import 'package:gymtracker/features/workouts/domain/workout_library_repository.dart';
+import 'package:gymtracker/features/workouts/presentation/controllers/workout_providers.dart';
 import 'package:gymtracker/features/workouts/presentation/screens/workout_screen.dart';
 
 import 'support/test_harness.dart';
@@ -527,7 +530,168 @@ CoachRepository _buildRepo(
   );
 }
 
+class _ReceiptLibrary extends Fake implements WorkoutLibraryRepository {
+  List<TrainingProgram> programs = [];
+  @override
+  Future<WorkoutLibraryData> load() async => WorkoutLibraryData(
+    programs: programs,
+    catalogue: const [],
+    history: const [],
+  );
+}
+
+class _PriorCoachReceipts extends Fake implements CoachProgramDraftStore {
+  @override
+  Future<List<CoachProgramReceipt>> readReceipts(String owner) async =>
+      owner == 'user-1'
+      ? [
+          (
+            id: 'saved-id',
+            name: 'Old name',
+            exercises: ['Row'],
+            savedAt: DateTime.utc(2026, 12, 11),
+          ),
+        ]
+      : [];
+  @override
+  Future<List<CoachProgramDraft>> read(String owner) async => [];
+  @override
+  Future<void> write(
+    String owner,
+    List<CoachProgramDraft> drafts, {
+    CoachProgramReceipt? saved,
+  }) async {}
+}
+
 void main() {
+  testWidgets(
+    'saved suggestion starts only the current library version and never a deleted program',
+    (tester) async {
+      final library = _ReceiptLibrary();
+      final store = CoachConversationLinkStore.inMemory();
+      final repo = _buildRepo(_FakeCoachServer(), store);
+      TrainingProgram? started;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            coachLinkStoreProvider.overrideWithValue(store),
+            coachRepositoryProvider.overrideWithValue(repo),
+            coachProgramDraftStoreProvider.overrideWithValue(
+              _PriorCoachReceipts(),
+            ),
+            workoutLibraryRepositoryProvider.overrideWithValue(library),
+          ],
+          child: MaterialApp(
+            theme: buildGymTheme(Brightness.dark),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child!,
+            ),
+            home: CoachHubScreen(
+              onReviewProgram: (_) {},
+              showBackButton: false,
+              onStartSuggestedWorkout: (program) => started = program,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const Key('coach-hub-program_creation')),
+      );
+      await tester.tap(find.byKey(const Key('coach-hub-program_creation')));
+      await tester.pumpAndSettle();
+      final start = find.byKey(const Key('coach-start-suggested-saved-id'));
+      await tester.ensureVisible(start);
+      await tester.tap(start);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('This saved workout is no longer available.'),
+        findsOneWidget,
+      );
+      expect(started, isNull);
+      library.programs = [
+        const TrainingProgram(
+          id: 'saved-id',
+          name: 'New name',
+          category: 'strength',
+          description: '',
+          moves: ['Squat'],
+          exerciseIds: ['squat'],
+          targetSets: [3],
+          targetReps: [8],
+          targetLoads: [20],
+          accent: Colors.green,
+          versionId: 'current-version',
+        ),
+      ];
+      await tester.ensureVisible(start);
+      await tester.tap(start);
+      await tester.pumpAndSettle();
+      expect(started?.versionId, 'current-version');
+      expect(find.byType(CoachChatScreen), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'instant prompt opens the correct purpose without sending or changing consent',
+    (tester) async {
+      final store = CoachConversationLinkStore.inMemory();
+      final server = _FakeCoachServer();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            inMemoryWorkoutDatabaseOverride(),
+            coachLinkStoreProvider.overrideWithValue(store),
+            coachRepositoryProvider.overrideWithValue(
+              _buildRepo(server, store),
+            ),
+          ],
+          child: MaterialApp(
+            theme: buildGymTheme(
+              Brightness.light,
+              palette: GymViaPalette.skyCyan,
+            ),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(disableAnimations: true),
+              child: child!,
+            ),
+            home: CoachHubScreen(
+              showBackButton: false,
+              onReviewProgram: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('HYPE'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('coach-hub-vibe')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('coach-vibe-chill')));
+      await tester.tap(find.byKey(const Key('coach-vibe-chill')));
+      await tester.pumpAndSettle();
+      Navigator.of(
+        tester.element(find.byKey(const Key('focus-preferences-editor'))),
+      ).pop();
+      await tester.pumpAndSettle();
+      expect(find.text('CHILL'), findsOneWidget);
+      final shortcut = find.byKey(const Key('coach-instant-nutrition'));
+      await tester.ensureVisible(shortcut);
+      await tester.tap(shortcut);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<CoachChatScreen>(find.byType(CoachChatScreen)).purpose,
+        CoachPurpose.nutrition,
+      );
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+        coachConfigFor(CoachPurpose.nutrition).prompts.first,
+      );
+      expect(server.messageSendCalls, isEmpty);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('Reports the same Coach turn before and after reopening', (
     tester,
   ) async {

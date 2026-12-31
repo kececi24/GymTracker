@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -8,7 +9,10 @@ import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
 import '../../../../core/widgets/gym_action_card.dart';
 import '../../../../shared/widgets/gym_hero_backdrop.dart';
-import '../../../../core/widgets/gym_mode_switch.dart';
+import '../../../../shared/widgets/gymvia/gymvia_ui.dart';
+import '../../../../shared/rive/rive_celebration_overlay.dart';
+import '../controllers/workout_feedback.dart';
+import '../widgets/live_workout_cards.dart';
 import '../../../profile/domain/weight_formatters.dart';
 import '../../../profile/presentation/unit_preference.dart';
 import '../../domain/live_workout.dart';
@@ -52,6 +56,16 @@ class _LiveWorkoutScreenState extends ConsumerState<LiveWorkoutScreen> {
   int get _plannedMinutes => _session.plannedMinutes;
   (int, int)? get _activeSet => _session.activeSet;
 
+  void _onCompletion(VoidCallback update) {
+    final before = workoutMilestones(_session.feedback.totals(_exercises));
+    final flex = _session.feedback.flexSignal;
+    update();
+    if (flex != _session.feedback.flexSignal &&
+        workoutMilestones(_session.feedback.totals(_exercises)) > before) {
+      HapticFeedback.selectionClick();
+    }
+  }
+
   String get _elapsed {
     final seconds = _session.elapsedSeconds;
     String two(int n) => n.toString().padLeft(2, '0');
@@ -78,6 +92,11 @@ class _LiveWorkoutScreenState extends ConsumerState<LiveWorkoutScreen> {
   }
 
   Future<void> _finish() async {
+    if (_saving || _finished) return;
+    final totals = _session.feedback.totals(_exercises);
+    final owner = _session.feedback;
+    final hasRecordBaseline = owner.hasRecordBaseline;
+    final imperial = ref.read(useImperialUnitsProvider);
     final result = await widget.onFinish();
     if (!mounted) return;
     switch (result) {
@@ -94,7 +113,27 @@ class _LiveWorkoutScreenState extends ConsumerState<LiveWorkoutScreen> {
         setState(() => _session.notice = 'Complete at least one set.');
       case WorkoutFinishResult.saved:
       case WorkoutFinishResult.ignored:
-        break;
+        // Offline queue acceptance is also a successful save; a rejected save,
+        // validation failure or draft replacement must never celebrate.
+        if (_finished && identical(_session.feedback, owner)) {
+          await showDialog<void>(
+            context: context,
+            builder: (ctx) => Stack(
+              children: [
+                RiveCelebrationOverlay(
+                  visible: true,
+                  summary: WorkoutSummary(
+                    totals: totals,
+                    hasRecordBaseline: hasRecordBaseline,
+                    imperial: imperial,
+                    notice: _notice,
+                  ),
+                  onDismiss: () => Navigator.of(ctx).pop(),
+                ),
+              ],
+            ),
+          );
+        }
     }
   }
 
@@ -128,9 +167,11 @@ class _LiveWorkoutScreenState extends ConsumerState<LiveWorkoutScreen> {
       ),
     );
     if (result == null || !mounted) return;
-    _session.addSet(
-      exercise,
-      LiveWorkoutSet(result.loadKg, result.reps, completed: result.completed),
+    _onCompletion(
+      () => _session.addSet(
+        exercise,
+        LiveWorkoutSet(result.loadKg, result.reps, completed: result.completed),
+      ),
     );
   }
 
@@ -149,10 +190,12 @@ class _LiveWorkoutScreenState extends ConsumerState<LiveWorkoutScreen> {
       ),
     );
     if (result == null || !mounted) return;
-    _session.editSet(
-      exercise,
-      set,
-      LiveWorkoutSet(result.loadKg, result.reps, completed: result.completed),
+    _onCompletion(
+      () => _session.editSet(
+        exercise,
+        set,
+        LiveWorkoutSet(result.loadKg, result.reps, completed: result.completed),
+      ),
     );
   }
 
@@ -167,217 +210,181 @@ class _LiveWorkoutScreenState extends ConsumerState<LiveWorkoutScreen> {
 
   Widget _buildWorkout(BuildContext context, {required bool imperial}) {
     final colors = context.gym;
-    final total = _exercises.fold<int>(0, (n, e) => n + e.sets.length);
-    final completed = _exercises.fold<int>(
-      0,
-      (n, e) => n + e.sets.where((s) => s.completed).length,
-    );
+    final totals = _session.feedback.totals(_exercises);
+    final completed = totals.sets;
     final active = _activeSet;
+    final large = MediaQuery.textScalerOf(context).scale(1) > 1.4;
+    final textStyle = TextStyle(
+      color: colors.text,
+      fontWeight: FontWeight.w700,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
     return ListView(
       key: const Key('workout-screen'),
-      padding: const EdgeInsets.fromLTRB(0, 16, 0, 112),
+      padding: const EdgeInsets.fromLTRB(0, 8, 0, 112),
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 children: [
-                  IconButton(
+                  IconButton.filledTonal(
                     key: const Key('workout-back-to-hub'),
                     tooltip: 'Back to workout choices',
-                    onPressed: () => widget.onBack(),
-                    icon: Icon(Icons.arrow_back_rounded, color: colors.text),
+                    onPressed: widget.onBack,
+                    icon: const Icon(Icons.arrow_back_rounded),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      'LIVE WORKOUT',
-                      style: GymTypography.display(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w700,
-                        color: colors.text,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  OutlinedButton.icon(
-                    key: const Key('workout-library-launcher'),
-                    onPressed: widget.onOpenLibrary,
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      backgroundColor: colors.card,
-                      foregroundColor: colors.text,
-                      side: BorderSide(color: colors.hairline),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    icon: Icon(
-                      Icons.fitness_center,
-                      size: 17,
-                      color: colors.accent,
-                    ),
-                    label: Text(
-                      'Library',
-                      style: GymTypography.display(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              if (_exercises.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            'CURRENT WORKOUT  ',
-                            style: GymTypography.display(
-                              fontSize: 10,
-                              color: colors.muted,
-                              letterSpacing: .6,
-                            ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'LIVE WORKOUT',
+                          style: GymTypography.display(
+                            fontSize: 15,
+                            color: colors.accent,
                           ),
+                        ),
+                        if (_exercises.isNotEmpty)
                           Text(
                             _session.name,
                             key: const Key('workout-name'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GymTypography.display(
-                              fontSize: 13,
-                              color: colors.text,
-                            ),
+                            style: textStyle,
                           ),
-                        ],
-                      ),
+                      ],
                     ),
+                  ),
+                  if (_exercises.isNotEmpty)
                     IconButton(
                       tooltip: 'Rename workout',
                       onPressed: _renameWorkout,
-                      icon: Icon(
-                        Icons.edit_outlined,
-                        size: 16,
-                        color: colors.muted,
-                      ),
+                      icon: const Icon(Icons.edit_outlined),
                     ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: colors.accent.withValues(alpha: .25),
+                  IconButton(
+                    key: const Key('workout-library-launcher'),
+                    tooltip: 'Workout Library',
+                    onPressed: widget.onOpenLibrary,
+                    icon: const Icon(Icons.grid_view_rounded),
                   ),
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      colors.accent.withValues(alpha: .16),
-                      colors.accent.withValues(alpha: .04),
-                    ],
-                  ),
-                ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              GymViaCard(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+                highlighted: true,
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      spacing: 10,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _finished
-                                    ? 'FINISHED'
-                                    : _running
-                                    ? 'LIVE TRAINING'
-                                    : _session.elapsedSeconds > 0
-                                    ? 'PAUSED'
-                                    : 'READY TO TRAIN',
-                                style: GymTypography.display(
-                                  fontSize: 10,
-                                  color: colors.accent,
-                                  letterSpacing: .8,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                _elapsed,
-                                key: const Key('workout-timer'),
-                                style: GymTypography.display(
-                                  fontSize: 32,
-                                  fontWeight: FontWeight.w700,
-                                  color: colors.text,
-                                  height: 1,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                '$completed/$total sets | $_plannedMinutes min plan',
-                                style: GymTypography.body(
-                                  fontSize: 12,
-                                  color: colors.muted,
-                                ),
-                              ),
-                            ],
-                          ),
+                        Text(
+                          '$completed/${totals.planned} sets',
+                          style: textStyle,
                         ),
-                        const SizedBox(width: 5),
-                        _squareButton(
-                          context,
-                          _running ? Icons.pause : Icons.play_arrow,
-                          () {
-                            if (_session.setRunning(!_running)) {
-                              unawaited(_session.persist());
-                            }
-                          },
-                          key: const Key('timer-toggle'),
-                          tooltip: _running
-                              ? 'Pause workout timer'
-                              : 'Start workout timer',
-                        ),
-                        const SizedBox(width: 8),
-                        _squareButton(
-                          context,
-                          Icons.check,
-                          _finish,
-                          key: const Key('finish-workout'),
-                          tooltip: 'Finish workout',
-                          filled: true,
+                        Text(
+                          workoutVolumeLabel(totals.volumeKg, imperial),
+                          style: textStyle,
                         ),
                       ],
                     ),
-                    const SizedBox(height: 14),
-                    Divider(height: 1, color: colors.hairline),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [30, 45, 60, 90]
-                          .map(
-                            (minutes) => Expanded(
-                              child: Padding(
-                                padding: EdgeInsets.only(
-                                  right: minutes == 90 ? 0 : 7,
-                                ),
-                                child: _durationChip(context, minutes),
+                    WorkoutMilestones(totals: totals),
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _finished
+                                  ? 'FINISHED'
+                                  : _running
+                                  ? 'LIVE TRAINING'
+                                  : _session.elapsedSeconds > 0
+                                  ? 'PAUSED'
+                                  : 'READY TO TRAIN',
+                              style: GymTypography.display(
+                                fontSize: 10,
+                                color: colors.accent,
                               ),
                             ),
-                          )
-                          .toList(),
+                            Text(
+                              _elapsed,
+                              key: const Key('workout-timer'),
+                              style: textStyle.copyWith(fontSize: 22),
+                            ),
+                          ],
+                        ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton.filledTonal(
+                              key: const Key('timer-toggle'),
+                              tooltip: _running
+                                  ? 'Pause workout timer'
+                                  : 'Start workout timer',
+                              onPressed: _saving || _finished
+                                  ? null
+                                  : () {
+                                      if (_session.setRunning(!_running)) {
+                                        unawaited(_session.persist());
+                                      }
+                                    },
+                              icon: Icon(
+                                _running ? Icons.pause : Icons.play_arrow,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            IconButton.filled(
+                              key: const Key('finish-workout'),
+                              tooltip: 'Finish workout',
+                              onPressed: _saving || _finished ? null : _finish,
+                              icon: const Icon(Icons.check),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    LayoutBuilder(
+                      builder: (context, c) {
+                        final count = large ? 2 : 4;
+                        return Wrap(
+                          spacing: 4,
+                          runSpacing: 4,
+                          children: [
+                            for (final minutes in [30, 45, 60, 90])
+                              SizedBox(
+                                width: (c.maxWidth - (count - 1) * 4) / count,
+                                child: _durationChip(context, minutes),
+                              ),
+                          ],
+                        );
+                      },
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
+              if (_exercises.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                LiveCoachBanner(
+                  feedback: _session.feedback,
+                  finished: _finished,
+                ),
+                if (!_finished) ...[
+                  const SizedBox(height: 8),
+                  LiveRestPanel(session: _session),
+                ],
+              ],
+              const SizedBox(height: 10),
               if (_finished) ...[
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -427,7 +434,31 @@ class _LiveWorkoutScreenState extends ConsumerState<LiveWorkoutScreen> {
                 const SizedBox(height: 12),
               ],
               for (var i = 0; i < _exercises.length; i++)
-                _exerciseCard(context, i, active, imperial: imperial),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: LiveMoveCard(
+                    session: _session,
+                    exerciseIndex: i,
+                    imperial: imperial,
+                    onEdit: (j) => _editSet(i, j),
+                    onAdd: () => _addSet(i),
+                    onCheck: (j, value) {
+                      final e = _exercises[i], prev = e.sets[j];
+                      if (prev.completed == value) return;
+                      _onCompletion(
+                        () => _session.editSet(
+                          e,
+                          prev,
+                          LiveWorkoutSet(
+                            prev.weight,
+                            prev.reps,
+                            completed: value,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
               GymActionCard(
                 title: 'ADD EXERCISE',
                 subtitle: 'Choose from the exercise library',
@@ -450,7 +481,9 @@ class _LiveWorkoutScreenState extends ConsumerState<LiveWorkoutScreen> {
         _actionButton(
           context,
           active == null ? 'ALL SETS COMPLETE' : 'LOG SET ${completed + 1}',
-          onTap: active == null || _saving ? null : _session.logSet,
+          onTap: active == null || _saving || _finished
+              ? null
+              : () => _onCompletion(_session.logSet),
           filled: true,
           key: const Key('log-set'),
         ),
@@ -467,56 +500,16 @@ class _LiveWorkoutScreenState extends ConsumerState<LiveWorkoutScreen> {
     );
   }
 
-  Widget _exerciseCard(
-    BuildContext context,
-    int index,
-    (int, int)? active, {
-    required bool imperial,
-  }) {
-    final exercise = _exercises[index];
-    final canRemove = !_saving && !_finished && !_session.changingDraft;
-    final canRemoveSet =
-        canRemove &&
-        exercise.sets.length > 1 &&
-        exercise.lastIncompleteSet != null;
-    final done =
-        exercise.sets.isNotEmpty && exercise.sets.every((set) => set.completed);
-    return WorkoutMoveCard(
-      imperial: imperial,
-      name: exercise.name,
-      subtitle: exercise.muscles,
-      status: done
-          ? 'Done'
-          : active?.$1 == index
-          ? 'Active'
-          : 'Next',
-      sets: [
-        for (final set in exercise.sets)
-          WorkoutSetView(
-            reps: set.reps,
-            loadKg: set.weight,
-            completed: set.completed,
-          ),
-      ],
-      activeSetIndex: active?.$1 == index ? active?.$2 : null,
-      setKeyPrefix: 'set-$index',
-      onSetTap: (setIndex) => _editSet(index, setIndex),
-      onAddSet: () => _addSet(index),
-      onRemoveSet: canRemoveSet
-          ? () => _session.removeLastIncompleteSet(exercise)
-          : null,
-      onRemove: canRemove ? () => _session.removeExercise(exercise) : null,
-    );
-  }
-
   Widget _durationChip(BuildContext context, int minutes) {
     final colors = context.gym;
     final selected = _plannedMinutes == minutes;
     return InkWell(
       key: Key('duration-$minutes'),
-      onTap: () {
-        _session.changeDuration(minutes);
-      },
+      onTap: _saving || _finished
+          ? null
+          : () {
+              _session.changeDuration(minutes);
+            },
       borderRadius: BorderRadius.circular(10),
       child: Container(
         constraints: const BoxConstraints(minHeight: 48),
@@ -615,63 +608,6 @@ class _LiveWorkoutScreenState extends ConsumerState<LiveWorkoutScreen> {
     );
   }
 
-  Widget _squareButton(
-    BuildContext context,
-    IconData icon,
-    VoidCallback onTap, {
-    Key? key,
-    required String tooltip,
-    bool accent = false,
-    bool filled = false,
-    double size = 48,
-  }) {
-    final colors = context.gym;
-    return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        key: key,
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(filled ? 12 : 11),
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            color: filled
-                ? colors.accent
-                : accent
-                ? colors.accent.withValues(alpha: .1)
-                : colors.fill,
-            borderRadius: BorderRadius.circular(filled ? 12 : 11),
-            border: Border.all(
-              color: filled
-                  ? colors.accent
-                  : accent
-                  ? colors.accent.withValues(alpha: .28)
-                  : colors.hairline,
-            ),
-            boxShadow: filled
-                ? [
-                    BoxShadow(
-                      color: colors.accent.withValues(alpha: .4),
-                      blurRadius: 14,
-                    ),
-                  ]
-                : null,
-          ),
-          child: Icon(
-            icon,
-            size: accent ? 17 : 20,
-            color: filled
-                ? Colors.white
-                : accent
-                ? colors.accent
-                : colors.text,
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _actionButton(
     BuildContext context,
     String text, {
@@ -680,10 +616,10 @@ class _LiveWorkoutScreenState extends ConsumerState<LiveWorkoutScreen> {
     Key? key,
   }) {
     final colors = context.gym;
-    return InkWell(
+    return TactilePressable(
       key: key,
+      semanticLabel: text,
       onTap: onTap,
-      borderRadius: BorderRadius.circular(filled ? 16 : 14),
       child: Container(
         constraints: BoxConstraints(minHeight: filled ? 52 : 48),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -715,7 +651,7 @@ class _LiveWorkoutScreenState extends ConsumerState<LiveWorkoutScreen> {
             color: onTap == null
                 ? colors.muted
                 : filled
-                ? Colors.white
+                ? Theme.of(context).colorScheme.onPrimary
                 : colors.accent,
           ),
         ),
@@ -805,8 +741,8 @@ class _RenameWorkoutDialogState extends State<_RenameWorkoutDialog> {
             FilledButton(
               onPressed: () => Navigator.pop(context, _controller.text),
               style: FilledButton.styleFrom(
-                backgroundColor: GymModeSwitch.selectedFill(context),
-                foregroundColor: Colors.white,
+                backgroundColor: colors.accent,
+                foregroundColor: Theme.of(context).colorScheme.onPrimary,
                 minimumSize: const Size(0, 52),
               ),
               child: Text('Save', style: GymTypography.display(fontSize: 13)),
