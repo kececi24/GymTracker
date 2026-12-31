@@ -20,7 +20,6 @@ class GymPaletteNotifier extends Notifier<GymViaPalette> {
   }
 }
 
-final gymPaletteProvider =
-    NotifierProvider<GymPaletteNotifier, GymViaPalette>(
-      GymPaletteNotifier.new,
-    );
+final gymPaletteProvider = NotifierProvider<GymPaletteNotifier, GymViaPalette>(
+  GymPaletteNotifier.new,
+);

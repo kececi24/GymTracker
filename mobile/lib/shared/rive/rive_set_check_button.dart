@@ -44,8 +44,9 @@ class _RiveSetCheckButtonState extends ConsumerState<RiveSetCheckButton> {
   }
 
   void _syncDone() {
-    _controller?.viewModelInstance?.number('done')?.value =
-        widget.completed ? 1.0 : 0.0;
+    _controller?.viewModelInstance?.number('done')?.value = widget.completed
+        ? 1.0
+        : 0.0;
   }
 
   @override

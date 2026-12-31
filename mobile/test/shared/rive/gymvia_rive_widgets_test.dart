@@ -27,12 +27,7 @@ void main() {
     ) async {
       var tapped = 0;
       await tester.pumpWidget(
-        _wrap(
-          GimoMascotView(
-            pose: GimoPose.trophy,
-            onTap: () => tapped++,
-          ),
-        ),
+        _wrap(GimoMascotView(pose: GimoPose.trophy, onTap: () => tapped++)),
       );
       await tester.pump();
 
@@ -73,34 +68,35 @@ void main() {
       expect(done, isFalse);
     });
 
-    testWidgets('RiveThemeOrbButton cycles gymPaletteProvider across 4 themes', (
-      tester,
-    ) async {
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
+    testWidgets(
+      'RiveThemeOrbButton cycles gymPaletteProvider across 4 themes',
+      (tester) async {
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
 
-      GymViaPalette? lastSeen;
-      await tester.pumpWidget(
-        _wrap(
-          RiveThemeOrbButton(onPaletteChanged: (p) => lastSeen = p),
-          container: container,
-        ),
-      );
-      await tester.pump();
+        GymViaPalette? lastSeen;
+        await tester.pumpWidget(
+          _wrap(
+            RiveThemeOrbButton(onPaletteChanged: (p) => lastSeen = p),
+            container: container,
+          ),
+        );
+        await tester.pump();
 
-      expect(container.read(gymPaletteProvider), GymViaPalette.electricMint);
-      await tester.tap(find.byType(RiveThemeOrbButton));
-      await tester.pump();
-      expect(container.read(gymPaletteProvider), GymViaPalette.coralFlame);
-      expect(lastSeen, GymViaPalette.coralFlame);
+        expect(container.read(gymPaletteProvider), GymViaPalette.electricMint);
+        await tester.tap(find.byType(RiveThemeOrbButton));
+        await tester.pump();
+        expect(container.read(gymPaletteProvider), GymViaPalette.coralFlame);
+        expect(lastSeen, GymViaPalette.coralFlame);
 
-      await tester.tap(find.byType(RiveThemeOrbButton));
-      await tester.pump();
-      expect(
-        container.read(gymPaletteProvider),
-        GymViaPalette.championshipGold,
-      );
-    });
+        await tester.tap(find.byType(RiveThemeOrbButton));
+        await tester.pump();
+        expect(
+          container.read(gymPaletteProvider),
+          GymViaPalette.championshipGold,
+        );
+      },
+    );
 
     testWidgets('RiveRestTimerCard, FocusMusclesBody, and Overlays render', (
       tester,

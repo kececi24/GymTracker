@@ -1412,10 +1412,7 @@ void main() {
       find.ancestor(of: find.text('Progress'), matching: find.byType(InkWell)),
     );
     final transformationSwitch = tester.getSize(
-      find.ancestor(
-        of: find.text('Transform'),
-        matching: find.byType(InkWell),
-      ),
+      find.ancestor(of: find.text('Transform'), matching: find.byType(InkWell)),
     );
     expect(progressSwitch.height, greaterThanOrEqualTo(48));
     expect(transformationSwitch.height, greaterThanOrEqualTo(48));

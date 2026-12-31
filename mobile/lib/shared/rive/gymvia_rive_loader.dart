@@ -69,10 +69,7 @@ abstract final class GymViaRiveRuntime {
 /// ViewModel instance so every mounted Rive widget updates live when
 /// [gymPaletteProvider] changes.
 class GymViaRiveBundle {
-  GymViaRiveBundle({
-    required this.file,
-    required this.themeInstance,
-  });
+  GymViaRiveBundle({required this.file, required this.themeInstance});
 
   final rive.File file;
   final rive.BindableViewModelInstance? themeInstance;

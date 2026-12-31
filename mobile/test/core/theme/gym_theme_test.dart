@@ -58,10 +58,7 @@ void main() {
       );
       final mid = mint.lerp(coral, 0.5);
       expect(mid.palette, GymViaPalette.coralFlame);
-      expect(
-        mid.accent,
-        Color.lerp(mint.accent, coral.accent, 0.5),
-      );
+      expect(mid.accent, Color.lerp(mint.accent, coral.accent, 0.5));
       expect(
         mid.accentHairline,
         Color.lerp(mint.accentHairline, coral.accentHairline, 0.5),
@@ -81,7 +78,10 @@ void main() {
       expect(container.read(gymPaletteProvider), GymViaPalette.coralFlame);
 
       notifier.cycle();
-      expect(container.read(gymPaletteProvider), GymViaPalette.championshipGold);
+      expect(
+        container.read(gymPaletteProvider),
+        GymViaPalette.championshipGold,
+      );
 
       notifier.cycle();
       expect(container.read(gymPaletteProvider), GymViaPalette.skyCyan);
@@ -90,7 +90,10 @@ void main() {
       expect(container.read(gymPaletteProvider), GymViaPalette.electricMint);
 
       notifier.setByRiveIndex(2);
-      expect(container.read(gymPaletteProvider), GymViaPalette.championshipGold);
+      expect(
+        container.read(gymPaletteProvider),
+        GymViaPalette.championshipGold,
+      );
     });
   });
 }

@@ -59,8 +59,7 @@ class TransformationDeltaScorecard extends StatelessWidget {
         : 0.0;
 
     final strongCut = hasFat && fatDelta <= -2.0;
-    final improved =
-        (hasFat && fatDelta < 0) || (hasScore && scoreDelta > 0);
+    final improved = (hasFat && fatDelta < 0) || (hasScore && scoreDelta > 0);
 
     final gimoPose = !hasPair
         ? (savedCount == 0 ? GimoPose.wave : GimoPose.point)

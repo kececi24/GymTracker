@@ -321,10 +321,7 @@ extension GymThemeContext on BuildContext {
   GymColors get gym => Theme.of(this).extension<GymColors>()!;
 }
 
-ThemeData buildGymTheme(
-  Brightness brightness, {
-  GymViaPalette? palette,
-}) {
+ThemeData buildGymTheme(Brightness brightness, {GymViaPalette? palette}) {
   final colors = palette != null
       ? GymColors.forPalette(brightness, palette)
       : (brightness == Brightness.dark ? GymColors.dark : GymColors.light);

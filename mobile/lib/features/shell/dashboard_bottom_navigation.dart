@@ -50,7 +50,8 @@ class _DashboardBottomNavigationBarState
   void initState() {
     super.initState();
     if (widget.selectedIndex >= 0 &&
-        widget.selectedIndex < DashboardBottomNavigationBar.destinations.length) {
+        widget.selectedIndex <
+            DashboardBottomNavigationBar.destinations.length) {
       _lastDockIndex = widget.selectedIndex;
     }
   }
@@ -59,7 +60,8 @@ class _DashboardBottomNavigationBarState
   void didUpdateWidget(covariant DashboardBottomNavigationBar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.selectedIndex >= 0 &&
-        widget.selectedIndex < DashboardBottomNavigationBar.destinations.length) {
+        widget.selectedIndex <
+            DashboardBottomNavigationBar.destinations.length) {
       _lastDockIndex = widget.selectedIndex;
     }
   }
@@ -108,17 +110,12 @@ class _DashboardBottomNavigationBarState
             filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: dark
-                    ? const Color(0xE010101E)
-                    : const Color(0xECFFFFFF),
+                color: dark ? const Color(0xE010101E) : const Color(0xECFFFFFF),
                 borderRadius: BorderRadius.circular(32),
                 border: Border.all(color: colors.hairline, width: 1.2),
               ),
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 5,
-                  vertical: 5,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final slotWidth =
@@ -166,9 +163,11 @@ class _DashboardBottomNavigationBarState
                         // 5 interactive tab buttons on top of the gliding pill
                         Row(
                           children: [
-                            for (var index = 0;
-                                index < destinations.length;
-                                index++)
+                            for (
+                              var index = 0;
+                              index < destinations.length;
+                              index++
+                            )
                               Expanded(
                                 child: _FloatingDockItem(
                                   icon: destinations[index].icon,
@@ -397,7 +396,11 @@ class DashboardNavIconPainter extends CustomPainter {
           canvas.drawRRect(body, fill);
         } else {
           canvas.drawRRect(body, stroke);
-          canvas.drawLine(const Offset(3.5, 10.5), const Offset(20.5, 10.5), stroke);
+          canvas.drawLine(
+            const Offset(3.5, 10.5),
+            const Offset(20.5, 10.5),
+            stroke,
+          );
         }
         canvas.drawLine(const Offset(8, 3.5), const Offset(8, 7.5), stroke);
         canvas.drawLine(const Offset(16, 3.5), const Offset(16, 7.5), stroke);

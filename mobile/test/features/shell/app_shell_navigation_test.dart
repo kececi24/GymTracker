@@ -16,10 +16,8 @@ Widget _shellTestFrame({
   final app = MaterialApp(
     theme: buildGymTheme(Brightness.light, palette: GymViaPalette.electricMint),
     builder: (context, home) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(
-        size: size,
-        textScaler: TextScaler.linear(textScale),
-      ),
+      data: MediaQuery.of(context)
+          .copyWith(size: size, textScaler: TextScaler.linear(textScale)),
       child: home!,
     ),
     home: child,
@@ -145,41 +143,42 @@ void main() {
       expect(container.read(gymPaletteProvider), GymViaPalette.coralFlame);
     });
 
-    testWidgets('renders header and floating 5-tab dock cleanly at 200% text scale', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(393, 852);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.reset);
+    testWidgets(
+      'renders header and floating 5-tab dock cleanly at 200% text scale',
+      (tester) async {
+        tester.view.physicalSize = const Size(393, 852);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
 
-      await tester.pumpWidget(
-        _shellTestFrame(
-          textScale: 2.0,
-          child: Scaffold(
-            body: Column(
-              children: [
-                GymViaShellHeader(
-                  title: 'Progress',
-                  isFriendsSelected: false,
-                  isProfileSelected: false,
-                  onTapHome: () {},
-                  onTapFriends: () {},
-                  onTapProfile: () {},
-                ),
-                const Expanded(child: SizedBox()),
-              ],
-            ),
-            bottomNavigationBar: DashboardBottomNavigationBar(
-              selectedIndex: 2,
-              onDestinationSelected: (_) {},
+        await tester.pumpWidget(
+          _shellTestFrame(
+            textScale: 2.0,
+            child: Scaffold(
+              body: Column(
+                children: [
+                  GymViaShellHeader(
+                    title: 'Progress',
+                    isFriendsSelected: false,
+                    isProfileSelected: false,
+                    onTapHome: () {},
+                    onTapFriends: () {},
+                    onTapProfile: () {},
+                  ),
+                  const Expanded(child: SizedBox()),
+                ],
+              ),
+              bottomNavigationBar: DashboardBottomNavigationBar(
+                selectedIndex: 2,
+                onDestinationSelected: (_) {},
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(tester.takeException(), isNull);
-    });
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     testWidgets(
       'gliding dock pill tracks active tab and hides cleanly on Profile/Friends',

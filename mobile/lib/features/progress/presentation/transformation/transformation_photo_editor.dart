@@ -9,8 +9,9 @@ import '../../../profile/domain/weight_formatters.dart';
 import '../../domain/transformation_photo.dart';
 import 'transformation_photo_formatter.dart';
 
-typedef TransformationPhotoEdit =
-    TransformationPhoto Function(TransformationPhoto current);
+typedef TransformationPhotoEdit = TransformationPhoto Function(
+  TransformationPhoto current,
+);
 
 /// Pixel-faithful Quick Check-In Panel matching `04_editor_sheet_after.png`:
 ///   - Top drag handle + `Before/After Check-In` + `[ Before | After ]` pill + `X`
@@ -139,9 +140,7 @@ class TransformationPhotoEditor extends StatelessWidget {
         decoration: BoxDecoration(
           color: isDark ? c.card : Colors.white,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-          border: Border(
-            top: BorderSide(color: c.hairline, width: 1.2),
-          ),
+          border: Border(top: BorderSide(color: c.hairline, width: 1.2)),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.18),
@@ -158,362 +157,374 @@ class TransformationPhotoEditor extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-            // Top drag handle bar
-            Center(
-              child: Container(
-                width: 38,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: c.hairline,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            // Header: "After Check-In" + [Before | After] pill + circular X
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    isAfter ? 'After Check-In' : 'Before Check-In',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontSize: 17.5,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -0.4,
-                      color: c.text,
+                // Top drag handle bar
+                Center(
+                  child: Container(
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: c.hairline,
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                GymViaSegmentedPill<int>(
-                  height: 34,
-                  fontSize: 11.5,
-                  horizontalPadding: 11,
-                  style: GymViaPillStyle.solidAccent,
-                  selected: slot.index,
-                  onSelected: onSwitchSlot,
-                  options: const [
-                    GymViaPillOption(
-                      value: 0,
-                      label: 'Before',
-                      key: Key('checkin-slot-before'),
+                const SizedBox(height: 12),
+                // Header: "After Check-In" + [Before | After] pill + circular X
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        isAfter ? 'After Check-In' : 'Before Check-In',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 17.5,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.4,
+                          color: c.text,
+                        ),
+                      ),
                     ),
-                    GymViaPillOption(
-                      value: 1,
-                      label: 'After',
-                      key: Key('checkin-slot-after'),
+                    const SizedBox(width: 8),
+                    GymViaSegmentedPill<int>(
+                      height: 34,
+                      fontSize: 11.5,
+                      horizontalPadding: 11,
+                      style: GymViaPillStyle.solidAccent,
+                      selected: slot.index,
+                      onSelected: onSwitchSlot,
+                      options: const [
+                        GymViaPillOption(
+                          value: 0,
+                          label: 'Before',
+                          key: Key('checkin-slot-before'),
+                        ),
+                        GymViaPillOption(
+                          value: 1,
+                          label: 'After',
+                          key: Key('checkin-slot-after'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(width: 6),
+                    TactilePressable(
+                      onTap: onClose,
+                      haptic: TactileHaptic.selection,
+                      semanticLabel: 'Close editor',
+                      child: Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: isDark ? c.surface : const Color(0xFFF3F6F8),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 17,
+                          color: c.muted,
+                        ),
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(width: 6),
-                TactilePressable(
-                  onTap: onClose,
-                  haptic: TactileHaptic.selection,
-                  semanticLabel: 'Close editor',
-                  child: Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: isDark ? c.surface : const Color(0xFFF3F6F8),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(Icons.close_rounded, size: 17, color: c.muted),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            // Photo Row: Upload / Replace Photo + soft rose Clear button
-            Row(
-              children: [
-                Expanded(
-                  flex: 7,
-                  child: TactilePressable(
-                    key: const Key('checkin-pick-gallery'),
-                    onTap: () => _chooseImageSource(context),
-                    haptic: TactileHaptic.light,
-                    child: Container(
-                      height: 46,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: c.accentSoft,
-                        borderRadius: BorderRadius.circular(15),
-                        border: Border.all(color: c.accent, width: 1.4),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.photo_camera_outlined,
-                            size: 18,
-                            color: isDark ? c.accentBright : c.accentDeep,
+                const SizedBox(height: 12),
+                // Photo Row: Upload / Replace Photo + soft rose Clear button
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 7,
+                      child: TactilePressable(
+                        key: const Key('checkin-pick-gallery'),
+                        onTap: () => _chooseImageSource(context),
+                        haptic: TactileHaptic.light,
+                        child: Container(
+                          height: 46,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: c.accentSoft,
+                            borderRadius: BorderRadius.circular(15),
+                            border: Border.all(color: c.accent, width: 1.4),
                           ),
-                          const SizedBox(width: 7),
-                          Flexible(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                'Upload / Replace Photo',
-                                maxLines: 1,
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
-                                  color: isDark ? c.accentBright : c.accentDeep,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.photo_camera_outlined,
+                                size: 18,
+                                color: isDark ? c.accentBright : c.accentDeep,
+                              ),
+                              const SizedBox(width: 7),
+                              Flexible(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    'Upload / Replace Photo',
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                      color: isDark
+                                          ? c.accentBright
+                                          : c.accentDeep,
+                                    ),
+                                  ),
                                 ),
                               ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 3,
+                      child: TactilePressable(
+                        key: const Key('checkin-clear-photo'),
+                        onTap: onClearImage,
+                        haptic: TactileHaptic.selection,
+                        child: Container(
+                          height: 46,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? const Color(0xFFE11D48)
+                                      .withValues(alpha: 0.14)
+                                : const Color(0xFFFFF0F2),
+                            borderRadius: BorderRadius.circular(15),
+                            border: Border.all(
+                              color: isDark
+                                  ? const Color(0xFFE11D48)
+                                        .withValues(alpha: 0.4)
+                                  : const Color(0xFFFBCFD6),
+                              width: 1.2,
+                            ),
+                          ),
+                          child: Text(
+                            'Clear',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: isDark
+                                  ? const Color(0xFFFDA4AF)
+                                  : const Color(0xFFC92A3E),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 11),
+                // Date Card (-1 wk | Date | +1 wk + 3 quick presets)
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: isDark ? c.surface : const Color(0xFFFAFCFB),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: c.hairline, width: 1.1),
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          _WhiteSmallPill(
+                            key: const Key('checkin-date-minus-7d'),
+                            label: '-1 wk',
+                            onTap: () => _nudgeDate(-7),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TactilePressable(
+                              key: const Key('checkin-date-picker'),
+                              onTap: () async {
+                                final picked = await showDatePicker(
+                                  context: context,
+                                  initialDate: photo.date,
+                                  firstDate: DateTime(1900),
+                                  lastDate: DateTime(2100),
+                                );
+                                if (picked != null) {
+                                  onEdit(
+                                    (current) => current.copyWith(date: picked),
+                                  );
+                                }
+                              },
+                              haptic: TactileHaptic.selection,
+                              child: Container(
+                                height: 36,
+                                alignment: Alignment.center,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    formatShortPhotoDate(photo.date),
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w900,
+                                      color: c.text,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          _WhiteSmallPill(
+                            key: const Key('checkin-date-plus-7d'),
+                            label: '+1 wk',
+                            onTap: () => _nudgeDate(7),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _DatePresetButton(
+                              key: const Key('checkin-date-1m'),
+                              label: '1 mo ago',
+                              onTap: () => _setRelativeDate(30),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: _DatePresetButton(
+                              key: const Key('checkin-date-today'),
+                              label: 'Today',
+                              onTap: () => _setRelativeDate(0),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: _DatePresetButton(
+                              key: const Key('checkin-date-3m'),
+                              label: '3 mo ago',
+                              onTap: () => _setRelativeDate(90),
                             ),
                           ),
                         ],
                       ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  flex: 3,
-                  child: TactilePressable(
-                    key: const Key('checkin-clear-photo'),
-                    onTap: onClearImage,
-                    haptic: TactileHaptic.selection,
-                    child: Container(
-                      height: 46,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? const Color(0xFFE11D48).withValues(alpha: 0.14)
-                            : const Color(0xFFFFF0F2),
-                        borderRadius: BorderRadius.circular(15),
-                        border: Border.all(
-                          color: isDark
-                              ? const Color(0xFFE11D48).withValues(alpha: 0.4)
-                              : const Color(0xFFFBCFD6),
-                          width: 1.2,
-                        ),
-                      ),
-                      child: Text(
-                        'Clear',
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          color: isDark
-                              ? const Color(0xFFFDA4AF)
-                              : const Color(0xFFC92A3E),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 11),
-            // Date Card (-1 wk | Date | +1 wk + 3 quick presets)
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: isDark ? c.surface : const Color(0xFFFAFCFB),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: c.hairline, width: 1.1),
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      _WhiteSmallPill(
-                        key: const Key('checkin-date-minus-7d'),
-                        label: '-1 wk',
-                        onTap: () => _nudgeDate(-7),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TactilePressable(
-                          key: const Key('checkin-date-picker'),
-                          onTap: () async {
-                            final picked = await showDatePicker(
-                              context: context,
-                              initialDate: photo.date,
-                              firstDate: DateTime(1900),
-                              lastDate: DateTime(2100),
-                            );
-                            if (picked != null) {
-                              onEdit(
-                                (current) => current.copyWith(date: picked),
-                              );
-                            }
-                          },
-                          haptic: TactileHaptic.selection,
-                          child: Container(
-                            height: 36,
-                            alignment: Alignment.center,
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                formatShortPhotoDate(photo.date),
-                                maxLines: 1,
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w900,
-                                  color: c.text,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      _WhiteSmallPill(
-                        key: const Key('checkin-date-plus-7d'),
-                        label: '+1 wk',
-                        onTap: () => _nudgeDate(7),
-                      ),
                     ],
                   ),
+                ),
+                const SizedBox(height: 11),
+                // 2-Column Side-by-Side Weight & Body Fat % Cards (04_editor_sheet_after.png)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: _MetricCard(
+                        slot: slot,
+                        field: 'weight',
+                        title: isAfter ? 'AFTER WEIGHT' : 'BEFORE WEIGHT',
+                        unitSuffix: ' $unit',
+                        value: photo.weight,
+                        max: 500,
+                        step: imperial ? 1.0 : 0.5,
+                        imperial: imperial,
+                        tinted: false,
+                        onEdit: onEdit,
+                        onError: onError,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _MetricCard(
+                        slot: slot,
+                        field: 'fat',
+                        title: 'BODY FAT %',
+                        unitSuffix: '%',
+                        value: photo.fat,
+                        max: 100,
+                        step: 0.5,
+                        imperial: imperial,
+                        tinted: true,
+                        onEdit: onEdit,
+                        onError: onError,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 11),
+                // Compact Self-Score (optional) Strip
+                _ScoreInlineRow(
+                  slot: slot,
+                  score: photo.score,
+                  onEdit: onEdit,
+                  onError: onError,
+                ),
+                if (statusNotice != null && statusNotice!.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Row(
                     children: [
                       Expanded(
-                        child: _DatePresetButton(
-                          key: const Key('checkin-date-1m'),
-                          label: '1 mo ago',
-                          onTap: () => _setRelativeDate(30),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: _DatePresetButton(
-                          key: const Key('checkin-date-today'),
-                          label: 'Today',
-                          onTap: () => _setRelativeDate(0),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: _DatePresetButton(
-                          key: const Key('checkin-date-3m'),
-                          label: '3 mo ago',
-                          onTap: () => _setRelativeDate(90),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 11),
-            // 2-Column Side-by-Side Weight & Body Fat % Cards (04_editor_sheet_after.png)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: _MetricCard(
-                    slot: slot,
-                    field: 'weight',
-                    title: isAfter ? 'AFTER WEIGHT' : 'BEFORE WEIGHT',
-                    unitSuffix: ' $unit',
-                    value: photo.weight,
-                    max: 500,
-                    step: imperial ? 1.0 : 0.5,
-                    imperial: imperial,
-                    tinted: false,
-                    onEdit: onEdit,
-                    onError: onError,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _MetricCard(
-                    slot: slot,
-                    field: 'fat',
-                    title: 'BODY FAT %',
-                    unitSuffix: '%',
-                    value: photo.fat,
-                    max: 100,
-                    step: 0.5,
-                    imperial: imperial,
-                    tinted: true,
-                    onEdit: onEdit,
-                    onError: onError,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 11),
-            // Compact Self-Score (optional) Strip
-            _ScoreInlineRow(
-              slot: slot,
-              score: photo.score,
-              onEdit: onEdit,
-              onError: onError,
-            ),
-            if (statusNotice != null && statusNotice!.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      statusNotice!,
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: c.muted,
-                      ),
-                    ),
-                  ),
-                  if (onRetrySync != null)
-                    TextButton(
-                      onPressed: onRetrySync,
-                      child: const Text('Retry sync'),
-                    ),
-                ],
-              ),
-            ],
-            const SizedBox(height: 12),
-            // Full-Width Solid Green CTA: Done · See Differences ✓
-            TactilePressable(
-              key: const Key('checkin-done-cta'),
-              onTap: onClose,
-              haptic: TactileHaptic.medium,
-              child: Container(
-                height: 48,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: c.accent,
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
                         child: Text(
-                          'Done · See Differences',
-                          maxLines: 1,
+                          statusNotice!,
                           style: TextStyle(
                             fontFamily: 'Inter',
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w900,
-                            color: Colors.white,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: c.muted,
                           ),
                         ),
                       ),
+                      if (onRetrySync != null)
+                        TextButton(
+                          onPressed: onRetrySync,
+                          child: const Text('Retry sync'),
+                        ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 12),
+                // Full-Width Solid Green CTA: Done · See Differences ✓
+                TactilePressable(
+                  key: const Key('checkin-done-cta'),
+                  onTap: onClose,
+                  haptic: TactileHaptic.medium,
+                  child: Container(
+                    height: 48,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: c.accent,
+                      borderRadius: BorderRadius.circular(24),
                     ),
-                    SizedBox(width: 6),
-                    Icon(Icons.check_rounded, size: 18, color: Colors.white),
-                  ],
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'Done · See Differences',
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                        SizedBox(width: 6),
+                        Icon(
+                          Icons.check_rounded,
+                          size: 18,
+                          color: Colors.white,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-            ),
               ],
             ),
           ),
@@ -714,9 +725,7 @@ class _MetricCardState extends State<_MetricCard> {
         : '${widget.max.toInt()}';
     final maxVal = double.parse(displayMaxText);
     if (parsed == null || !parsed.isFinite || parsed < 0 || parsed > maxVal) {
-      final unit = _isWeight
-          ? ' ${weightUnit(imperial: widget.imperial)}'
-          : '';
+      final unit = _isWeight ? ' ${weightUnit(imperial: widget.imperial)}' : '';
       widget.onError('Enter a value between 0 and $displayMaxText$unit.');
       return;
     }
@@ -728,7 +737,9 @@ class _MetricCardState extends State<_MetricCard> {
     final c = context.gym;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final fieldKey = _isWeight && widget.imperial
-        ? ValueKey('${widget.slot.pose}-${widget.slot.index}-${widget.field}-lb')
+        ? ValueKey(
+            '${widget.slot.pose}-${widget.slot.index}-${widget.field}-lb',
+          )
         : ValueKey('${widget.slot.pose}-${widget.slot.index}-${widget.field}');
 
     final stepLabel = formatPhotoNumber(widget.step);

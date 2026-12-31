@@ -11,11 +11,7 @@ import 'gymvia_rive_loader.dart';
 /// (`0:9100`). Tapping cycles [gymPaletteProvider] across Mint -> Coral ->
 /// Gold -> Sky and updates both Flutter UI and every mounted Rive artboard.
 class RiveThemeOrbButton extends ConsumerStatefulWidget {
-  const RiveThemeOrbButton({
-    super.key,
-    this.size = 36,
-    this.onPaletteChanged,
-  });
+  const RiveThemeOrbButton({super.key, this.size = 36, this.onPaletteChanged});
 
   final double size;
   final ValueChanged<GymViaPalette>? onPaletteChanged;
@@ -48,8 +44,8 @@ class _RiveThemeOrbButtonState extends ConsumerState<RiveThemeOrbButton> {
     HapticFeedback.selectionClick();
     ref.read(gymPaletteProvider.notifier).cycle();
     final next = ref.read(gymPaletteProvider);
-    _controller?.viewModelInstance?.number('onbGoal')?.value =
-        next.riveIndex.toDouble();
+    _controller?.viewModelInstance?.number('onbGoal')?.value = next.riveIndex
+        .toDouble();
     widget.onPaletteChanged?.call(next);
   }
 

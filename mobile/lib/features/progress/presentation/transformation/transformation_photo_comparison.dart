@@ -61,21 +61,24 @@ class _TransformationPhotoComparisonState
   );
   late final Animation<double> _sweepAnimation = TweenSequence<double>([
     TweenSequenceItem(
-      tween: Tween(begin: 50.0, end: 15.0).chain(
-        CurveTween(curve: kGymViaEaseOut),
-      ),
+      tween: Tween(
+        begin: 50.0,
+        end: 15.0,
+      ).chain(CurveTween(curve: kGymViaEaseOut)),
       weight: 22,
     ),
     TweenSequenceItem(
-      tween: Tween(begin: 15.0, end: 85.0).chain(
-        CurveTween(curve: Curves.easeInOutCubic),
-      ),
+      tween: Tween(
+        begin: 15.0,
+        end: 85.0,
+      ).chain(CurveTween(curve: Curves.easeInOutCubic)),
       weight: 48,
     ),
     TweenSequenceItem(
-      tween: Tween(begin: 85.0, end: 50.0).chain(
-        CurveTween(curve: kGymViaEaseOut),
-      ),
+      tween: Tween(
+        begin: 85.0,
+        end: 50.0,
+      ).chain(CurveTween(curve: kGymViaEaseOut)),
       weight: 30,
     ),
   ]).animate(_sweepController);
@@ -266,7 +269,9 @@ class _TransformationPhotoComparisonState
         child: Image.memory(
           imageBytes,
           fit: BoxFit.cover,
-          alignment: widget.aligned ? const Alignment(0, -0.15) : Alignment.center,
+          alignment: widget.aligned
+              ? const Alignment(0, -0.15)
+              : Alignment.center,
         ),
       );
       if (filter != null) {
@@ -313,7 +318,9 @@ class _TransformationPhotoComparisonState
         gradient: bgGradient,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: isAfterAccent ? c.accent : Colors.white.withValues(alpha: 0.12),
+          color: isAfterAccent
+              ? c.accent
+              : Colors.white.withValues(alpha: 0.12),
           width: isAfterAccent ? 1.8 : 1.2,
         ),
       ),
@@ -366,9 +373,7 @@ class _TransformationPhotoComparisonState
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: isAfterAccent
-                          ? c.accent
-                          : const Color(0xCC0D1216),
+                      color: isAfterAccent ? c.accent : const Color(0xCC0D1216),
                       borderRadius: BorderRadius.circular(11),
                     ),
                     child: Text(
@@ -663,7 +668,9 @@ class _TransformationPhotoComparisonState
                                     fontFamily: 'Inter',
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
-                                    color: isDark ? c.accentBright : c.accentDeep,
+                                    color: isDark
+                                        ? c.accentBright
+                                        : c.accentDeep,
                                   ),
                                 ),
                               ],
@@ -737,8 +744,7 @@ class _TransformationPhotoComparisonState
                     _scrubFromLocalDx(d.localPosition.dx, width),
                 onHorizontalDragUpdate: (d) =>
                     _scrubFromLocalDx(d.localPosition.dx, width),
-                onTapDown: (d) =>
-                    _scrubFromLocalDx(d.localPosition.dx, width),
+                onTapDown: (d) => _scrubFromLocalDx(d.localPosition.dx, width),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(22),
                   child: Stack(
@@ -915,9 +921,7 @@ class _TransformationPhotoComparisonState
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      sweeping
-                          ? Icons.stop_rounded
-                          : Icons.play_arrow_rounded,
+                      sweeping ? Icons.stop_rounded : Icons.play_arrow_rounded,
                       size: 16,
                       color: Colors.white,
                     ),
@@ -991,10 +995,7 @@ class _DashedRRectPainter extends CustomPainter {
 
     final path = Path()
       ..addRRect(
-        RRect.fromRectAndRadius(
-          Offset.zero & size,
-          Radius.circular(radius),
-        ),
+        RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)),
       );
 
     const dashWidth = 7.0;

@@ -122,7 +122,9 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
     TransformationPhoto photo,
   ) async {
     final before = _photoAt((pose: slot.pose, index: 0));
-    final after = slot.index == 1 ? photo : _photoAt((pose: slot.pose, index: 1));
+    final after = slot.index == 1
+        ? photo
+        : _photoAt((pose: slot.pose, index: 1));
     final shouldCelebrate =
         photo.imageBytes != _photoAt(slot).imageBytes ||
         (before.fat > 0 && after.fat > 0 && after.fat < before.fat) ||
@@ -509,10 +511,7 @@ class _StudioToolButton extends StatelessWidget {
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: border,
-              width: active ? 1.5 : 1.1,
-            ),
+            border: Border.all(color: border, width: active ? 1.5 : 1.1),
             boxShadow: !isDark
                 ? [
                     BoxShadow(

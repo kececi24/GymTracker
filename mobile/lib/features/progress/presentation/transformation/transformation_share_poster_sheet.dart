@@ -223,7 +223,9 @@ class _TransformationSharePosterDialogState
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
-                            hasPair ? '$days DAYS' : widget.poseLabel.toUpperCase(),
+                            hasPair
+                                ? '$days DAYS'
+                                : widget.poseLabel.toUpperCase(),
                             style: const TextStyle(
                               fontFamily: 'Inter',
                               fontSize: 10.5,

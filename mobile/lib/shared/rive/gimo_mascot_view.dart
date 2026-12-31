@@ -211,8 +211,10 @@ class _GimoSideRunViewState extends ConsumerState<GimoSideRunView> {
   }
 
   void _syncPose() {
-    _controller?.viewModelInstance?.number('sideRunState')?.value =
-        widget.pose.stateValue.toDouble();
+    _controller?.viewModelInstance?.number('sideRunState')?.value = widget
+        .pose
+        .stateValue
+        .toDouble();
   }
 
   @override
