@@ -146,7 +146,7 @@ class GymColors extends ThemeExtension<GymColors> {
     card: Color(0xFF13131F),
     text: Color(0xFFF0F0F8),
     muted: Color(0xFF9292AE),
-    accent: Color(0xFF18C973),
+    accent: Color(0xFFFF3D00),
     electric: Color(0xFF00E5FF),
     purple: Color(0xFFA855F7),
     green: Color(0xFF22C55E),
@@ -167,27 +167,27 @@ class GymColors extends ThemeExtension<GymColors> {
   );
 
   static const light = GymColors(
-    page: Color(0xFFF4F7F5),
-    background: Color(0xFFF4F7F5),
-    heroStart: Color(0xFFFFFFFF),
-    heroEnd: Color(0xFFEAFBF1),
+    page: Color(0xFFE4E4EC),
+    background: Color(0xFFF3F3F7),
+    heroStart: Color(0xFFFBFBFC),
+    heroEnd: Color(0xFFEEF0F5),
     surface: Color(0xFFFFFFFF),
     card: Color(0xFFFFFFFF),
-    text: Color(0xFF11161A),
-    muted: Color(0xFF64727D),
-    accent: Color(0xFF18C973),
-    electric: Color(0xFF0EA5E9),
+    text: Color(0xFF14141C),
+    muted: Color(0xFF58586E),
+    accent: Color(0xFFCC2E00),
+    electric: Color(0xFF097B8A),
     purple: Color(0xFF7C3AED),
-    green: Color(0xFF18C973),
-    amber: Color(0xFFF59E0B),
-    peach: Color(0xFFFF6B35),
-    yellow: Color(0xFFB46900),
-    red: Color(0xFFDC2626),
-    hairline: Color(0xFFE3EAE6),
-    fill: Color(0xFFF3F6F4),
-    chip: Color(0xF5FFFFFF),
-    track: Color(0xFFEDF2EF),
-    radarLabel: Color(0xB311161A),
+    green: Color(0xFF15803D),
+    amber: Color(0xFFC2410C),
+    peach: Color(0xFFB84810),
+    yellow: Color(0xFF8F5A00),
+    red: Color(0xFFC81E32),
+    hairline: Color(0x1A141424),
+    fill: Color(0x0A141424),
+    chip: Color(0xE0FFFFFF),
+    track: Color(0x14141424),
+    radarLabel: Color(0xB3141424),
     palette: GymViaPalette.electricMint,
     accentBright: Color(0xFF6EF7A9),
     accentSoft: Color(0xFFEAFBF1),
@@ -211,7 +211,13 @@ class GymColors extends ThemeExtension<GymColors> {
       palette: palette,
       page: palette.canvas,
       background: palette.canvas,
+      heroStart: const Color(0xFFFFFFFF),
       heroEnd: palette.soft,
+      text: const Color(0xFF11161A),
+      muted: const Color(0xFF64727D),
+      hairline: const Color(0xFFE3EAE6),
+      fill: const Color(0xFFF3F6F4),
+      track: const Color(0xFFEDF2EF),
       accent: palette.primary,
       accentBright: palette.bright,
       accentSoft: palette.soft,
@@ -317,9 +323,11 @@ extension GymThemeContext on BuildContext {
 
 ThemeData buildGymTheme(
   Brightness brightness, {
-  GymViaPalette palette = GymViaPalette.electricMint,
+  GymViaPalette? palette,
 }) {
-  final colors = GymColors.forPalette(brightness, palette);
+  final colors = palette != null
+      ? GymColors.forPalette(brightness, palette)
+      : (brightness == Brightness.dark ? GymColors.dark : GymColors.light);
   final scheme = ColorScheme.fromSeed(
     seedColor: colors.accent,
     brightness: brightness,
