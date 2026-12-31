@@ -129,8 +129,26 @@ class GymViaRiveBundle {
 /// native Flutter fallback seamlessly.
 final gymViaRiveBundleProvider = FutureProvider<GymViaRiveBundle?>((ref) async {
   final factory = await GymViaRiveRuntime.ensureInitialized();
-  if (factory == null) return null;
+  if (!ref.mounted || factory == null) return null;
 
+  final bundle = await loadGymViaRiveBundle(factory);
+  if (bundle == null) return null;
+  if (!ref.mounted) {
+    bundle.dispose();
+    return null;
+  }
+  bundle.applyPalette(ref.read(gymPaletteProvider));
+
+  ref.listen<GymViaPalette>(gymPaletteProvider, (_, next) {
+    bundle.applyPalette(next);
+  });
+
+  ref.onDispose(bundle.dispose);
+  return bundle;
+});
+
+/// Load and bind the actual shipped asset (also exercised by the native smoke test).
+Future<GymViaRiveBundle?> loadGymViaRiveBundle(rive.Factory factory) async {
   rive.File? loadedFile;
   try {
     loadedFile = await rive.File.asset(
@@ -151,16 +169,5 @@ final gymViaRiveBundleProvider = FutureProvider<GymViaRiveBundle?>((ref) async {
     themeVm?.dispose();
   }
 
-  final bundle = GymViaRiveBundle(
-    file: loadedFile,
-    themeInstance: themeInstance,
-  );
-  bundle.applyPalette(ref.read(gymPaletteProvider));
-
-  ref.listen<GymViaPalette>(gymPaletteProvider, (_, next) {
-    bundle.applyPalette(next);
-  });
-
-  ref.onDispose(bundle.dispose);
-  return bundle;
-});
+  return GymViaRiveBundle(file: loadedFile, themeInstance: themeInstance);
+}

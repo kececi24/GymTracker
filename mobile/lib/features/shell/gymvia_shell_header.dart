@@ -68,13 +68,13 @@ class GymViaShellHeader extends StatelessWidget {
                                 ),
                               ],
                             ),
-                            child: const Text(
+                            child: Text(
                               'G',
                               style: TextStyle(
                                 fontFamily: 'Inter',
                                 fontSize: 15.5,
                                 fontWeight: FontWeight.w900,
-                                color: Colors.white,
+                                color: Theme.of(context).colorScheme.onPrimary,
                                 height: 1.0,
                               ),
                             ),
@@ -133,11 +133,7 @@ class GymViaShellHeader extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 4),
-              const SizedBox(
-                width: 44,
-                height: 48,
-                child: Center(child: RiveThemeOrbButton(size: 34)),
-              ),
+              const RiveThemeOrbButton(size: 34),
               _HeaderCircleAction(
                 buttonKey: const Key('dashboard-nav-Friends'),
                 semanticLabel: 'Friends',
@@ -205,12 +201,10 @@ class _HeaderCircleActionState extends State<_HeaderCircleAction> {
       button: true,
       selected: widget.selected,
       label: widget.semanticLabel,
-      child: GestureDetector(
+      child: InkWell(
         key: widget.buttonKey,
-        behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => setState(() => _pressed = true),
-        onTapUp: (_) => setState(() => _pressed = false),
-        onTapCancel: () => setState(() => _pressed = false),
+        customBorder: const CircleBorder(),
+        onHighlightChanged: (pressed) => setState(() => _pressed = pressed),
         onTap: () {
           HapticFeedback.selectionClick();
           widget.onTap();

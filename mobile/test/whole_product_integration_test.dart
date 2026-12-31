@@ -57,7 +57,7 @@ void main() {
       }
 
       Future<void> openFriends() async {
-        await tester.tap(find.text('Profile'));
+        await tester.tap(find.byKey(const Key('dashboard-nav-Profile')));
         await tester.pumpAndSettle();
         final link = find.byKey(const ValueKey('profile-open-friends'));
         await tester.scrollUntilVisible(link.hitTestable(), 200);
@@ -67,7 +67,7 @@ void main() {
       }
 
       Future<void> openWorkoutDetail(String dateLabel) async {
-        await tester.tap(find.text('Progress'));
+        await tester.tap(find.byKey(const Key('dashboard-nav-Progress')));
         await tester.pumpAndSettle();
         final entry = find.text(dateLabel);
         await tester.scrollUntilVisible(entry.hitTestable(), 250);
@@ -78,7 +78,7 @@ void main() {
 
       // 1. Alice schedules a session for today on the Plan screen.
       await useAccount('alice');
-      await tester.tap(find.text('Plan'));
+      await tester.tap(find.byKey(const Key('dashboard-nav-Plan')));
       await tester.pumpAndSettle();
       final planScroll = find
           .descendant(
@@ -115,7 +115,7 @@ void main() {
         isNotNull,
       );
 
-      await tester.tap(find.text('Progress'));
+      await tester.tap(find.byKey(const Key('dashboard-nav-Progress')));
       await tester.pumpAndSettle();
       final sessionsChart = find.byKey(const Key('progress-sessions-chart'));
       await Scrollable.ensureVisible(
@@ -211,7 +211,7 @@ void main() {
 
       // Third-account isolation (Charlie sees neither Alice's progress nor her share).
       await useAccount('charlie');
-      await tester.tap(find.text('Progress'));
+      await tester.tap(find.byKey(const Key('dashboard-nav-Progress')));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.textContaining('No completed workouts yet.'),

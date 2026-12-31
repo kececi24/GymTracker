@@ -49,7 +49,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.bySemanticsLabel('Edit photo').last);
+    tester.semantics.tap(find.semantics.byLabel('Edit after photo'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('Front-1-weight')),

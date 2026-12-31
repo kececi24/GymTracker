@@ -99,7 +99,7 @@ class GymViaSegmentedPill<T> extends StatelessWidget {
     switch (style) {
       case GymViaPillStyle.solidAccent:
         activeBg = colors.accent;
-        activeInk = Colors.white;
+        activeInk = Theme.of(context).colorScheme.onPrimary;
         activeBorder = null;
       case GymViaPillStyle.softTinted:
         activeBg = colors.accentSoft;

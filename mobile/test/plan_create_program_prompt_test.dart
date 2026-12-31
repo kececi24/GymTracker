@@ -37,7 +37,7 @@ void main() {
   }
 
   Future<void> openPlanAndTapSchedule(WidgetTester tester) async {
-    await tester.tap(find.text('Plan'));
+    await tester.tap(find.byKey(const Key('dashboard-nav-Plan')));
     await tester.pumpAndSettle();
     final planScroll = find
         .descendant(
@@ -140,7 +140,7 @@ void main() {
       expect(backend.sessions, isEmpty);
 
       // Returning to Plan remains possible and shows Plan cleanly.
-      await tester.tap(find.text('Plan'));
+      await tester.tap(find.byKey(const Key('dashboard-nav-Plan')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('plan-overview-screen')), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -153,7 +153,7 @@ void main() {
       final backend = _PlanningBackend();
       await pumpApp(tester, backend);
 
-      await tester.tap(find.text('Plan'));
+      await tester.tap(find.byKey(const Key('dashboard-nav-Plan')));
       await tester.pumpAndSettle();
 
       // Pick a distinct date in the visible weekly strip so we verify date preservation.
@@ -291,7 +291,7 @@ void main() {
       final backend = _PlanningBackend();
       await pumpApp(tester, backend);
 
-      await tester.tap(find.text('Workout'));
+      await tester.tap(find.byKey(const Key('dashboard-nav-Workout')));
       await tester.pump();
       expect(find.byKey(const Key('workout-hub-log')), findsOneWidget);
 

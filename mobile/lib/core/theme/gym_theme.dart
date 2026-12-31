@@ -66,6 +66,11 @@ enum GymViaPalette {
   final Color canvas;
   final Color hairline;
 
+  // The artwork uses the original bright primary tokens. Controls and small
+  // accent text need a deeper shade on the light canvas, especially for gold.
+  Color get lightAccentInk =>
+      this == championshipGold ? const Color(0xFF995C00) : deep;
+
   GymViaPalette get next =>
       GymViaPalette.values[(index + 1) % GymViaPalette.values.length];
 
@@ -218,10 +223,10 @@ class GymColors extends ThemeExtension<GymColors> {
       hairline: const Color(0xFFE3EAE6),
       fill: const Color(0xFFF3F6F4),
       track: const Color(0xFFEDF2EF),
-      accent: palette.primary,
+      accent: palette.lightAccentInk,
       accentBright: palette.bright,
       accentSoft: palette.soft,
-      accentDeep: palette.deep,
+      accentDeep: palette.lightAccentInk,
       accentHairline: palette.hairline,
     );
   }

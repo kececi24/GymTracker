@@ -2,6 +2,20 @@
 
 Flutter client for GymTracker.
 
+## Testing the Rive asset
+
+The regular `flutter test` suite covers the Flutter fallbacks without needing a
+GPU. To also decode the shipped asset and check the artboard bindings on Linux,
+run these commands from `mobile/` after `flutter pub get --enforce-lockfile`:
+
+```sh
+dart run rive_native:setup --platform linux
+flutter test tool/rive/native_bundle_test.dart
+```
+
+The pinned Rive Linux test library requires a host with glibc 2.43 or later.
+This checks the actual file and its bindings, not rendering on a phone.
+
 ## Browser database assets
 
 Flutter serves `web/drift_worker.js` and `web/sqlite3.wasm` from the app's own

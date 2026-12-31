@@ -197,13 +197,12 @@ class _AppShellState extends State<AppShell>
       if (_selectedIndex == _coachIndex)
         CoachHubScreen(
           showBackButton: false,
-          catalogue: _workoutKey.currentState?.exerciseCatalogue ?? const [],
-          onReviewProgram: (proposal) {
-            _setSelectedIndex(_workoutIndex);
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              _workoutKey.currentState?.reviewCoachProgram(proposal);
-            });
-          },
+          readCatalogue: () async =>
+              await _workoutKey.currentState?.coachCatalogue() ?? const [],
+          // The editor is a Navigator route just like the chat. Keep Coach
+          // selected underneath it so Back returns to the originating tab.
+          onReviewProgram: (proposal) =>
+              _workoutKey.currentState?.reviewCoachProgram(proposal),
           onProgramSaved: () {
             _workoutKey.currentState?.refreshFromCoach(reloadLibrary: true);
             _planKey.currentState?.refresh();

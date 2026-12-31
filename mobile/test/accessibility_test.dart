@@ -417,6 +417,34 @@ void main() {
       expect(GymColors.light.muted, const Color(0xFF58586E));
     });
 
+    test(
+      'all live palettes retain readable action text and selected controls',
+      () {
+        for (final palette in GymViaPalette.values) {
+          for (final brightness in Brightness.values) {
+            final theme = buildGymTheme(brightness, palette: palette);
+            final colors = theme.extension<GymColors>()!;
+            for (final backdrop in [
+              colors.background,
+              colors.card,
+              Color.alphaBlend(colors.accentSoft, colors.card),
+            ]) {
+              _expectContrast(
+                colors.accent,
+                backdrop,
+                '${palette.label} $brightness accent',
+              );
+            }
+            _expectContrast(
+              theme.colorScheme.onPrimary,
+              colors.accent,
+              '${palette.label} $brightness button label',
+            );
+          }
+        }
+      },
+    );
+
     test('dark palette meets WCAG AA contrast targets', () {
       final theme = buildGymTheme(Brightness.dark);
       final colors = theme.extension<GymColors>()!;

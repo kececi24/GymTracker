@@ -10,6 +10,7 @@ import '../../../../shared/widgets/gymvia/tactile_pressable.dart';
 import '../../../profile/presentation/unit_preference.dart';
 import '../../data/transformation_photo_repository.dart';
 import '../../domain/transformation_photo.dart';
+import 'studio_route_owner.dart';
 import 'transformation_delta_scorecard.dart';
 import 'transformation_photo_comparison.dart';
 import 'transformation_photo_editor.dart';
@@ -33,6 +34,8 @@ class TransformationView extends ConsumerStatefulWidget {
   ConsumerState<TransformationView> createState() => _TransformationViewState();
 }
 
+enum _PhotoLoad { loading, ready, failed }
+
 class _TransformationViewState extends ConsumerState<TransformationView> {
   /// 4 sleek pose pills matching `01_side_by_side_front.png` while preserving
   /// canonical backend `slot.pose` keys for account photo sync.
@@ -43,9 +46,10 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
     (key: 'Front Flexed', label: 'Flexed'),
   ];
 
+  final _routes = StudioRouteOwner();
   final _sheetNotifier = ValueNotifier<int>(0);
   Map<TransformationPhotoSlot, TransformationPhoto> _photos = {};
-  final _editedSlots = <TransformationPhotoSlot>{};
+  var _photoLoad = _PhotoLoad.loading;
   final _failedSlots = <TransformationPhotoSlot>{};
   final _saves = <TransformationPhotoSlot, Future<bool>>{};
 
@@ -61,6 +65,7 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
 
   @override
   void dispose() {
+    _routes.dispose();
     _sheetNotifier.dispose();
     super.dispose();
   }
@@ -104,15 +109,12 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
           .load();
       if (!mounted) return;
       setState(() {
-        _photos = {
-          ...photos,
-          for (final slot in _editedSlots) slot: _photos[slot]!,
-        };
-        if (_notice == 'Could not load photos. Tap to retry.') _notice = '';
+        _photos = Map.of(photos);
+        _photoLoad = _PhotoLoad.ready;
       });
     } catch (_) {
       if (mounted) {
-        setState(() => _notice = 'Could not load photos. Tap to retry.');
+        setState(() => _photoLoad = _PhotoLoad.failed);
       }
     }
   }
@@ -132,7 +134,6 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
 
     setState(() {
       _photos[slot] = photo;
-      _editedSlots.add(slot);
       _failedSlots.remove(slot);
       _notice = 'Syncing changes...';
       if (shouldCelebrate) _gimoFlexSignal++;
@@ -194,7 +195,9 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
       if (!mounted) return;
       await _update(slot, _photoAt(slot).copyWith(imageBytes: bytes));
     } catch (_) {
-      if (mounted) setState(() => _notice = 'This image could not be added.');
+      if (!mounted) return;
+      setState(() => _notice = 'This image could not be added.');
+      _notifySheet();
     }
   }
 
@@ -206,7 +209,8 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
       fat: current.fat,
       score: current.score,
       imageBytes: null,
-      isSaved: current.weight > 0 || current.fat > 0 || current.score > 0,
+      // Clear removes the image, not the dated check-in persisted by PUT.
+      isSaved: current.isSaved,
     );
     await _update(slot, cleared);
   }
@@ -215,6 +219,7 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
     HapticFeedback.lightImpact();
     final notice = await showTransformationSharePosterSheet(
       context,
+      routes: _routes,
       pair: _pair,
       poseLabel: _poseLabel,
       imperial: ref.read(useImperialUnitsProvider),
@@ -234,34 +239,39 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black.withValues(alpha: 0.45),
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, setSheetState) => ValueListenableBuilder<int>(
-          valueListenable: _sheetNotifier,
-          builder: (sheetContext, _, _) {
-            final slot = (pose: pose, index: activeIndex);
-            return TransformationPhotoEditor(
-              imperial: ref.read(useImperialUnitsProvider),
-              slot: slot,
-              photo: _photoAt(slot),
-              statusNotice: _notice,
-              onRetrySync: _failedSlots.isNotEmpty
-                  ? () => unawaited(_retry())
-                  : null,
-              onClose: () => Navigator.of(sheetContext).pop(),
-              onSwitchSlot: (nextIndex) =>
-                  setSheetState(() => activeIndex = nextIndex),
-              onPickImage: (source) => unawaited(_pickImage(slot, source)),
-              onClearImage: () => unawaited(_clearImage(slot)),
-              onEdit: (edit) {
-                if (mounted) unawaited(_update(slot, edit(_photoAt(slot))));
-              },
-              onError: (notice) {
-                if (!mounted) return;
-                setState(() => _notice = notice);
-                _notifySheet();
-              },
-            );
-          },
+      builder: (routeContext) => _routes.guard(
+        routeContext,
+        StatefulBuilder(
+          builder: (sheetContext, setSheetState) => ValueListenableBuilder<int>(
+            valueListenable: _sheetNotifier,
+            builder: (sheetContext, _, _) {
+              if (!_routes.active) return const SizedBox.shrink();
+              final slot = (pose: pose, index: activeIndex);
+              return TransformationPhotoEditor(
+                routes: _routes,
+                imperial: ref.read(useImperialUnitsProvider),
+                slot: slot,
+                photo: _photoAt(slot),
+                statusNotice: _notice,
+                onRetrySync: _failedSlots.isNotEmpty
+                    ? () => unawaited(_retry())
+                    : null,
+                onClose: () => Navigator.of(sheetContext).pop(),
+                onSwitchSlot: (nextIndex) =>
+                    setSheetState(() => activeIndex = nextIndex),
+                onPickImage: (source) => unawaited(_pickImage(slot, source)),
+                onClearImage: () => unawaited(_clearImage(slot)),
+                onEdit: (edit) {
+                  if (mounted) unawaited(_update(slot, edit(_photoAt(slot))));
+                },
+                onError: (notice) {
+                  if (!mounted) return;
+                  setState(() => _notice = notice);
+                  _notifySheet();
+                },
+              );
+            },
+          ),
         ),
       ),
     );
@@ -271,6 +281,34 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
   Widget build(BuildContext context) {
     final imperial = ref.watch(useImperialUnitsProvider);
     final c = context.gym;
+    // A save replaces the entire server record (including its image). Never
+    // allow an empty placeholder to become the source of a PUT while GET is
+    // outstanding or failed.
+    if (_photoLoad != _PhotoLoad.ready) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        child: _photoLoad == _PhotoLoad.loading
+            ? const Center(
+                child: CircularProgressIndicator(
+                  semanticsLabel: 'Loading transformation photos',
+                ),
+              )
+            : Column(
+                children: [
+                  const Text('Could not load photos.'),
+                  TextButton.icon(
+                    onPressed: () {
+                      if (_photoLoad != _PhotoLoad.failed) return;
+                      setState(() => _photoLoad = _PhotoLoad.loading);
+                      unawaited(_load());
+                    },
+                    icon: const Icon(Icons.refresh_rounded, size: 16),
+                    label: const Text('Retry loading photos'),
+                  ),
+                ],
+              ),
+      );
+    }
     final pair = _pair;
 
     return Column(
@@ -368,18 +406,6 @@ class _TransformationViewState extends ConsumerState<TransformationView> {
                 onPressed: _retry,
                 icon: const Icon(Icons.refresh_rounded, size: 16),
                 label: const Text('Retry sync'),
-              ),
-            ),
-          ),
-        if (_notice == 'Could not load photos. Tap to retry.')
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: _load,
-                icon: const Icon(Icons.refresh_rounded, size: 16),
-                label: const Text('Retry loading photos'),
               ),
             ),
           ),

@@ -44,8 +44,6 @@ class _RiveThemeOrbButtonState extends ConsumerState<RiveThemeOrbButton> {
     HapticFeedback.selectionClick();
     ref.read(gymPaletteProvider.notifier).cycle();
     final next = ref.read(gymPaletteProvider);
-    _controller?.viewModelInstance?.number('onbGoal')?.value = next.riveIndex
-        .toDouble();
     widget.onPaletteChanged?.call(next);
   }
 
@@ -56,51 +54,62 @@ class _RiveThemeOrbButtonState extends ConsumerState<RiveThemeOrbButton> {
     _ensureController(bundle);
 
     final controller = _controller;
+    final goal = controller?.viewModelInstance?.number('onbGoal');
+    if (goal != null && goal.value != palette.riveIndex.toDouble()) {
+      goal.value = palette.riveIndex.toDouble();
+    }
 
     return Semantics(
       button: true,
       label: 'Switch color theme, current ${palette.label}',
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: InkWell(
+        customBorder: const CircleBorder(),
         onTap: _cycleTheme,
-        child: SizedBox(
-          width: widget.size,
-          height: widget.size,
-          child: controller != null
-              ? IgnorePointer(
-                  child: rive.RiveWidget(
-                    controller: controller,
-                    fit: rive.Fit.contain,
-                    keyboardFocus: false,
-                  ),
-                )
-              : DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: palette.hairline, width: 1.5),
-                    boxShadow: [
-                      BoxShadow(
-                        color: palette.primary.withValues(alpha: 0.22),
-                        blurRadius: 10,
-                        offset: const Offset(0, 3),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: SizedBox(
+              width: widget.size,
+              height: widget.size,
+              child: controller != null
+                  ? IgnorePointer(
+                      child: rive.RiveWidget(
+                        controller: controller,
+                        fit: rive.Fit.contain,
+                        keyboardFocus: false,
                       ),
-                    ],
-                  ),
-                  child: Padding(
-                    padding: EdgeInsets.all(widget.size * 0.18),
-                    child: DecoratedBox(
+                    )
+                  : DecoratedBox(
                       decoration: BoxDecoration(
+                        color: Colors.white,
                         shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [palette.bright, palette.primary],
+                        border: Border.all(color: palette.hairline, width: 1.5),
+                        boxShadow: [
+                          BoxShadow(
+                            color: palette.primary.withValues(alpha: 0.22),
+                            blurRadius: 10,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: Padding(
+                        padding: EdgeInsets.all(widget.size * 0.18),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [palette.bright, palette.primary],
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ),
+            ),
+          ),
         ),
       ),
     );

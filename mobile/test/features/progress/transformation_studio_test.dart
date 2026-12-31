@@ -1,4 +1,8 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/core/theme/gym_theme.dart';
@@ -7,32 +11,26 @@ import 'package:gymtracker/features/progress/domain/transformation_photo.dart';
 import 'package:gymtracker/features/progress/presentation/transformation/transformation_view.dart';
 import 'package:gymtracker/shared/rive/gimo_mascot_view.dart';
 
-class _InMemoryPhotoRepository implements TransformationPhotoRepository {
-  _InMemoryPhotoRepository([
-    Map<TransformationPhotoSlot, TransformationPhoto>? initial,
-  ]) : store = Map.of(initial ?? const {});
+import '../../support/fake_transformation_photo_repository.dart';
 
-  final Map<TransformationPhotoSlot, TransformationPhoto> store;
-  final writes = <(TransformationPhotoSlot, TransformationPhoto)>[];
+Uint8List _pixel() => base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNoaGgAAAMEAYFL09IQAAAAAElFTkSuQmCC',
+);
 
-  @override
-  Future<Map<TransformationPhotoSlot, TransformationPhoto>> load() async =>
-      Map.of(store);
+class _DeferredPhotoRepository extends FakeTransformationPhotoRepository {
+  Completer<Map<TransformationPhotoSlot, TransformationPhoto>> next =
+      Completer();
 
   @override
-  Future<void> save(
-    TransformationPhotoSlot slot,
-    TransformationPhoto photo,
-  ) async {
-    store[slot] = photo;
-    writes.add((slot, photo));
-  }
+  Future<Map<TransformationPhotoSlot, TransformationPhoto>> load() =>
+      next.future;
 }
 
 Widget _studioFrame(
   TransformationPhotoRepository repository, {
   double textScale = 1.0,
   Brightness brightness = Brightness.light,
+  Widget studio = const TransformationView(),
 }) => ProviderScope(
   overrides: [
     transformationPhotoRepositoryProvider.overrideWithValue(repository),
@@ -44,10 +42,10 @@ Widget _studioFrame(
           .copyWith(textScaler: TextScaler.linear(textScale)),
       child: child!,
     ),
-    home: const Scaffold(
+    home: Scaffold(
       body: SingleChildScrollView(
-        padding: EdgeInsets.all(16),
-        child: TransformationView(),
+        padding: const EdgeInsets.all(16),
+        child: studio,
       ),
     ),
   ),
@@ -64,7 +62,9 @@ void main() {
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
 
-        await tester.pumpWidget(_studioFrame(_InMemoryPhotoRepository()));
+        await tester.pumpWidget(
+          _studioFrame(FakeTransformationPhotoRepository()),
+        );
         await tester.pumpAndSettle();
 
         expect(find.text('TRANSFORMATION'), findsNothing);
@@ -103,7 +103,7 @@ void main() {
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
 
-        final repo = _InMemoryPhotoRepository();
+        final repo = FakeTransformationPhotoRepository();
         await tester.pumpWidget(_studioFrame(repo));
         await tester.pumpAndSettle();
 
@@ -161,16 +161,16 @@ void main() {
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
 
-        final repo = _InMemoryPhotoRepository({
+        final repo = FakeTransformationPhotoRepository({
           (pose: 'Front', index: 0): TransformationPhoto(
-            date: DateTime(2026, 9, 1),
+            date: DateTime(2026, 9, 1, 23, 59),
             weight: 82.0,
             fat: 20.0,
             score: 72,
             isSaved: true,
           ),
           (pose: 'Front', index: 1): TransformationPhoto(
-            date: DateTime(2026, 10, 13),
+            date: DateTime(2026, 10, 13, 0, 1),
             weight: 78.0,
             fat: 15.0,
             score: 86,
@@ -196,7 +196,7 @@ void main() {
         expect(find.text('BODY FAT'), findsOneWidget);
         expect(find.text('WEIGHT'), findsOneWidget);
         expect(find.text('FAT LOST'), findsOneWidget);
-        expect(find.text('-5%'), findsOneWidget);
+        expect(find.text('-5 pp'), findsOneWidget);
         expect(find.text('-4 kg'), findsOneWidget);
         expect(find.text('4.7 kg'), findsOneWidget);
 
@@ -244,6 +244,14 @@ void main() {
           findsOneWidget,
         );
 
+        // Reveal's tag works as a screen-reader action as well as a touch target.
+
+        tester.semantics.tap(find.semantics.byLabel('Edit after photo'));
+        await tester.pumpAndSettle();
+        expect(find.text('After Check-In'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('checkin-done-cta')));
+        await tester.pumpAndSettle();
+
         // Open dark Share Poster modal
         await tester.tap(find.byKey(const Key('transformation-tool-share')));
         await tester.pumpAndSettle();
@@ -251,6 +259,261 @@ void main() {
         expect(find.text('Consistency beats everything.'), findsOneWidget);
         expect(find.text('Save Collage Card'), findsOneWidget);
         expect(find.text('Close'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(Dialog),
+            matching: find.text('-5 pp'),
+          ),
+          findsOneWidget,
+        );
+        String? copied;
+        final messenger = tester.binding.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(SystemChannels.platform, (
+          call,
+        ) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String?;
+          }
+          return null;
+        });
+        addTearDown(
+          () =>
+              messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+        );
+        await tester.tap(find.text('Copy text summary'));
+        await tester.pumpAndSettle();
+        expect(copied, contains('over 42 days'));
+        expect(copied, contains('-5 percentage points in body fat'));
+      },
+    );
+
+    testWidgets(
+      'Done validates and atomically saves typed fields without IME submission; slot switching saves the previous slot',
+      (tester) async {
+        tester.platformDispatcher.localeTestValue = const Locale('tr', 'TR');
+        addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+        tester.view.physicalSize = const Size(420, 1200);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final repo = FakeTransformationPhotoRepository();
+        await tester.pumpWidget(_studioFrame(repo));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('transformation-photo-slot-0')),
+        );
+        await tester.pumpAndSettle();
+
+        final weight = find.byKey(const ValueKey('Front-0-weight'));
+        final fat = find.byKey(const ValueKey('Front-0-fat'));
+        final score = find.byKey(const ValueKey('Front-0-score'));
+        final done = find.byKey(const Key('checkin-done-cta'));
+        await tester.enterText(weight, '80.5');
+        await tester.enterText(fat, '18.5');
+        await tester.enterText(score, '101');
+        await tester.ensureVisible(done);
+        await tester.tap(done);
+        await tester.pumpAndSettle();
+        expect(find.text('Before Check-In'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('transformation-quick-checkin')),
+            matching: find.text('Enter a value between 0 and 100.'),
+          ),
+          findsOneWidget,
+        );
+        expect(repo.writes, isEmpty);
+
+        await tester.enterText(score, '82');
+        final afterButton = find.byKey(const Key('checkin-slot-after'));
+        await tester.ensureVisible(afterButton);
+        await tester.tap(afterButton);
+        await tester.pumpAndSettle();
+        expect(find.text('After Check-In'), findsOneWidget);
+        expect(repo.writes, hasLength(1));
+        final before = repo.store[(pose: 'Front', index: 0)]!;
+        expect((before.weight, before.fat, before.score), (80.5, 18.5, 82));
+
+        await tester.enterText(
+          find.byKey(const ValueKey('Front-1-weight')),
+          '77.2',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('Front-1-score')),
+          '90',
+        );
+        await tester.ensureVisible(done);
+        await tester.tap(done);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('transformation-quick-checkin')),
+          findsNothing,
+        );
+        expect(repo.writes, hasLength(2));
+        final after = repo.store[(pose: 'Front', index: 1)]!;
+        expect((after.weight, after.fat, after.score), (77.2, 0.0, 90));
+      },
+    );
+
+    testWidgets(
+      'a pending or failed load cannot replace a saved photo; retry restores the full record before editing',
+      (tester) async {
+        tester.platformDispatcher.localeTestValue = const Locale('tr', 'TR');
+        addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+        tester.view.physicalSize = const Size(420, 1200);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final repo = _DeferredPhotoRepository();
+        final bytes = _pixel();
+        const slot = (pose: 'Front', index: 0);
+        await tester.pumpWidget(_studioFrame(repo));
+        await tester.pump();
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('transformation-photo-slot-0')),
+          findsNothing,
+        );
+        repo.next.completeError(StateError('offline'));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('transformation-photo-slot-0')),
+          findsNothing,
+        );
+        expect(repo.writes, isEmpty);
+        repo.next = Completer();
+        await tester.tap(find.text('Retry loading photos'));
+        await tester.pump();
+        repo.next.complete({
+          slot: TransformationPhoto(
+            date: DateTime(2026, 10, 1),
+            weight: 84,
+            fat: 20,
+            score: 68,
+            imageBytes: bytes,
+            isSaved: true,
+          ),
+        });
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('transformation-photo-slot-0')),
+        );
+        await tester.pumpAndSettle();
+        final weight = find.byKey(const ValueKey('Front-0-weight'));
+        expect(tester.widget<TextFormField>(weight).controller!.text, '84');
+        await tester.enterText(weight, '86');
+        final step = find.byKey(const ValueKey('checkin-step-plus-weight'));
+        await tester.ensureVisible(step);
+        await tester.tap(step);
+        await tester.pumpAndSettle();
+        final edited = repo.store[slot]!;
+        expect((edited.weight, edited.fat, edited.score), (86.5, 20.0, 68));
+        expect(edited.imageBytes, same(bytes));
+        expect(repo.writes, hasLength(1));
+      },
+    );
+
+    testWidgets(
+      'private check-in, nested pickers and share poster leave the root navigator when their owner is removed',
+      (tester) async {
+        tester.view.physicalSize = const Size(420, 1200);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final visible = ValueNotifier(true);
+        addTearDown(visible.dispose);
+        final repo = FakeTransformationPhotoRepository();
+        await tester.pumpWidget(
+          _studioFrame(
+            repo,
+            studio: ValueListenableBuilder<bool>(
+              valueListenable: visible,
+              builder: (context, show, _) =>
+                  show ? const TransformationView() : const Text('Signed out'),
+            ),
+          ),
+        );
+        for (final mode in ['poster', 'calendar', 'source']) {
+          visible.value = true;
+          await tester.pumpAndSettle();
+          if (mode == 'poster') {
+            await tester.tap(
+              find.byKey(const Key('transformation-tool-share')),
+            );
+            await tester.pumpAndSettle();
+            expect(find.text('GymVia Transformation'), findsOneWidget);
+          } else {
+            await tester.tap(
+              find.byKey(const ValueKey('transformation-photo-slot-0')),
+            );
+            await tester.pumpAndSettle();
+            final nested = mode == 'calendar'
+                ? find.byKey(const Key('checkin-date-picker'))
+                : find.byKey(const Key('checkin-pick-gallery'));
+            await tester.tap(nested);
+            await tester.pumpAndSettle();
+            expect(
+              mode == 'calendar'
+                  ? find.byType(DatePickerDialog)
+                  : find.text('Choose from Gallery'),
+              findsOneWidget,
+            );
+          }
+          visible.value = false;
+          await tester.pumpAndSettle();
+          expect(find.text('Signed out'), findsOneWidget);
+          expect(find.text('GymVia Transformation'), findsNothing);
+          expect(
+            find.byKey(const Key('transformation-quick-checkin')),
+            findsNothing,
+          );
+          expect(find.text('Choose from Gallery'), findsNothing);
+          expect(find.byType(DatePickerDialog), findsNothing);
+          expect(tester.takeException(), isNull);
+        }
+      },
+    );
+
+    testWidgets(
+      'week shortcuts stay inside the date-picker range and clearing a photo keeps its date',
+      (tester) async {
+        tester.view.physicalSize = const Size(420, 1200);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        const slot = (pose: 'Front', index: 0);
+        final date = DateTime(1900);
+        final repo = FakeTransformationPhotoRepository({
+          slot: TransformationPhoto(
+            date: date,
+            weight: 0,
+            fat: 0,
+            score: 0,
+            imageBytes: _pixel(),
+            isSaved: true,
+          ),
+        });
+        await tester.pumpWidget(_studioFrame(repo));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('transformation-photo-slot-0')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('checkin-date-minus-7d')));
+        await tester.pumpAndSettle();
+        expect(repo.writes, isEmpty);
+        await tester.tap(find.byKey(const Key('checkin-date-picker')));
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<DatePickerDialog>(find.byType(DatePickerDialog))
+              .initialDate,
+          date,
+        );
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('checkin-clear-photo')));
+        await tester.pumpAndSettle();
+        final cleared = repo.store[slot]!;
+        expect(cleared.imageBytes, isNull);
+        expect(cleared.isSaved, isTrue);
+        expect(cleared.date, date);
       },
     );
 
@@ -263,7 +526,7 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
 
-      final repo = _InMemoryPhotoRepository({
+      final repo = FakeTransformationPhotoRepository({
         (pose: 'Front', index: 0): TransformationPhoto(
           date: DateTime(2026, 9, 1),
           weight: 82.0,

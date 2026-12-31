@@ -7,7 +7,18 @@ String formatPhotoNumber(num value) => value == value.roundToDouble()
 String formatSignedPhotoNumber(num value) =>
     '${value > 0 ? '+' : ''}${formatPhotoNumber(value)}';
 
-String formatShortPhotoDate(DateTime date) {
+/// Check-ins are displayed as local calendar dates, not elapsed 24-hour periods.
+int photoCalendarDaysBetween(DateTime first, DateTime second) {
+  DateTime day(DateTime instant) {
+    final local = instant.toLocal();
+    return DateTime.utc(local.year, local.month, local.day);
+  }
+
+  return day(second).difference(day(first)).inDays.abs();
+}
+
+String formatShortPhotoDate(DateTime instant) {
+  final date = instant.toLocal();
   const months = [
     'Jan',
     'Feb',

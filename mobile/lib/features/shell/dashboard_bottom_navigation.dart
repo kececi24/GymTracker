@@ -217,6 +217,11 @@ class _FloatingDockItemState extends State<_FloatingDockItem> {
   bool _pressed = false;
   bool _focused = false;
 
+  void _activate() {
+    HapticFeedback.selectionClick();
+    widget.onTap();
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.gym;
@@ -229,16 +234,16 @@ class _FloatingDockItemState extends State<_FloatingDockItem> {
       excludeSemantics: true,
       selected: widget.selected,
       label: widget.keyLabel,
+      // The visible Train label is intentionally replaced by the accessible
+      // Workout label. Excluding children also excludes InkWell's tap action.
+      onTap: _activate,
       child: AnimatedScale(
         scale: _pressed ? 0.94 : 1.0,
         duration: const Duration(milliseconds: 120),
         curve: kGymViaEaseOut,
         child: InkWell(
           key: Key('dashboard-nav-${widget.keyLabel}'),
-          onTap: () {
-            HapticFeedback.selectionClick();
-            widget.onTap();
-          },
+          onTap: _activate,
           onHighlightChanged: (value) => setState(() => _pressed = value),
           onFocusChange: (value) => setState(() => _focused = value),
           borderRadius: BorderRadius.circular(26),

@@ -39,7 +39,7 @@ class TransformationDeltaScorecard extends StatelessWidget {
     final hasPair = before.isSaved && after.isSaved;
     final savedCount = pair.where((p) => p.isSaved).length;
 
-    final days = after.date.difference(before.date).inDays.abs();
+    final days = photoCalendarDaysBetween(before.date, after.date);
     final hasWeight = hasPair && before.weight > 0 && after.weight > 0;
     final hasFat = hasPair && before.fat > 0 && after.fat > 0;
     final hasScore = hasPair && before.score > 0 && after.score > 0;
@@ -89,7 +89,7 @@ class TransformationDeltaScorecard extends StatelessWidget {
       subtitle = 'Tap any photo to update dates & BF%';
     }
 
-    final bfValue = hasFat ? '${formatSignedPhotoNumber(fatDelta)}%' : '—';
+    final bfValue = hasFat ? '${formatSignedPhotoNumber(fatDelta)} pp' : '—';
     final weightValue = hasWeight
         ? '${formatSignedPhotoNumber(weightDeltaDisplay)} $unit'
         : '—';

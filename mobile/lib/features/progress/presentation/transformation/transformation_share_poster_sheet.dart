@@ -10,6 +10,7 @@ import '../../../../shared/rive/gimo_mascot_view.dart';
 import '../../../../shared/widgets/gymvia/tactile_pressable.dart';
 import '../../../profile/domain/weight_formatters.dart';
 import '../../domain/transformation_photo.dart';
+import 'studio_route_owner.dart';
 import 'transformation_photo_formatter.dart';
 
 /// Opens the pixel-faithful Share Transformation Poster modal (`06_share_poster_modal.png`):
@@ -21,6 +22,7 @@ import 'transformation_photo_formatter.dart';
 ///   - Floating `Save Collage Card` (solid green) + `Close` (white) pills underneath.
 Future<String?> showTransformationSharePosterSheet(
   BuildContext context, {
+  required StudioRouteOwner routes,
   required List<TransformationPhoto> pair,
   required String poseLabel,
   required bool imperial,
@@ -30,18 +32,23 @@ Future<String?> showTransformationSharePosterSheet(
 }) => showDialog<String>(
   context: context,
   barrierColor: Colors.black.withValues(alpha: 0.62),
-  builder: (_) => _TransformationSharePosterDialog(
-    pair: pair,
-    poseLabel: poseLabel,
-    imperial: imperial,
-    latestFirst: latestFirst,
-    aligned: aligned,
-    lighting: lighting,
+  builder: (ctx) => routes.guard(
+    ctx,
+    _TransformationSharePosterDialog(
+      routes: routes,
+      pair: pair,
+      poseLabel: poseLabel,
+      imperial: imperial,
+      latestFirst: latestFirst,
+      aligned: aligned,
+      lighting: lighting,
+    ),
   ),
 );
 
 class _TransformationSharePosterDialog extends StatefulWidget {
   const _TransformationSharePosterDialog({
+    required this.routes,
     required this.pair,
     required this.poseLabel,
     required this.imperial,
@@ -50,6 +57,7 @@ class _TransformationSharePosterDialog extends StatefulWidget {
     required this.lighting,
   });
 
+  final StudioRouteOwner routes;
   final List<TransformationPhoto> pair;
   final String poseLabel;
   final bool imperial;
@@ -68,8 +76,11 @@ class _TransformationSharePosterDialogState
   bool _exporting = false;
   String? _status;
 
+  bool get _isActiveRoute =>
+      widget.routes.active && ModalRoute.of(context)?.isCurrent == true;
+
   Future<void> _savePosterPng() async {
-    if (_exporting) return;
+    if (_exporting || !widget.routes.active) return;
     if (widget.pair.any((p) => p.imageBytes == null)) {
       setState(() => _status = 'Add both photos before saving a collage card.');
       return;
@@ -91,10 +102,11 @@ class _TransformationSharePosterDialogState
         image.dispose();
       }
       if (data == null) throw StateError('Could not encode poster.');
+      if (!mounted || !_isActiveRoute) return;
       final notice = await saveCollage(
         data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
       );
-      if (!mounted) return;
+      if (!mounted || !_isActiveRoute) return;
       Navigator.of(context).pop(notice);
     } catch (_) {
       if (mounted) {
@@ -107,12 +119,13 @@ class _TransformationSharePosterDialogState
   }
 
   Future<void> _copySummary() async {
+    if (!widget.routes.active) return;
     final pair = widget.pair;
     if (!pair.every((photo) => photo.isSaved)) {
       setState(() => _status = 'Add both check-ins before copying a summary.');
       return;
     }
-    final days = pair[1].date.difference(pair[0].date).inDays.abs();
+    final days = photoCalendarDaysBetween(pair[0].date, pair[1].date);
     final details = <String>[];
     if (pair.every((photo) => photo.weight > 0)) {
       final delta = weightForDisplay(
@@ -125,7 +138,7 @@ class _TransformationSharePosterDialogState
     }
     if (pair.every((photo) => photo.fat > 0)) {
       details.add(
-        '${formatSignedPhotoNumber(pair[1].fat - pair[0].fat)}% body fat',
+        '${formatSignedPhotoNumber(pair[1].fat - pair[0].fat)} percentage points in body fat',
       );
     }
     await Clipboard.setData(
@@ -134,7 +147,7 @@ class _TransformationSharePosterDialogState
             'My GymVia ${widget.poseLabel} transformation over $days days${details.isEmpty ? '.' : ': ${details.join(', ')}.'}',
       ),
     );
-    if (!mounted) return;
+    if (!mounted || !_isActiveRoute) return;
     Navigator.of(context).pop('Progress summary copied.');
   }
 
@@ -146,7 +159,7 @@ class _TransformationSharePosterDialogState
     final before = widget.pair[0];
     final after = widget.pair[1];
     final hasPair = before.isSaved && after.isSaved;
-    final days = after.date.difference(before.date).inDays.abs();
+    final days = photoCalendarDaysBetween(before.date, after.date);
     final unit = weightUnit(imperial: widget.imperial);
     final hasWeight = hasPair && before.weight > 0 && after.weight > 0;
     final hasFat = hasPair && before.fat > 0 && after.fat > 0;
@@ -288,7 +301,7 @@ class _TransformationSharePosterDialogState
                           Expanded(
                             child: _PosterStat(
                               value: hasFat
-                                  ? '${formatSignedPhotoNumber(fatDelta)}%'
+                                  ? '${formatSignedPhotoNumber(fatDelta)} pp'
                                   : '—',
                               label: 'BODY FAT',
                               valueColor: c.accentBright,

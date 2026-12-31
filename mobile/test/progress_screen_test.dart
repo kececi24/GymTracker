@@ -17,6 +17,9 @@ import 'package:gymtracker/features/progress/presentation/progress_screen.dart';
 import 'package:gymtracker/features/profile/presentation/unit_preference.dart';
 import 'package:gymtracker/features/workouts/data/workout_repository.dart';
 
+import 'package:gymtracker/features/progress/data/transformation_photo_repository.dart';
+
+import 'support/fake_transformation_photo_repository.dart';
 import 'support/test_harness.dart';
 
 class LoadedProgressRepository extends FakeProgressRepository {
@@ -197,6 +200,9 @@ void main() {
         key: UniqueKey(),
         overrides: [
           progressRepositoryProvider.overrideWithValue(repository),
+          transformationPhotoRepositoryProvider.overrideWithValue(
+            FakeTransformationPhotoRepository(),
+          ),
           inMemoryWorkoutDatabaseOverride(),
           if (workoutRepoBuilder != null)
             workoutRepositoryProvider.overrideWith(

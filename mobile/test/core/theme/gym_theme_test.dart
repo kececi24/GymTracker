@@ -31,7 +31,7 @@ void main() {
       );
       final lightColors = lightCoral.extension<GymColors>()!;
       expect(lightColors.palette, GymViaPalette.coralFlame);
-      expect(lightColors.accent, const Color(0xFFFF6B35));
+      expect(lightColors.accent, const Color(0xFFC93D10));
       expect(lightColors.accentSoft, const Color(0xFFFFEFE8));
       expect(lightColors.accentDeep, const Color(0xFFC93D10));
       expect(lightColors.background, const Color(0xFFFCF6F3));

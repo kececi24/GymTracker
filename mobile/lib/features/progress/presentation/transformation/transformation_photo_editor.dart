@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/theme/gym_theme.dart';
@@ -7,11 +6,35 @@ import '../../../../shared/widgets/gymvia/gymvia_segmented_pill.dart';
 import '../../../../shared/widgets/gymvia/tactile_pressable.dart';
 import '../../../profile/domain/weight_formatters.dart';
 import '../../domain/transformation_photo.dart';
+import 'studio_route_owner.dart';
 import 'transformation_photo_formatter.dart';
 
 typedef TransformationPhotoEdit = TransformationPhoto Function(
   TransformationPhoto current,
 );
+
+typedef _FieldDraft = ({String? error, TransformationPhotoEdit? edit});
+
+/// Validate every field before applying any edit. One check-in submission is
+/// one write, to the slot that was active when the user entered the values.
+bool _applyDrafts(
+  Iterable<_FieldDraft> drafts,
+  ValueChanged<TransformationPhotoEdit> onEdit,
+  ValueChanged<String> onError,
+) {
+  final edits = <TransformationPhotoEdit>[];
+  for (final draft in drafts) {
+    if (draft.error case final error?) {
+      onError(error);
+      return false;
+    }
+    if (draft.edit case final edit?) edits.add(edit);
+  }
+  if (edits.isNotEmpty) {
+    onEdit((current) => edits.fold(current, (photo, edit) => edit(photo)));
+  }
+  return true;
+}
 
 /// Pixel-faithful Quick Check-In Panel matching `04_editor_sheet_after.png`:
 ///   - Top drag handle + `Before/After Check-In` + `[ Before | After ]` pill + `X`
@@ -24,6 +47,7 @@ typedef TransformationPhotoEdit = TransformationPhoto Function(
 ///   - Full-width solid accent `Done · See Differences  ✓` primary button.
 class TransformationPhotoEditor extends StatelessWidget {
   const TransformationPhotoEditor({
+    required this.routes,
     required this.slot,
     required this.photo,
     required this.onClose,
@@ -38,6 +62,7 @@ class TransformationPhotoEditor extends StatelessWidget {
     super.key,
   });
 
+  final StudioRouteOwner routes;
   final TransformationPhotoSlot slot;
   final TransformationPhoto photo;
   final VoidCallback onClose;
@@ -50,22 +75,28 @@ class TransformationPhotoEditor extends StatelessWidget {
   final String? statusNotice;
   final VoidCallback? onRetrySync;
 
+  static final _firstDate = DateTime(1900);
+  static final _lastDate = DateTime(2100);
+
+  DateTime _pickerDate(DateTime value) {
+    final day = DateUtils.dateOnly(value.toLocal());
+    if (day.isBefore(_firstDate)) return _firstDate;
+    if (day.isAfter(_lastDate)) return _lastDate;
+    return day;
+  }
+
   void _nudgeDate(int deltaDays) {
-    HapticFeedback.selectionClick();
-    onEdit(
-      (current) =>
-          current.copyWith(date: current.date.add(Duration(days: deltaDays))),
+    final next = _pickerDate(
+      DateUtils.addDaysToDate(_pickerDate(photo.date), deltaDays),
     );
+    if (DateUtils.isSameDay(next, photo.date.toLocal())) return;
+    onEdit((current) => current.copyWith(date: next));
   }
 
   void _setRelativeDate(int daysAgo) {
-    HapticFeedback.selectionClick();
-    final now = DateTime.now();
-    final target = DateTime(
-      now.year,
-      now.month,
-      now.day,
-    ).subtract(Duration(days: daysAgo));
+    final target = _pickerDate(
+      DateUtils.addDaysToDate(DateTime.now(), -daysAgo),
+    );
     onEdit((current) => current.copyWith(date: target));
   }
 
@@ -77,55 +108,68 @@ class TransformationPhotoEditor extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: c.hairline,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 12),
-              ListTile(
-                leading: Icon(Icons.photo_library_outlined, color: c.accent),
-                title: Text(
-                  'Choose from Gallery',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontWeight: FontWeight.w700,
-                    color: c.text,
+      builder: (ctx) => routes.guard(
+        ctx,
+        SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: c.hairline,
+                    borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-                onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
-              ),
-              ListTile(
-                leading: Icon(Icons.photo_camera_outlined, color: c.accent),
-                title: Text(
-                  'Take a Photo',
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontWeight: FontWeight.w700,
-                    color: c.text,
+                const SizedBox(height: 12),
+                ListTile(
+                  leading: Icon(Icons.photo_library_outlined, color: c.accent),
+                  title: Text(
+                    'Choose from Gallery',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontWeight: FontWeight.w700,
+                      color: c.text,
+                    ),
                   ),
+                  onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
                 ),
-                onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
-              ),
-            ],
+                ListTile(
+                  leading: Icon(Icons.photo_camera_outlined, color: c.accent),
+                  title: Text(
+                    'Take a Photo',
+                    style: TextStyle(
+                      fontFamily: 'Inter',
+                      fontWeight: FontWeight.w700,
+                      color: c.text,
+                    ),
+                  ),
+                  onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
-    if (source != null) onPickImage(source);
+    if (routes.active && source != null) onPickImage(source);
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      Form(child: Builder(builder: _buildForm));
+
+  Widget _buildForm(BuildContext context) {
+    final drafts = <_FieldDraft>[];
+    bool submit() {
+      drafts.clear();
+      Form.of(context).save();
+      return _applyDrafts(drafts, onEdit, onError);
+    }
+
     final c = context.gym;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final unit = weightUnit(imperial: imperial);
@@ -193,7 +237,11 @@ class TransformationPhotoEditor extends StatelessWidget {
                       horizontalPadding: 11,
                       style: GymViaPillStyle.solidAccent,
                       selected: slot.index,
-                      onSelected: onSwitchSlot,
+                      onSelected: (index) {
+                        if (index != slot.index && submit()) {
+                          onSwitchSlot(index);
+                        }
+                      },
                       options: const [
                         GymViaPillOption(
                           value: 0,
@@ -282,6 +330,7 @@ class TransformationPhotoEditor extends StatelessWidget {
                       flex: 3,
                       child: TactilePressable(
                         key: const Key('checkin-clear-photo'),
+                        enabled: photo.imageBytes != null,
                         onTap: onClearImage,
                         haptic: TactileHaptic.selection,
                         child: Container(
@@ -342,11 +391,13 @@ class TransformationPhotoEditor extends StatelessWidget {
                               onTap: () async {
                                 final picked = await showDatePicker(
                                   context: context,
-                                  initialDate: photo.date,
-                                  firstDate: DateTime(1900),
-                                  lastDate: DateTime(2100),
+                                  builder: (ctx, child) =>
+                                      routes.guard(ctx, child!),
+                                  initialDate: _pickerDate(photo.date),
+                                  firstDate: _firstDate,
+                                  lastDate: _lastDate,
                                 );
-                                if (picked != null) {
+                                if (routes.active && picked != null) {
                                   onEdit(
                                     (current) => current.copyWith(date: picked),
                                   );
@@ -421,6 +472,7 @@ class TransformationPhotoEditor extends StatelessWidget {
                   children: [
                     Expanded(
                       child: _MetricCard(
+                        key: ValueKey((slot, imperial, photo.weight)),
                         slot: slot,
                         field: 'weight',
                         title: isAfter ? 'AFTER WEIGHT' : 'BEFORE WEIGHT',
@@ -430,6 +482,7 @@ class TransformationPhotoEditor extends StatelessWidget {
                         step: imperial ? 1.0 : 0.5,
                         imperial: imperial,
                         tinted: false,
+                        collectDraft: drafts.add,
                         onEdit: onEdit,
                         onError: onError,
                       ),
@@ -437,6 +490,7 @@ class TransformationPhotoEditor extends StatelessWidget {
                     const SizedBox(width: 10),
                     Expanded(
                       child: _MetricCard(
+                        key: ValueKey((slot, photo.fat)),
                         slot: slot,
                         field: 'fat',
                         title: 'BODY FAT %',
@@ -446,6 +500,7 @@ class TransformationPhotoEditor extends StatelessWidget {
                         step: 0.5,
                         imperial: imperial,
                         tinted: true,
+                        collectDraft: drafts.add,
                         onEdit: onEdit,
                         onError: onError,
                       ),
@@ -455,8 +510,10 @@ class TransformationPhotoEditor extends StatelessWidget {
                 const SizedBox(height: 11),
                 // Compact Self-Score (optional) Strip
                 _ScoreInlineRow(
+                  key: ValueKey((slot, photo.score)),
                   slot: slot,
                   score: photo.score,
+                  collectDraft: drafts.add,
                   onEdit: onEdit,
                   onError: onError,
                 ),
@@ -487,7 +544,9 @@ class TransformationPhotoEditor extends StatelessWidget {
                 // Full-Width Solid Green CTA: Done · See Differences ✓
                 TactilePressable(
                   key: const Key('checkin-done-cta'),
-                  onTap: onClose,
+                  onTap: () {
+                    if (submit()) onClose();
+                  },
                   haptic: TactileHaptic.medium,
                   child: Container(
                     height: 48,
@@ -617,6 +676,7 @@ class _DatePresetButton extends StatelessWidget {
 
 class _MetricCard extends StatefulWidget {
   const _MetricCard({
+    super.key,
     required this.slot,
     required this.field,
     required this.title,
@@ -626,6 +686,7 @@ class _MetricCard extends StatefulWidget {
     required this.step,
     required this.imperial,
     required this.tinted,
+    required this.collectDraft,
     required this.onEdit,
     required this.onError,
   });
@@ -639,6 +700,7 @@ class _MetricCard extends StatefulWidget {
   final double step;
   final bool imperial;
   final bool tinted;
+  final ValueChanged<_FieldDraft> collectDraft;
   final ValueChanged<TransformationPhotoEdit> onEdit;
   final ValueChanged<String> onError;
 
@@ -675,61 +737,61 @@ class _MetricCardState extends State<_MetricCard> {
   }
 
   @override
-  void didUpdateWidget(covariant _MetricCard oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.slot != widget.slot ||
-        oldWidget.value != widget.value ||
-        oldWidget.imperial != widget.imperial) {
-      final nextText = _formattedDisplay(widget.value);
-      if (_controller.text != nextText) {
-        _controller.text = nextText;
-      }
-    }
-  }
-
-  @override
   void dispose() {
     _controller.dispose();
     super.dispose();
   }
 
-  void _commitDisplayValue(double parsed) {
-    widget.onEdit(
-      (current) => switch (widget.field) {
-        'weight' => current.copyWith(
+  TransformationPhotoEdit _editValue(double parsed) =>
+      (current) => _isWeight
+      ? current.copyWith(
           weight: roundWeightToStoragePrecision(
             weightFromDisplay(parsed, imperial: widget.imperial),
           ),
-        ),
-        _ => current.copyWith(fat: double.parse(parsed.toStringAsFixed(1))),
-      },
-    );
+        )
+      : current.copyWith(fat: double.parse(parsed.toStringAsFixed(1)));
+
+  _FieldDraft _draft(String? input) {
+    final text = (input ?? '').trim();
+    if (text == _formattedDisplay(widget.value)) {
+      return (error: null, edit: null);
+    }
+    final parsed = text.isEmpty ? 0.0 : double.tryParse(text);
+    if (parsed == null ||
+        !parsed.isFinite ||
+        parsed < 0 ||
+        parsed > _displayMax()) {
+      final limit = _isWeight
+          ? weightLimitLabel(widget.max, imperial: widget.imperial)
+          : '${widget.max.toInt()}';
+      return (error: 'Enter a value between 0 and $limit.', edit: null);
+    }
+    return (error: null, edit: _editValue(parsed));
   }
 
   void _stepBy(double delta) {
-    HapticFeedback.selectionClick();
-    final maxVal = _displayMax();
-    final current = _currentDisplayValue();
+    final text = _controller.text.trim();
+    if (_draft(text).error case final error?) {
+      widget.onError(error);
+      return;
+    }
+    final current = text == _formattedDisplay(widget.value)
+        ? _currentDisplayValue()
+        : (double.tryParse(text) ?? 0.0);
     final seed = current == 0 && delta > 0
         ? (_isWeight ? (widget.imperial ? 165.0 : 75.0) : 16.0)
         : current + delta;
-    _commitDisplayValue(seed.clamp(0.0, maxVal));
-  }
-
-  void _onSubmitted(String input) {
-    final text = input.trim();
-    if (text == _formattedDisplay(widget.value)) return;
-    final parsed = text.isEmpty ? 0.0 : double.tryParse(text);
-    final displayMaxText = _isWeight
-        ? formatWeightInput(widget.max, imperial: widget.imperial)
-        : '${widget.max.toInt()}';
-    final maxVal = double.parse(displayMaxText);
-    if (parsed == null || !parsed.isFinite || parsed < 0 || parsed > maxVal) {
-      final unit = _isWeight ? ' ${weightUnit(imperial: widget.imperial)}' : '';
-      widget.onError('Enter a value between 0 and $displayMaxText$unit.');
-      return;
-    }
-    _commitDisplayValue(parsed);
+    final next = seed.clamp(0.0, _displayMax());
+    final edit = _editValue(next);
+    // A typed draft plus a step can return to the already persisted value.
+    // In that case the field keeps its existing key and controller.
+    final canonical = _isWeight
+        ? roundWeightToStoragePrecision(
+            weightFromDisplay(next, imperial: widget.imperial),
+          )
+        : double.parse(next.toStringAsFixed(1));
+    _controller.text = _formattedDisplay(canonical);
+    widget.onEdit(edit);
   }
 
   @override
@@ -803,7 +865,9 @@ class _MetricCardState extends State<_MetricCard> {
                 border: InputBorder.none,
                 contentPadding: const EdgeInsets.symmetric(vertical: 4),
               ),
-              onFieldSubmitted: _onSubmitted,
+              onSaved: (input) => widget.collectDraft(_draft(input)),
+              onFieldSubmitted: (input) =>
+                  _applyDrafts([_draft(input)], widget.onEdit, widget.onError),
             ),
           ),
           const SizedBox(height: 6),
@@ -882,14 +946,17 @@ class _MetricCardState extends State<_MetricCard> {
 
 class _ScoreInlineRow extends StatefulWidget {
   const _ScoreInlineRow({
+    super.key,
     required this.slot,
     required this.score,
+    required this.collectDraft,
     required this.onEdit,
     required this.onError,
   });
 
   final TransformationPhotoSlot slot;
   final int score;
+  final ValueChanged<_FieldDraft> collectDraft;
   final ValueChanged<TransformationPhotoEdit> onEdit;
   final ValueChanged<String> onError;
 
@@ -903,24 +970,33 @@ class _ScoreInlineRowState extends State<_ScoreInlineRow> {
   );
 
   @override
-  void didUpdateWidget(covariant _ScoreInlineRow oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.slot != widget.slot || oldWidget.score != widget.score) {
-      final next = widget.score == 0 ? '' : '${widget.score}';
-      if (_controller.text != next) _controller.text = next;
-    }
-  }
-
-  @override
   void dispose() {
     _controller.dispose();
     super.dispose();
   }
 
+  _FieldDraft _draft(String? input) {
+    final text = (input ?? '').trim();
+    final parsed = text.isEmpty ? 0 : int.tryParse(text);
+    if (parsed == null || parsed < 0 || parsed > 100) {
+      return (error: 'Enter a value between 0 and 100.', edit: null);
+    }
+    if (parsed == widget.score) return (error: null, edit: null);
+    return (error: null, edit: (current) => current.copyWith(score: parsed));
+  }
+
   void _stepScore(int delta) {
-    HapticFeedback.selectionClick();
-    final next = (widget.score == 0 && delta > 0 ? 80 : widget.score + delta)
-        .clamp(0, 100);
+    final text = _controller.text.trim();
+    if (_draft(text).error case final error?) {
+      widget.onError(error);
+      return;
+    }
+    final current = int.tryParse(text) ?? 0;
+    final next = (current == 0 && delta > 0 ? 80 : current + delta).clamp(
+      0,
+      100,
+    );
+    _controller.text = next == 0 ? '' : '$next';
     widget.onEdit((current) => current.copyWith(score: next));
   }
 
@@ -993,15 +1069,9 @@ class _ScoreInlineRowState extends State<_ScoreInlineRow> {
                 border: InputBorder.none,
                 contentPadding: EdgeInsets.symmetric(vertical: 4),
               ),
-              onFieldSubmitted: (input) {
-                final text = input.trim();
-                final parsed = text.isEmpty ? 0 : int.tryParse(text);
-                if (parsed == null || parsed < 0 || parsed > 100) {
-                  widget.onError('Enter a value between 0 and 100.');
-                  return;
-                }
-                widget.onEdit((current) => current.copyWith(score: parsed));
-              },
+              onSaved: (input) => widget.collectDraft(_draft(input)),
+              onFieldSubmitted: (input) =>
+                  _applyDrafts([_draft(input)], widget.onEdit, widget.onError),
             ),
           ),
           Text(

@@ -34,7 +34,7 @@ void main() {
   ) async {
     await signIn(tester);
 
-    await tester.tap(find.text('Workout'));
+    await tester.tap(find.byKey(const Key('dashboard-nav-Workout')));
     await tester.pump();
     expect(find.byKey(const Key('workout-hub-screen')), findsOneWidget);
     expect(find.byKey(const Key('workout-hub-log')), findsOneWidget);
@@ -52,16 +52,16 @@ void main() {
       lessThan(tester.getTopLeft(create).dy),
     );
 
-    await tester.tap(find.text('Progress'));
+    await tester.tap(find.byKey(const Key('dashboard-nav-Progress')));
     await tester.pumpAndSettle();
-    expect(find.text('PROGRESS'), findsWidgets);
+    expect(find.byKey(const Key('progress-screen')), findsOneWidget);
 
-    await tester.tap(find.text('Profile'));
+    await tester.tap(find.byKey(const Key('dashboard-nav-Profile')));
     await tester.pumpAndSettle();
     await scrollProfileTo(tester, find.text('ahmet@example.com'));
     expect(find.text('ahmet@example.com'), findsOneWidget);
 
-    await tester.tap(find.text('Home'));
+    await tester.tap(find.byKey(const Key('dashboard-nav-Home')));
     await tester.pumpAndSettle();
     expect(find.text('GYMVIA'), findsOneWidget);
   });
@@ -71,7 +71,7 @@ void main() {
   ) async {
     await signIn(tester);
 
-    await tester.tap(find.text('Workout'));
+    await tester.tap(find.byKey(const Key('dashboard-nav-Workout')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('workout-hub-library')));
     await tester.pumpAndSettle();
@@ -85,9 +85,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('workout-screen')), findsOneWidget);
 
-    await tester.tap(find.text('Progress'));
+    await tester.tap(find.byKey(const Key('dashboard-nav-Progress')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Workout'));
+    await tester.tap(find.byKey(const Key('dashboard-nav-Workout')));
     await tester.pump();
     expect(find.byKey(const Key('workout-hub-screen')), findsOneWidget);
     expect(find.text('Resume workout'), findsOneWidget);
@@ -99,10 +99,19 @@ void main() {
 
   testWidgets('workout hub opens the existing program editor', (tester) async {
     await signIn(tester);
-    await tester.tap(find.text('Workout'));
+    await tester.tap(find.byKey(const Key('dashboard-nav-Workout')));
     await tester.pump();
 
-    await tester.tap(find.byKey(const Key('workout-hub-create')));
+    // The workout cards have a repeating shine. Wait for the finite tab
+    // transition, then scroll the control into the hit-testable viewport.
+    await tester.pump(const Duration(milliseconds: 300));
+    final createProgram = find.byKey(const Key('workout-hub-create'));
+    await Scrollable.ensureVisible(
+      tester.element(createProgram),
+      alignment: .5,
+    );
+    await tester.pump();
+    await tester.tap(createProgram.hitTestable());
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byKey(const Key('program-editor-screen')), findsOneWidget);
@@ -114,7 +123,7 @@ void main() {
   ) async {
     await signIn(tester);
 
-    await tester.tap(find.text('Profile'));
+    await tester.tap(find.byKey(const Key('dashboard-nav-Profile')));
     await tester.pumpAndSettle();
     final signOutCard = find.byKey(const ValueKey('profile-sign-out'));
     await scrollProfileTo(tester, signOutCard.hitTestable());

@@ -219,6 +219,21 @@ class _TransformationPhotoComparisonState
     );
   }
 
+  void _editPhoto(int index) {
+    HapticFeedback.lightImpact();
+    widget.onEdit(index);
+  }
+
+  Widget _editAction(int index, Widget child, {String? hint}) => Semantics(
+    button: true,
+    container: true,
+    excludeSemantics: true,
+    label: index == 0 ? 'Edit before photo' : 'Edit after photo',
+    hint: hint,
+    onTap: () => _editPhoto(index),
+    child: child,
+  );
+
   Widget _photoCard(
     BuildContext context,
     TransformationPhoto photo,
@@ -331,10 +346,8 @@ class _TransformationPhotoComparisonState
             GestureDetector(
               key: ValueKey('transformation-photo-slot-$index'),
               behavior: HitTestBehavior.opaque,
-              onTap: () {
-                HapticFeedback.lightImpact();
-                widget.onEdit(index);
-              },
+              excludeFromSemantics: true,
+              onTap: () => _editPhoto(index),
               child: media,
             )
           else
@@ -503,16 +516,10 @@ class _TransformationPhotoComparisonState
                       ),
                       if (interactive) ...[
                         const SizedBox(width: 4),
-                        Semantics(
-                          button: true,
-                          container: true,
-                          excludeSemantics: true,
-                          label: 'Edit photo',
-                          child: InkWell(
-                            onTap: () {
-                              HapticFeedback.lightImpact();
-                              widget.onEdit(index);
-                            },
+                        _editAction(
+                          index,
+                          InkWell(
+                            onTap: () => _editPhoto(index),
                             borderRadius: BorderRadius.circular(10),
                             child: Container(
                               padding: const EdgeInsets.symmetric(
@@ -614,10 +621,8 @@ class _TransformationPhotoComparisonState
                   child: GestureDetector(
                     key: ValueKey('transformation-photo-slot-$index'),
                     behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      HapticFeedback.lightImpact();
-                      widget.onEdit(index);
-                    },
+                    excludeFromSemantics: true,
+                    onTap: () => _editPhoto(index),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
@@ -681,32 +686,14 @@ class _TransformationPhotoComparisonState
                     ),
                   ),
                 ),
-              // Accessible Edit photo semantics target for existing tests
-              if (interactive)
-                Positioned(
-                  top: 4,
-                  right: 4,
-                  child: Semantics(
-                    button: true,
-                    container: true,
-                    excludeSemantics: true,
-                    label: 'Edit photo',
-                    child: InkWell(
-                      onTap: () {
-                        HapticFeedback.lightImpact();
-                        widget.onEdit(index);
-                      },
-                      borderRadius: BorderRadius.circular(24),
-                      child: const SizedBox(width: 48, height: 48),
-                    ),
-                  ),
-                ),
             ],
           ),
         ),
       ),
     );
-    return content;
+    return interactive
+        ? _editAction(index, content, hint: 'Add a photo or log your check-in')
+        : content;
   }
 
   Widget _buildCurtainReveal(
@@ -740,11 +727,12 @@ class _TransformationPhotoComparisonState
               final dividerX = (width * widget.split / 100).clamp(0.0, width);
               return GestureDetector(
                 key: const Key('transformation-curtain-stage'),
+                excludeFromSemantics: true,
                 onHorizontalDragStart: (d) =>
                     _scrubFromLocalDx(d.localPosition.dx, width),
                 onHorizontalDragUpdate: (d) =>
                     _scrubFromLocalDx(d.localPosition.dx, width),
-                onTapDown: (d) => _scrubFromLocalDx(d.localPosition.dx, width),
+                onTapUp: (d) => _scrubFromLocalDx(d.localPosition.dx, width),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(22),
                   child: Stack(
@@ -772,31 +760,39 @@ class _TransformationPhotoComparisonState
                           ),
                         ),
                       ),
-                      // Top single-line BEFORE (dark) & AFTER (solid accent) pills
-                      Positioned(
-                        top: 10,
-                        left: 10,
-                        child: IgnorePointer(
-                          child: _CurtainTagPill(
-                            text: badgeText(leftPhoto, firstIndex),
-                            solidColor: firstIndex == 1
-                                ? c.accent
-                                : const Color(0xCC0D1216),
+                      for (final entry in [
+                        (left: true, photo: leftPhoto, index: firstIndex),
+                        (left: false, photo: rightPhoto, index: secondIndex),
+                      ])
+                        Positioned(
+                          top: 0,
+                          left: entry.left ? 8 : null,
+                          right: entry.left ? null : 8,
+                          child: _editAction(
+                            entry.index,
+                            InkWell(
+                              onTap: () => _editPhoto(entry.index),
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  minHeight: 48,
+                                  maxWidth: width * 0.45,
+                                ),
+                                child: Center(
+                                  widthFactor: 1,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: _CurtainTagPill(
+                                      text: badgeText(entry.photo, entry.index),
+                                      solidColor: entry.index == 1
+                                          ? c.accent
+                                          : const Color(0xCC0D1216),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                      Positioned(
-                        top: 10,
-                        right: 10,
-                        child: IgnorePointer(
-                          child: _CurtainTagPill(
-                            text: badgeText(rightPhoto, secondIndex),
-                            solidColor: secondIndex == 1
-                                ? c.accent
-                                : const Color(0xCC0D1216),
-                          ),
-                        ),
-                      ),
                       // Vertical divider line
                       Positioned(
                         left: (dividerX - 1.25).clamp(0.0, width - 2.5),
@@ -960,16 +956,23 @@ class _CurtainTagPill extends StatelessWidget {
         color: solidColor,
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Text(
-        text,
-        maxLines: 1,
-        style: const TextStyle(
-          fontFamily: 'Inter',
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
-          color: Colors.white,
-          fontFeatures: [FontFeature.tabularFigures()],
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.edit_outlined, size: 12, color: Colors.white),
+          const SizedBox(width: 4),
+          Text(
+            text,
+            maxLines: 1,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
       ),
     );
   }

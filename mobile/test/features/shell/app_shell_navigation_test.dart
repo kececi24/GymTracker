@@ -97,6 +97,11 @@ void main() {
           );
         }
 
+        // Activate the dock the way TalkBack/VoiceOver do, not via hit testing.
+        tester.semantics.tap(find.semantics.byLabel('Coach'));
+        await tester.pumpAndSettle();
+        expect(selected, 4);
+
         // Navigating to Profile & Friends via header, then back to Home via brand emblem.
         await tester.tap(find.byKey(const Key('dashboard-nav-Profile')));
         await tester.pumpAndSettle();
@@ -138,7 +143,10 @@ void main() {
       await tester.pump();
 
       expect(container.read(gymPaletteProvider), GymViaPalette.electricMint);
-      await tester.tap(find.byType(RiveThemeOrbButton));
+      final bounds = tester.getRect(find.byType(RiveThemeOrbButton));
+      expect(bounds.width, greaterThanOrEqualTo(48));
+      expect(bounds.height, greaterThanOrEqualTo(48));
+      await tester.tapAt(bounds.topLeft + const Offset(3, 3));
       await tester.pump();
       expect(container.read(gymPaletteProvider), GymViaPalette.coralFlame);
     });

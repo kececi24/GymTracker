@@ -350,7 +350,10 @@ class WorkoutScreenState extends ConsumerState<WorkoutScreen>
   }
 
   /// Exercise catalogue loaded for workouts and shared with the AI Coach tab.
-  List<Map<String, dynamic>> get exerciseCatalogue => _library.catalogue;
+  Future<List<Map<String, dynamic>>> coachCatalogue() async {
+    await _initialLoad;
+    return _library.catalogue;
+  }
 
   /// Opens the existing program-proposal review flow from the AI Coach tab.
   void reviewCoachProgram(Map<String, dynamic> proposal) =>

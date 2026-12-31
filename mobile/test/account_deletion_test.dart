@@ -9,7 +9,7 @@ import 'support/test_harness.dart';
 
 void main() {
   Future<void> openProfileDeleteSheet(WidgetTester tester) async {
-    await tester.tap(find.text('Profile').last);
+    await tester.tap(find.byKey(const Key('dashboard-nav-Profile')));
     await tester.pumpAndSettle();
 
     final profileScrollable = find.descendant(

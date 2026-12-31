@@ -49,12 +49,18 @@ class GymViaDeltaBadge extends StatelessWidget {
         isDark ? colors.accentBright : colors.text,
         null,
       ),
-      GymViaBadgeTone.solidAccent => (colors.accent, Colors.white, null),
+      GymViaBadgeTone.solidAccent => (
+        colors.accent,
+        Theme.of(context).colorScheme.onPrimary,
+        null,
+      ),
       GymViaBadgeTone.gold => (
         isDark
             ? const Color(0xFFF59E0B).withValues(alpha: 0.18)
             : const Color(0xFFFFF7E3),
-        isDark ? const Color(0xFFFCD34D) : const Color(0xFFB46900),
+        isDark
+            ? const Color(0xFFFCD34D)
+            : GymViaPalette.championshipGold.lightAccentInk,
         isDark
             ? const Color(0xFFF59E0B).withValues(alpha: 0.36)
             : const Color(0xFFFCE0A2),
@@ -64,7 +70,9 @@ class GymViaDeltaBadge extends StatelessWidget {
         isDark
             ? const Color(0xFFF59E0B).withValues(alpha: 0.18)
             : const Color(0xFFFFF7E3),
-        isDark ? const Color(0xFFFCD34D) : const Color(0xFFB46900),
+        isDark
+            ? const Color(0xFFFCD34D)
+            : GymViaPalette.championshipGold.lightAccentInk,
         null,
       ),
     };

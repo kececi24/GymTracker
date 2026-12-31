@@ -116,7 +116,9 @@ class _RiveSetCheckButtonState extends ConsumerState<RiveSetCheckButton> {
                   child: Icon(
                     Icons.check_rounded,
                     size: widget.size * 0.56,
-                    color: widget.completed ? Colors.white : colors.muted,
+                    color: widget.completed
+                        ? Theme.of(context).colorScheme.onPrimary
+                        : colors.muted,
                   ),
                 ),
         ),

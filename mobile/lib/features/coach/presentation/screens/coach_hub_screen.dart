@@ -21,6 +21,7 @@ class CoachHubScreen extends ConsumerStatefulWidget {
   const CoachHubScreen({
     required this.onReviewProgram,
     this.catalogue = const [],
+    this.readCatalogue,
     this.onWorkoutSaved,
     this.onProgramSaved,
     this.onCustomExerciseCreated,
@@ -30,6 +31,7 @@ class CoachHubScreen extends ConsumerStatefulWidget {
 
   final ValueChanged<Map<String, dynamic>> onReviewProgram;
   final List<Map<String, dynamic>> catalogue;
+  final Future<List<Map<String, dynamic>>> Function()? readCatalogue;
   final VoidCallback? onWorkoutSaved;
   final VoidCallback? onProgramSaved;
   final ValueChanged<Map<String, dynamic>>? onCustomExerciseCreated;
@@ -52,6 +54,7 @@ class _CoachHubScreenState extends ConsumerState<CoachHubScreen>
   Map<CoachPurpose, String> _linkedConversations = {};
   bool? _available;
   bool _loading = true;
+  bool _openingPurpose = false;
 
   @override
   void initState() {
@@ -114,22 +117,30 @@ class _CoachHubScreenState extends ConsumerState<CoachHubScreen>
   }
 
   Future<void> _openPurpose(CoachPurpose purpose) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => CoachChatScreen(
-          purpose: purpose,
-          onReviewProgram: widget.onReviewProgram,
-          catalogue: _catalogue,
-          onWorkoutSaved: widget.onWorkoutSaved,
-          onProgramSaved: widget.onProgramSaved,
-          onCustomExerciseCreated: (created) {
-            _catalogue = [..._catalogue, created];
-            widget.onCustomExerciseCreated?.call(created);
-          },
+    if (_openingPurpose) return;
+    _openingPurpose = true;
+    try {
+      final catalogue = await widget.readCatalogue?.call() ?? _catalogue;
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => CoachChatScreen(
+            purpose: purpose,
+            onReviewProgram: widget.onReviewProgram,
+            catalogue: catalogue,
+            onWorkoutSaved: widget.onWorkoutSaved,
+            onProgramSaved: widget.onProgramSaved,
+            onCustomExerciseCreated: (created) {
+              _catalogue = [..._catalogue, created];
+              widget.onCustomExerciseCreated?.call(created);
+            },
+          ),
         ),
-      ),
-    );
-    if (mounted) unawaited(_syncHubState());
+      );
+      if (mounted) unawaited(_syncHubState());
+    } finally {
+      _openingPurpose = false;
+    }
   }
 
   // Previous coach chats remain available in LegacyCoachChatsScreen. Restore
