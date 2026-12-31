@@ -1,0 +1,6 @@
+// Inert defaults for CI and local simulator builds before Firebase OAuth setup.
+// Run mobile/tool/firebase/sync_ios_google_signin.sh after `flutterfire configure`
+// (or create mobile/ios/Flutter/GoogleSignIn.local.xcconfig) to override per environment.
+GOOGLE_IOS_CLIENT_ID=000000000000-ciplaceholder.apps.googleusercontent.com
+GOOGLE_REVERSED_CLIENT_ID=com.googleusercontent.apps.000000000000-ciplaceholder
+#include? "GoogleSignIn.local.xcconfig"

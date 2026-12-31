@@ -1,262 +1,242 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
 import '../../data/onboarding_options.dart';
+import '../theme/onboarding_palette.dart';
 import '../widgets/onboarding_widgets.dart';
 
-class GymStoryStepScreen extends StatelessWidget {
+/// Optional AI Coach setup screen with inline prompt chips that toggle text
+/// directly into the on-screen story editor (no jarring modal hijack).
+class GymStoryStepScreen extends StatefulWidget {
   const GymStoryStepScreen({
-    required this.firstName,
     required this.story,
     required this.scale,
     required this.onPromptSelected,
-    required this.onOpenEditor,
+    required this.onStoryChanged,
+    this.enabled = true,
     super.key,
   });
 
-  final String firstName;
   final String story;
   final double scale;
   final ValueChanged<String> onPromptSelected;
-  final VoidCallback onOpenEditor;
+  final ValueChanged<String> onStoryChanged;
+  final bool enabled;
+
+  @override
+  State<GymStoryStepScreen> createState() => _GymStoryStepScreenState();
+}
+
+class _GymStoryStepScreenState extends State<GymStoryStepScreen> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.story,
+  );
+
+  @override
+  void didUpdateWidget(covariant GymStoryStepScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.story != _controller.text) {
+      _controller.value = TextEditingValue(
+        text: widget.story,
+        selection: TextSelection.collapsed(offset: widget.story.length),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.gym;
-    final s = scale;
-    final trimmedStory = story.trim();
+    final palette = OnboardingPalette.of(context);
+    final s = widget.scale;
+    final trimmedStory = widget.story.trim();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        StepTitle(
-          eyebrow: 'Optional \u00b7 AI Coach',
-          title: 'Tell your coach',
-          subtitle: 'Share a little about your training so future suggestions fit you better. You can skip this step.',
+        OnboardingHeader(
+          eyebrow: 'Optional coach setup',
+          title: 'What should your coach know?',
+          subtitle: 'Share what would make training feel more doable for you.',
           scale: s,
         ),
-        SizedBox(height: 16 * s),
-        Container(
-          padding: EdgeInsets.all(16 * s),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [colors.card, colors.accent.withValues(alpha: .07)],
-            ),
-            borderRadius: BorderRadius.circular(20 * s),
-            border: Border.all(color: colors.hairline),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              TweenAnimationBuilder<double>(
-                tween: Tween(begin: .88, end: 1),
-                duration: MediaQuery.of(context).disableAnimations
-                    ? Duration.zero
-                    : const Duration(milliseconds: 500),
-                curve: Curves.easeOutBack,
-                builder: (context, value, child) =>
-                    Transform.scale(scale: value, child: child),
-                child: SizedBox(
-                  width: 62 * s,
-                  height: 62 * s,
-                  child: Stack(
-                    children: [
-                      Container(
-                        width: 56 * s,
-                        height: 56 * s,
-                        padding: EdgeInsets.all(8 * s),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: colors.accent.withValues(alpha: .12),
-                          border: Border.all(
-                            color: colors.accent.withValues(alpha: .45),
-                          ),
-                        ),
-                        child: Image.asset(
-                          'assets/images/biceps_logo.webp',
-                          fit: BoxFit.contain,
-                        ),
-                      ),
-                      Positioned(
-                        right: 0,
-                        bottom: 0,
-                        child: Container(
-                          width: 23 * s,
-                          height: 23 * s,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: colors.accent,
-                            border: Border.all(
-                              color: colors.card,
-                              width: 2 * s,
-                            ),
-                          ),
-                          child: Icon(
-                            Icons.chat_bubble_outline_rounded,
-                            color: Colors.white,
-                            size: 12 * s,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              SizedBox(width: 12 * s),
-              Expanded(
-                child: Text(
-                  "Let's personalize your training, $firstName.",
-                  style: GymTypography.display(
-                    color: colors.text,
-                    fontSize: 18 * s,
-                    fontWeight: FontWeight.w700,
-                    height: 1.1,
-                  ),
-                ),
-              ),
-            ],
+        SizedBox(height: 20 * s),
+        Text(
+          'Start with a prompt',
+          style: GymTypography.body(
+            color: palette.text,
+            fontSize: 15 * s,
+            fontWeight: FontWeight.w700,
           ),
         ),
-        SizedBox(height: 16 * s),
-        Text('QUICK PROMPTS', style: onboardingLabelStyle(context, s)),
-        SizedBox(height: 8 * s),
-        SizedBox(
-          width: double.infinity,
-          child: Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 8 * s,
-            runSpacing: 8 * s,
-            children: [
-              for (var i = 0; i < gymStoryPromptChips.length; i++)
-                _PromptCard(
-                  index: i,
-                  scale: s,
-                  added: trimmedStory.contains(gymStoryPromptChips[i].$2),
-                  onTap: () => onPromptSelected(gymStoryPromptChips[i].$2),
-                ),
-            ],
-          ),
+        SizedBox(height: 10 * s),
+        Wrap(
+          spacing: 8 * s,
+          runSpacing: 8 * s,
+          children: [
+            for (var i = 0; i < gymStoryPromptChips.length; i++)
+              _PromptChip(
+                index: i,
+                label: gymStoryPromptChips[i].$1,
+                added: trimmedStory.contains(gymStoryPromptChips[i].$2),
+                enabled: widget.enabled,
+                scale: s,
+                onTap: widget.enabled
+                    ? () => widget.onPromptSelected(gymStoryPromptChips[i].$2)
+                    : null,
+              ),
+          ],
         ),
-        SizedBox(height: 6 * s),
-        Semantics(
-          button: true,
-          label: trimmedStory.isEmpty
-              ? 'Write your training story'
-              : 'Edit your training story',
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              key: const ValueKey('onboarding-story-open-editor'),
-              onTap: onOpenEditor,
-              borderRadius: BorderRadius.circular(18 * s),
-              child: Container(
-                width: double.infinity,
-                constraints: BoxConstraints(minHeight: 155 * 1.75 * s),
-                padding: EdgeInsets.all(18 * s),
-                decoration: onboardingCardDecoration(
-                  context,
-                  radius: 18 * s,
-                  scale: s,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      trimmedStory.isEmpty ? 'WRITE YOUR STORY' : 'YOUR STORY',
-                      style: GymTypography.display(
-                        color: colors.accent,
-                        fontSize: 18 * s,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    SizedBox(height: 12 * s),
-                    Text(
-                      trimmedStory.isEmpty
-                          ? 'Tap to write about your training in your own words.'
-                          : trimmedStory,
-                      maxLines: trimmedStory.isEmpty ? 3 : 7,
-                      overflow: TextOverflow.ellipsis,
-                      style: GymTypography.body(
-                        color: trimmedStory.isEmpty
-                            ? colors.muted
-                            : colors.text,
-                        fontSize: 14 * s,
-                        height: 1.45,
-                      ),
-                    ),
-                    if (trimmedStory.isNotEmpty) ...[
-                      SizedBox(height: 8 * s),
-                      Text(
-                        'Tap to edit',
-                        style: GymTypography.body(
-                          color: colors.accent,
-                          fontSize: 11 * s,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ],
+        SizedBox(height: 20 * s),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'In your own words',
+                style: GymTypography.body(
+                  color: palette.text,
+                  fontSize: 15 * s,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
+            if (widget.story.isNotEmpty)
+              Text(
+                '${widget.story.length} / 1500',
+                style: GymTypography.body(
+                  color: palette.muted,
+                  fontSize: 11.5 * s,
+                ),
+              ),
+          ],
+        ),
+        SizedBox(height: 10 * s),
+        TextField(
+          key: const ValueKey('onboarding-gym-story'),
+          controller: _controller,
+          enabled: widget.enabled,
+          minLines: 4,
+          maxLines: 6,
+          maxLength: 1500,
+          keyboardType: TextInputType.multiline,
+          textCapitalization: TextCapitalization.sentences,
+          textInputAction: TextInputAction.newline,
+          onChanged: widget.onStoryChanged,
+          style: GymTypography.body(
+            color: palette.text,
+            fontSize: 14.5 * s,
+            height: 1.45,
           ),
+          decoration: InputDecoration(
+            hintText: 'I’m getting back into training and want to...',
+            hintStyle: GymTypography.body(
+              color: palette.muted,
+              fontSize: 14.5 * s,
+              height: 1.45,
+            ),
+            filled: true,
+            fillColor: palette.card,
+            counterText: '',
+            contentPadding: EdgeInsets.all(16 * s),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16 * s),
+              borderSide: BorderSide(color: palette.border),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16 * s),
+              borderSide: BorderSide(color: palette.accentBorder, width: 1.4),
+            ),
+          ),
+        ),
+        SizedBox(height: 12 * s),
+        OnboardingInfoBanner(
+          icon: Icons.chat_bubble_outline_rounded,
+          text: 'Your AI coach can use this to tailor suggestions.',
+          scale: s,
         ),
       ],
     );
   }
 }
 
-class _PromptCard extends StatelessWidget {
-  const _PromptCard({
+class _PromptChip extends StatelessWidget {
+  const _PromptChip({
     required this.index,
-    required this.scale,
+    required this.label,
     required this.added,
+    required this.enabled,
+    required this.scale,
     required this.onTap,
   });
 
   final int index;
-  final double scale;
+  final String label;
   final bool added;
-  final VoidCallback onTap;
+  final bool enabled;
+  final double scale;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.gym;
+    final palette = OnboardingPalette.of(context);
     final s = scale;
-    return Semantics(
-      button: true,
-      selected: added,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          key: ValueKey('onboarding-story-chip-$index'),
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(999),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            constraints: const BoxConstraints(minHeight: 48),
-            padding: EdgeInsets.symmetric(horizontal: 14 * s, vertical: 8 * s),
-            decoration: BoxDecoration(
-              color: added ? colors.accent.withValues(alpha: .13) : colors.card,
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(
-                color: added ? colors.accent : colors.hairline,
+    return Opacity(
+      opacity: enabled ? 1.0 : 0.55,
+      child: Semantics(
+        button: true,
+        selected: added,
+        enabled: enabled,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: ValueKey('onboarding-story-chip-$index'),
+            onTap: onTap == null
+                ? null
+                : () {
+                    HapticFeedback.selectionClick();
+                    onTap!();
+                  },
+            borderRadius: BorderRadius.circular(12 * s),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              constraints: const BoxConstraints(minHeight: 48),
+              padding: EdgeInsets.symmetric(
+                horizontal: 13 * s,
+                vertical: 10 * s,
               ),
-            ),
-            child: Center(
-              widthFactor: 1,
-              heightFactor: 1,
-              child: Text(
-                gymStoryPromptChips[index].$1,
-                maxLines: 2,
-                softWrap: true,
-                textAlign: TextAlign.center,
-                overflow: TextOverflow.ellipsis,
-                style: GymTypography.body(
-                  color: added ? colors.accent : colors.text,
-                  fontSize: 12 * s,
-                  fontWeight: FontWeight.w700,
+              decoration: BoxDecoration(
+                color: added ? palette.accentTint : palette.card,
+                borderRadius: BorderRadius.circular(12 * s),
+                border: Border.all(
+                  color: added ? palette.accentBorder : palette.border,
+                  width: added ? 1.4 : 1,
                 ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    added ? Icons.check_rounded : Icons.add_rounded,
+                    size: 16 * s,
+                    color: palette.accent,
+                  ),
+                  SizedBox(width: 6 * s),
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: GymTypography.body(
+                        color: palette.text,
+                        fontSize: 13 * s,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

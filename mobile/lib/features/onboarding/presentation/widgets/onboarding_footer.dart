@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/gym_theme.dart';
 import '../../../../core/theme/gym_typography.dart';
-import '../../../../shared/widgets/gym_primary_button.dart';
 import '../../data/onboarding_options.dart';
 import '../../domain/onboarding_state.dart';
+import '../theme/onboarding_palette.dart';
 import 'onboarding_widgets.dart';
 
 class OnboardingFooter extends StatelessWidget {
@@ -21,23 +20,24 @@ class OnboardingFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.gym;
+    final palette = OnboardingPalette.of(context);
     final errorColor = Theme.of(context).colorScheme.error;
     final s = scale;
-    final step = state.step;
+    final isFinalStep = state.step == OnboardingStep.gymStory;
+    final hasStory = state.gymStory.trim().isNotEmpty;
 
-    final showSkipButton =
-        (step == OnboardingStep.gymStory ||
-            step == OnboardingStep.trainingStyles) &&
-        !state.isEditing &&
-        state.isOptionalStepEmpty;
+    final String label;
+    if (isFinalStep) {
+      label = hasStory ? 'Save & finish' : 'Finish setup';
+    } else if (state.isAtEditComplete) {
+      label = 'Save changes';
+    } else {
+      label = 'Continue';
+    }
 
     return Container(
-      padding: EdgeInsets.fromLTRB(24 * s, 12 * s, 24 * s, 20 * s),
-      decoration: BoxDecoration(
-        color: colors.background.withValues(alpha: .94),
-        border: Border(top: BorderSide(color: colors.hairline)),
-      ),
+      padding: EdgeInsets.fromLTRB(22 * s, 10 * s, 22 * s, 20 * s),
+      color: palette.background,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -54,7 +54,7 @@ class OnboardingFooter extends StatelessWidget {
                       state.error!,
                       style: GymTypography.body(
                         color: errorColor,
-                        fontSize: 12 * s,
+                        fontSize: 12.5 * s,
                         height: 1.35,
                       ),
                     ),
@@ -63,29 +63,16 @@ class OnboardingFooter extends StatelessWidget {
               ),
             ),
           ],
-          if (showSkipButton)
-            OnboardingOutlineButton(
-              buttonKey: const ValueKey('onboarding-continue'),
-              label: 'SKIP FOR NOW',
-              onPressed: state.saving ? null : onPrimaryPressed,
-              scale: s,
-            )
-          else
-            GymPrimaryButton(
-              buttonKey: step == OnboardingStep.summary
-                  ? const ValueKey('onboarding-finish')
-                  : const ValueKey('onboarding-continue'),
-              label: step == OnboardingStep.summary
-                  ? 'FINISH SETUP'
-                  : state.isAtEditComplete
-                  ? 'SAVE CHANGES'
-                  : step == OnboardingStep.goal && state.goalType.isNotEmpty
-                  ? 'CONTINUE WITH ${onboardingGoalDisplayTitle(state.goalType).toUpperCase()}'
-                  : 'CONTINUE',
-              isLoading: state.saving,
-              onPressed: state.canContinue ? onPrimaryPressed : null,
-              scale: s,
-            ),
+          OnboardingPrimaryButton(
+            buttonKey: isFinalStep
+                ? const ValueKey('onboarding-finish')
+                : const ValueKey('onboarding-continue'),
+            label: label,
+            isLoading: state.saving,
+            showArrow: !isFinalStep,
+            onPressed: state.canContinue ? onPrimaryPressed : null,
+            scale: s,
+          ),
         ],
       ),
     );

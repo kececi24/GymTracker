@@ -255,7 +255,7 @@ void main() {
   });
 
   testWidgets(
-    'onboarding follows 8-step order (Goal -> Sex & Body -> Level -> Story -> Age -> Equipment -> Styles -> Summary) with no privacy step or premature save',
+    'onboarding follows redesigned flow (Welcome -> Age & Sex -> Goal -> Height -> Weight -> Setup -> Styles -> Coach Story) with no premature save',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -267,6 +267,7 @@ void main() {
       final fakeProfileRepo = FakeProfileRepository();
       final fakePrefsRepo = FakeGoalsPreferencesRepository();
       Map<String, dynamic>? completedProfile;
+      var skippedToApp = false;
 
       await tester.pumpWidget(
         ProviderScope(
@@ -288,6 +289,7 @@ void main() {
               fallbackDisplayName: 'Selim Efe',
               currentTheme: ThemeMode.dark,
               onThemePreview: (_) {},
+              onSkip: () => skippedToApp = true,
               onComplete: (saved) => completedProfile = saved,
             ),
           ),
@@ -295,9 +297,34 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Step 1: Default Goal tracks only (no free-text goal title input)
-      expect(find.text('CHOOSE YOUR MAIN GOAL'), findsOneWidget);
-      expect(find.byKey(const ValueKey('onboarding-goal-title')), findsNothing);
+      // Step 0: Welcome screen with biceps icon + Start & Skip-to-app options
+      expect(
+        find.byKey(const ValueKey('onboarding-welcome-start')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('onboarding-welcome-skip')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('onboarding-welcome-skip')));
+      expect(skippedToApp, isTrue);
+      await tester.tap(find.byKey(const ValueKey('onboarding-welcome-start')));
+      await tester.pumpAndSettle();
+
+      // Step 1: Age & Sex (vertical wheel + Man/Woman buttons, no MuscleMap)
+      expect(find.text('How old are you?'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('onboarding-age-wheel')),
+        findsOneWidget,
+      );
+      expect(find.byType(MuscleMap), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('onboarding-sex-female')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
+      await tester.pumpAndSettle();
+
+      // Step 2: Goal (single-line rows, Sentence-case heading)
+      expect(find.text('What are you training for?'), findsOneWidget);
       await tester.tap(
         find.byKey(const ValueKey('onboarding-goal-hypertrophy')),
       );
@@ -305,82 +332,59 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
       await tester.pumpAndSettle();
 
-      // Step 2: Body details (defaults to cm/kg for TR locale, height slider present)
-      expect(find.text('YOUR BODY DETAILS'), findsOneWidget);
+      // Step 3: Dedicated Height screen (defaults to cm for TR locale)
+      expect(find.text('How tall are you?'), findsOneWidget);
       expect(find.textContaining('175'), findsOneWidget);
-      expect(find.text('75 kg'), findsOneWidget);
-      expect(find.text('KG'), findsOneWidget);
       expect(
-        find.byKey(const ValueKey('onboarding-height-slider')),
-        findsOneWidget,
-      );
-      final maleCard = find.byKey(const ValueKey('onboarding-sex-male'));
-      final femaleCard = find.byKey(const ValueKey('onboarding-sex-female'));
-      expect(
-        tester
-            .widget<MuscleMap>(
-              find.descendant(of: maleCard, matching: find.byType(MuscleMap)),
-            )
-            .gender,
-        BodyGender.male,
-      );
-      expect(
-        tester
-            .widget<MuscleMap>(
-              find.descendant(of: femaleCard, matching: find.byType(MuscleMap)),
-            )
-            .gender,
-        BodyGender.female,
-      );
-      expect(
-        find.descendant(
-          of: femaleCard,
-          matching: find.byIcon(Icons.check_circle),
-        ),
-        findsNothing,
-      );
-      await tester.tap(find.byKey(const ValueKey('onboarding-sex-female')));
-      await tester.pumpAndSettle();
-      expect(
-        find.descendant(
-          of: femaleCard,
-          matching: find.byIcon(Icons.check_circle),
-        ),
+        find.byKey(const ValueKey('onboarding-height-ruler-cm')),
         findsOneWidget,
       );
       await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
       await tester.pumpAndSettle();
 
-      // Step 3: Experience Level (3 levels)
-      expect(find.text('EXPERIENCE LEVEL'), findsOneWidget);
+      // Step 4: Dedicated Weight screen (defaults to kg for TR locale)
+      expect(find.text('What’s your current weight?'), findsOneWidget);
+      expect(find.text('75 kg'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('onboarding-weight-ruler-kg')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
+      await tester.pumpAndSettle();
+
+      // Step 5: Combined Setup (Experience Level + Equipment)
+      expect(find.text('Make it fit you.'), findsOneWidget);
       await tester.tap(
         find.byKey(const ValueKey('onboarding-level-intermediate')),
       );
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('onboarding-equip-full-gym')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
       await tester.pumpAndSettle();
 
-      // Step 4: Conversational Gym Story (optional: starts as SKIP FOR NOW, switches to CONTINUE when filled)
-      expect(find.text('TELL YOUR COACH'), findsOneWidget);
-      expect(find.text('QUICK PROMPTS'), findsOneWidget);
-      expect(find.text('SKIP FOR NOW'), findsOneWidget);
+      // Step 6: Training Styles (optional, 2-column grid, top-right Skip)
+      expect(find.text('How do you like to train?'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('onboarding-skip-step')),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('onboarding-style-bodybuilding')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
+      await tester.pumpAndSettle();
+
+      // No premature save before final step submit
+      expect(fakeProfileRepo.lastOnboardingPayload, isNull);
+      expect(fakePrefsRepo.preferenceUpdates, isEmpty);
+
+      // Step 7: Inline AI Coach Story & Finish
+      expect(find.text('What should your coach know?'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('onboarding-story-chip-0')));
       await tester.pumpAndSettle();
       final storyField = find.byKey(const ValueKey('onboarding-gym-story'));
-      expect(
-        tester.widget<TextField>(storyField).controller!.text,
-        'Returning after a break and rebuilding consistency.',
-      );
-      await tester.tap(
-        find.byKey(const ValueKey('onboarding-story-editor-done')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('CONTINUE'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('onboarding-story-chip-0')));
-      await tester.pumpAndSettle();
-      expect(find.text('SKIP FOR NOW'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('onboarding-story-chip-0')));
-      await tester.pumpAndSettle();
       expect(
         tester.widget<TextField>(storyField).controller!.text,
         'Returning after a break and rebuilding consistency.',
@@ -389,62 +393,6 @@ void main() {
         storyField,
         'Trained 3x/week for 1 year, focusing on shoulder-friendly lifts.',
       );
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('onboarding-story-editor-done')),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
-      await tester.pumpAndSettle();
-
-      // Step 5: Age (separate step)
-      expect(find.text('HOW OLD ARE YOU?'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
-      await tester.pumpAndSettle();
-
-      // Step 6: Available Equipment
-      expect(find.text('AVAILABLE EQUIPMENT'), findsWidgets);
-      await tester.ensureVisible(
-        find.byKey(const ValueKey('onboarding-equip-full-gym')),
-      );
-      await tester.tap(find.byKey(const ValueKey('onboarding-equip-full-gym')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
-      await tester.pumpAndSettle();
-
-      // Step 7: Preferred Styles (dynamic SKIP FOR NOW -> CONTINUE) leads directly to Summary
-      expect(find.text('PREFERRED STYLES'), findsWidgets);
-      expect(find.text('SKIP FOR NOW'), findsOneWidget);
-      await tester.tap(
-        find.byKey(const ValueKey('onboarding-style-bodybuilding')),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('CONTINUE'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
-      await tester.pumpAndSettle();
-
-      // No Privacy & Access step, no Keep All Private button, and no premature API save before FINISH SETUP!
-      expect(find.text('YOUR PRIVACY, YOUR CONTROL'), findsNothing);
-      expect(
-        find.byKey(const ValueKey('onboarding-keep-all-private')),
-        findsNothing,
-      );
-      expect(fakeProfileRepo.lastOnboardingPayload, isNull);
-      expect(fakePrefsRepo.preferenceUpdates, isEmpty);
-
-      // Step 8: Review & Finish (no Privacy & access summary panel, single atomic commit)
-      expect(find.text("YOU'RE ALL SET"), findsOneWidget);
-      expect(find.text('Privacy & access'), findsNothing);
-      expect(find.text('Build muscle and training volume'), findsOneWidget);
-      expect(find.text('Bodybuilding'), findsOneWidget);
-      expect(find.text('AI review enabled'), findsOneWidget);
-      final lead15 = find.byKey(const ValueKey('onboarding-lead-15'));
-      await tester.scrollUntilVisible(
-        lead15,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(lead15);
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const ValueKey('onboarding-finish')));
@@ -471,30 +419,6 @@ void main() {
       expect(
         fakeProfileRepo.lastOnboardingPayload!['gymStory'],
         'Trained 3x/week for 1 year, focusing on shoulder-friendly lifts.',
-      );
-      expect(
-        fakeProfileRepo.lastOnboardingPayload!.containsKey('allowTracking'),
-        isFalse,
-      );
-      expect(
-        fakeProfileRepo.lastOnboardingPayload!.containsKey(
-          'allowFriendRequests',
-        ),
-        isFalse,
-      );
-      expect(
-        fakeProfileRepo.lastOnboardingPayload!.containsKey(
-          'allowWorkoutSharing',
-        ),
-        isFalse,
-      );
-      expect(
-        fakeProfileRepo.lastOnboardingPayload!['defaultReminderLeadMinutes'],
-        15,
-      );
-      expect(
-        fakeProfileRepo.lastOnboardingPayload!['workoutRemindersEnabled'],
-        true,
       );
       expect(fakePrefsRepo.reviewedStories, [
         'Trained 3x/week for 1 year, focusing on shoulder-friendly lifts.',
@@ -545,13 +469,31 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // Welcome -> Age & Sex -> Goal -> Height (imperial) -> Weight (imperial)
+    await tester.tap(find.byKey(const ValueKey('onboarding-welcome-start')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('onboarding-sex-male')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('onboarding-goal-strength')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
     await tester.pumpAndSettle();
 
-    expect(find.text('YOUR BODY DETAILS'), findsOneWidget);
-    expect(find.textContaining('ft'), findsWidgets);
+    expect(find.text('How tall are you?'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('onboarding-height-ruler-ft')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('What’s your current weight?'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('onboarding-weight-ruler-lb')),
+      findsOneWidget,
+    );
     expect(find.textContaining('lb'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
@@ -603,6 +545,21 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        // Welcome
+        final startBtn = find.byKey(const ValueKey('onboarding-welcome-start'));
+        await tester.ensureVisible(startBtn);
+        await tester.tap(startBtn);
+        await tester.pumpAndSettle();
+
+        // Age & Sex
+        final sexMale = find.byKey(const ValueKey('onboarding-sex-male'));
+        await tester.ensureVisible(sexMale);
+        await tester.tap(sexMale);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
+        await tester.pumpAndSettle();
+
+        // Goal
         final goalTile = find.byKey(ValueKey('onboarding-goal-$keyName'));
         await tester.ensureVisible(goalTile);
         await tester.tap(goalTile);
@@ -610,34 +567,26 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byKey(const ValueKey('onboarding-sex-male')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
-        await tester.pumpAndSettle();
-
-        await tester.tap(
-          find.byKey(const ValueKey('onboarding-level-beginner')),
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
-        await tester.pumpAndSettle();
-
-        // Skip story, keep age
+        // Height -> Weight
         await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
         await tester.pumpAndSettle();
 
-        // Equipment
-        await tester.tap(
-          find.byKey(const ValueKey('onboarding-equip-full-gym')),
-        );
+        // Combined Setup (Level + Equipment)
+        final level = find.byKey(const ValueKey('onboarding-level-beginner'));
+        await tester.ensureVisible(level);
+        await tester.tap(level);
+        await tester.pumpAndSettle();
+        final equip = find.byKey(const ValueKey('onboarding-equip-full-gym'));
+        await tester.ensureVisible(equip);
+        await tester.tap(equip);
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
         await tester.pumpAndSettle();
 
-        // Skip styles -> lands directly on summary -> finish
-        await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
+        // Skip Training Styles -> Finish Coach Story
+        await tester.tap(find.byKey(const ValueKey('onboarding-skip-step')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('onboarding-finish')));
         await tester.pumpAndSettle();
@@ -933,86 +882,80 @@ void main() {
         ),
       );
 
-      // User A progresses through Goal -> Body/Sex -> Level -> Gym Story -> Age -> Equipment -> Styles -> Privacy -> Summary.
+      // User A progresses through Welcome -> Age & Sex -> Goal -> Height -> Weight -> Setup -> Styles -> Coach Story.
       await tester.pumpWidget(buildOnboardingFor('user-a'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('onboarding-goal-strength')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
+      await tester.tap(find.byKey(const ValueKey('onboarding-welcome-start')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('onboarding-sex-male')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('onboarding-goal-strength')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
+      await tester.pumpAndSettle();
+      // Height -> Weight
+      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
+      await tester.pumpAndSettle();
+      // Setup
       await tester.tap(find.byKey(const ValueKey('onboarding-level-advanced')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
-      await tester.pumpAndSettle();
-      final openEditor = find.byKey(
-        const ValueKey('onboarding-story-open-editor'),
-      );
-      await tester.ensureVisible(openEditor);
-      await tester.pumpAndSettle();
-      await tester.tap(openEditor);
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const ValueKey('onboarding-gym-story')),
-        'Two years of barbell strength training.',
-      );
-      await tester.tap(
-        find.byKey(const ValueKey('onboarding-story-editor-done')),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
-      await tester.pumpAndSettle();
-      // Age
-      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
-      await tester.pumpAndSettle();
-      // Equipment
-      expect(find.text('AVAILABLE EQUIPMENT'), findsWidgets);
       await tester.tap(find.byKey(const ValueKey('onboarding-equip-full-gym')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
       await tester.pumpAndSettle();
-      // Preferred Styles (skip) -> directly to Summary
-      expect(find.text('PREFERRED STYLES'), findsWidgets);
-      await tester.tap(find.byKey(const ValueKey('onboarding-continue')));
+      // Training styles (skip) -> Coach Story
+      expect(find.text('How do you like to train?'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('onboarding-skip-step')));
       await tester.pumpAndSettle();
-      expect(find.text("YOU'RE ALL SET"), findsOneWidget);
-      expect(find.text('Get stronger on main lifts'), findsOneWidget);
+      expect(find.text('What should your coach know?'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('onboarding-gym-story')),
+        'Two years of barbell strength training.',
+      );
+      await tester.pumpAndSettle();
 
       // Simulate app termination (unmount entire tree).
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
 
-      // Reopen as User A -> resumes directly on Summary with cached story, level & goal!
+      // Reopen as User A -> resumes directly on Coach Story with cached story!
       await tester.pumpWidget(buildOnboardingFor('user-a'));
       await tester.pumpAndSettle();
-      expect(find.text("YOU'RE ALL SET"), findsOneWidget);
-      expect(find.text('Get stronger on main lifts'), findsOneWidget);
+      expect(find.text('What should your coach know?'), findsOneWidget);
       expect(
-        find.text('Two years of barbell strength training.'),
-        findsOneWidget,
+        tester
+            .widget<TextField>(
+              find.byKey(const ValueKey('onboarding-gym-story')),
+            )
+            .controller!
+            .text,
+        'Two years of barbell strength training.',
       );
-      expect(find.text('Advanced'), findsOneWidget);
 
-      // Go back one step -> lands on Preferred Styles (no privacy step).
+      // Go back one step -> lands on Training Styles.
       await tester.tap(find.byKey(const ValueKey('onboarding-back')));
       await tester.pumpAndSettle();
-      expect(find.text('PREFERRED STYLES'), findsWidgets);
+      expect(find.text('How do you like to train?'), findsOneWidget);
 
-      // Reopen as User B -> isolated, starts cleanly on Step 1 (Goal)!
+      // Reopen as User B -> isolated, starts cleanly on Step 0 (Welcome)!
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
       await tester.pumpWidget(buildOnboardingFor('user-b'));
       await tester.pumpAndSettle();
-      expect(find.text('CHOOSE YOUR MAIN GOAL'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('onboarding-welcome-start')),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     },
   );
 
   testWidgets(
-    'old saved onboarding drafts at former privacy (7) or summary (8) index resume at the new summary step',
+    'old saved onboarding drafts at former privacy (7) or summary (8) index clamp cleanly to the final step',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -1057,9 +1000,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text("YOU'RE ALL SET"), findsOneWidget);
-        expect(find.text('Get stronger on main lifts'), findsOneWidget);
-        expect(find.text('Privacy & access'), findsNothing);
+        expect(find.text('What should your coach know?'), findsOneWidget);
+        expect(find.byKey(const ValueKey('onboarding-finish')), findsOneWidget);
         expect(tester.takeException(), isNull);
       }
     },
@@ -1122,14 +1064,6 @@ void main() {
         ).brightness,
         Brightness.light,
       );
-
-      // Top-bar toggle switches smoothly to dark and back to light.
-      await tester.tap(find.byKey(const ValueKey('onboarding-theme-toggle')));
-      await tester.pumpAndSettle();
-      expect(activeTheme, ThemeMode.dark);
-      await tester.tap(find.byKey(const ValueKey('onboarding-theme-toggle')));
-      await tester.pumpAndSettle();
-      expect(activeTheme, ThemeMode.light);
       expect(tester.takeException(), isNull);
     },
   );

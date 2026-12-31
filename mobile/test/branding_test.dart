@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymtracker/core/theme/gym_theme.dart';
 import 'package:gymtracker/features/auth/presentation/widgets/animated_gym_tracker_brand.dart';
-import 'package:gymtracker/features/onboarding/presentation/screens/age_step_screen.dart';
+import 'package:gymtracker/features/onboarding/presentation/screens/age_and_sex_step_screen.dart';
 import 'package:gymtracker/features/profile/domain/friend_sharing_models.dart';
 import 'package:gymtracker/features/coach/presentation/screens/coach_chat_screen.dart';
 import 'package:gymtracker/features/workouts/presentation/screens/workout_hub_screen.dart';
@@ -99,7 +99,13 @@ void main() {
                       compact: true,
                     ),
                     const SizedBox(height: 16),
-                    AgeStepScreen(age: 24, scale: 1.0, onAgeChanged: (_) {}),
+                    AgeAndSexStepScreen(
+                      age: 24,
+                      sex: 'male',
+                      scale: 1.0,
+                      onAgeChanged: (_) {},
+                      onSelectSex: (_) {},
+                    ),
                   ],
                 ),
               ),

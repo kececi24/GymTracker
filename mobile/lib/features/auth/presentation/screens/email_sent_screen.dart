@@ -90,30 +90,35 @@ class EmailSentScreen extends ConsumerWidget {
                           ),
                         ),
                         SizedBox(height: 12 * s),
-                        Text.rich(
-                          TextSpan(
-                            style: GymTypography.body(
-                              color: colors.muted,
-                              fontSize: 14 * s,
-                              height: 1.55,
-                            ),
-                            children: [
-                              const TextSpan(text: 'If an account exists for '),
-                              TextSpan(
-                                text: _maskedEmail,
-                                style: GymTypography.body(
-                                  color: colors.text,
-                                  fontSize: 14 * s,
-                                  fontWeight: FontWeight.w700,
-                                  height: 1.55,
-                                ),
-                              ),
-                              const TextSpan(
-                                text: ', we sent a password reset link. Open it to choose a new password.',
-                              ),
-                            ],
-                          ),
+                        Text(
+                          'We sent a reset link if an account exists for',
                           textAlign: TextAlign.center,
+                          style: GymTypography.body(
+                            color: colors.muted,
+                            fontSize: 14 * s,
+                            height: 1.5,
+                          ),
+                        ),
+                        SizedBox(height: 6 * s),
+                        Text(
+                          _maskedEmail,
+                          textAlign: TextAlign.center,
+                          style: GymTypography.body(
+                            color: colors.text,
+                            fontSize: 15 * s,
+                            fontWeight: FontWeight.w700,
+                            height: 1.4,
+                          ),
+                        ),
+                        SizedBox(height: 8 * s),
+                        Text(
+                          'Open the link to set a new password.',
+                          textAlign: TextAlign.center,
+                          style: GymTypography.body(
+                            color: colors.muted,
+                            fontSize: 14 * s,
+                            height: 1.5,
+                          ),
                         ),
                         SizedBox(height: 20 * s),
                         Container(
@@ -129,7 +134,7 @@ class EmailSentScreen extends ConsumerWidget {
                           child: Row(
                             children: [
                               Icon(
-                                Icons.tips_and_updates_outlined,
+                                Icons.mark_email_unread_outlined,
                                 color: colors.accent,
                                 size: 20 * s,
                               ),

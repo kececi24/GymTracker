@@ -98,7 +98,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   String? _validateName(String? value) {
     if ((value ?? '').trim().isEmpty) {
-      return 'Enter a display name.';
+      return 'Enter your name.';
     }
     return null;
   }
@@ -184,7 +184,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                               onBackToEntry: widget.onBackToEntry,
                               isBusy: authState.isBusy,
                             ),
-                            SizedBox(height: 22 * s),
+                            SizedBox(height: 12 * s),
                             Text(
                               _isRegistering
                                   ? 'Create your account'
@@ -200,7 +200,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                             SizedBox(height: 8 * s),
                             Text(
                               _isRegistering
-                                  ? 'Set up your private training space.'
+                                  ? 'Just a few details to get started.'
                                   : 'Sign in to continue your training.',
                               style: GymTypography.body(
                                 color: colors.muted,
@@ -212,7 +212,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                             if (_isRegistering) ...[
                               GymFormField(
                                 fieldKey: const ValueKey('auth-display-name'),
-                                label: 'Display name',
+                                label: 'Name',
                                 hint: 'Your name',
                                 icon: Icons.person_outline,
                                 controller: _nameController,
@@ -227,7 +227,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                             GymFormField(
                               fieldKey: const ValueKey('auth-email'),
                               label: 'Email',
-                              hint: 'you@example.com',
+                              hint: 'Enter your email',
                               icon: Icons.mail_outline,
                               controller: _emailController,
                               keyboardType: TextInputType.emailAddress,
@@ -433,47 +433,43 @@ class _BrandHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.gym;
 
-    return Column(
-      children: [
-        Stack(
-          alignment: Alignment.topCenter,
-          children: [
-            if (onBackToEntry != null)
-              Align(
-                alignment: Alignment.topLeft,
-                child: IconButton(
-                  key: const ValueKey('auth-back-to-entry'),
-                  onPressed: isBusy ? null : onBackToEntry,
-                  tooltip: 'Back',
-                  style: IconButton.styleFrom(
-                    backgroundColor: colors.card,
-                    foregroundColor: colors.text,
-                    disabledForegroundColor: colors.muted,
-                    side: BorderSide(color: colors.hairline),
-                    fixedSize: Size.square(40 * scale),
-                    padding: EdgeInsets.zero,
-                  ),
-                  icon: Icon(Icons.chevron_left, size: 22 * scale),
-                ),
-              ),
-            AnimatedGymTrackerBrand(
-              logoAsset: 'assets/images/biceps_logo.webp',
-              scale: scale,
-              compact: true,
+    final backButton = onBackToEntry == null
+        ? null
+        : IconButton(
+            key: const ValueKey('auth-back-to-entry'),
+            onPressed: isBusy ? null : onBackToEntry,
+            tooltip: 'Back',
+            style: IconButton.styleFrom(
+              backgroundColor: colors.card,
+              foregroundColor: colors.text,
+              disabledForegroundColor: colors.muted,
+              side: BorderSide(color: colors.hairline),
+              fixedSize: Size.square(40 * scale),
+              padding: EdgeInsets.zero,
             ),
-          ],
-        ),
-        SizedBox(height: 4 * scale),
-        Text(
-          'Plan, log, and review your training.',
-          textAlign: TextAlign.center,
-          style: GymTypography.body(
-            color: colors.muted,
-            fontSize: 13 * scale,
-            height: 1.45,
+            icon: Icon(Icons.chevron_left, size: 22 * scale),
+          );
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: 40 * scale),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (backButton != null)
+            Align(alignment: Alignment.centerLeft, child: backButton),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Padding(
+              padding: EdgeInsets.only(left: 48 * scale),
+              child: AnimatedGymTrackerBrand(
+                logoAsset: 'assets/images/biceps_logo.webp',
+                scale: scale,
+                inline: true,
+              ),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

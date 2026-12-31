@@ -11,6 +11,7 @@ namespace GymTracker.Api.Auth;
 public static class AuthEmailRateLimiter
 {
     public const long CooldownMs = 60L * 1000L;
+    public const long PasswordResetCooldownMs = 120L * 1000L;
     public const long WindowMs = 60L * 60L * 1000L;
     public const int EmailsPerWindow = 5;
     public const int IpRequestsPerWindow = 100;
@@ -148,7 +149,7 @@ public sealed class AuthEmailRateLimitStore(GymTrackerDbContext db)
             ParseRequestHistory(emailRow.RequestMsJson),
             nowMs,
             AuthEmailRateLimiter.EmailsPerWindow,
-            AuthEmailRateLimiter.CooldownMs);
+            AuthEmailRateLimiter.PasswordResetCooldownMs);
         var ipDecision = AuthEmailRateLimiter.Evaluate(
             ParseRequestHistory(ipRow.RequestMsJson),
             nowMs,
@@ -168,7 +169,7 @@ public sealed class AuthEmailRateLimitStore(GymTrackerDbContext db)
             emailDecision,
             nowMs,
             AuthEmailRateLimiter.EmailsPerWindow,
-            AuthEmailRateLimiter.CooldownMs);
+            AuthEmailRateLimiter.PasswordResetCooldownMs);
         var recordedIp = AuthEmailRateLimiter.Record(
             ipDecision,
             nowMs,

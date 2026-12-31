@@ -122,9 +122,40 @@ abstract interface class DevicePushGateway {
 }
 
 class FirebaseDevicePushGateway implements DevicePushGateway {
-  const FirebaseDevicePushGateway();
+  FirebaseDevicePushGateway();
 
   FirebaseMessaging get _messaging => FirebaseMessaging.instance;
+
+  StreamController<String>? _registeredController;
+  StreamSubscription<String>? _tokenRefreshSub;
+
+  StreamController<String> _ensureController() {
+    return _registeredController ??= StreamController<String>.broadcast(
+      onListen: () {
+        _tokenRefreshSub ??= _messaging.onTokenRefresh.listen(
+          (token) {
+            final controller = _registeredController;
+            if (controller != null && !controller.isClosed) {
+              controller.add(token);
+            }
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            final controller = _registeredController;
+            if (controller != null && !controller.isClosed) {
+              controller.addError(error, stackTrace);
+            }
+          },
+        );
+      },
+      onCancel: () {
+        final sub = _tokenRefreshSub;
+        _tokenRefreshSub = null;
+        if (sub != null) {
+          unawaited(sub.cancel());
+        }
+      },
+    );
+  }
 
   @override
   Future<bool> isSupported() => _messaging.isSupported();
@@ -142,20 +173,42 @@ class FirebaseDevicePushGateway implements DevicePushGateway {
   }
 
   @override
-  Stream<String> get onRegistered => _messaging.onRegistered;
+  Stream<String> get onRegistered => _ensureController().stream;
 
   @override
-  Future<void> register() => _messaging.register();
+  Future<void> register() async {
+    final token = await _messaging.getToken();
+    final trimmed = token?.trim() ?? '';
+    final controller = _registeredController;
+    if (trimmed.isNotEmpty && controller != null && !controller.isClosed) {
+      controller.add(trimmed);
+    }
+  }
 
   @override
-  Future<void> unregister() => _messaging.unregister();
+  Future<void> unregister() => _messaging.deleteToken();
+
+  void dispose() {
+    final sub = _tokenRefreshSub;
+    _tokenRefreshSub = null;
+    if (sub != null) {
+      unawaited(sub.cancel());
+    }
+    final controller = _registeredController;
+    _registeredController = null;
+    if (controller != null && !controller.isClosed) {
+      unawaited(controller.close());
+    }
+  }
 }
 
 final deviceIdStoreProvider = Provider<DeviceIdStore>((ref) => DeviceIdStore());
 
-final devicePushGatewayProvider = Provider<DevicePushGateway>(
-  (ref) => const FirebaseDevicePushGateway(),
-);
+final devicePushGatewayProvider = Provider<DevicePushGateway>((ref) {
+  final gateway = FirebaseDevicePushGateway();
+  ref.onDispose(gateway.dispose);
+  return gateway;
+});
 
 final devicePushServiceProvider = Provider<DevicePushService>((ref) {
   final service = DevicePushService(

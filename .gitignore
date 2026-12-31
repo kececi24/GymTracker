@@ -3,7 +3,9 @@
 .env.*
 !.env.example
 **/google-services.json
+**/GoogleService-Info.plist
 **/firebase_options.dart
+mobile/ios/Flutter/GoogleSignIn.local.xcconfig
 **/firebase-admin*.json
 **/*service-account*.json
 **/key.properties

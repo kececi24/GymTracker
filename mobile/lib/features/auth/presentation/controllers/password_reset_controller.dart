@@ -188,9 +188,8 @@ final passwordResetControllerProvider = NotifierProvider.autoDispose
     );
 
 String formatCooldownLabel(int cooldownSeconds) {
-  if (cooldownSeconds >= 60) {
-    final minutes = (cooldownSeconds / 60).ceil();
-    return 'Resend in ${minutes}m';
-  }
-  return 'Resend in ${cooldownSeconds}s';
+  final total = cooldownSeconds < 0 ? 0 : cooldownSeconds;
+  final minutes = total ~/ 60;
+  final seconds = (total % 60).toString().padLeft(2, '0');
+  return 'Resend in $minutes:$seconds';
 }

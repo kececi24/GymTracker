@@ -164,6 +164,39 @@ jobs:
           name: gymtracker-debug-apk
           path: mobile/build/app/outputs/flutter-apk/app-debug.apk
 
+  ios:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.x'
+          channel: stable
+      - run: flutter pub get --enforce-lockfile
+      - name: Restore Firebase configuration
+        env:
+          FIREBASE_OPTIONS_DART_B64: ${{ secrets.FIREBASE_OPTIONS_DART_B64 }}
+          GOOGLE_SERVICE_INFO_PLIST_B64: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_B64 }}
+        run: |
+          if [ -n "$FIREBASE_OPTIONS_DART_B64" ]; then
+            printf '%s' "$FIREBASE_OPTIONS_DART_B64" | base64 --decode > lib/firebase_options.dart
+          else
+            cp tool/firebase/firebase_options.ci.dart lib/firebase_options.dart
+          fi
+          if [ -n "$GOOGLE_SERVICE_INFO_PLIST_B64" ]; then
+            printf '%s' "$GOOGLE_SERVICE_INFO_PLIST_B64" | base64 --decode > ios/Runner/GoogleService-Info.plist
+            bash tool/firebase/sync_ios_google_signin.sh ios/Runner/GoogleService-Info.plist
+          else
+            cp tool/firebase/GoogleService-Info.ci.plist ios/Runner/GoogleService-Info.plist
+          fi
+      - name: Verify iOS simulator build
+        run: flutter build ios --simulator --debug --no-codesign
+
   compose:
     runs-on: ubuntu-24.04
     env:

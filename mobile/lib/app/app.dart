@@ -249,6 +249,7 @@ class _GymTrackerAppState extends ConsumerState<GymTrackerApp>
                 fallbackDisplayName: _fallbackDisplayName(authState),
                 currentTheme: _themeMode,
                 onThemePreview: (value) => setState(() => _themeMode = value),
+                onSkip: () => setState(() => _requiresOnboarding = false),
                 onComplete: (savedProfile) {
                   ref
                       .read(authControllerProvider.notifier)

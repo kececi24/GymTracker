@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -105,7 +106,7 @@ class EntryScreen extends StatelessWidget {
                         ConstrainedBox(
                           constraints: BoxConstraints(maxWidth: 282 * s),
                           child: Text(
-                            'Build your plan, track every rep, and turn consistent effort into visible progress.',
+                            'Build your dream physique. Track your progress. Get results faster.',
                             textAlign: TextAlign.center,
                             style: GymTypography.body(
                               color: colors.muted,
@@ -117,11 +118,13 @@ class EntryScreen extends StatelessWidget {
                         SizedBox(height: 27 * s),
                         ConstrainedBox(
                           constraints: BoxConstraints(maxWidth: 286 * s),
-                          child: GymPrimaryButton(
-                            buttonKey: const ValueKey('entry-create-account'),
-                            label: 'CREATE ACCOUNT',
-                            onPressed: onCreateAccount,
-                            scale: s,
+                          child: _CreateAccountShine(
+                            child: GymPrimaryButton(
+                              buttonKey: const ValueKey('entry-create-account'),
+                              label: 'CREATE ACCOUNT',
+                              onPressed: onCreateAccount,
+                              scale: s,
+                            ),
                           ),
                         ),
                         SizedBox(height: 5 * s),
@@ -153,6 +156,68 @@ class EntryScreen extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _CreateAccountShine extends StatefulWidget {
+  const _CreateAccountShine({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_CreateAccountShine> createState() => _CreateAccountShineState();
+}
+
+class _CreateAccountShineState extends State<_CreateAccountShine>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Timer _delay;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: BrandShine.period * 2,
+    );
+    _delay = Timer(BrandShine.delay, () => _controller.repeat());
+  }
+
+  @override
+  void dispose() {
+    _delay.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        widget.child,
+        Positioned.fill(
+          child: IgnorePointer(
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) {
+                final progress = _controller.value;
+                return Opacity(
+                  opacity: BrandShine.opacity(progress) * .35,
+                  child: DecoratedBox(
+                    decoration: ShapeDecoration(
+                      shape: const StadiumBorder(),
+                      gradient: BrandShine.gradient(
+                        BrandShine.position(progress),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

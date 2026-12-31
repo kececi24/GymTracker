@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/onboarding_options.dart';
 
-/// Immutable domain state for the 8-step onboarding flow.
+/// Immutable domain state for the onboarding flow.
 ///
 /// Owns form values, unit conversions, step validation, draft serialization /
 /// restoration, and backend payload construction without depending on UI
@@ -34,7 +34,16 @@ class OnboardingState {
     this.exercisePreferences = const <String>{},
     this.remindersEnabled = true,
     this.reminderLeadTime = 30,
+    this.deviceTimezone,
   });
+
+  /// Schema version written to persisted onboarding drafts.
+  ///
+  /// v1 (unversioned) used the legacy 8-step order:
+  ///   0:goal, 1:body, 2:experienceLevel, 3:gymStory, 4:age, 5:equipment,
+  ///   6:trainingStyles, 7:summary (formerly 7:privacy, 8:summary).
+  /// v2 uses the current order in [OnboardingStep].
+  static const int currentDraftVersion = 2;
 
   factory OnboardingState.fromInitialProfile({
     required String uid,
@@ -162,11 +171,15 @@ class OnboardingState {
   final ThemeMode themePreference;
   final bool remindersEnabled;
   final int reminderLeadTime;
+  final String? deviceTimezone;
 
   OnboardingStep get step => OnboardingStep.values[stepIndex];
   bool get isEditing => editStart != null;
   bool get isAtEditComplete => isEditing && stepIndex == editComplete;
   bool get canGoBack => stepIndex > 0 || isEditing;
+  bool get isOptionalStep =>
+      step == OnboardingStep.trainingStyles || step == OnboardingStep.gymStory;
+  int get totalSetupSteps => OnboardingStep.values.length - 1;
   int get weightMin => weightUnit == 'kg' ? 35 : 77;
   int get weightMax => weightUnit == 'kg' ? 250 : 550;
 
@@ -202,6 +215,11 @@ class OnboardingState {
   String get displayTimezone {
     final fromProfile = (initialProfile['displayTimezone'] as String? ?? '')
         .trim();
+    if (fromProfile.isNotEmpty && fromProfile.toUpperCase() != 'UTC') {
+      return fromProfile;
+    }
+    final detected = deviceTimezone?.trim() ?? '';
+    if (detected.isNotEmpty) return detected;
     return fromProfile.isEmpty ? 'UTC' : fromProfile;
   }
 
@@ -224,12 +242,14 @@ class OnboardingState {
   int get totalHeightInches => ((heightFeet * 12) + heightInches).clamp(48, 90);
 
   bool get canContinue => switch (step) {
+    OnboardingStep.welcome => true,
+    OnboardingStep.ageAndSex => sex.isNotEmpty,
     OnboardingStep.goal => goalType.isNotEmpty,
-    OnboardingStep.body => sex.isNotEmpty,
-    OnboardingStep.experienceLevel => experienceLevel.isNotEmpty,
+    OnboardingStep.height => true,
+    OnboardingStep.weight => true,
+    OnboardingStep.setup => experienceLevel.isNotEmpty && equipment.isNotEmpty,
+    OnboardingStep.trainingStyles => true,
     OnboardingStep.gymStory => gymStory.trim().length <= 1500,
-    OnboardingStep.equipment => equipment.isNotEmpty,
-    _ => true,
   };
 
   bool get isOptionalStepEmpty => switch (step) {
@@ -262,6 +282,7 @@ class OnboardingState {
     ThemeMode? themePreference,
     bool? remindersEnabled,
     int? reminderLeadTime,
+    String? deviceTimezone,
   }) {
     return OnboardingState(
       uid: uid,
@@ -292,10 +313,12 @@ class OnboardingState {
       themePreference: themePreference ?? this.themePreference,
       remindersEnabled: remindersEnabled ?? this.remindersEnabled,
       reminderLeadTime: reminderLeadTime ?? this.reminderLeadTime,
+      deviceTimezone: deviceTimezone ?? this.deviceTimezone,
     );
   }
 
   Map<String, dynamic> toDraftJson() => {
+    'draftVersion': currentDraftVersion,
     'stepIndex': stepIndex,
     'goalType': goalType,
     'sex': sex,
@@ -320,13 +343,8 @@ class OnboardingState {
   ({OnboardingState state, ThemeMode? restoredTheme}) applyDraft(
     Map<String, dynamic> draft,
   ) {
-    var nextStepIndex = stepIndex;
     final savedStep = (draft['stepIndex'] as num?)?.round();
-    if (savedStep != null) {
-      // Legacy drafts saved at the former privacy (7) or summary (8) step
-      // clamp cleanly to the new summary step (7).
-      nextStepIndex = savedStep.clamp(0, OnboardingStep.values.length - 1);
-    }
+    final draftVersion = (draft['draftVersion'] as num?)?.round();
 
     var nextGoalType = goalType;
     final savedGoalType = draft['goalType'] as String?;
@@ -435,6 +453,15 @@ class OnboardingState {
       nextLead = savedLead;
     }
 
+    final nextStepIndex = _resolveRestoredStepIndex(
+      draftVersion: draftVersion,
+      savedStep: savedStep,
+      restoredSex: nextSex,
+      restoredGoalType: nextGoalType,
+      restoredExperienceLevel: nextLevel,
+      restoredEquipment: nextEquipment,
+    );
+
     return (
       state: copyWith(
         stepIndex: nextStepIndex,
@@ -459,8 +486,51 @@ class OnboardingState {
     );
   }
 
-  Map<String, Object?> toOnboardingPayload() {
-    final trimmedStory = gymStory.trim();
+  int _resolveRestoredStepIndex({
+    required int? draftVersion,
+    required int? savedStep,
+    required String restoredSex,
+    required String restoredGoalType,
+    required String restoredExperienceLevel,
+    required Set<String> restoredEquipment,
+  }) {
+    if (savedStep == null) return stepIndex;
+    if (draftVersion != null && draftVersion >= currentDraftVersion) {
+      return savedStep.clamp(0, OnboardingStep.values.length - 1);
+    }
+
+    // Legacy (v1, unversioned) step order:
+    //   0:goal, 1:body, 2:experienceLevel, 3:gymStory, 4:age,
+    //   5:equipment, 6:trainingStyles, 7+:privacy/summary.
+    // Users who closed at or before legacy step 4 have not confirmed age yet,
+    // so resume at ageAndSex while preserving all restored answers.
+    if (savedStep <= 4) {
+      return OnboardingStep.ageAndSex.index;
+    }
+
+    final int? earliestMissingRequired = restoredSex.isEmpty
+        ? OnboardingStep.ageAndSex.index
+        : restoredGoalType.isEmpty
+        ? OnboardingStep.goal.index
+        : (restoredExperienceLevel.isEmpty || restoredEquipment.isEmpty)
+        ? OnboardingStep.setup.index
+        : null;
+
+    final int mappedTarget = switch (savedStep) {
+      5 => OnboardingStep.setup.index,
+      6 => OnboardingStep.trainingStyles.index,
+      _ => OnboardingStep.gymStory.index,
+    };
+
+    if (earliestMissingRequired != null &&
+        earliestMissingRequired < mappedTarget) {
+      return earliestMissingRequired;
+    }
+    return mappedTarget;
+  }
+
+  Map<String, Object?> toOnboardingPayload({bool includeGymStory = true}) {
+    final trimmedStory = includeGymStory ? gymStory.trim() : '';
     final goalOption = selectedGoalOption;
     return {
       'displayName': displayName,

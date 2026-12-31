@@ -4,14 +4,15 @@ import '../../../core/widgets/muscle_map.dart';
 import '../../profile/domain/weight_formatters.dart';
 
 enum OnboardingStep {
+  welcome,
+  ageAndSex,
   goal,
-  body,
-  experienceLevel,
-  gymStory,
-  age,
-  equipment,
+  height,
+  weight,
+  setup,
   trainingStyles,
-  summary,
+  gymStory,
+  // summary, // Commented out for now per redesign plan.
 }
 
 class ChoiceOption {
@@ -102,19 +103,19 @@ const experienceLevels = [
     'beginner',
     Icons.flag_outlined,
     'Beginner',
-    'Building my training foundation.',
+    'New to training or finding my rhythm',
   ),
   ChoiceOption(
     'intermediate',
     Icons.show_chart,
     'Intermediate',
-    'Training consistently and comfortable with main lifts.',
+    'I train consistently',
   ),
   ChoiceOption(
     'advanced',
     Icons.workspace_premium_outlined,
     'Advanced',
-    'Following structured programming and progression.',
+    'I follow structured programs',
   ),
 ];
 

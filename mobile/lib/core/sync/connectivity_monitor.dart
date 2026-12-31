@@ -30,7 +30,9 @@ class PlatformConnectivityMonitor implements ConnectivityMonitor {
            const MethodChannel('com.gymtracker.app/connectivity_status'),
        _usePlatformChannels =
            usePlatformChannels ??
-           (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+           (!kIsWeb &&
+               (defaultTargetPlatform == TargetPlatform.android ||
+                   defaultTargetPlatform == TargetPlatform.iOS)) {
     _startListening();
   }
 
